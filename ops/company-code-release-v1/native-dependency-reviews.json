@@ -3958,6 +3958,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "dbb835662cf04f94b90c27b6414ca143b36e0583fab44edf543049843b2da460": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "dc2ec79c67503d4a85edc7812e6d5a48d1821e4f4056aa49dd3f635b56929edb": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/media/mad4b-tour-media-resolution-engine-v1.php (mad4b_tour_media_resolution_engine_v1::restore_frame) with dependency classes [field_storage]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
