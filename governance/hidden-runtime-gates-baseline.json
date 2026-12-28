@@ -288,6 +288,12 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_pdf_route_shape_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_mad4b_property_amenity_source_url_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-owner-v1.php"
