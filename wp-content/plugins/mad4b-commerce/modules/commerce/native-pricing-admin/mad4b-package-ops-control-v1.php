@@ -8,15 +8,13 @@ defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Package_Ops_Control_V1', false)) {
 final class MAD4B_Package_Ops_Control_V1 {
  public const VERSION = '1.0.0';
+ public const OPTIONAL_SERVICES_OPT = 'mad4b_optional_services_policy_v1';
  public const REST_NS = 'mad4b-pricing/v1';
  public const DIM_OPTION = 'mad4b_dynamic_dimension_markup_v1';
  public const DIM_BAK = 'mad4b_dynamic_dimension_markup_v1_bak_20261227';
  public const FORMULA_OPT = 'mad4b_pricing_formula_config_v1';
 
-  public static function public_read_permission(WP_REST_Request $q): bool {
-  return $q->get_method() === 'GET';
- }
-public static function boot(): void {
+ public static function boot(): void {
   add_action('rest_api_init', [self::class, 'register_rest_routes']);
   add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
@@ -55,7 +53,7 @@ public static function boot(): void {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -74,6 +72,8 @@ public static function boot(): void {
   register_rest_route(self::REST_NS, '/ops/property-unit-markup/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_property_and_unit_markup((int)$q->get_param('property_id'),(string)($q->get_param('unit_kind')?:''),(int)$q->get_param('unit_post_id'),(float)($q->get_param('base_markup')?:1.2)),200)]);
   register_rest_route(self::REST_NS, '/ops/media-specs-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::media_specs_audit((int)$q->get_param('tour_id')),200)]);
   register_rest_route(self::REST_NS, '/ops/parity-check', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::parity_check(),200)]);
+  register_rest_route(self::REST_NS, '/ops/optional-services-policy', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_optional_services_policy(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_optional_services_policy((array)$q->get_json_params()),200)]]);
+  register_rest_route(self::REST_NS, '/ops/tour-context-services', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_tour_context_services((int)$q->get_param('tour_id'),(int)$q->get_param('pkg_term_id')),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -103,6 +103,9 @@ public static function boot(): void {
    ['name'=>'mad4b_ops_media_specs_audit','description'=>'Audit gallery/unit_gellery/specs/amenities coverage for tour stage properties.','method'=>'GET','endpoint'=>"$ns/ops/media-specs-audit",'inputSchema'=>['type'=>'object','properties'=>['tour_id'=>['type'=>'integer']]]],
    ['name'=>'mad4b_ops_parity_check','description'=>'Live parity matrix across REST, MCP, WP-CLI, and Admin UI.','method'=>'GET','endpoint'=>"$ns/ops/parity-check",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_hotel_alternatives','description'=>'List qualified hotel alternatives and stage options for a tour rate.','method'=>'GET','endpoint'=>"$ns/ops/hotel-alternatives",'inputSchema'=>['type'=>'object','required'=>['tour_id','rate_id'],'properties'=>['tour_id'=>['type'=>'integer'],'rate_id'=>['type'=>'integer'],'adults'=>['type'=>'integer'],'currency'=>['type'=>'string']]]],
+   ['name'=>'mad4b_ops_get_optional_services_policy','description'=>'Read global optional services policy.','method'=>'GET','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_save_optional_services_policy','description'=>'Save global optional services policy.','method'=>'POST','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>['entry_visa'=>['type'=>'object'],'operational_services'=>['type'=>'object'],'road_transfers'=>['type'=>'object']]]],
+   ['name'=>'mad4b_ops_list_tour_context_services','description'=>'Resolve itinerary-qualified road transfers and optional checkbox services.','method'=>'GET','endpoint'=>"$ns/ops/tour-context-services",'inputSchema'=>['type'=>'object','required'=>['tour_id'],'properties'=>['tour_id'=>['type'=>'integer']]]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
  }
@@ -640,6 +643,163 @@ public static function boot(): void {
   return ['tour_id'=>$tour_id,'tours_audited'=>count($tours),'properties_audited'=>count($items),'with_gallery'=>$with_gal,'with_specs'=>$with_specs,'with_amenities'=>$with_amen,'missing_gallery_ids'=>$miss_gal,'missing_specs_ids'=>$miss_specs,'missing_amenities_ids'=>$miss_amen,'transports_audited'=>count($tr_items),'transports_with_gallery'=>$tr_with_gal,'missing_transport_gallery_ids'=>$tr_miss_gal,'items'=>$items,'transport_items'=>$tr_items];
  }
 
+ public static function default_optional_services_policy(): array {
+  return [
+   'version' => '1.0.0',
+   'entry_visa' => [
+    'enabled' => true,
+    'label' => 'Egypt Entry Visa Assistance (Optional)',
+    'unit_price_usd' => 25.0,
+    'charge_basis' => 'per_person',
+    'default_checked' => false,
+    'eligible_tour_types' => ['packages','combined-tours','nile-cruises','luxury-nile-cruises','deluxe-nile-cruises','standard-nile-cruises','ultra-deluxe-nile-cruises','dahabiya-nile-cruise','lake-nasser-cruises','felucca-nile-cruise'],
+   ],
+   'operational_services' => [
+    'enabled' => true,
+    'default_checked' => false,
+    'auto_qualify_from_itinerary' => true,
+    'service_map' => ['arrival_airport'=>78076,'departure_airport'=>78078,'train_station'=>78080,'cruise_embark'=>78081,'hotel_checkin'=>78082],
+   ],
+   'road_transfers' => ['enabled' => true, 'auto_qualify_from_itinerary' => true],
+   'tier_inclusions' => [
+    'silver'   => ['op_arrival_airport'=>'optional','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'optional','entry_visa'=>'optional'],
+    'gold'     => ['op_arrival_airport'=>'included','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'included','entry_visa'=>'optional'],
+    'platinum' => ['op_arrival_airport'=>'included','op_train_station'=>'included','op_cruise_embark'=>'included','op_departure_airport'=>'included','entry_visa'=>'optional'],
+    'diamond'  => ['op_arrival_airport'=>'included','op_train_station'=>'included','op_cruise_embark'=>'included','op_departure_airport'=>'included','entry_visa'=>'included'],
+   ],
+  ];
+ }
+
+ public static function get_optional_services_policy(): array {
+  $def = self::default_optional_services_policy();
+  $saved = get_option(self::OPTIONAL_SERVICES_OPT, []);
+  return (!is_array($saved) || empty($saved)) ? $def : array_replace_recursive($def, $saved);
+ }
+
+ public static function save_optional_services_policy(array $in): array {
+  $cur = self::get_optional_services_policy();
+  if (isset($in['entry_visa']) && is_array($in['entry_visa'])) {
+   $cur['entry_visa'] = array_replace($cur['entry_visa'], array_intersect_key($in['entry_visa'], $cur['entry_visa']));
+   $cur['entry_visa']['enabled'] = !empty($cur['entry_visa']['enabled']);
+   $cur['entry_visa']['default_checked'] = !empty($cur['entry_visa']['default_checked']);
+   $cur['entry_visa']['unit_price_usd'] = max(0.0, (float)($cur['entry_visa']['unit_price_usd'] ?? 25.0));
+  }
+  if (isset($in['operational_services']) && is_array($in['operational_services'])) {
+   $cur['operational_services'] = array_replace($cur['operational_services'], array_intersect_key($in['operational_services'], $cur['operational_services']));
+   $cur['operational_services']['enabled'] = !empty($cur['operational_services']['enabled']);
+   $cur['operational_services']['default_checked'] = !empty($cur['operational_services']['default_checked']);
+  }
+  if (isset($in['road_transfers']) && is_array($in['road_transfers'])) {
+   $cur['road_transfers'] = array_replace($cur['road_transfers'], array_intersect_key($in['road_transfers'], $cur['road_transfers']));
+   $cur['road_transfers']['enabled'] = !empty($cur['road_transfers']['enabled']);
+  }
+  if (isset($in['tier_inclusions']) && is_array($in['tier_inclusions'])) { $cur['tier_inclusions'] = array_replace_recursive($cur['tier_inclusions'] ?? [], $in['tier_inclusions']); }
+  update_option(self::OPTIONAL_SERVICES_OPT, $cur, false);
+  return $cur;
+ }
+
+ public static function find_road_transfers_by_city(string $type_slug, string $city_kw): array {
+  $posts = get_posts(['post_type'=>'transportations','post_status'=>'publish','numberposts'=>30,'suppress_filters'=>false,'tax_query'=>[['taxonomy'=>'transportation-types','field'=>'slug','terms'=>[$type_slug]]]]);
+  $out = []; $seen = [];
+  foreach ((array)$posts as $p) {
+   $lang = apply_filters('wpml_post_language_details', null, $p->ID)['language_code'] ?? 'en';
+   if ($lang !== 'en' && $lang !== '') continue;
+   $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
+   $orig = strtolower((string)get_post_meta($p->ID, '_mad4b_pdf_route_origin_slug_v1', true));
+   if ($city_kw !== '' && stripos($title, $city_kw) === false && strpos($orig, strtolower($city_kw)) === false) continue;
+   if (isset($seen[$p->ID])) continue;
+   $seen[$p->ID] = true;
+   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug];
+  }
+  return array_slice($out, 0, 3);
+ }
+
+ public static function resolve_tour_context_services(int $tour_id, int $pkg_term_id = 0): array {
+  $pol = self::get_optional_services_policy();
+  $im = get_post_meta($tour_id, 'itinerary_item', true);
+  $days = is_array($im) ? array_values($im) : [];
+  $has_arr=false;$has_dep=false;$has_tr=false;$has_cr=false;$has_ht=false;$cities=[];
+  foreach ($days as $idx => $row) {
+   $t = strtolower((string)($row['title'] ?? $row['day_title'] ?? ''));
+   $k = strtolower((string)($row['mad4b_overnight_kind'] ?? ''));
+   $d = strtolower((string)($row['mad4b_overnight_destination'] ?? ''));
+   if ($idx===0 || strpos($t,'arrival')!==false) $has_arr=true;
+   if ($idx===count($days)-1 || strpos($t,'departure')!==false) $has_dep=true;
+   if ($k==='sleeper_train' || strpos($t,'train')!==false) $has_tr=true;
+   if ($k==='cruise' || strpos($t,'cruise')!==false || strpos($t,'embark')!==false) $has_cr=true;
+   if ($k==='hotel') $has_ht=true;
+   foreach (['cairo','aswan','luxor','hurghada','sharm','alexandria'] as $c) {
+    if (strpos($t,$c)!==false || strpos($d,$c)!==false) $cities[$c]=true;
+   }
+  }
+  $road = [];
+  if (!empty($pol['road_transfers']['enabled']) && !empty($pol['road_transfers']['auto_qualify_from_itinerary'])) {
+   if ($has_arr) {
+    $ac = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
+    $opts = self::find_road_transfers_by_city('airport-transfer', $ac) ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'airport-transfer']];
+    $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → Hotel ($ac)",'badge'=>'Road Transfer','options'=>$opts];
+   }
+   if ($has_tr && isset($cities['aswan'])) {
+    $opts = array_merge(self::find_road_transfers_by_city('railway-station-transfer','aswan'), self::find_road_transfers_by_city('airport-transfer','aswan'));
+    if ($opts) $road[] = ['stage_key'=>'road-aswan-transfer','label'=>'Aswan: Station / Airport → Cruise or Hotel','badge'=>'Road Transfer','options'=>array_slice($opts,0,3)];
+   }
+   if ($has_tr && isset($cities['luxor'])) {
+    $opts = array_merge(self::find_road_transfers_by_city('railway-station-transfer','luxor'), self::find_road_transfers_by_city('airport-transfer','luxor'));
+    if ($opts) $road[] = ['stage_key'=>'road-luxor-transfer','label'=>'Luxor: Cruise / Hotel → Station or Airport','badge'=>'Road Transfer','options'=>array_slice($opts,0,3)];
+   }
+   if ($has_dep) {
+    $dc = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
+    $opts = self::find_road_transfers_by_city('airport-transfer', $dc) ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'airport-transfer']];
+    $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: Hotel → Airport ($dc)",'badge'=>'Road Transfer','options'=>$opts];
+   }
+  }
+  $opt_svcs = [];
+  if (!empty($pol['operational_services']['enabled'])) {
+   $smap = (array)($pol['operational_services']['service_map'] ?? []);
+   foreach ([['c'=>$has_arr,'k'=>'arrival_airport','f'=>'Airport Meet & Assist'],['c'=>$has_tr,'k'=>'train_station','f'=>'Train Station Assistance'],['c'=>$has_cr,'k'=>'cruise_embark','f'=>'Cruise Embarkation / Disembarkation Support'],['c'=>$has_dep,'k'=>'departure_airport','f'=>'Airport Departure Assistance']] as $tr) {
+    if (!$tr['c']) continue;
+    $sid = (int)($smap[$tr['k']] ?? 0);
+    $stitle = ($sid>0 && get_post_status($sid)==='publish') ? html_entity_decode(get_the_title($sid),ENT_QUOTES,'UTF-8') : $tr['f'];
+    $opt_svcs[] = ['key'=>'op_'.$tr['k'],'post_id'=>$sid,'category'=>'representative','label'=>$stitle,'charge_basis'=>'per_group','price_usd'=>0.0,'price_label'=>'On confirmation','default_checked'=>!empty($pol['operational_services']['default_checked'])];
+   }
+  }
+  if (!empty($pol['entry_visa']['enabled'])) {
+   $ts = wp_get_object_terms($tour_id,'tour-types',['fields'=>'slugs']);
+   $ts = is_array($ts) ? array_map('strtolower',$ts) : [];
+   $elig = array_map('strtolower',(array)($pol['entry_visa']['eligible_tour_types'] ?? []));
+   if (empty($elig) || empty($ts) || !empty(array_intersect($ts,$elig))) {
+    $vp = (float)($pol['entry_visa']['unit_price_usd'] ?? 25.0);
+    $opt_svcs[] = ['key'=>'entry_visa','post_id'=>0,'category'=>'visa','label'=>(string)($pol['entry_visa']['label']??'Egypt Entry Visa Assistance (Optional)'),'charge_basis'=>(string)($pol['entry_visa']['charge_basis']??'per_person'),'price_usd'=>$vp,'price_label'=>($vp>0?number_format($vp,2).' USD /pp · Indicative':'Optional'),'default_checked'=>!empty($pol['entry_visa']['default_checked'])];
+   }
+  }
+  $tier_slug = 'silver';
+  if ($pkg_term_id > 0) {
+   $pt = get_term($pkg_term_id, 'package_levels');
+   if ($pt && !is_wp_error($pt)) {
+    $sl = strtolower(str_replace('-package', '', (string)$pt->slug));
+    if (in_array($sl, ['silver','gold','platinum','diamond'], true)) $tier_slug = $sl;
+   }
+  }
+  $inc_raw = get_post_meta($tour_id, 'includes', true);
+  $inc_txt = strtolower(is_array($inc_raw) ? wp_json_encode($inc_raw) : (string)$inc_raw);
+  $tier_map = (array)($pol['tier_inclusions'][$tier_slug] ?? []);
+  $final_svcs = [];
+  foreach ($opt_svcs as $sv) {
+   $sk = (string)$sv['key'];
+   $mode = (string)($tier_map[$sk] ?? 'optional');
+   $source = 'package_tier:' . $tier_slug;
+   if ($sk === 'entry_visa' && preg_match('/\bvisa\b|entry visa/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
+   if ($sk === 'op_arrival_airport' && preg_match('/meet\s*(&|and)\s*assist|airport representative/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
+   if ($mode === 'hidden') continue;
+   $sv['inclusion_mode'] = $mode;
+   $sv['inclusion_source'] = $source;
+   if ($mode === 'included') { $sv['default_checked'] = true; $sv['locked'] = true; $sv['price_usd'] = 0.0; $sv['price_label'] = 'Included in ' . ucfirst($tier_slug); }
+   else { $sv['locked'] = false; }
+   $final_svcs[] = $sv;
+  }
+  return ['tour_id'=>$tour_id,'pkg_term_id'=>$pkg_term_id,'tier'=>$tier_slug,'itinerary_days'=>count($days),'signals'=>['arrival'=>$has_arr,'departure'=>$has_dep,'train'=>$has_tr,'cruise'=>$has_cr,'hotel'=>$has_ht,'cities'=>array_keys($cities)],'road_transfer_stages'=>$road,'optional_services'=>$final_svcs];
+ }
+
  public static function parity_check(): array {
   $matrix = [
    ['domain'=>'status',               'rest'=>'/ops/status',                 'mcp'=>'mad4b_ops_status',                   'wpcli'=>'wp mad4b-ops status',                 'admin_ui'=>'mad4b-pricing-formulas'],
@@ -651,6 +811,8 @@ public static function boot(): void {
    ['domain'=>'itinerary_overnight',  'rest'=>'/ops/itinerary-overnight/status','mcp'=>'mad4b_ops_itinerary_overnight_status','wpcli'=>'wp mad4b-ops itinerary-overnight status','admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'hotel_alternatives',   'rest'=>'/ops/hotel-alternatives',     'mcp'=>'mad4b_ops_hotel_alternatives',       'wpcli'=>'wp mad4b-ops hotel-alternatives',     'admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'media_specs_audit',    'rest'=>'/ops/media-specs-audit',      'mcp'=>'mad4b_ops_media_specs_audit',        'wpcli'=>'wp mad4b-ops media-specs-audit',      'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'optional_services_policy','rest'=>'/ops/optional-services-policy','mcp'=>'mad4b_ops_get_optional_services_policy','wpcli'=>'wp mad4b-ops optional-services-policy','admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'tour_context_services', 'rest'=>'/ops/tour-context-services',   'mcp'=>'mad4b_ops_list_tour_context_services', 'wpcli'=>'wp mad4b-ops tour-context-services',   'admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'parity_check',         'rest'=>'/ops/parity-check',           'mcp'=>'mad4b_ops_parity_check',             'wpcli'=>'wp mad4b-ops parity-check',           'admin_ui'=>'mad4b-pricing-formulas'],
   ];
   $routes = function_exists('rest_get_server') ? rest_get_server()->get_routes() : [];
@@ -996,6 +1158,8 @@ public static function boot(): void {
   }
   if ($s==='hotel-alternatives'){WP_CLI::line(wp_json_encode(self::hotel_alternatives_public((int)($assoc['tour']??0),(int)($assoc['rate']??0),max(1,(int)($assoc['adults']??2)),strtoupper((string)($assoc['currency']??'USD'))?:'USD'),$j));return;}
   if ($s==='media-specs-audit'){WP_CLI::line(wp_json_encode(self::media_specs_audit((int)($assoc['tour']??0)),$j));return;}
+  if ($s==='optional-services-policy'){if($a==='set'&&!empty($assoc['json'])){$in=json_decode((string)$assoc['json'],true);if(!is_array($in))WP_CLI::error('Invalid JSON');WP_CLI::line(wp_json_encode(self::save_optional_services_policy($in),$j));return;}WP_CLI::line(wp_json_encode(self::get_optional_services_policy(),$j));return;}
+  if ($s==='tour-context-services'){WP_CLI::line(wp_json_encode(self::resolve_tour_context_services((int)($assoc['tour']??0),(int)($assoc['pkg']??0)),$j));return;}
   if ($s==='parity-check'){WP_CLI::line(wp_json_encode(self::parity_check(),$j));return;}
   WP_CLI::error('Use: status | alerts | formulas | package-rules | property-cost | rate-mode | charm-pricing | property-unit-markup | transport-policy | transport-options | itinerary-overnight | hotel-alternatives | media-specs-audit | parity-check | rate-properties sync');
  }
@@ -1724,12 +1888,142 @@ public static function boot(): void {
     . '.mad4b-stage-card .mad4b-hotel-acc-unit-price{color:#0f2e4a;font-weight:700}'
     . '.mad4b-stage-card .mad4b-hotel-acc-meals{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}'
     . '.mad4b-stage-card .mad4b-hotel-acc-meal-pill{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}'
-    . '.mad4b-stage-group-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}'. '.mad4b-stage-count{font-size:10px;font-weight:700;color:#64748b;background:#fff;border:1px solid #d7e0e8;padding:1px 6px;border-radius:999px}'. '.mad4b-stage-group-kind.is-hotel{background:#e0f2fe;color:#0369a1}'. '.mad4b-stage-group-kind.is-cruise{background:#ede9fe;color:#5b21b6}'. '.mad4b-stage-group-kind.is-sleeper_train{background:#fef3c7;color:#92400e}'. '.mad4b-stage-group-kind.is-flight{background:#dcfce7;color:#166534}'. '.mad4b-stage-nav{display:inline-flex;gap:4px}'. '.mad4b-stage-prev,.mad4b-stage-next{width:24px;height:24px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f2e4a;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}'. '.mad4b-stage-prev:hover,.mad4b-stage-next:hover{background:#0f2e4a;color:#fff;border-color:#0f2e4a}'. '.mad4b-stage-options-slider{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}'. '.mad4b-stage-options-slider>.mad4b-stage-card{flex:0 0 285px;max-width:85%;scroll-snap-align:start;margin-top:0;display:flex;flex-direction:column}'. '.mad4b-stage-unit-slide{cursor:pointer;position:relative;flex-direction:column;align-items:flex-start;gap:3px;min-width:132px;transition:border-color .15s ease,background .15s ease}'. '.mad4b-stage-unit-slide.is-unit-selected,.mad4b-stage-unit-slide:has(input.mad4b-stage-unit-radio:checked){border-color:#0f2e4a;background:#eff6ff;box-shadow:0 0 0 1px #0f2e4a inset}'. '.mad4b-stage-unit-radio{position:absolute;top:6px;right:6px;width:14px;height:14px;margin:0;accent-color:#0f2e4a;cursor:pointer}'. '.mad4b-stage-unit-slide .mad4b-hotel-acc-unit-name{padding-right:18px;font-size:11px;line-height:1.25}.mad4b-stage-gallery-strip{display:flex;gap:4px;overflow-x:auto;padding:4px 4px 0;background:#f8fafc}.mad4b-stage-thumb{flex:0 0 88px;height:56px;object-fit:cover;border-radius:6px;display:block}.mad4b-stage-specs-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px 6px;border-top:1px solid #eef2f6;background:#fff}.mad4b-stage-spec-pill{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#334155}.mad4b-stage-amenity-pill{font-size:9.5px;font-weight:500;padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#065f46}'. '</style>'. '<script id="mad4b-stage-interactive-js">(function(){if(window.__mad4bStageInit)return;window.__mad4bStageInit=true;function occOf(l){l=String(l||"").toLowerCase();return l.indexOf("single")>-1?"single":l.indexOf("triple")>-1?"triple":(l.indexOf("double")>-1||l.indexOf("twin")>-1||l.indexOf("king")>-1)?"double":"";}function showSum(f,sel){var h=f.querySelector(".shared-fluent-server-quote")||f,b=f.querySelector("#mad4b-form-stage-summary");if(!b){b=document.createElement("div");b.id="mad4b-form-stage-summary";b.style.cssText="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:11.5px;color:#0f2e4a;line-height:1.45";h.appendChild(b);}var p=[];Object.keys(sel.stages||{}).forEach(function(k){var s=sel.stages[k];if(s&&s.label)p.push("<div><strong>"+(s.kind||"Stage").replace(/_/g," ")+":</strong> "+s.label+(s.unit?" &middot; <em>"+s.unit+"</em>":"")+"</div>");});b.innerHTML=p.length?"<div style=\'font-weight:700;font-size:10px;text-transform:uppercase;color:#475569;margin-bottom:3px\'>Selected Options (Rate #"+sel.rate_id+")</div>"+p.join(""):"";b.style.display=p.length?"block":"none";}function pickRate(tid,rid,occ){if(!rid||rid==="0")return;document.dispatchEvent(new CustomEvent("rate-selection-request",{detail:{tourId:Number(tid)||0,rateId:Number(rid),remove:false}}));document.querySelectorAll("select.shared-form6-rate-selector").forEach(function(rs){if(String(rs.value)!==String(rid)){for(var i=0;i<rs.options.length;i++){if(String(rs.options[i].value)===String(rid)){rs.value=String(rid);rs.dispatchEvent(new Event("change",{bubbles:true}));break;}}}});if(occ){document.querySelectorAll("select.shared-pricing-basis-select").forEach(function(os){if(String(os.value)!==occ){os.value=occ;os.dispatchEvent(new Event("change",{bubbles:true}));}});}}function sync(box,usr,occ){if(!box)return;var rid=box.getAttribute("data-rate-id")||"0",tid=box.getAttribute("data-tour-id")||"0",sel={tour_id:tid,rate_id:rid,stages:{}};box.querySelectorAll(".mad4b-stage-group").forEach(function(g){var sk=g.getAttribute("data-stage-key")||"",chk=g.querySelector("input.mad4b-stage-radio:checked");g.querySelectorAll(".mad4b-stage-card").forEach(function(c){c.classList.toggle("is-selected",!!(chk&&c.contains(chk)));});if(!chk)return;var c=chk.closest(".mad4b-stage-card"),u=c?c.querySelector("input.mad4b-stage-unit-radio:checked"):null;sel.stages[sk]={kind:g.getAttribute("data-lodging-kind")||"",property_id:c?c.getAttribute("data-property-id")||"":"",transport_id:c?c.getAttribute("data-transport-id")||"":"",label:(c&&c.querySelector(".mad4b-stage-title")?c.querySelector(".mad4b-stage-title").textContent.trim():""),unit:u?u.value:"",unit_kind:u?u.getAttribute("data-unit-kind")||"":"",unit_amount:u?parseFloat(u.getAttribute("data-unit-amount")||"0"):0,markup_pct:u?parseFloat(u.getAttribute("data-markup-pct")||"0"):0};});window.mad4bStageSelections=window.mad4bStageSelections||{};window.mad4bStageSelections[rid]=sel;var j=JSON.stringify(sel);document.querySelectorAll("form.frm-fluent-form,form.fluentform,form[id^=fluentform_]").forEach(function(f){var inp=f.querySelector("input[name=mad4b_stage_selections]");if(!inp){inp=document.createElement("input");inp.type="hidden";inp.name="mad4b_stage_selections";f.appendChild(inp);}inp.value=j;var r2=f.querySelector("input[name=mad4b_selected_rate_id]");if(!r2){r2=document.createElement("input");r2.type="hidden";r2.name="mad4b_selected_rate_id";f.appendChild(r2);}r2.value=String(rid);if(usr)showSum(f,sel);});if(usr){pickRate(tid,rid,occ||"");Object.keys(sel.stages).forEach(function(sk){var s=sel.stages[sk],oid=Number(s.property_id||s.transport_id||0);if(oid>0)document.dispatchEvent(new CustomEvent("booking-option-selection-change",{detail:{tourId:Number(tid)||0,contextId:Number(rid)||0,stageKey:sk,optionId:oid,selected:true}}));});}document.dispatchEvent(new CustomEvent("mad4b:stage-selection-change",{detail:sel}));}document.addEventListener("change",function(e){var t=e.target;if(!t)return;if(t.matches("input.mad4b-stage-unit-radio")){var c=t.closest(".mad4b-stage-card");if(c){c.querySelectorAll(".mad4b-stage-unit-slide").forEach(function(s){s.classList.toggle("is-unit-selected",s.contains(t));});var p=c.querySelector("input.mad4b-stage-radio");if(p&&!p.checked)p.checked=true;}sync(t.closest(".mad4b-accom-stages-box"),true,occOf(t.value));}else if(t.matches("input.mad4b-stage-radio")){var c2=t.closest(".mad4b-stage-card"),u2=c2?c2.querySelector("input.mad4b-stage-unit-radio:checked"):null;sync(t.closest(".mad4b-accom-stages-box"),true,u2?occOf(u2.value):"");}});document.addEventListener("click",function(e){var btn=e.target&&e.target.closest?e.target.closest(".mad4b-stage-prev,.mad4b-stage-next"):null;if(!btn)return;var sl=btn.closest(".mad4b-stage-group").querySelector(".mad4b-stage-options-slider");if(sl)sl.scrollBy({left:btn.classList.contains("mad4b-stage-next")?300:-300,behavior:"smooth"});});document.querySelectorAll(".mad4b-accom-stages-box").forEach(function(b){sync(b,false,"");});})();</script>';
+    . '.mad4b-stage-group-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}'. '.mad4b-stage-count{font-size:10px;font-weight:700;color:#64748b;background:#fff;border:1px solid #d7e0e8;padding:1px 6px;border-radius:999px}'. '.mad4b-stage-group-kind.is-hotel{background:#e0f2fe;color:#0369a1}'. '.mad4b-stage-group-kind.is-cruise{background:#ede9fe;color:#5b21b6}'. '.mad4b-stage-group-kind.is-sleeper_train{background:#fef3c7;color:#92400e}'. '.mad4b-stage-group-kind.is-flight{background:#dcfce7;color:#166534}'. '.mad4b-stage-nav{display:inline-flex;gap:4px}'. '.mad4b-stage-prev,.mad4b-stage-next{width:24px;height:24px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f2e4a;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}'. '.mad4b-stage-prev:hover,.mad4b-stage-next:hover{background:#0f2e4a;color:#fff;border-color:#0f2e4a}'. '.mad4b-stage-options-slider{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}'. '.mad4b-stage-options-slider>.mad4b-stage-card{flex:0 0 285px;max-width:85%;scroll-snap-align:start;margin-top:0;display:flex;flex-direction:column}'. '.mad4b-stage-unit-slide{cursor:pointer;position:relative;flex-direction:column;align-items:flex-start;gap:3px;min-width:132px;transition:border-color .15s ease,background .15s ease}'. '.mad4b-stage-unit-slide.is-unit-selected,.mad4b-stage-unit-slide:has(input.mad4b-stage-unit-radio:checked){border-color:#0f2e4a;background:#eff6ff;box-shadow:0 0 0 1px #0f2e4a inset}'. '.mad4b-stage-unit-radio{position:absolute;top:6px;right:6px;width:14px;height:14px;margin:0;accent-color:#0f2e4a;cursor:pointer}'. '.mad4b-stage-unit-slide .mad4b-hotel-acc-unit-name{padding-right:18px;font-size:11px;line-height:1.25}.mad4b-stage-gallery-strip{display:flex;gap:4px;overflow-x:auto;padding:4px 4px 0;background:#f8fafc}.mad4b-stage-thumb{flex:0 0 88px;height:56px;object-fit:cover;border-radius:6px;display:block}.mad4b-stage-specs-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px 6px;border-top:1px solid #eef2f6;background:#fff}.mad4b-stage-spec-pill{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#334155}.mad4b-stage-amenity-pill{font-size:9.5px;font-weight:500;padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#065f46}.mad4b-stage-group-kind.is-road_transfer{background:#ffedd5;color:#9a3412}.mad4b-stage-group-kind.is-optional{background:#d1fae5;color:#065f46}.mad4b-opt-services-group{margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1}.mad4b-opt-services-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:6px}.mad4b-opt-service-card{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;transition:border-color .15s ease,background .15s ease}.mad4b-opt-service-card.is-opt-checked,.mad4b-opt-service-card:has(input:checked){border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 1px #059669 inset}.mad4b-opt-service-card.is-opt-included{border-color:#0f2e4a;background:#eff6ff;box-shadow:0 0 0 1px #0f2e4a inset;cursor:default}.mad4b-opt-service-checkbox{width:16px;height:16px;margin:2px 0 0;accent-color:#059669;flex:0 0 auto;cursor:pointer}.mad4b-opt-service-card.is-opt-included .mad4b-opt-service-checkbox{accent-color:#0f2e4a}.mad4b-opt-service-body{display:flex;flex-direction:column;gap:3px;min-width:0}.mad4b-opt-service-title{font-size:12px;font-weight:700;color:#0f2e4a;line-height:1.3}.mad4b-opt-service-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.mad4b-opt-cat-badge,.mad4b-opt-mode-badge{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1}.mad4b-opt-cat-badge.is-visa{background:#fae8ff;color:#86198f}.mad4b-opt-mode-badge.is-included{background:#0f2e4a;color:#fff}.mad4b-opt-mode-badge.is-optional{background:#d1fae5;color:#065f46}.mad4b-opt-price-pill{font-size:10px;font-weight:600;color:#334155}'. '</style>'. '<script id="mad4b-stage-interactive-js">(function(){if(window.__mad4bStageInit)return;window.__mad4bStageInit=true;function occOf(l){l=String(l||"").toLowerCase();return l.indexOf("single")>-1?"single":l.indexOf("triple")>-1?"triple":(l.indexOf("double")>-1||l.indexOf("twin")>-1||l.indexOf("king")>-1)?"double":"";}function showSum(f,sel){var h=f.querySelector(".shared-fluent-server-quote")||f,b=f.querySelector("#mad4b-form-stage-summary");if(!b){b=document.createElement("div");b.id="mad4b-form-stage-summary";b.style.cssText="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:11.5px;color:#0f2e4a;line-height:1.45";h.appendChild(b);}var p=[];Object.keys(sel.stages||{}).forEach(function(k){var s=sel.stages[k];if(s&&s.label)p.push("<div><strong>"+(s.kind||"Stage").replace(/_/g," ")+":</strong> "+s.label+(s.unit?" &middot; <em>"+s.unit+"</em>":"")+"</div>");});b.innerHTML=p.length?"<div style=\'font-weight:700;font-size:10px;text-transform:uppercase;color:#475569;margin-bottom:3px\'>Selected Options (Rate #"+sel.rate_id+")</div>"+p.join(""):"";b.style.display=p.length?"block":"none";}function pickRate(tid,rid,occ){if(!rid||rid==="0")return;document.dispatchEvent(new CustomEvent("rate-selection-request",{detail:{tourId:Number(tid)||0,rateId:Number(rid),remove:false}}));document.querySelectorAll("select.shared-form6-rate-selector").forEach(function(rs){if(String(rs.value)!==String(rid)){for(var i=0;i<rs.options.length;i++){if(String(rs.options[i].value)===String(rid)){rs.value=String(rid);rs.dispatchEvent(new Event("change",{bubbles:true}));break;}}}});if(occ){document.querySelectorAll("select.shared-pricing-basis-select").forEach(function(os){if(String(os.value)!==occ){os.value=occ;os.dispatchEvent(new Event("change",{bubbles:true}));}});}}function sync(box,usr,occ){if(!box)return;var rid=box.getAttribute("data-rate-id")||"0",tid=box.getAttribute("data-tour-id")||"0",sel={tour_id:tid,rate_id:rid,stages:{},optional_services:[]};box.querySelectorAll("input.mad4b-opt-service-checkbox:checked").forEach(function(cb){var cd=cb.closest(".mad4b-opt-service-card");if(cd){sel.optional_services.push({key:cb.value,post_id:cd.getAttribute("data-opt-id")||"0",category:cd.getAttribute("data-opt-category")||"service",mode:cd.getAttribute("data-opt-mode")||"optional",label:(cd.querySelector(".mad4b-opt-service-title")?cd.querySelector(".mad4b-opt-service-title").textContent.trim():cb.value),price_usd:parseFloat(cd.getAttribute("data-opt-price")||"0"),charge_basis:cd.getAttribute("data-opt-basis")||"per_group"});}});box.querySelectorAll(".mad4b-stage-group").forEach(function(g){var sk=g.getAttribute("data-stage-key")||"",chk=g.querySelector("input.mad4b-stage-radio:checked");g.querySelectorAll(".mad4b-stage-card").forEach(function(c){c.classList.toggle("is-selected",!!(chk&&c.contains(chk)));});if(!chk)return;var c=chk.closest(".mad4b-stage-card"),u=c?c.querySelector("input.mad4b-stage-unit-radio:checked"):null;sel.stages[sk]={kind:g.getAttribute("data-lodging-kind")||"",property_id:c?c.getAttribute("data-property-id")||"":"",transport_id:c?c.getAttribute("data-transport-id")||"":"",label:(c&&c.querySelector(".mad4b-stage-title")?c.querySelector(".mad4b-stage-title").textContent.trim():""),unit:u?u.value:"",unit_kind:u?u.getAttribute("data-unit-kind")||"":"",unit_amount:u?parseFloat(u.getAttribute("data-unit-amount")||"0"):0,markup_pct:u?parseFloat(u.getAttribute("data-markup-pct")||"0"):0};});window.mad4bStageSelections=window.mad4bStageSelections||{};window.mad4bStageSelections[rid]=sel;var j=JSON.stringify(sel);document.querySelectorAll("form.frm-fluent-form,form.fluentform,form[id^=fluentform_]").forEach(function(f){var inp=f.querySelector("input[name=mad4b_stage_selections]");if(!inp){inp=document.createElement("input");inp.type="hidden";inp.name="mad4b_stage_selections";f.appendChild(inp);}inp.value=j;var r2=f.querySelector("input[name=mad4b_selected_rate_id]");if(!r2){r2=document.createElement("input");r2.type="hidden";r2.name="mad4b_selected_rate_id";f.appendChild(r2);}r2.value=String(rid);if(usr)showSum(f,sel);});if(usr){pickRate(tid,rid,occ||"");Object.keys(sel.stages).forEach(function(sk){var s=sel.stages[sk],oid=Number(s.property_id||s.transport_id||0);if(oid>0)document.dispatchEvent(new CustomEvent("booking-option-selection-change",{detail:{tourId:Number(tid)||0,contextId:Number(rid)||0,stageKey:sk,optionId:oid,selected:true}}));});}document.dispatchEvent(new CustomEvent("mad4b:stage-selection-change",{detail:sel}));}document.addEventListener("change",function(e){var t=e.target;if(!t)return;if(t.matches("input.mad4b-stage-unit-radio")){var c=t.closest(".mad4b-stage-card");if(c){c.querySelectorAll(".mad4b-stage-unit-slide").forEach(function(s){s.classList.toggle("is-unit-selected",s.contains(t));});var p=c.querySelector("input.mad4b-stage-radio");if(p&&!p.checked)p.checked=true;}sync(t.closest(".mad4b-accom-stages-box"),true,occOf(t.value));}else if(t.matches("input.mad4b-stage-radio")){var c2=t.closest(".mad4b-stage-card"),u2=c2?c2.querySelector("input.mad4b-stage-unit-radio:checked"):null;sync(t.closest(".mad4b-accom-stages-box"),true,u2?occOf(u2.value):"");}else if(t.matches("input.mad4b-opt-service-checkbox")){var oc=t.closest(".mad4b-opt-service-card");if(oc)oc.classList.toggle("is-opt-checked",!!t.checked);sync(t.closest(".mad4b-accom-stages-box"),true,"");}});document.addEventListener("click",function(e){var btn=e.target&&e.target.closest?e.target.closest(".mad4b-stage-prev,.mad4b-stage-next"):null;if(!btn)return;var sl=btn.closest(".mad4b-stage-group").querySelector(".mad4b-stage-options-slider");if(sl)sl.scrollBy({left:btn.classList.contains("mad4b-stage-next")?300:-300,behavior:"smooth"});});document.querySelectorAll(".mad4b-accom-stages-box").forEach(function(b){sync(b,false,"");});})();</script>';
+  }
+  $ctx_svc = self::resolve_tour_context_services($tour_id, $pkg_term_id);
+  $road_html = '';
+  foreach ((array)($ctx_svc['road_transfer_stages'] ?? []) as $rs) {
+   $rkey = (string)($rs['stage_key'] ?? '');
+   $rname = 'mad4b_stage_' . $rate_id . '_' . $rkey;
+   $ropts = (array)($rs['options'] ?? []);
+   if (empty($ropts)) continue;
+   $rcards = '';
+   foreach ($ropts as $ridx => $ro) {
+    $rtid = (int)($ro['transport_id'] ?? 0);
+    $rtitle = (string)($ro['title'] ?? 'Private Transfer');
+    $rchk = ($ridx === 0) ? ' checked="checked"' : '';
+    $rsel = ($ridx === 0) ? ' is-selected' : '';
+    $rcards .= '<div class="mad4b-hotel-acc-card mad4b-stage-card' . $rsel . '" data-stage-key="' . esc_attr($rkey) . '" data-transport-id="' . $rtid . '">'
+     . '<label class="mad4b-stage-head"><span class="mad4b-stage-title">' . esc_html($rtitle) . '</span>'
+     . '<input type="radio" class="mad4b-stage-radio" name="' . esc_attr($rname) . '" value="' . $rtid . '"' . $rchk . ' /></label>'
+     . '<div class="mad4b-hotel-acc-bar"><div class="mad4b-hotel-acc-meta"><span class="mad4b-hotel-delta-badge is-missing">Itinerary Qualified</span><span class="mad4b-hotel-star-tag">' . esc_html(ucwords(str_replace('-',' ',(string)($ro['type']??'road-transfer')))) . '</span></div></div></div>';
+   }
+   $road_html .= '<div class="mad4b-stage-group is-road_transfer" data-stage-key="' . esc_attr($rkey) . '" data-lodging-kind="road_transfer">'
+    . '<div class="mad4b-stage-group-head"><span class="mad4b-stage-group-title">' . esc_html((string)($rs['label']??'Road Transfer')) . '</span>'
+    . '<div class="mad4b-stage-group-right"><span class="mad4b-stage-count">' . count($ropts) . ' opt</span><span class="mad4b-stage-group-kind is-road_transfer">' . esc_html((string)($rs['badge']??'Road Transfer')) . '</span></div></div>'
+    . '<div class="mad4b-stage-options-slider">' . $rcards . '</div></div>';
+  }
+  $opt_html = '';
+  $opt_list = (array)($ctx_svc['optional_services'] ?? []);
+  if (!empty($opt_list)) {
+   $ocards = '';
+   foreach ($opt_list as $os) {
+    $is_inc = (($os['inclusion_mode'] ?? 'optional') === 'included');
+    $ochk = ($is_inc || !empty($os['default_checked'])) ? ' checked="checked"' : '';
+    $odis = $is_inc ? ' disabled="disabled"' : '';
+    $ocls = $is_inc ? ' is-opt-included is-opt-checked' : (!empty($os['default_checked']) ? ' is-opt-checked' : '');
+    $ocat = (string)($os['category'] ?? 'service');
+    $ocards .= '<label class="mad4b-opt-service-card' . $ocls . '" data-opt-key="' . esc_attr((string)$os['key']) . '" data-opt-id="' . (int)$os['post_id'] . '" data-opt-category="' . esc_attr($ocat) . '" data-opt-mode="' . esc_attr((string)($os['inclusion_mode']??'optional')) . '" data-opt-price="' . esc_attr((string)$os['price_usd']) . '" data-opt-basis="' . esc_attr((string)$os['charge_basis']) . '">'
+     . '<input type="checkbox" class="mad4b-opt-service-checkbox" name="mad4b_opt_services_' . $rate_id . '[]" value="' . esc_attr((string)$os['key']) . '"' . $ochk . $odis . ' />'
+     . '<span class="mad4b-opt-service-body"><span class="mad4b-opt-service-title">' . esc_html((string)$os['label']) . '</span>'
+     . '<span class="mad4b-opt-service-meta"><span class="mad4b-opt-cat-badge is-' . esc_attr($ocat) . '">' . esc_html($ocat==='visa'?'Entry Visa':'Meet & Assist') . '</span>'
+     . '<span class="mad4b-opt-mode-badge is-' . ($is_inc?'included':'optional') . '">' . ($is_inc?'Included':'Optional') . '</span>'
+     . '<span class="mad4b-opt-price-pill">' . esc_html((string)$os['price_label']) . '</span></span></span></label>';
+   }
+   $opt_html = '<div class="mad4b-opt-services-group" data-rate-id="' . $rate_id . '" data-tier="' . esc_attr((string)$ctx_svc['tier']) . '">'
+    . '<div class="mad4b-stage-group-head"><span class="mad4b-stage-group-title">Included &amp; Optional Services · ' . esc_html(ucfirst((string)$ctx_svc['tier'])) . '</span>'
+    . '<div class="mad4b-stage-group-right"><span class="mad4b-stage-count">' . count($opt_list) . ' opt</span><span class="mad4b-stage-group-kind is-optional">Checkbox</span></div></div>'
+    . '<div class="mad4b-opt-services-grid">' . $ocards . '</div></div>';
   }
   return $css . '<div class="mad4b-accom-stages-box" data-tour-id="' . $tour_id . '" data-rate-id="' . $rate_id . '" data-pkg-term="' . $pkg_term_id . '" data-ssr-ready="1" data-qualified-source="itinerary_city_pkg">'
-   . '<div class="mad4b-accom-stages-heading">Accommodation Stages · Select Options</div>'
-   . $rows . '</div>';
+   . '<div class="mad4b-accom-stages-heading">Accommodation &amp; Transportation Stages · Select Options</div>'
+   . $rows . $road_html . $opt_html . '</div>';
  }
 }
 MAD4B_Package_Ops_Control_V1::boot();
+
+ if (function_exists('add_filter') && !defined('MAD4B_EXCL_TAGS_HOOKED_V1')) {
+  define('MAD4B_EXCL_TAGS_HOOKED_V1', 1);
+  if (!function_exists('mad4b_resolve_excluded_tier_tags_v1')) {
+   function mad4b_resolve_excluded_tier_tags_v1(string $text): array {
+    $clean = trim(wp_strip_all_tags(html_entity_decode($text, ENT_QUOTES, 'UTF-8')));
+    if ($clean === '') return [];
+    $policy = class_exists('MAD4B_Package_Ops_Control_V1') ? MAD4B_Package_Ops_Control_V1::get_optional_services_policy() : [];
+    $tier_map = (array)($policy['tier_inclusions'] ?? []);
+    $order = ['silver' => 'Silver', 'gold' => 'Gold', 'platinum' => 'Platinum', 'diamond' => 'Diamond'];
+    $key = '';
+    if (preg_match('/\b(entry\s+)?visa\b/i', $clean) || preg_match('/تأشير|فيزا/u', $clean)) {
+     $key = 'entry_visa';
+    } elseif (preg_match('/meet\s*(&|and)\s*assist|airport\s+assist/i', $clean)) {
+     $key = 'op_arrival_airport';
+    } elseif (preg_match('/train\s+station\s+assist/i', $clean)) {
+     $key = 'op_train_station';
+    } elseif (preg_match('/cruise\s+(embark|disembark)/i', $clean)) {
+     $key = 'op_cruise_embark';
+    }
+    $tags = [];
+    if ($key !== '') {
+     $inc = [];
+     $opt = [];
+     foreach ($order as $slug => $label) {
+      $mode = (string)($tier_map[$slug][$key] ?? '');
+      if ($mode === 'included') $inc[] = $label;
+      elseif ($mode === 'optional') $opt[] = $label;
+     }
+     if (!empty($inc)) {
+      $tags[] = ['kind' => 'included', 'label' => 'Included in ' . implode(' · ', $inc)];
+     }
+     if (!empty($opt)) {
+      $tags[] = ['kind' => 'optional', 'label' => 'Optional: ' . implode(' · ', $opt)];
+     }
+    } elseif (preg_match('/\boptional\s+tours?\b/i', $clean)) {
+     $tags[] = ['kind' => 'addon', 'label' => 'Available as add-on'];
+    }
+    return $tags;
+   }
+  }
+  add_filter('elementor/widget/render_content', function($content, $widget) {
+   if (!is_object($widget) || !method_exists($widget, 'get_name')) return $content;
+   $name = $widget->get_name();
+   $settings = method_exists($widget, 'get_settings_for_display') ? (array)$widget->get_settings_for_display() : [];
+   if ($name === 'jet-listing-grid' && (string)($settings['lisitng_id'] ?? '') === '15188') {
+    $css = '<style id="mad4b-excl-tier-tags-css">'
+     . '.mad4b-excl-tier-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;}'
+     . '.mad4b-excl-tier-tag{display:inline-flex;align-items:center;font-size:11px;font-weight:700;line-height:1.2;padding:3px 8px;border-radius:999px;letter-spacing:.01em;}'
+     . '.mad4b-excl-tier-tag.is-included{background:#183747;color:#fff;}'
+     . '.mad4b-excl-tier-tag.is-optional{background:#F6ECDD;color:#A15C00;border:1px solid #DFB985;}'
+     . '.mad4b-excl-tier-tag.is-addon{background:#EEF3F6;color:#183747;border:1px solid #CBD6DD;}'
+     . '</style>';
+    $updated = preg_replace_callback(
+     '/(<div[^>]*class="[^"]*jet-listing-grid__item[^"]*"[^>]*>)(.*?)(<\/div>\s*(?=<div[^>]*class="[^"]*jet-listing-grid__item|<\/div>))/is',
+     function($m) {
+      $tags = mad4b_resolve_excluded_tier_tags_v1($m[2]);
+      if (empty($tags)) return $m[0];
+      $badges = '<div class="mad4b-excl-tier-tags">';
+      foreach ($tags as $t) {
+       $badges .= '<span class="mad4b-excl-tier-tag is-' . esc_attr($t['kind']) . '">' . esc_html($t['label']) . '</span>';
+      }
+      $badges .= '</div>';
+      return $m[1] . $m[2] . $badges . $m[3];
+     },
+     $content
+    );
+    if (is_string($updated) && strpos($updated, 'mad4b-excl-tier-tags') !== false) {
+     return $css . $updated;
+    }
+   }
+   return $content;
+  }, 20, 2);
+
+  add_action('wp_head', function() {
+   echo '<style id="mad4b-make-it-yours-cta-css">'
+    . '.mad4b-make-it-yours-cta{cursor:pointer;transition:transform .15s ease,opacity .15s ease;}'
+    . '.mad4b-make-it-yours-cta:hover{opacity:.92;transform:translateY(-1px);}'
+    . '.mad4b-make-it-yours-cta a{text-decoration:none;color:inherit;}'
+    . '.mad4b-make-it-yours-action-cue{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:700;color:#183747;text-decoration:none;}'
+    . '.mad4b-make-it-yours-action-cue:hover{color:#A15C00;}'
+    . '</style>';
+  }, 99);
+ }
+
 }
