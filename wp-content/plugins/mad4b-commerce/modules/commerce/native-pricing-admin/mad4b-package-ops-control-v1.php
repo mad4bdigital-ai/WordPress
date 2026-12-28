@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -701,7 +701,7 @@ final class MAD4B_Package_Ops_Control_V1 {
  }
 
  public static function find_road_transfers_by_city(string $type_slug, string $city_kw): array {
-  $posts = get_posts(['post_type'=>'transportations','post_status'=>'publish','numberposts'=>30,'suppress_filters'=>false,'tax_query'=>[['taxonomy'=>'transportation-types','field'=>'slug','terms'=>[$type_slug]]]]);
+  $posts = get_posts(['post_type'=>'transportations','post_status'=>'publish','numberposts'=>200,'suppress_filters'=>true,'tax_query'=>[['taxonomy'=>'transportation-types','field'=>'slug','terms'=>[$type_slug]]]]);
   $out = []; $seen = [];
   foreach ((array)$posts as $p) {
    $lang = apply_filters('wpml_post_language_details', null, $p->ID)['language_code'] ?? 'en';
