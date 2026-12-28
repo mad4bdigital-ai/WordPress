@@ -1758,15 +1758,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     }
                 }
             }
-            // Deduplicate competing fetchpriority="high" preloads when a hero poster preload exists.
+            // Remove redundant unconditional hero-poster preload when responsive static-lcp preload exists.
             if (strpos($html, 'data-mad4b-hero-poster=') !== false && strpos($html, 'data-mad4b-static-lcp="1"') !== false) {
-                $html = (string) preg_replace_callback(
-                    '/<link\b[^>]*\bdata-mad4b-static-lcp="1"[^>]*>/i',
-                    static function (array $m): string {
-                        return (string) preg_replace('/\s+fetchpriority=(["\'])high\1/i', '', $m[0]);
-                    },
-                    $html
-                );
+                $html = (string) preg_replace('/<link\b[^>]*\bdata-mad4b-hero-poster=[^>]*>\s*/i', '', $html);
             }
             if ($html === "" || (stripos($html, "<img") === false && stripos($html, "as=\"image\"") === false)) return $html;
             $uploads = function_exists("wp_upload_dir") ? wp_upload_dir() : [];
