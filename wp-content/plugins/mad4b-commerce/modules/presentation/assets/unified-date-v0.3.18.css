@@ -922,3 +922,55 @@ body.single-tours-and-activities .mad4b-ud-rate-select button.mad4b-ud__trigger 
 
 /* MAD4B_HIDE_ALL_DEST_SEEALL_BTNS_V1 */
 @media(max-width:1024px){.native-destinations-tabs .elementor-widget-button,.native-destinations-tabs .elementor-button-link,.native-destinations-tabs a.elementor-button{display:none!important}}
+
+/* MAD4B_POPUP_INFLOW_FILTERS_V1: Keep Destination & Tour Type fully inside the modal card (no clipping / no overflow) */
+.elementor-popup-modal.mad4b-ud-popup-host .dialog-message{overflow-y:auto!important;overflow-x:hidden!important}
+.elementor-popup-modal.mad4b-ud-popup-host .jet-ajax-search__fields-holder{flex-wrap:wrap!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-dest__panel.mad4b-ud-dest__panel--inline{
+  position:relative!important;top:auto!important;left:auto!important;right:auto!important;
+  flex:1 0 100%!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+  margin:2px 0 6px!important;padding:10px 12px!important;border-radius:12px!important;
+  border:1px solid rgba(240,130,31,.45)!important;box-shadow:none!important;background:#fff!important;
+  z-index:2!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-dest__panel.mad4b-ud-dest__panel--inline .mad4b-ud-dest__list{
+  max-height:min(38dvh,240px)!important;overflow-y:auto!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host select.mad4b-ud-cat__native{
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+  pointer-events:none!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat{width:100%!important;flex:1 1 100%!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger{
+  -webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center!important;
+  justify-content:space-between!important;gap:8px!important;width:100%!important;min-height:40px!important;height:40px!important;
+  padding:0 12px!important;background:#fff!important;color:#333!important;border:1px solid rgba(0,0,0,.08)!important;
+  border-radius:11px!important;font-size:13px!important;font-weight:400!important;line-height:1.2!important;
+  cursor:pointer!important;text-align:start!important;box-shadow:none!important;margin:0!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger:hover,
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger[aria-expanded="true"]{
+  border-color:var(--ud-gold,#f0821f)!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__label{
+  overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;flex:1 1 auto!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__chev{font-size:11px!important;opacity:.65!important;flex:0 0 auto!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__panel{
+  position:relative!important;flex:1 0 100%!important;width:100%!important;max-width:100%!important;
+  box-sizing:border-box!important;max-height:min(38dvh,240px)!important;overflow-y:auto!important;
+  margin:2px 0 4px!important;padding:6px 4px!important;background:#fff!important;border-radius:12px!important;
+  border:1px solid rgba(240,130,31,.45)!important;z-index:2!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__panel[hidden]{display:none!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt{
+  display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;
+  background:transparent!important;border:0!important;border-radius:8px!important;padding:9px 12px!important;
+  font-size:13px!important;font-weight:400!important;color:#222!important;text-align:start!important;
+  cursor:pointer!important;line-height:1.3!important;margin:0!important;box-shadow:none!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt:hover,
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt.is-active{
+  background:#fff3e6!important;color:#b85a00!important;font-weight:600!important
+}

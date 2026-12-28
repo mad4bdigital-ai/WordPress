@@ -743,7 +743,8 @@
       holder.insertBefore(wrap,categories || null);
       const byParent={};
       destItems.forEach(it=>{const p=String(it.parent||0);(byParent[p]=byParent[p]||[]).push(it);});
-      const closePanel=()=>{panel.hidden=true;btn.setAttribute('aria-expanded','false');};
+      const isPopupDest=!!form.closest('.elementor-popup-modal');
+      const closePanel=()=>{panel.hidden=true;panel.classList.remove('mad4b-ud-dest__panel--inline');btn.setAttribute('aria-expanded','false');if(isPopupDest&&wrap.isConnected&&panel.parentNode!==wrap)wrap.appendChild(panel);};
       const pick=it=>{
         destSel.value=it?String(it.id):'';
         lbl.textContent=it?String(it.name):(cfg.destinationPlaceholder||'Destination');
@@ -819,14 +820,16 @@
         e.stopPropagation();
         if(!panel.hidden){closePanel();return;}
         instances.forEach(x=>x.close&&x.close());
+        if(isPopupDest){panel.classList.add('mad4b-ud-dest__panel--inline');holder.insertBefore(panel,categories||null);}
         panel.hidden=false;btn.setAttribute('aria-expanded','true');
         search.value='';renderTree();
         setTimeout(()=>search.focus({preventScroll:true}),20);
       });
       panel.addEventListener('click',e=>e.stopPropagation());
       clr.addEventListener('click',e=>{e.stopPropagation();pick(null);});
-      document.addEventListener('click',e=>{if(!panel.hidden&&e.target&&e.target.isConnected&&!wrap.contains(e.target))closePanel();});
-      const inPopup=!!form.closest('.elementor-popup-modal');
+      document.addEventListener('click',e=>{if(!panel.hidden&&e.target&&e.target.isConnected&&!wrap.contains(e.target)&&!panel.contains(e.target))closePanel();});
+      instances.push({root:wrap,render:()=>{},close:closePanel});
+      const inPopup=isPopupDest;
       if(inPopup){
         window.addEventListener('keyup',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();closePanel();}},true);
       }else{
@@ -835,6 +838,81 @@
     }else{destSel=holder.querySelector('input[name="mad4b_dest"]');}
     // Ensure the active search popup stays above optional consent banners
     // on compact screens. This does not change consent state or other popups.
+    // Responsive in-flow Tour Type dropdown inside mobile Elementor popup
+    // (native OS <select> menus overflow outside modal cards on mobile).
+    if(form.closest('.elementor-popup-modal')&&categories){
+      const natSel=categories.querySelector('select.jet-ajax-search__categories-select');
+      if(natSel&&!categories.querySelector('.mad4b-ud-cat')){
+        natSel.classList.add('mad4b-ud-cat__native');
+        natSel.setAttribute('tabindex','-1');
+        natSel.setAttribute('aria-hidden','true');
+        const cWrap=document.createElement('div');
+        cWrap.className='mad4b-ud-cat';
+        const cBtn=document.createElement('button');
+        cBtn.type='button';cBtn.className='mad4b-ud-cat__trigger';
+        cBtn.setAttribute('aria-haspopup','listbox');
+        cBtn.setAttribute('aria-expanded','false');
+        const cLbl=document.createElement('span');cLbl.className='mad4b-ud-cat__label';
+        const cChv=document.createElement('span');cChv.className='mad4b-ud-cat__chev';cChv.innerHTML='&#9662;';
+        cBtn.append(cLbl,cChv);
+        const cPanel=document.createElement('div');
+        cPanel.className='mad4b-ud-cat__panel';cPanel.hidden=true;cPanel.setAttribute('role','listbox');
+        const syncCatLabel=()=>{
+          const opt=natSel.options[natSel.selectedIndex];
+          cLbl.textContent=opt?opt.textContent.trim():(natSel.getAttribute('data-placeholder')||'Tour Type');
+          cBtn.classList.toggle('is-selected',!!(natSel.value&&natSel.value!=='0'));
+        };
+        const closeCat=()=>{
+          cPanel.hidden=true;
+          cBtn.setAttribute('aria-expanded','false');
+          if(cWrap.isConnected&&cPanel.parentNode!==cWrap)cWrap.appendChild(cPanel);
+        };
+        const renderCatOpts=()=>{
+          cPanel.innerHTML='';
+          [...natSel.options].forEach(opt=>{
+            const row=document.createElement('button');
+            row.type='button';row.className='mad4b-ud-cat__opt';
+            row.setAttribute('role','option');
+            const isSel=opt.value===natSel.value;
+            row.setAttribute('aria-selected',isSel?'true':'false');
+            if(isSel)row.classList.add('is-active');
+            const lvlMatch=(opt.className||'').match(/level-(\d+)/);
+            const lvl=lvlMatch?Math.min(4,Number(lvlMatch[1])):0;
+            row.style.paddingInlineStart=(12+lvl*14)+'px';
+            row.textContent=opt.textContent.trim();
+            row.addEventListener('click',e=>{
+              e.stopPropagation();
+              natSel.value=opt.value;
+              natSel.dispatchEvent(new Event('change',{bubbles:true}));
+              syncCatLabel();
+              closeCat();
+            });
+            cPanel.appendChild(row);
+          });
+        };
+        cBtn.addEventListener('click',e=>{
+          e.stopPropagation();
+          if(!cPanel.hidden){closeCat();return;}
+          instances.forEach(x=>x.close&&x.close());
+          renderCatOpts();
+          holder.appendChild(cPanel);
+          cPanel.hidden=false;
+          cBtn.setAttribute('aria-expanded','true');
+        });
+        cPanel.addEventListener('click',e=>e.stopPropagation());
+        natSel.addEventListener('change',syncCatLabel);
+        document.addEventListener('click',e=>{
+          if(!cPanel.hidden&&e.target&&e.target.isConnected&&!cWrap.contains(e.target)&&!cPanel.contains(e.target))closeCat();
+        });
+        window.addEventListener('keyup',e=>{
+          if(e.key==='Escape'&&!cPanel.hidden){e.preventDefault();e.stopImmediatePropagation();closeCat();}
+        },true);
+        instances.push({root:cWrap,render:syncCatLabel,close:closeCat});
+        cWrap.append(cBtn,cPanel);
+        categories.appendChild(cWrap);
+        syncCatLabel();
+      }
+    }
     const popupHost=form.closest('.elementor-popup-modal');
     if(popupHost)popupHost.classList.add('mad4b-ud-popup-host');
     boundHomeForms.add(form);form.dataset.mad4bDateReady='1';form.classList.add('mad4b-ud-search-form');
