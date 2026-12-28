@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -693,6 +693,95 @@ final class MAD4B_Package_Ops_Control_V1 {
   ];
   if ($apply) {
    update_option('mad4b_unit_enrichment_queue_v1', $out, false);
+  }
+  return $out;
+ }
+
+ public static function discover_and_enrich_content_queue(array $post_types = [], bool $apply = false, int $max_per_type = 800): array {
+  global $wpdb;
+  if (empty($post_types)) {
+   $post_types = ['tours-and-activities','properties','units','transportations','tour-rates','property-rates','transport-rates'];
+  }
+  $cj_map = get_option('mad4b_wpml_content_job_map_v1', []);
+  if (!is_array($cj_map)) $cj_map = [];
+  $cj_post_ids = [];
+  foreach ($cj_map as $k => $v) {
+   if (is_numeric($k) && (int)$k > 0) $cj_post_ids[(int)$k] = true;
+   if (is_array($v)) {
+    foreach (['post_id','source_post_id','target_post_id','object_id'] as $fld) {
+     if (!empty($v[$fld]) && is_numeric($v[$fld])) $cj_post_ids[(int)$v[$fld]] = true;
+    }
+   }
+  }
+  $abs = function_exists('wp_get_abilities') ? array_keys((array)wp_get_abilities()) : [];
+  $has_ab = static fn(string $n): bool => in_array($n, $abs, true);
+
+  $units_res = in_array('units', $post_types, true) ? self::discover_and_enrich_units($apply, min(1000, $max_per_type)) : null;
+
+  $visual_pts = ['tours-and-activities','properties','units','transportations'];
+  $dest_pts = ['tours-and-activities','properties','transportations'];
+  $gal_meta_map = ['properties'=>'property_gallery','units'=>'unit_gellery','tours-and-activities'=>'tour_gallery','transportations'=>'trans_gallery'];
+
+  $per_type = [];
+  foreach ($post_types as $pt) {
+   $rows = (array)$wpdb->get_results($wpdb->prepare(
+    "SELECT ID, post_status FROM {$wpdb->posts} WHERE post_type=%s AND post_status IN ('publish','draft') ORDER BY ID ASC LIMIT %d",
+    $pt, max(1, min(2000, $max_per_type))
+   ), ARRAY_A);
+   $pub = 0; $drf = 0; $miss_th = 0; $miss_gal = 0; $miss_dest = 0; $cj_bound = 0; $p0_gap = [];
+   $is_vis = in_array($pt, $visual_pts, true);
+   $is_dest = in_array($pt, $dest_pts, true);
+   $gk = $gal_meta_map[$pt] ?? '';
+   foreach ($rows as $r) {
+    $id = (int)$r['ID'];
+    if ($r['post_status'] === 'publish') $pub++; else $drf++;
+    $has_cj = isset($cj_post_ids[$id]) || (string)get_post_meta($id, '_mad4b_content_job_id', true) !== '';
+    if ($has_cj) $cj_bound++;
+    $th_ok = !$is_vis || (int)get_post_meta($id, '_thumbnail_id', true) > 0;
+    if (!$th_ok) $miss_th++;
+    $gal_ok = ($gk === '') || !empty(get_post_meta($id, $gk, true));
+    if (!$gal_ok) $miss_gal++;
+    $dest_ok = !$is_dest || has_term('', 'destinations', $id);
+    if (!$dest_ok) $miss_dest++;
+    if ($pt === 'properties' && (!$th_ok || !$gal_ok) && in_array(get_post_meta($id, 'prop_use_in_tour_rate_generation', true), ['1', 1, true], true)) {
+     $p0_gap[] = $id;
+    }
+   }
+   $per_type[$pt] = [
+    'publish' => $pub,
+    'draft' => $drf,
+    'total' => $pub + $drf,
+    'missing_thumbnail' => $is_vis ? $miss_th : null,
+    'missing_gallery' => $gk !== '' ? $miss_gal : null,
+    'missing_destinations' => $is_dest ? $miss_dest : null,
+    'content_job_bound' => $cj_bound,
+    'qualified_missing_media_ids' => $pt === 'properties' ? array_slice($p0_gap, 0, 20) : [],
+   ];
+  }
+
+  $out = [
+   'updated_at' => gmdate('c'),
+   'applied' => $apply,
+   'content_job_handshake' => [
+    'wpml_contentjob_binding' => $has_ab('mad4b/wpml-contentjob-binding'),
+    'localization_jobs' => $has_ab('mad4b/localization-jobs'),
+    'wpml_review_dashboard' => $has_ab('mad4b/wpml-review-dashboard'),
+    'wpml_taxonomy_parity_audit' => $has_ab('mad4b/wpml-taxonomy-parity-audit'),
+    'content_job_map_entries' => count($cj_map),
+    'content_job_map_linked_post_ids' => count($cj_post_ids),
+    'structural_cwa_enabled' => (bool)get_option('mad4b_contentjob_structural_cwa_enabled', false),
+   ],
+   'units_enrichment' => $units_res ? [
+    'enriched_thumb_from_parent' => $units_res['enriched_thumb_from_parent'] ?? 0,
+    'enriched_gallery_from_parent' => $units_res['enriched_gallery_from_parent'] ?? 0,
+    'enriched_unit_kind_inferred' => $units_res['enriched_unit_kind_inferred'] ?? 0,
+    'orphan_units' => $units_res['orphan_units'] ?? [],
+    'p0_still_missing_media_count' => $units_res['p0_still_missing_media_count'] ?? 0,
+   ] : null,
+   'per_post_type' => $per_type,
+  ];
+  if ($apply) {
+   update_option('mad4b_content_enrichment_queue_v1', $out, false);
   }
   return $out;
  }
