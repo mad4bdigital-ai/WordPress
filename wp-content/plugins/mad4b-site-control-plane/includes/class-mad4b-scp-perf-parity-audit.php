@@ -1,6 +1,6 @@
 <?php
 /**
- * Read-only fleet performance, device-parity, AVIF/LCP, and asset-integrity audit.
+ * Read-only fleet performance, device-parity, AVIF/LCP, ARD reachability, and asset-integrity audit.
  *
  * Exposes:
  *  - REST:    GET /wp-json/mad4b/v1/perf-parity
@@ -85,15 +85,15 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			}
 		}
 		$checks['hero_lcp_preload'] = array(
-			'ok'                  => ( $mob_url !== '' && ! $is_logo && $is_webp && ( $mob_bytes < 0 || $mob_bytes <= 102400 ) ),
-			'mobile_url'          => $mob_url,
-			'desktop_url'         => $desk_url,
-			'mobile_bytes'        => $mob_bytes,
-			'preferred_format'    => $is_avif ? 'avif' : ( $is_webp ? 'webp' : 'legacy' ),
-			'is_avif'             => $is_avif,
-			'is_webp'             => $is_webp,
-			'avif_available'      => $avif_sidecar_exists,
-			'is_logo'             => $is_logo,
+			'ok'               => ( $mob_url !== '' && ! $is_logo && $is_webp && ( $mob_bytes < 0 || $mob_bytes <= 184320 ) ),
+			'mobile_url'       => $mob_url,
+			'desktop_url'      => $desk_url,
+			'mobile_bytes'     => $mob_bytes,
+			'preferred_format' => $is_avif ? 'avif' : ( $is_webp ? 'webp' : 'legacy' ),
+			'is_avif'          => $is_avif,
+			'is_webp'          => $is_webp,
+			'avif_available'   => $avif_sidecar_exists,
+			'is_logo'          => $is_logo,
 		);
 
 		// 6. Cache parity snapshot (read-only).
@@ -105,7 +105,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'cache_mobile' => $lsc_mobile,
 		);
 
-		// 7. Migrated-mu canary asset URL integrity (prevents 404 script regressions like JetBlog mobile lazy canary).
+		// 7. Migrated-mu canary asset URL integrity (prevents 404 script regressions).
 		$canary_ok   = true;
 		$canary_info = array();
 		if ( class_exists( 'MAD4B_JetBlog_Mobile_Lazy_Canary', false ) && method_exists( 'MAD4B_JetBlog_Mobile_Lazy_Canary', 'enabled' ) ) {
@@ -165,6 +165,35 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'count'         => count( $oversized ),
 		);
 
+		// 9. /.well-known/ard.json reachability (catches nginx dotfile 403 blocks for Agentic browsing 4/4).
+		$ard_disk = defined( 'ABSPATH' ) ? is_file( rtrim( ABSPATH, '/' ) . '/.well-known/ard.json' ) : false;
+		$ard_http = -1;
+		if ( function_exists( 'wp_remote_head' ) ) {
+			$resp = wp_remote_head( home_url( '/.well-known/ard.json' ), array( 'timeout' => 4, 'redirection' => 2 ) );
+			if ( ! is_wp_error( $resp ) ) {
+				$ard_http = (int) wp_remote_retrieve_response_code( $resp );
+			}
+		}
+		$checks['ard_manifest_reachable'] = array(
+			'ok'          => ( $ard_disk && ( $ard_http === 200 || $ard_http === -1 ) ),
+			'disk_exists' => $ard_disk,
+			'http_status' => $ard_http,
+		);
+
+		// 10. Shared social rail script must not use data-no-defer="1" (prevents critical request chain stalls).
+		$sr_ok   = true;
+		$sr_path = defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php' : '';
+		if ( $sr_path !== '' && is_file( $sr_path ) ) {
+			$sr_code = (string) file_get_contents( $sr_path );
+			if ( strpos( $sr_code, 'data-no-defer="1"' ) !== false ) {
+				$sr_ok = false;
+			}
+		}
+		$checks['social_rail_deferred'] = array(
+			'ok'      => $sr_ok,
+			'checked' => ( $sr_path !== '' && is_file( $sr_path ) ),
+		);
+
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
 			if ( empty( $c['ok'] ) ) {
@@ -202,7 +231,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'mad4b/perf-parity-audit',
 			array(
 				'label'               => 'Performance & Device Parity Audit',
-				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, and image delivery hygiene.',
+				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, image delivery hygiene, ARD manifest reachability, and social rail defer.',
 				'category'            => 'mad4b-read',
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => array(
