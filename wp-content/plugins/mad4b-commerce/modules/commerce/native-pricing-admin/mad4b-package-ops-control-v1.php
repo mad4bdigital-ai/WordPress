@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -2357,49 +2357,3 @@ add_action('init', static function () {
  }
 }, 25);
 
-add_action('add_meta_boxes', static function () {
- add_meta_box(
-  'mad4b_trans_cost_sync_box',
-  'MAD4B Transport Cost & Sheet Sync (Native — Tour Cost Parity)',
-  static function ($post) {
-   wp_nonce_field('mad4b_trans_cost_save', 'mad4b_trans_cost_nonce');
-   $g = static function ($k, $d = '') use ($post) { $v = get_post_meta($post->ID, $k, true); return $v !== '' ? $v : $d; };
-   echo '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px;">';
-   $inp = static function ($k, $lbl, $def = '', $type = 'text', $ph = '') use ($g) {
-    echo '<label style="display:flex;flex-direction:column;gap:3px;"><strong>' . esc_html($lbl) . '</strong>'
-     . '<input type="' . esc_attr($type) . '" name="' . esc_attr($k) . '" value="' . esc_attr((string)$g($k, $def)) . '" placeholder="' . esc_attr($ph) . '" style="width:100%;" /></label>';
-   };
-   $inp('trans_start_cost', 'Transport Start Cost', '', 'number');
-   $inp('trans_cost_currency', 'Currency (ISO 4217)', 'USD');
-   $inp('trans_cost_basis', 'Cost Basis', 'per_vehicle', 'text', 'per_vehicle / per_person / per_km');
-   $inp('trans_profit_override_mode', 'Profit Override Mode', 'inherit', 'text', 'inherit / override');
-   $inp('trans_profit_override_percent', 'Override Profit %', '', 'number');
-   $inp('trans_cost_source_sheet_id', 'Source Sheet ID', '', 'text', '1TiBn3K6-pCfE_hk589HwLlLWYPjlioU8i6xDruDRrd4');
-   $inp('trans_cost_source_gid', 'Source Grid/Tab ID (gid)', '');
-   $inp('trans_cost_source_tab_name', 'Source Tab Name', 'Transport_Master_Costs');
-   $inp('trans_cost_source_row_start', 'Source Row Number', '', 'number');
-   $inp('trans_cost_source_price_col', 'Price Column (A1)', 'C');
-   $inp('trans_cost_source_currency_col', 'Currency Column (A1)', 'D');
-   $inp('trans_cost_source_basis_col', 'Basis Column (A1)', 'E');
-   $inp('trans_cost_source_row_hash', 'Source Row Hash (SHA-256)', '');
-   $inp('trans_cost_last_synced_at', 'Last Synced At (UTC)', '');
-   $inp('trans_cost_sync_status', 'Sync Status', 'pending', 'text', 'Unchanged / Updated / pending');
-   echo '</div>';
-  },
-  'transportations',
-  'normal',
-  'high'
- );
-});
-
-add_action('save_post_transportations', static function ($post_id) {
- if (!isset($_POST['mad4b_trans_cost_nonce']) || !wp_verify_nonce((string)$_POST['mad4b_trans_cost_nonce'], 'mad4b_trans_cost_save')) return;
- if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
- if (!current_user_can('edit_post', $post_id)) return;
- $keys = ['trans_start_cost','trans_cost_currency','trans_cost_basis','trans_profit_override_mode','trans_profit_override_percent','trans_cost_source_sheet_id','trans_cost_source_gid','trans_cost_source_tab_name','trans_cost_source_row_start','trans_cost_source_price_col','trans_cost_source_currency_col','trans_cost_source_basis_col','trans_cost_source_row_hash','trans_cost_last_synced_at','trans_cost_sync_status'];
- foreach ($keys as $k) {
-  if (isset($_POST[$k])) {
-   update_post_meta($post_id, $k, sanitize_text_field((string)wp_unslash($_POST[$k])));
-  }
- }
-});
