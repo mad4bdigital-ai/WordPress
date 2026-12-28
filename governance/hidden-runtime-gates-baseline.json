@@ -320,6 +320,12 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_property_brand_identity_review_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_mad4b_rate_auto_season_term_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-nile-cruise-readiness-native-v1.php"
@@ -857,10 +863,10 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 72,
+    "hidden_postmeta_mad4b_orphans": 73,
     "hidden_postmeta_non_mad4b_orphans": 20,
-    "hidden_postmeta_orphans": 92,
-    "hidden_postmeta_reads": 132,
+    "hidden_postmeta_orphans": 93,
+    "hidden_postmeta_reads": 133,
     "hidden_postmeta_with_scp_ref": 11,
     "hidden_postmeta_with_writer": 30,
     "hidden_termmeta_orphans": 0,
