@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.2
+ * Version: 1.2.3
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -66,6 +66,18 @@ add_action('wp_head', static function (): void {
    pointer-events:none!important;
    opacity:0!important;
  }
+}
+/* Single-tour inline-start icon-boxes (e.g. "Make it yours" card):
+   keep logical start alignment consistently across desktop & mobile,
+   preventing conflicting Elementor text-align:end and mobile text-align:center. */
+body.single-tours-and-activities
+.elementor-widget-icon-box.elementor-position-inline-start .elementor-icon-box-wrapper {
+  align-items:flex-start!important;
+  text-align:start!important;
+}
+body.single-tours-and-activities
+.elementor-widget-icon-box.elementor-position-inline-start .elementor-icon-box-content {
+  text-align:start!important;
 }
 </style>
 HTML;
