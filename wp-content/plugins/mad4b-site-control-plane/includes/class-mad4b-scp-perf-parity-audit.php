@@ -11,6 +11,120 @@ defined( 'ABSPATH' ) || exit;
 
 final class MAD4B_SCP_Perf_Parity_Audit {
 	public const NS = 'mad4b/v1';
+	private const MAX_AUDIT_FILE_BYTES = 524288;
+	private const MAX_IMAGE_AUDIT_FILES = 1000;
+	private const MAX_IMAGE_AUDIT_DIRECTORIES = 200;
+	private const MAX_IMAGE_DIRECTORY_ENTRIES = 25000;
+
+	private static function read_bounded_file( string $path ): string {
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return '';
+		}
+		$size = @filesize( $path );
+		if ( $size === false || $size > self::MAX_AUDIT_FILE_BYTES ) {
+			return '';
+		}
+		$content = @file_get_contents( $path, false, null, 0, self::MAX_AUDIT_FILE_BYTES + 1 );
+		return is_string( $content ) && strlen( $content ) <= self::MAX_AUDIT_FILE_BYTES ? $content : '';
+	}
+
+	private static function local_content_file_from_url( string $url ): ?string {
+		if ( ! defined( 'WP_CONTENT_DIR' ) || ! function_exists( 'wp_parse_url' ) ) {
+			return null;
+		}
+		$path = wp_parse_url( $url, PHP_URL_PATH );
+		if ( ! is_string( $path ) || strpos( $path, '/wp-content/' ) !== 0 ) {
+			return null;
+		}
+		$decoded = rawurldecode( $path );
+		if ( strpos( $decoded, "\0" ) !== false || preg_match( '#(?:^|/)\.{1,2}(?:/|$)#', $decoded ) ) {
+			return null;
+		}
+		$root = realpath( WP_CONTENT_DIR );
+		if ( ! is_string( $root ) || $root === '' ) {
+			return null;
+		}
+		$relative = substr( $decoded, strlen( '/wp-content/' ) );
+		if ( $relative === '' || strpos( $relative, '\\' ) !== false ) {
+			return null;
+		}
+		$candidate = $root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
+		$resolved  = realpath( $candidate );
+		$prefix    = rtrim( $root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR;
+		return is_string( $resolved ) && is_file( $resolved ) && strpos( $resolved, $prefix ) === 0 ? $resolved : null;
+	}
+
+	private static function collect_image_files( string $base_dir ): array {
+		$root = realpath( $base_dir );
+		if ( ! is_string( $root ) || ! is_dir( $root ) ) {
+			return array( 'files' => array(), 'truncated' => false );
+		}
+		$files = array();
+		$directory_count = 0;
+		$entry_count = 0;
+		try {
+			foreach ( new DirectoryIterator( $root ) as $year ) {
+				if ( $year->isDot() ) {
+					continue;
+				}
+				if ( $entry_count >= self::MAX_IMAGE_DIRECTORY_ENTRIES ) {
+					return array( 'files' => $files, 'truncated' => true );
+				}
+				++$entry_count;
+				if ( ! $year->isDir() || $year->isLink() ) {
+					continue;
+				}
+				if ( ++$directory_count > self::MAX_IMAGE_AUDIT_DIRECTORIES ) {
+					return array( 'files' => $files, 'truncated' => true );
+				}
+				foreach ( new DirectoryIterator( $year->getPathname() ) as $month ) {
+					if ( $month->isDot() ) {
+						continue;
+					}
+					if ( $entry_count >= self::MAX_IMAGE_DIRECTORY_ENTRIES ) {
+						return array( 'files' => $files, 'truncated' => true );
+					}
+					++$entry_count;
+					if ( ! $month->isDir() || $month->isLink() ) {
+						continue;
+					}
+					if ( ++$directory_count > self::MAX_IMAGE_AUDIT_DIRECTORIES ) {
+						return array( 'files' => $files, 'truncated' => true );
+					}
+					foreach ( new DirectoryIterator( $month->getPathname() ) as $file ) {
+						if ( $file->isDot() ) {
+							continue;
+						}
+						if ( $entry_count >= self::MAX_IMAGE_DIRECTORY_ENTRIES ) {
+							return array( 'files' => $files, 'truncated' => true );
+						}
+						++$entry_count;
+						if ( ! $file->isFile() || $file->isLink() ) {
+							continue;
+						}
+						$name = $file->getFilename();
+						if ( preg_match( '/-(100x100|150x150|300x\\d+)\\.jpg$/i', $name ) ) {
+							continue;
+						}
+						if ( preg_match( '/^mad4b-gov-.*\\.jpg$/i', $name ) ) {
+							$limit = 131072;
+						} elseif ( preg_match( '/^home-mix-mad4b-.*\\.webp$/i', $name ) ) {
+							$limit = 65536;
+						} else {
+							continue;
+						}
+						if ( count( $files ) >= self::MAX_IMAGE_AUDIT_FILES ) {
+							return array( 'files' => $files, 'truncated' => true );
+						}
+						$files[] = array( 'path' => $file->getPathname(), 'limit' => $limit );
+					}
+				}
+			}
+		} catch ( UnexpectedValueException $e ) {
+			return array( 'files' => $files, 'truncated' => true );
+		}
+		return array( 'files' => $files, 'truncated' => false );
+	}
 
 	public static function can_manage(): bool {
 		return current_user_can( 'manage_options' );
@@ -65,30 +179,39 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$lcp_opt  = get_option( 'mad4b_hero_lcp_preload_v1', array() );
 		$mob_url  = is_array( $lcp_opt ) ? trim( (string) ( $lcp_opt['mobile'] ?? '' ) ) : '';
 		$desk_url = is_array( $lcp_opt ) ? trim( (string) ( $lcp_opt['desktop'] ?? '' ) ) : '';
-		$is_logo  = ( $mob_url !== '' && (bool) preg_match( '/logo/i', basename( (string) wp_parse_url( $mob_url, PHP_URL_PATH ) ) ) );
-		$is_avif  = ( $mob_url !== '' && (bool) preg_match( '/\.avif(\?|$)/i', $mob_url ) );
-		$is_webp  = ( $mob_url !== '' && (bool) preg_match( '/\.(webp|avif)(\?|$)/i', $mob_url ) );
+		$mob_path = $mob_url !== '' ? (string) wp_parse_url( $mob_url, PHP_URL_PATH ) : '';
+		$is_logo  = ( $mob_path !== '' && (bool) preg_match( '/logo/i', basename( $mob_path ) ) );
+		$is_avif  = ( $mob_path !== '' && (bool) preg_match( '/\.avif$/i', $mob_path ) );
+		$is_webp  = ( $mob_path !== '' && (bool) preg_match( '/\.webp$/i', $mob_path ) );
+		$has_modern_format = ( $is_avif || $is_webp );
 		$mob_bytes = -1;
 		$avif_sidecar_exists = false;
-		if ( $mob_url !== '' && defined( 'WP_CONTENT_DIR' ) ) {
-			$path = (string) wp_parse_url( $mob_url, PHP_URL_PATH );
-			if ( strpos( $path, '/wp-content/' ) === 0 ) {
-				$disk = rtrim( WP_CONTENT_DIR, '/' ) . substr( $path, strlen( '/wp-content' ) );
-				if ( is_file( $disk ) ) {
-					$mob_bytes = (int) filesize( $disk );
-				}
-				if ( $is_avif && is_file( $disk ) ) {
-					$avif_sidecar_exists = true;
-				} elseif ( is_file( preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $disk ) ) ) {
-					$avif_sidecar_exists = true;
-				}
+		$disk = $mob_url !== '' ? self::local_content_file_from_url( $mob_url ) : null;
+		$local_path_expected = ( strpos( $mob_path, '/wp-content/' ) === 0 );
+		$local_file_valid = ! $local_path_expected || $disk !== null;
+		if ( $disk !== null ) {
+			$disk_size = @filesize( $disk );
+			if ( $disk_size === false ) {
+				$local_file_valid = false;
+			} else {
+				$mob_bytes = (int) $disk_size;
+			}
+			if ( $is_avif ) {
+				$avif_sidecar_exists = true;
+			} elseif ( preg_match( '/\.(jpe?g|png|webp)$/i', $disk ) ) {
+				$sidecar = preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $disk );
+				$sidecar = is_string( $sidecar ) ? realpath( $sidecar ) : false;
+				$root    = realpath( WP_CONTENT_DIR );
+				$prefix  = is_string( $root ) ? rtrim( $root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR : '';
+				$avif_sidecar_exists = is_string( $sidecar ) && is_file( $sidecar ) && $prefix !== '' && strpos( $sidecar, $prefix ) === 0;
 			}
 		}
 		$checks['hero_lcp_preload'] = array(
-			'ok'               => ( $mob_url !== '' && ! $is_logo && $is_webp && ( $mob_bytes < 0 || $mob_bytes <= 184320 ) ),
+			'ok'               => ( $mob_url !== '' && $local_file_valid && ! $is_logo && $has_modern_format && ( $mob_bytes < 0 || $mob_bytes <= 184320 ) ),
 			'mobile_url'       => $mob_url,
 			'desktop_url'      => $desk_url,
 			'mobile_bytes'     => $mob_bytes,
+			'local_file_valid' => $local_file_valid,
 			'preferred_format' => $is_avif ? 'avif' : ( $is_webp ? 'webp' : 'legacy' ),
 			'is_avif'          => $is_avif,
 			'is_webp'          => $is_webp,
@@ -112,7 +235,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			$canary_info['jetblog_mobile_lazy_enabled'] = MAD4B_JetBlog_Mobile_Lazy_Canary::enabled();
 			if ( defined( 'WP_CONTENT_DIR' ) ) {
 				$mu_dir = WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/presentation/migrated-mu';
-				$code   = is_file( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) ? (string) file_get_contents( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) : '';
+				$code   = is_file( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) ? self::read_bounded_file( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) : '';
 				$uses_bad_mu_url = ( strpos( $code, "plugins_url('assets/'" ) === false && is_file( $mu_dir . '/assets/mad4b-jetblog-lazy-mobile.js' ) && ! is_file( WP_CONTENT_DIR . '/mu-plugins/assets/mad4b-jetblog-lazy-mobile.js' ) );
 				if ( $uses_bad_mu_url ) {
 					$canary_ok = false;
@@ -126,39 +249,43 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$oversized    = array();
 		$total_scan   = 0;
 		$avif_covered = 0;
+		$image_scan_truncated = false;
 		$uploads      = function_exists( 'wp_upload_dir' ) ? wp_upload_dir() : array();
 		$base_dir     = isset( $uploads['basedir'] ) ? rtrim( (string) $uploads['basedir'], '/' ) : '';
 		if ( $base_dir !== '' && is_dir( $base_dir ) ) {
-			$patterns = array(
-				$base_dir . '/*/*/mad4b-gov-*.jpg'      => 131072,
-				$base_dir . '/*/*/home-mix-mad4b-*.webp' => 65536,
-			);
-			foreach ( $patterns as $glob => $limit ) {
-				foreach ( (array) glob( $glob ) as $img_path ) {
-					if ( ! is_string( $img_path ) || ! is_file( $img_path ) ) {
-						continue;
-					}
-					$bn = basename( $img_path );
-					if ( preg_match( '/-(100x100|150x150|300x\d+)\.jpg$/i', $bn ) ) {
-						continue;
-					}
-					$total_scan++;
-					$sz       = (int) filesize( $img_path );
-					$avif_sib = (string) preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $img_path );
-					$has_avif = ( $avif_sib !== $img_path && is_file( $avif_sib ) && (int) filesize( $avif_sib ) > 0 && (int) filesize( $avif_sib ) < $sz );
-					if ( $has_avif ) {
-						$avif_covered++;
-						continue;
-					}
-					if ( $sz > $limit ) {
-						$oversized[] = array( 'file' => $bn, 'bytes' => $sz, 'limit' => $limit, 'has_avif' => false );
-					}
+			$image_inventory = self::collect_image_files( $base_dir );
+			$image_scan_truncated = ! empty( $image_inventory['truncated'] );
+			foreach ( $image_inventory['files'] as $image ) {
+				$img_path = (string) $image['path'];
+				$limit    = (int) $image['limit'];
+				if ( ! is_file( $img_path ) ) {
+					$image_scan_truncated = true;
+					continue;
+				}
+				$bn = basename( $img_path );
+				$total_scan++;
+				$size = @filesize( $img_path );
+				if ( $size === false ) {
+					$image_scan_truncated = true;
+					continue;
+				}
+				$sz = (int) $size;
+				$avif_sib = (string) preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $img_path );
+				$avif_size = ( $avif_sib !== $img_path && is_file( $avif_sib ) && ! is_link( $avif_sib ) ) ? @filesize( $avif_sib ) : false;
+				$has_avif = ( $avif_size !== false && $avif_size > 0 && $avif_size < $sz );
+				if ( $has_avif ) {
+					$avif_covered++;
+					continue;
+				}
+				if ( $sz > $limit ) {
+					$oversized[] = array( 'file' => $bn, 'bytes' => $sz, 'limit' => $limit, 'has_avif' => false );
 				}
 			}
 		}
 		$checks['image_delivery_hygiene'] = array(
-			'ok'            => empty( $oversized ),
+			'ok'            => empty( $oversized ) && ! $image_scan_truncated,
 			'scanned'       => $total_scan,
+			'scan_truncated' => $image_scan_truncated,
 			'avif_covered'  => $avif_covered,
 			'avif_coverage' => $total_scan > 0 ? round( $avif_covered / $total_scan, 3 ) : 1.0,
 			'oversized'     => array_slice( $oversized, 0, 20 ),
@@ -168,14 +295,14 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		// 9. /.well-known/ard.json reachability (catches nginx dotfile 403 blocks for Agentic browsing 4/4).
 		$ard_disk = defined( 'ABSPATH' ) ? is_file( rtrim( ABSPATH, '/' ) . '/.well-known/ard.json' ) : false;
 		$ard_http = -1;
-		if ( function_exists( 'wp_remote_head' ) ) {
-			$resp = wp_remote_head( home_url( '/.well-known/ard.json' ), array( 'timeout' => 4, 'redirection' => 2 ) );
+		if ( function_exists( 'wp_safe_remote_head' ) ) {
+			$resp = wp_safe_remote_head( home_url( '/.well-known/ard.json' ), array( 'timeout' => 4, 'redirection' => 0 ) );
 			if ( ! is_wp_error( $resp ) ) {
 				$ard_http = (int) wp_remote_retrieve_response_code( $resp );
 			}
 		}
 		$checks['ard_manifest_reachable'] = array(
-			'ok'          => ( $ard_disk && ( $ard_http === 200 || $ard_http === -1 ) ),
+			'ok'          => ( $ard_disk && $ard_http === 200 ),
 			'disk_exists' => $ard_disk,
 			'http_status' => $ard_http,
 		);
@@ -184,8 +311,8 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$sr_ok   = true;
 		$sr_path = defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php' : '';
 		if ( $sr_path !== '' && is_file( $sr_path ) ) {
-			$sr_code = (string) file_get_contents( $sr_path );
-			if ( strpos( $sr_code, 'data-no-defer="1"' ) !== false ) {
+			$sr_code = self::read_bounded_file( $sr_path );
+			if ( $sr_code === '' || strpos( $sr_code, 'data-no-defer="1"' ) !== false ) {
 				$sr_ok = false;
 			}
 		}
@@ -245,11 +372,11 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 
 		foreach ( $search_dirs as $dir ) {
 			if ( ! $atf_dedup_active && is_file( $dir . '/mad4b-atf-elementor-css-v1.php' ) ) {
-				$atf_src = (string) @file_get_contents( $dir . '/mad4b-atf-elementor-css-v1.php' );
+				$atf_src = self::read_bounded_file( $dir . '/mad4b-atf-elementor-css-v1.php' );
 				$atf_dedup_active = ( strpos( $atf_src, 'function deduplicate_same_scope_css' ) !== false );
 			}
 			if ( ! $noscript_guard_active && is_file( $dir . '/mad4b-head-lcp-and-render-optimizer-v1.php' ) ) {
-				$opt_src = (string) @file_get_contents( $dir . '/mad4b-head-lcp-and-render-optimizer-v1.php' );
+				$opt_src = self::read_bounded_file( $dir . '/mad4b-head-lcp-and-render-optimizer-v1.php' );
 				$noscript_guard_active = ( strpos( $opt_src, 'function collapse_nested_noscript_links' ) !== false );
 			}
 		}
@@ -275,7 +402,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				if ( $size === false || $size > 524288 ) {
 					continue;
 				}
-				$content = (string) @file_get_contents( $file );
+				$content = self::read_bounded_file( $file );
 				if ( $content === '' ) {
 					continue;
 				}
@@ -340,20 +467,20 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			foreach ( $search_dirs as $dir ) {
 				if ( is_file( $dir . '/' . $mfile ) ) {
 					$found_path = $dir . '/' . $mfile;
-					break;
+						break;
+					}
 				}
-			}
-			$cur_ver = '';
-			if ( $found_path !== '' ) {
-				$head = (string) @file_get_contents( $found_path, false, null, 0, 2000 );
-				if ( preg_match( '/(?:\*\s*Version:\s*|const\s+VERSION\s*=\s*[\'"])([0-9][0-9a-zA-Z.\-]*)/', $head, $vm ) ) {
-					$cur_ver = $vm[1];
+				$cur_ver = '';
+				if ( $found_path !== '' ) {
+					$head = substr( self::read_bounded_file( $found_path ), 0, 2000 );
+					if ( preg_match( '/(?:\*\s*Version:\s*|const\s+VERSION\s*=\s*[\'\"])([0-9][0-9a-zA-Z.\-]*)/', $head, $vm ) ) {
+						$cur_ver = $vm[1];
+					}
+					if ( $mfile === 'mad4b-head-lcp-and-render-optimizer-v1.php' ) {
+						$full_opt = self::read_bounded_file( $found_path );
+						$cv_all_templates = ( strpos( $full_opt, '[data-elementor-type="single-post"]' ) !== false );
+					}
 				}
-				if ( $mfile === 'mad4b-head-lcp-and-render-optimizer-v1.php' ) {
-					$full_opt = (string) @file_get_contents( $found_path );
-					$cv_all_templates = ( strpos( $full_opt, '[data-elementor-type="single-post"]' ) !== false );
-				}
-			}
 			$mod_ok = ( $cur_ver !== '' && version_compare( $cur_ver, $min_ver, '>=' ) );
 			$parity_modules[ $mfile ] = array(
 				'version'     => $cur_ver !== '' ? $cur_ver : 'missing',
@@ -393,7 +520,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			$candidate = $d . '/428-mad4b-mobile-bottom-action-nav-visibility.php';
 			if ( is_file( $candidate ) ) {
 				$dock_file = $candidate;
-				$dock_src  = (string) @file_get_contents( $candidate );
+				$dock_src  = self::read_bounded_file( $candidate );
 				$dock_contain_style = ( strpos( $dock_src, 'contain:style!important' ) !== false );
 				$dock_parent_auto   = ( strpos( $dock_src, 'z-index:auto!important' ) !== false );
 				$dock_safe_area     = ( strpos( $dock_src, 'safe-area-inset-bottom' ) !== false );
@@ -428,12 +555,12 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$pp_js  = $wp_content_dir !== '' ? $wp_content_dir . '/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-passport-country-ajax-v1.js' : '';
 		$pp_applicable = ( $pp_php !== '' && is_file( $pp_php ) && $pp_css !== '' && is_file( $pp_css ) && $pp_js !== '' && is_file( $pp_js ) );
 		$pp_hidden_css = false;
-		$pp_no_opt     = false;
-		$pp_exclusive  = false;
-		if ( $pp_applicable ) {
-			$pp_css_src = (string) @file_get_contents( $pp_css );
-			$pp_php_src = (string) @file_get_contents( $pp_php );
-			$pp_js_src  = (string) @file_get_contents( $pp_js );
+			$pp_no_opt     = false;
+			$pp_exclusive  = false;
+			if ( $pp_applicable ) {
+				$pp_css_src = self::read_bounded_file( $pp_css );
+				$pp_php_src = self::read_bounded_file( $pp_php );
+				$pp_js_src  = self::read_bounded_file( $pp_js );
 			$pp_hidden_css = ( strpos( $pp_css_src, '.mad4b-passport-native-hidden' ) !== false && strpos( $pp_css_src, 'left:-9999px!important' ) !== false );
 			$pp_no_opt     = ( strpos( $pp_php_src, 'mad4b-passport-single-control-css' ) !== false && strpos( $pp_php_src, 'data-no-optimize="1"' ) !== false );
 			$pp_exclusive  = ( strpos( $pp_js_src, 'mad4bPassportMode' ) !== false );

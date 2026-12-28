@@ -18,7 +18,17 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const SOURCE = 'mad4b-presentation-integrity';
     private const MAX_TEMPLATES = 700;
     private const MAX_ISSUES = 400;
+    private const MAX_SOURCE_FILE_BYTES = 524288;
+    private const MAX_FX_SNAPSHOT_BYTES = 262144;
     private static $complete = false;
+
+    private static function read_bounded_source(string $path, int $max_bytes=self::MAX_SOURCE_FILE_BYTES): ?string {
+        if(!is_file($path)||!is_readable($path))return null;
+        $size=@filesize($path);
+        if($size===false||$size>$max_bytes)return null;
+        $source=@file_get_contents($path,false,null,0,$max_bytes+1);
+        return is_string($source)&&strlen($source)<=$max_bytes?$source:null;
+    }
 
     /** Native provider decisions and observations are deliberately separate inputs. */
     public static function evaluate_runtime_behavior(array $component,array $context,array $actual,?array $graph=null): array {
@@ -143,8 +153,9 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     $file = (string)$ref->getFileName();
                     if (!$file || false===strpos($file, WP_CONTENT_DIR.'/') ||
                         false===strpos(strtolower($file), 'mad4b')) continue;
-                    $lines = @file($file, FILE_IGNORE_NEW_LINES);
-                    if (!is_array($lines)) continue;
+                    $source_file=self::read_bounded_source($file);
+                    if($source_file===null)continue;
+                    $lines = explode("\n", $source_file);
                     $length = min(350, $ref->getEndLine() - $ref->getStartLine() + 1);
                     $source = implode("\n", array_slice($lines, $ref->getStartLine() - 1, $length));
                     if (false===strpos($source, '!important') ||
@@ -179,8 +190,9 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     $file = (string)$ref->getFileName();
                     if (!$file || false===strpos($file, WP_CONTENT_DIR.'/') ||
                         false===strpos(strtolower($file), 'mad4b')) continue;
-                    $lines = @file($file, FILE_IGNORE_NEW_LINES);
-                    if (!is_array($lines)) continue;
+                    $source_file=self::read_bounded_source($file);
+                    if($source_file===null)continue;
+                    $lines = explode("\n", $source_file);
                     $length = min(350, $ref->getEndLine() - $ref->getStartLine() + 1);
                     $source = implode("\n", array_slice($lines, $ref->getStartLine() - 1, $length));
                     if (!preg_match('/data-mad4b-[a-z0-9_-]*normalized|setProperty\([^)]*important|elementor-element-[a-f0-9]+/i', $source)) continue;
@@ -326,7 +338,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     /** Cursor over native Elementor documents, not a fixed CPT/widget allowlist. */
     public static function component_inventory(int $after=0,int $limit=100): array {
         global $wpdb;
-        $after=max(0,$after);$limit=max(1,$limit);
+        $after=max(0,$after);$limit=max(1,min(500,$limit));
         $sql=$wpdb->prepare(
             "SELECT p.ID,p.post_type,p.post_status FROM {$wpdb->posts} p
              WHERE p.ID>%d AND p.post_status NOT IN ('trash','auto-draft','inherit')
@@ -423,7 +435,8 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $fx_writable = $fx_dir !== '' && is_dir($fx_dir) && is_writable($fx_dir);
         $fx_valid = false;
         if ($fx_file !== '' && is_readable($fx_file)) {
-            $fx_json = json_decode((string)file_get_contents($fx_file), true);
+            $fx_raw = self::read_bounded_source($fx_file,self::MAX_FX_SNAPSHOT_BYTES);
+            $fx_json = $fx_raw !== null ? json_decode($fx_raw, true) : null;
             if (is_array($fx_json) && ($fx_json['base'] ?? '') === 'USD' && is_array($fx_json['rates'] ?? null)) {
                 $fx_ts = strtotime((string)($fx_json['fetched_at'] ?? ''));
                 if ($fx_ts) {
@@ -925,8 +938,12 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
             if ($orig_post instanceof WP_Post) {
                 setup_postdata($orig_post);
             }
-            if (is_object($je_data) && is_callable([$je_data, 'set_current_object']) && $orig_je_obj !== null) {
-                $je_data->set_current_object($orig_je_obj);
+            if (is_object($je_data) && is_callable([$je_data, 'set_current_object'])) {
+                if (is_object($orig_je_obj)) {
+                    $je_data->set_current_object($orig_je_obj);
+                } elseif (is_callable([$je_data, 'reset_current_object'])) {
+                    $je_data->reset_current_object();
+                }
             }
         }
     }

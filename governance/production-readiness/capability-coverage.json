@@ -6988,7 +6988,10 @@
         "BROWSER-01"
       ],
       "regression_tests": [
-        "tests/presentation-integrity-jetengine-source-hermetic.php"
+        "tests/presentation-integrity-jetengine-source-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B native Elementor and JetEngine presentation audit reviewer \u2014 nonauthorizing source CI",
       "status": "reviewed_for_ci_only",
@@ -6996,7 +6999,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Original Platform, Governance, Security and Browser evidence contracts own this read-only Elementor/JetEngine diagnostic; scanning cannot grant write rights or automatically change authored native templates.",
-      "review_rationale": "Reviewed complete original native Elementor/JetEngine Presentation Integrity class. Its opt-in WordPress template SQL inventory has explicit 700-template and 240-issue limits, detects missing query_var and unavailable fallback, respects published-vs-draft Elementor templates and avoids importing unverified browser reports as CSS fixes. Actual original source failed on PHP7.4 when str_contains processed JetEngine fallback, repaired to strpos without changing classification. Same-PR hermetic PHP7.4/8.5 tests invoke discover and CLI with synthetic native Elementor data, prove draft issue isolation, malformed JSON and DB outage fail closed, browser coverage absent, and option persistence happens only with explicit WP-CLI persist argument. No CSS override, translation, booking or template mutation is performed; real browser evidence and live site acceptance remain unverified."
+      "review_rationale": "Reviewed complete original native Elementor/JetEngine Presentation Integrity class. Its opt-in WordPress template SQL inventory has explicit 700-template and 400-issue limits, detects missing query_var and unavailable fallback, respects published-vs-draft Elementor templates and avoids importing unverified browser reports as CSS fixes. Actual original source failed on PHP7.4 when str_contains processed JetEngine fallback, repaired to strpos without changing classification. Same-PR hermetic PHP7.4/8.5 tests invoke discover and CLI with synthetic native Elementor data, prove draft issue isolation, malformed JSON and DB outage fail closed, browser coverage absent, and option persistence happens only with explicit WP-CLI persist argument. No CSS override, translation, booking or template mutation is performed; real browser evidence and live site acceptance remain unverified. Current PR head adds context-query filtering, WPML parity, and contextual JetEngine probes using one published sample row. The probe restores queried-object/post state and restores or resets JetEngine current-object state even when the original was empty; WPML language switching is restored in finally. The hermetic fixture covers only the WPML-inactive empty-scan path; live provider behavior remains unverified."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php",
@@ -12914,7 +12917,9 @@
         "PROVIDERS-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -12922,7 +12927,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
-      "review_rationale": "Reviewed read-only perf-parity audit ability in PR #1352 (0.4.215)."
+      "review_rationale": "Reviewed PR #1352 read-only perf-parity audit ability at release 0.4.221. Evaluation is diagnostic; REST access is manage_options-gated and only the scheduled audit writes the bounded named report option. Hermetic PHP and source-review regressions cover the safe HTTP, local-path, and bounded-inventory contract. CI-only; no production authority or live evidence is inferred."
     },
     {
       "id": "ability:mad4b/site-optimization-plan",
@@ -12971,7 +12976,9 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -12979,7 +12986,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
-      "review_rationale": "Reviewed MAD4B_SCP_Perf_Parity_Audit service in PR #1352 (0.4.215)."
+      "review_rationale": "Reviewed PR #1352 MAD4B_SCP_Perf_Parity_Audit at release 0.4.221: manage_options protects GET routes; evaluate does not persist; only the daily cron callback stores its named diagnostic report. Safe HTTP, canonical local paths, and bounded scans are covered by a dedicated hermetic fixture. CI-only; no production authority or live-site status is inferred."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
@@ -13015,6 +13022,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Read-only agentic discovery alerts service fits existing SCP governance/platform/security controls with no unguarded public write surface.",
       "review_rationale": "CI-only capability review for class-mad4b-scp-agentic-discovery-alerts.php on PR #1352."
+    },
+    {
+      "id": "cron:mad4b_scp_perf_parity_audit_cron",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "The scheduled task is an opt-in/diagnostic performance audit using existing Automation and Performance controls; it does not authorize deployment, external delivery, or production promotion.",
+      "review_rationale": "Exact PR #1352 source review: ensure_cron idempotently schedules mad4b_scp_perf_parity_audit_cron daily; run_scheduled_audit persists a bounded diagnostic report only to mad4b_scp_last_perf_parity_audit and logs changed alerts. The hermetic PHP fixture verifies the cron hook/recurrence and explicit write boundary. No live runtime or production authorization is asserted."
     }
   ],
   "lifecycle": [
@@ -42441,6 +42467,96 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Paired plugin header and MAD4B_SCP_VERSION bump (0.4.216 -> 0.4.217) makes no behavioral or authority change.",
       "review_rationale": "CI-only exact-source review of mad4b-site-control-plane.php version bump 0.4.216 -> 0.4.217 on PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
+      "source_blob_sha": "c6f0cef434b9352bc2d25a5ec53efe95fa1c7ccf",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and readiness controls remain binding; no deployment, production promotion, or live certification is created.",
+      "review_rationale": "Exact-source CI review of MAD4B_SCP_Perf_Parity_Audit: GET routes require manage_options; evaluate does not persist; daily scheduling and the named report-option write are isolated in the cron path. Local wp-content image paths are canonicalized, external ARD uses wp_safe_remote_head and only HTTP 200 passes, and bounded scans fail closed when inventories truncate. Hermetic PHP and source contracts are linked; no live-site state or production authority is inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "990a074f662403ad1f0b7a33b389ae0825d9c0ca",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "BROWSER-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and readiness controls remain binding; no deployment, production promotion, or live certification is created.",
+      "review_rationale": "Exact-source CI review of MAD4B_SCP_Presentation_Integrity_V1: discover remains non-persisting; only the explicit WP-CLI persist option stores a completed report. Hook source and FX reads are bounded, component inventory pages cap at 500, and the added Theme Builder/page scan is read-only and SQL-limited to 700 documents. The fixture covers no persistence and inventory bounds; it stubs taxonomy lookup. CI review does not assert exhaustive live-site coverage or authorize repair.",
+      "prior_source_blob_sha": "09951bd1d6a8283f89f67fd38bacd2d52717e5d6"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "ba4069e57fd4587a22670fb9071eddd767aa669f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and readiness controls remain binding; no deployment, production promotion, or live certification is created.",
+      "review_rationale": "Focused exact-source CI review of the current SCP entrypoint for PR #1352: release header and MAD4B_SCP_VERSION are aligned at 0.4.221; existing early privacy, zero-touch, and native plugin-management gates remain in the bootstrap. Readiness regression and hermetic service fixtures are linked. No independent repository-owner attestation or production authorization is inferred.",
+      "prior_source_blob_sha": "0c1a06e175b98166809e6c289017401854a45331"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "88a449f47546c578e83244374403d6cf29749e00",
+      "prior_source_blob_sha": "09951bd1d6a8283f89f67fd38bacd2d52717e5d6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "BROWSER-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and readiness controls remain binding; no deployment, production promotion, live browser certification, or repair authority is created.",
+      "review_rationale": "Exact-source CI review of the current Presentation Integrity source: discover remains non-persisting except explicit WP-CLI --persist; source/FX reads are bounded and component inventory caps at 500. The Theme Builder scan is SQL-limited to 700 documents, skips contextual queries, reports WPML/page/query parity, and restores the original language after query evaluation. Hermetic fixture covers the WPML-inactive empty-scan path; no exhaustive live-site or multilingual claim."
     }
   ],
   "code_change_rules": {

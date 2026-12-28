@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WooCommerce Travel Bridge
  * Description: Lab foundation for mapping travel content to WooCommerce products and booking contracts; with backward-compatible integration identifiers.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires Plugins: woocommerce
  */
 if (!defined('ABSPATH')) { exit; }
@@ -11,7 +11,7 @@ require_once __DIR__.'/includes/class-travel-pricing-controls.php';
 final class Travel_WooCommerce_Bridge {
     const SOURCE_ID = Travel_Storage_Keys::PRODUCT_SOURCE_ID;
     const SOURCE_TYPE = Travel_Storage_Keys::PRODUCT_SOURCE_TYPE;
-    const VERSION = '0.1.0';
+    const VERSION = '0.1.1';
     public static function source_for_product($product_id) {
         $product = wc_get_product(absint($product_id));
         if (!$product) return new WP_Error('etg_product_missing', 'Product not found');

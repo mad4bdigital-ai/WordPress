@@ -15,7 +15,7 @@ define( 'DFSB_VERSION', '0.4.44' );
 define( 'DFSB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DFSB_MAIN_FILE', __FILE__ );
 define( 'DFSB_BOOT_BUILD', 'numeric-review-only-source' );
-define( 'DFSB_ASSET_VERSION', '0.4.43' );
+define( 'DFSB_ASSET_VERSION', '0.4.44' );
 define( 'DFSB_RUNTIME_REVISION', 'context-rest-repair-1' );
 
 // Public neutral API. Legacy symbols are read-only compatibility aliases for
