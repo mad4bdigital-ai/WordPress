@@ -4858,5 +4858,33 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
     ]
+  },
+  "89f7626353bac4c7c9be9dc59afdacf19c0aeca77477853498ab0f5531b42dd9": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers /ops/web-search-queue and /ops/media-integrity routes in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "20a247c169228b863144bb306c9fc94828beda2d6c4a7517b47862c3bf6ad022": {
+    "reason": "audit_media_integrity evaluates deduplication, placement resolution, and aspect ratio checks for /ops/media-integrity.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "64284a20244726323b576a89d7628a18ec7c4f47dd4778269f89820ce85ddc10": {
+    "reason": "evaluate_media_integrity_gate checks post media metadata against integrity thresholds without unguarded mutations.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "54262670589af09d0d6b4ba5d897ea31b30165c7cad350a1b75c49ee90f58a83": {
+    "reason": "scan_and_trigger_web_search_tasks expanded across 6 operational scopes to enqueue ambiguous/missing-media verification tasks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }
