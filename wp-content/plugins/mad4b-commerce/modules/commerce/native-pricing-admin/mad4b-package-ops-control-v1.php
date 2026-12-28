@@ -76,6 +76,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/tour-context-services', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_tour_context_services((int)$q->get_param('tour_id'),(int)$q->get_param('pkg_term_id')),200)]);
   register_rest_route(self::REST_NS, '/ops/operational-services-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::operational_services_audit(),200)]);
   register_rest_route(self::REST_NS, '/ops/wpml-parity', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::wpml_parity_audit(),200)]);
+  register_rest_route(self::REST_NS, '/ops/web-search-queue', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_web_search_trigger_queue_summary(),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -929,54 +930,149 @@ final class MAD4B_Package_Ops_Control_V1 {
   return $task;
  }
 
- public static function scan_and_trigger_web_search_tasks(bool $apply = true): array {
+ public static function get_web_search_trigger_queue_summary(): array {
+  $q = get_option('mad4b_web_search_trigger_queue_v1', []);
+  if (!is_array($q)) $q = [];
+  $by_priority = [];
+  $by_reason = [];
+  $by_entity = [];
+  foreach ($q as $t) {
+   if (!is_array($t)) continue;
+   $pr = (string)($t['priority'] ?? 'P2');
+   $rs = (string)($t['reason'] ?? 'unknown');
+   $et = (string)($t['entity_type'] ?? 'unknown');
+   $by_priority[$pr] = ($by_priority[$pr] ?? 0) + 1;
+   $by_reason[$rs] = ($by_reason[$rs] ?? 0) + 1;
+   $by_entity[$et] = ($by_entity[$et] ?? 0) + 1;
+  }
+  ksort($by_priority);
+  return [
+   'total' => count($q),
+   'by_priority' => $by_priority,
+   'by_reason' => $by_reason,
+   'by_entity_type' => $by_entity,
+   'p0_tasks' => array_values(array_filter($q, static fn($t) => is_array($t) && ($t['priority'] ?? '') === 'P0')),
+  ];
+ }
+
+ public static function scan_and_trigger_web_search_tasks(bool $apply = true, array $scopes = []): array {
   global $wpdb;
+  if (empty($scopes)) {
+   $scopes = ['orphan_units','qualified_property_media','retail_price_verification','brand_alias_review','unpriced_qualified_properties','actionable_media_batch'];
+  }
+  $has = static fn(string $s): bool => in_array($s, $scopes, true);
   $t = $wpdb->prefix . 'jet_rel_default';
   $triggered = [];
 
-  // 1. Orphan units missing JetEngine Relation #223
-  $linked = array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT child_object_id FROM {$t} WHERE rel_id=223"));
-  $linked_set = array_fill_keys($linked, true);
-  $units = (array)$wpdb->get_results("SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type='units' AND post_status IN ('publish','draft')", ARRAY_A);
-  foreach ($units as $u) {
-   $uid = (int)$u['ID'];
-   if (isset($linked_set[$uid])) continue;
-   $qstr = trim((string)$u['post_title']);
-   $cands = [];
-   if (stripos($qstr, 'sheraton') !== false || strpos($qstr, 'شيراتون') !== false) {
-    $cands = array_map('intval', (array)$wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='properties' AND post_status='publish' AND (post_title LIKE '%Sheraton%' OR post_title LIKE '%شيراتون%')"));
+  if ($has('orphan_units')) {
+   $linked = array_fill_keys(array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT child_object_id FROM {$t} WHERE rel_id=223")), true);
+   $units = (array)$wpdb->get_results("SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type='units' AND post_status IN ('publish','draft')", ARRAY_A);
+   foreach ($units as $u) {
+    $uid = (int)$u['ID'];
+    if (isset($linked[$uid])) continue;
+    $qstr = trim((string)$u['post_title']);
+    $cands = (stripos($qstr, 'sheraton') !== false || strpos($qstr, 'شيراتون') !== false)
+     ? array_map('intval', (array)$wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='properties' AND post_status='publish' AND (post_title LIKE '%Sheraton%' OR post_title LIKE '%شيراتون%')"))
+     : [];
+    $triggered[] = $apply
+     ? self::enqueue_web_search_verification_task('units', $uid, 'ambiguous_parent_property_relation', $cands, $qstr . ' Egypt hotel official site', 'P0')
+     : ['entity_type'=>'units','post_id'=>$uid,'reason'=>'ambiguous_parent_property_relation','priority'=>'P0','candidates'=>$cands];
    }
-   $item = ['entity_type'=>'units','post_id'=>$uid,'reason'=>'ambiguous_parent_property_relation','priority'=>'P0','candidates'=>$cands,'suggested_query'=>$qstr . ' Egypt hotel official site'];
-   if ($apply) {
-    $item = self::enqueue_web_search_verification_task('units', $uid, 'ambiguous_parent_property_relation', $cands, $item['suggested_query'], 'P0');
-   }
-   $triggered[] = $item;
   }
 
-  // 2. Qualified properties missing official media OR using shared placeholder thumbnail
   $q_props = array_map('intval', (array)$wpdb->get_col("SELECT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='prop_use_in_tour_rate_generation' AND pm.meta_value='1' WHERE p.post_type='properties' AND p.post_status='publish'"));
-  foreach ($q_props as $pid) {
-   $th = (int)get_post_meta($pid, '_thumbnail_id', true);
-   $src_tag = (string)get_post_meta($pid, '_mad4b_thumbnail_source_v1', true);
-   if ($th <= 0) {
-    $q = trim(get_the_title($pid) . ' Egypt official hotel photos');
-    $triggered[] = $apply
-     ? self::enqueue_web_search_verification_task('properties', $pid, 'missing_official_property_media', [], $q, 'P1')
-     : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'missing_official_property_media','priority'=>'P1','suggested_query'=>$q];
-   } elseif ($src_tag === 'property_gallery_first') {
-    $q = trim(get_the_title($pid) . ' Egypt official hotel exterior room photo');
-    $triggered[] = $apply
-     ? self::enqueue_web_search_verification_task('properties', $pid, 'replace_shared_placeholder_thumbnail', [], $q, 'P1')
-     : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'replace_shared_placeholder_thumbnail','priority'=>'P1','suggested_query'=>$q];
+  if ($has('qualified_property_media')) {
+   foreach ($q_props as $pid) {
+    $th = (int)get_post_meta($pid, '_thumbnail_id', true);
+    $src_tag = (string)get_post_meta($pid, '_mad4b_thumbnail_source_v1', true);
+    if ($th <= 0) {
+     $q = trim(get_the_title($pid) . ' Egypt official hotel photos');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('properties', $pid, 'missing_official_property_media', [], $q, 'P1')
+      : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'missing_official_property_media','priority'=>'P1'];
+    } elseif ($src_tag === 'property_gallery_first') {
+     $q = trim(get_the_title($pid) . ' Egypt official hotel exterior room photo');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('properties', $pid, 'replace_shared_placeholder_thumbnail', [], $q, 'P1')
+      : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'replace_shared_placeholder_thumbnail','priority'=>'P1'];
+    }
+   }
+  }
+
+  if ($has('retail_price_verification')) {
+   $ref_ids = array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key='_mad4b_resort_public_offer_reference_v1'"));
+   foreach ($ref_ids as $pid) {
+    $g = self::evaluate_direct_price_occupancy_gate($pid, 'per_person');
+    if (empty($g['allow_auto_split_to_per_person'])) {
+     $q = trim(get_the_title($pid) . ' official room rate 2 adults taxes included Egypt');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('properties', $pid, 'verify_taxes_and_occupancy_from_source', [], $q, 'P1')
+      : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'verify_taxes_and_occupancy_from_source','priority'=>'P1'];
+    }
+   }
+  }
+
+  if ($has('brand_alias_review')) {
+   $b_ids = array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key='_mad4b_property_brand_identity_review_v1'"));
+   foreach ($b_ids as $pid) {
+    $bv = get_post_meta($pid, '_mad4b_property_brand_identity_review_v1', true);
+    $ok = is_array($bv) && !empty($bv['supplier_contract_readiness']['signed_contract_verified']);
+    if (!$ok) {
+     $q = trim(get_the_title($pid) . ' rebrand official website contact Egypt');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('properties', $pid, 'confirm_rebrand_and_official_source', [], $q, 'P2')
+      : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'confirm_rebrand_and_official_source','priority'=>'P2'];
+    }
+   }
+  }
+
+  if ($has('unpriced_qualified_properties')) {
+   foreach ($q_props as $pid) {
+    $pf = self::component_price_cost_profile($pid, 'properties');
+    if (($pf['pricing_presence_mode'] ?? '') === 'price_on_request') {
+     $q = trim(get_the_title($pid) . ' Egypt hotel official nightly rate');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('properties', $pid, 'source_official_public_reference_price', [], $q, 'P2')
+      : ['entity_type'=>'properties','post_id'=>$pid,'reason'=>'source_official_public_reference_price','priority'=>'P2'];
+    }
+   }
+  }
+
+  if ($has('actionable_media_batch')) {
+   $tr_ids = array_map('intval', (array)$wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='transportations' AND post_status='publish' ORDER BY ID DESC LIMIT 40"));
+   $tr_cnt = 0;
+   foreach ($tr_ids as $id) {
+    if ($tr_cnt >= 10) break;
+    $sg = self::evaluate_sequential_content_pipeline_gate($id, 'transportations');
+    if ($sg['destination_eligible'] && !$sg['display_media_ready'] && (int)get_post_meta($id, '_thumbnail_id', true) <= 0) {
+     $q = trim(get_the_title($id) . ' Egypt private transfer vehicle photo');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('transportations', $id, 'missing_official_transport_media', [], $q, 'P2')
+      : ['entity_type'=>'transportations','post_id'=>$id,'reason'=>'missing_official_transport_media','priority'=>'P2'];
+     $tr_cnt++;
+    }
+   }
+   $to_ids = array_map('intval', (array)$wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='tours-and-activities' AND post_status='publish' ORDER BY ID DESC LIMIT 40"));
+   $to_cnt = 0;
+   foreach ($to_ids as $id) {
+    if ($to_cnt >= 10) break;
+    $sg = self::evaluate_sequential_content_pipeline_gate($id, 'tours-and-activities');
+    if ($sg['destination_eligible'] && !$sg['display_media_ready'] && empty(get_post_meta($id, 'tour_gallery', true))) {
+     $q = trim(get_the_title($id) . ' Egypt tour gallery photos');
+     $triggered[] = $apply
+      ? self::enqueue_web_search_verification_task('tours-and-activities', $id, 'missing_official_tour_gallery', [], $q, 'P2')
+      : ['entity_type'=>'tours-and-activities','post_id'=>$id,'reason'=>'missing_official_tour_gallery','priority'=>'P2'];
+     $to_cnt++;
+    }
    }
   }
 
   return [
    'updated_at' => gmdate('c'),
    'applied' => $apply,
+   'scopes' => $scopes,
    'triggered_count' => count($triggered),
-   'queue_total' => count((array)get_option('mad4b_web_search_trigger_queue_v1', [])),
-   'tasks' => $triggered,
+   'queue_summary' => self::get_web_search_trigger_queue_summary(),
   ];
  }
 
