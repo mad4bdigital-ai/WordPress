@@ -4921,5 +4921,12 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "51f582c7fd64da88c987e2446ca1c309514cf939cff05236f98c20857b6072be": {
+    "reason": "PR #1352 package ops control v1 room price auto-split with non-blocking review notices and restored public_read_permission callback",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }
