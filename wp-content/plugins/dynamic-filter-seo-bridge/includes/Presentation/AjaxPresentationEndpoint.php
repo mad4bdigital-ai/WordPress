@@ -100,7 +100,7 @@ final class AjaxPresentationEndpoint {
     }
 
     private function contextBlockingReasons(array$context):array{
-        $reasons=array();if(empty($context['active'])){$reasons[]='ajax_state_inactive';}if(empty($context['in_scope'])){$reasons[]=(string)($context['scope']['reason']??'ajax_state_out_of_scope');}if(isset($context['scope_valid'])&&empty($context['scope_valid'])){$reasons[]='scope_invalid';}if(empty($context['runtime_ready'])){$reasons[]='runtime_not_ready';}if(empty($context['provider_client_observed'])||empty($context['provider_client_matches_state'])){$reasons[]='provider_state_mismatch';}if(!empty($context['unknown_filters'])){$reasons[]='unknown_filter';}if(!empty($context['malformed'])){$reasons[]='malformed_filter';}if(array_key_exists('presentation_state_complete',$context)&&empty($context['presentation_state_complete'])){$reasons[]='presentation_state_incomplete';}if(!empty($context['missing_terms'])){$reasons[]='missing_term';}if(!empty($context['translation_fallback'])){$reasons[]='translation_fallback';}if(!empty($context['authorizing'])||!empty($context['url_authority'])||empty($context['ajax_only'])){$reasons[]='ajax_authority_boundary_violation';}
+        $reasons=array();if(empty($context['active'])){$reasons[]='ajax_state_inactive';}if(empty($context['in_scope'])){$reasons[]=(string)($context['scope']['reason']??'ajax_state_out_of_scope');}if(isset($context['scope_valid'])&&empty($context['scope_valid'])){$reasons[]='scope_invalid';}if(empty($context['runtime_ready'])){$reasons[]='runtime_not_ready';}if(empty($context['provider_client_observed'])||empty($context['provider_client_matches_state'])){$reasons[]='provider_state_mismatch';}// Non-allowlisted/unsupported filter facets are ignored for presentation context without blocking valid facets.if(!empty($context['malformed'])){$reasons[]='malformed_filter';}if(array_key_exists('presentation_state_complete',$context)&&empty($context['presentation_state_complete'])){$reasons[]='presentation_state_incomplete';}if(!empty($context['missing_terms'])){$reasons[]='missing_term';}if(!empty($context['translation_fallback'])){$reasons[]='translation_fallback';}if(!empty($context['authorizing'])||!empty($context['url_authority'])||empty($context['ajax_only'])){$reasons[]='ajax_authority_boundary_violation';}
         $profile=(array)($context['profile']??array());if(!empty($profile['require_post_type_binding'])){$binding=(array)($context['post_type_binding']??array());if(empty($binding['observed'])){$reasons[]='post_type_unobserved';}elseif(empty($binding['matches_profile'])){$reasons[]='post_type_mismatch';}}
         return array_values(array_unique(array_filter($reasons)));
     }
@@ -132,6 +132,8 @@ final class AjaxPresentationEndpoint {
             'filtered_query_complete' => $resultQueryComplete,
             'result_query_complete' => $resultQueryComplete,
             'unsupported_filter_props' => array_values((array)($context['unsupported_filter_props']??array())),
+            'ignored_filters' => array_values(array_keys((array)($context['unknown_filters']??array()))),
+            'truncated_filters' => array_values((array)($context['truncated_filters']??array())),
             'result_count' => $context['result_count']??null,
             'result_count_source' => (string)($context['result_count_source']??'unavailable'),
             'result_count_authoritative' => !empty($context['result_count_authoritative']),
