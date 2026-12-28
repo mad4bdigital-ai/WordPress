@@ -217,17 +217,27 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				$dfsb_info['installed_content_reason'] = (string) ( $bid['installed_content_reason'] ?? '' );
 			}
 			global $wp_scripts;
-			$handles = array( 'dfsb-archive-editorial', 'etg-dfsb-container-background', 'etg-dfsb-ajax-taxonomy-reconcile', 'etg-dfsb-ajax-filter-state', 'dfsb-jsf-native-rebind' );
-			$registered = array();
+			$expected_exact    = array( 'dfsb-archive-editorial', 'dfsb-jsf-native-rebind' );
+			$expected_suffixes = array( '-dfsb-container-background', '-dfsb-ajax-taxonomy-reconcile', '-dfsb-ajax-filter-state' );
+			$registered        = array();
 			if ( is_object( $wp_scripts ) && isset( $wp_scripts->registered ) && is_array( $wp_scripts->registered ) ) {
-				foreach ( $handles as $h ) {
+				foreach ( $expected_exact as $h ) {
 					if ( isset( $wp_scripts->registered[ $h ] ) ) {
 						$registered[] = $h;
 					}
 				}
+				foreach ( array_keys( $wp_scripts->registered ) as $handle ) {
+					$h = (string) $handle;
+					foreach ( $expected_suffixes as $suffix ) {
+						if ( strlen( $h ) >= strlen( $suffix ) && substr( $h, -strlen( $suffix ) ) === $suffix ) {
+							$registered[] = $h;
+							break;
+						}
+					}
+				}
 			}
 			$dfsb_info['registered_handles'] = $registered;
-			$dfsb_info['expected_handles']   = $handles;
+			$dfsb_info['expected_handles']   = array_merge( $expected_exact, $expected_suffixes );
 		}
 		$checks['dfsb_archive_ajax_health'] = array_merge( array( 'ok' => $dfsb_ok ), $dfsb_info );
 
