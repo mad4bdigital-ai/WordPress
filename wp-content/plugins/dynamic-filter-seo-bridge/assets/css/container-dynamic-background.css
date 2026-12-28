@@ -17,12 +17,17 @@
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child)[data-dfsb-has-frame="1"] > :first-child {
     background-image: var(--dfsb-first-frame) !important;
 }
+:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child::before,
+:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > .elementor-background-overlay {
+    z-index: 1 !important;
+    pointer-events: none;
+}
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > .elementor-element:not(:is(.dfsb-background-stage, .etg-dfsb-background-stage)) {
     position: relative;
-    z-index: 1;
+    z-index: 2;
 }
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > .elementor-shape {
-    z-index: 2;
+    z-index: 3;
 }
 :is(.dfsb-dynamic-background, .etg-dfsb-dynamic-background) > :is(.dfsb-background-stage, .etg-dfsb-background-stage),
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > :is(.dfsb-background-stage, .etg-dfsb-background-stage) {
@@ -35,8 +40,10 @@
     border-radius: inherit;
     background: transparent;
 }
-/* Keep first_child background stage above the frame's own --dfsb-first-frame
-   background-image inside its isolated stacking context, below content/shapes. */
+/* Layer order inside first_child hero (isolated stacking context):
+   base: --dfsb-first-frame fallback, z=0: slideshow stage,
+   z=1: Elementor overlay (::before / .elementor-background-overlay),
+   z=2: text/share widgets, z=3: shape dividers. */
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > :is(.dfsb-background-stage, .etg-dfsb-background-stage) {
     z-index: 0;
 }
