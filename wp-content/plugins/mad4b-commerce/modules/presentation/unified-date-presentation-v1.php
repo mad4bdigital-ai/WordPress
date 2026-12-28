@@ -546,14 +546,3 @@ if (!function_exists('mad4b_ud_dest_is_active_v1')) {
         return true;
     }
 }
-
-/* MAD4B_GLOBAL_MEGA_MENU_MOBILE_V1 */
-add_action('wp_enqueue_scripts',static function():void{
- if(is_admin())return;
- $c=__DIR__.'/assets/mega-menu-mobile-v1.css';
- if(is_file($c))wp_enqueue_style('mad4b-mega-menu-mobile-v1',plugins_url('assets/mega-menu-mobile-v1.css',__FILE__),[],'1.0.0');
-},20);
-add_action('wp_footer',static function():void{
- if(is_admin())return;
- echo '<script id="mad4b-mega-seeall-v1">(function(){function r(){document.querySelectorAll(".e-n-menu-item").forEach(function(i){var d=i.querySelector(".native-destinations-tabs");if(!d)return;var t=i.querySelector(".e-n-menu-title");if(!t||t.querySelector(".mad4b-mega-seeall-pill"))return;var l=[].slice.call(d.querySelectorAll("a[href]")).find(function(a){return (a.textContent||"").toLowerCase().indexOf("see all")!==-1||a.href.indexOf("from=destinations")!==-1||a.classList.contains("elementor-button-link");});if(!l)return;var p=document.createElement("a");p.href=l.href;p.className="mad4b-mega-seeall-pill";p.textContent=(l.textContent||"See all").replace(/\s+/g," ").trim();p.addEventListener("click",function(e){e.stopPropagation();});var ic=t.querySelector(".e-n-menu-dropdown-icon");if(ic)t.insertBefore(p,ic);else t.appendChild(p);});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",r,{once:true});else r();window.addEventListener("resize",r,{passive:true});})();</script>';
-},99);
