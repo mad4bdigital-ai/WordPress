@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.4
+ * Version: 1.2.5
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -149,3 +149,71 @@ add_action('init', static function () {
     }
     update_option($opt_key, wp_json_encode(['status' => empty($changes) ? 'already_clean' : 'updated', 'changes' => $changes]), false);
 }, 25);
+
+/* Unify mobile sticky dock price styling & markup across ALL tour price sources (tour-rates & simple fallback). */
+add_action('wp_head', static function () {
+    if (!is_singular('tours-and-activities')) {
+        return;
+    }
+    echo '<style id="mad4b-mobile-dock-price-parity-css" data-no-optimize="1">'
+        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price,'
+        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price{'
+        . 'color:#ffffff!important;font-weight:700!important;font-size:14px!important;line-height:1.25!important;opacity:1!important;unicode-bidi:isolate;}'
+        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-prefix,'
+        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-prefix{'
+        . 'color:#edf5fc!important;font-weight:400!important;}'
+        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-number,'
+        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-number{'
+        . 'color:#ffffff!important;font-weight:700!important;}'
+        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-code,'
+        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-code{'
+        . 'color:#e2c18d!important;font-weight:600!important;}'
+        . '</style>' . "\n";
+}, 9);
+
+add_action('wp_footer', static function () {
+    if (!is_singular('tours-and-activities')) {
+        return;
+    }
+    echo <<<'JS'
+<script id="mad4b-mobile-dock-price-parity-js" data-no-optimize="1">
+(function(){
+  'use strict';
+  var FROM_LABELS = {en:'From',ar:'من',es:'Desde',fr:'À partir de',de:'Ab',it:'Da'};
+  function normalizeDockPrices(){
+    var lang = (document.documentElement.lang || 'en').slice(0,2).toLowerCase();
+    var prefixText = FROM_LABELS[lang] || FROM_LABELS.en;
+    document.querySelectorAll('.etg-tour-price[data-price-source="simple"]:not([data-mad4b-price-normalized])').forEach(function(el){
+      var inDock = el.closest('.mad4b-tour-mobile-action-dock') ||
+        (el.closest('[data-settings]') && (el.closest('[data-settings]').getAttribute('data-settings') || '').indexOf('"sticky":"bottom"') !== -1);
+      if (!inDock) return;
+      var raw = (el.textContent || '').trim().replace(/\s+/g, ' ');
+      var m = raw.match(/^([A-Z]{3})\s+([\d,.]+)$/) || raw.match(/^([\d,.]+)\s+([A-Z]{3})$/);
+      if (!m) return;
+      var code = /^[A-Z]{3}$/.test(m[1]) ? m[1] : m[2];
+      var num = /^[A-Z]{3}$/.test(m[1]) ? m[2] : m[1];
+      el.classList.add('etg-price-native');
+      el.setAttribute('data-price-surface', 'dark');
+      el.setAttribute('data-mad4b-price-normalized', '1');
+      el.textContent = '';
+      var sp = document.createElement('span');
+      sp.className = 'etg-price-prefix';
+      sp.textContent = prefixText;
+      var st = document.createElement('strong');
+      st.className = 'etg-price-number';
+      st.textContent = num;
+      var cd = document.createElement('span');
+      cd.className = 'etg-price-code';
+      cd.textContent = code;
+      el.append(sp, document.createTextNode(' '), st, document.createTextNode(' '), cd);
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', normalizeDockPrices, {once:true});
+  } else {
+    normalizeDockPrices();
+  }
+})();
+</script>
+JS;
+}, 95);
