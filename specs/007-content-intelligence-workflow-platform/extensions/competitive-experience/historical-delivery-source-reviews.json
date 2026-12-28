@@ -2379,6 +2379,21 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only README version marker alignment to 0.4.216 on PR #1352; verified by test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "38fe0dde6f0b72ca6c8f6e69c96946cb1d9a0667",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "Exact-source CI review of current feature-007-spec-ci.yml workflow blob in PR #1352."
     }
   ]
 }

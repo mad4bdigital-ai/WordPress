@@ -2880,20 +2880,21 @@
     {
       "id": "ability:mad4b/v1",
       "control_ids": [
-        "MCP-01",
-        "PROVIDERS-01",
         "EXECUTION-01",
         "GOVERNANCE-02",
+        "MCP-01",
         "OAUTH-01",
-        "TICKETS-01",
-        "SECURITY-01"
+        "PROVIDERS-01",
+        "SECURITY-01",
+        "TICKETS-01"
       ],
       "status": "reviewed_for_ci_only",
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
       "review_rationale": "Reviewed original bounded checkpoint broker source (actor/site/revision, expiry, no secret storage, typed CSO01 validation and no write replay), 34 original-class positive/negative PHP assertions on both PHP 7.4/8.3, including missing-provider protection and closed Staging/Production pilot. No live certification or credential exchange.",
@@ -12906,8 +12907,11 @@
     {
       "id": "ability:mad4b/perf-parity-audit",
       "control_ids": [
+        "EXECUTION-01",
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
@@ -12923,8 +12927,11 @@
     {
       "id": "ability:mad4b/site-optimization-plan",
       "control_ids": [
+        "EXECUTION-01",
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
@@ -12940,8 +12947,11 @@
     {
       "id": "ability:mad4b/site-optimization-apply",
       "control_ids": [
+        "EXECUTION-01",
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
@@ -42199,7 +42209,8 @@
       "source_blob_sha": "83b2e9acb46c1ac053e65febe9926d60a66b272b",
       "control_ids": [
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
@@ -42218,7 +42229,8 @@
       "source_blob_sha": "80a4b1a532b7880722b98dbb620b83aa0bf14962",
       "control_ids": [
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
@@ -42237,7 +42249,8 @@
       "source_blob_sha": "055dc489d112d7a22d859a7d0b893803fe97c190",
       "control_ids": [
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
@@ -42255,8 +42268,10 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
       "source_blob_sha": "dfd33b200069c6da4f67c274dfa66bde9c9e9ec8",
       "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01"
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
