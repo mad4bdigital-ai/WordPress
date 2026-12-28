@@ -215,6 +215,76 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only successor review for README.md documentation update; non-runtime file kept out of capability-coverage.json."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "dbc28a4ff4227db0872a9dd55ec0a40f73d521ab",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact Git-blob successor review for the 0.4.221 runtime build marker. Regression contracts verify the immutable historical delivery fingerprint, current committed blob, and negative tamper/scope cases. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "9928b60cc108c59ef11ed49275100b207276fc8a",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact Git-blob successor review for the 0.4.221 README version marker. Regression contracts verify the immutable historical delivery fingerprint, current committed blob, and negative tamper/scope cases. No live acceptance or owner authority."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
+      "source_blob_sha": "3c6090e15022ea50e9a2d346b503bcffea024b2d",
+      "prior_source_blob_sha": "69240c4dfb5741baf53e862fb4c004ee49210eb9",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor hardens the reviewed G8 registry admission by requiring authorizing=false in addition to the exact current workflow blob, archived Git ancestor, immutable SHA/length and fixed regression. No manifest, runtime, production or owner authority is changed."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "7fdacb5aa0649aadddfbbad849085ab86201ea93",
+      "prior_source_blob_sha": "38fe0dde6f0b72ca6c8f6e69c96946cb1d9a0667",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates one verifier pin to the final reviewed rebind blob; the prior base-source check remains unchanged. Existing exact-source and tamper regressions exercise the gate. No permissions, deployments, owner approval or production authority changed."
     }
   ]
 }

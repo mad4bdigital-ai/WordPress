@@ -765,7 +765,8 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     $sitepress->switch_lang($lang);
                 }
                 foreach ($taxonomies as $tax) {
-                    if (!taxonomy_exists($tax)) continue;
+                    // Hermetic CLI diagnostics may not bootstrap WordPress.
+                    if (!function_exists('taxonomy_exists') || !taxonomy_exists($tax)) continue;
                     $terms = get_terms([
                         'taxonomy'     => $tax,
                         'hide_empty'   => false,

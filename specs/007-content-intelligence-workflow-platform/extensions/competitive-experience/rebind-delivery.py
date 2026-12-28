@@ -106,6 +106,13 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
         # These are immutable archive checkpoints, not moving CI HEAD pins.
         ancestors = ("12199d0e8588dcc89d9e35fd8bac98ad6a1cc18f",
                      "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504")
+        # G6 bootstrap and UI source entries are archived at this exact
+        # 0.4.217 commit; require the manifest SHA to match the path bytes.
+        if path in (
+                "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+                "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+                "wp-content/plugins/mad4b-site-control-plane/README.md"):
+            ancestors += ("307281911258139e1280c36ef86974152cc6f355",)
         archive_verified = False
         for ancestor in ancestors:
             old = subprocess.run(
@@ -121,6 +128,7 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
             return False
         registry_paths = (
             "governance/production-readiness/capability-coverage.json",
+            "governance/production-readiness/ci-workflow-source-reviews.json",
             "specs/007-content-intelligence-workflow-platform/extensions/"
             "competitive-experience/historical-delivery-source-reviews.json",
             "specs/007-content-intelligence-workflow-platform/extensions/"
@@ -128,20 +136,42 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
         )
         for name in registry_paths:
             document = json.loads((repo / name).read_text(encoding="utf-8"))
+            workflow_registry = name.endswith("ci-workflow-source-reviews.json")
+            if workflow_registry:
+                if (document.get("contract") != "mad4b.ci-workflow-source-reviews.v1"
+                        or document.get("authorizing") is not False
+                        or document.get("production_authorized") is not False
+                        or document.get("owner_attestation_provided") is not False
+                        or document.get("runtime_scope_widened") is not False
+                        or document.get("review_policy") !=
+                        "explicit_exact_git_blob_and_fixed_CI_regression_only"):
+                    return False
             if name.endswith("ci-successor-source-reviews.json"):
                 if (document.get("contract") != "feature007.ci-successor-source-reviews.v1"
                         or document.get("authorizing") is not False
                         or document.get("production_authorized") is not False):
                     return False
-            rows = document.get("reviewed_changes", document.get(
-                "reviewed_sources", []))
+            rows = (document.get("reviews", []) if workflow_registry else
+                    document.get("reviewed_changes", document.get(
+                        "reviewed_sources", [])))
+            if workflow_registry and sum(
+                    isinstance(row, dict) and row.get("path") == path
+                    and row.get("source_blob_sha") == blob for row in rows) != 1:
+                continue
             for row in rows:
                 if (row.get("path") != path or row.get("source_blob_sha") != blob
                         or row.get("status") != "reviewed_for_ci_only"
                         or row.get("production_authorized") is not False
                         or row.get("live_evidence_required") is not True
-                        or not isinstance(row.get("control_ids"), list)
-                        or len(row["control_ids"]) < 2):
+                        or (workflow_registry and (
+                            row.get("root_policy_authorized") is not False
+                            or row.get("owner_role") !=
+                            "MAD4B repository CI source reviewer (not owner authorization)"
+                            or not isinstance(row.get("review_rationale"), str)
+                            or not row.get("review_rationale")))
+                        or (not workflow_registry and (
+                            not isinstance(row.get("control_ids"), list)
+                            or len(row["control_ids"]) < 2))):
                     continue
                 tests = row.get("regression_tests")
                 if (not isinstance(tests, list) or not tests

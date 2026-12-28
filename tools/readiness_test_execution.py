@@ -185,6 +185,10 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/operation-registry-native-policy-boundary-hermetic.php",
     "tests/presentation-browser-evidence-local-import-hermetic.php",
     "tests/presentation-integrity-jetengine-source-hermetic.php",
+    # PR #1352 read-only diagnostic contracts use isolated stubs, temporary
+    # local fixtures, fail-fast assertions and anchored PASS output only.
+    "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
     # Real Adaptive Search provider enrollment runs only against first-party
     # in-memory fixture HTTP/WordPress stores; successful assertions precede
     # the terminal PASS and unsuccessful cases retain exit(1).
