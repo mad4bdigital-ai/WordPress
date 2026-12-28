@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -399,10 +399,22 @@ final class MAD4B_Package_Ops_Control_V1 {
     if (!$occ_verified) $blockers[] = 'guest_occupancy_unconfirmed';
    }
   }
+  $emit_notice = !empty($gate_cfg['emit_non_blocking_review_notice_on_auto_split']);
+  $review_notices = [];
   $allow_split = true;
-  if ($enforce && $target_basis === 'per_person' && $is_retail && !$sup_ok && (!$taxes_verified || !$occ_verified)) {
-   $allow_split = false;
-   array_unshift($blockers, 'retail_room_price_no_auto_split_per_person');
+  $non_blocking_notice = false;
+  if ($target_basis === 'per_person' && $is_retail && !$sup_ok && (!$taxes_verified || !$occ_verified)) {
+   if ($enforce) {
+    $allow_split = false;
+    array_unshift($blockers, 'retail_room_price_no_auto_split_per_person');
+   } else {
+    $allow_split = true;
+    $non_blocking_notice = true;
+    if ($emit_notice || !array_key_exists('emit_non_blocking_review_notice_on_auto_split', $gate_cfg)) {
+     $review_notices = array_values(array_unique(array_merge(['auto_split_allowed_review_recommended'], $blockers)));
+     $blockers = [];
+    }
+   }
   }
   return [
    'post_id' => $post_id,
@@ -411,6 +423,10 @@ final class MAD4B_Package_Ops_Control_V1 {
    'is_retail_web_offer' => $is_retail,
    'enforce_gate' => $enforce,
    'allow_auto_split_to_per_person' => $allow_split,
+   'publish_allowed' => $allow_split,
+   'non_blocking_review_notice' => $non_blocking_notice,
+   'notice_severity' => $non_blocking_notice ? (string)($gate_cfg['auto_split_notice_severity'] ?? 'non_blocking_review') : 'none',
+   'review_notices' => $review_notices,
    'allow_display_as_direct_reference' => !empty($pf['has_direct_price']),
    'taxes_verified' => $taxes_verified,
    'occupancy_verified' => $occ_verified,
