@@ -1,8 +1,10 @@
 <?php
 /** Existing CPT rate generator: no new price store, no implicit publication. */
-if (!defined('ABSPATH') || wp_get_environment_type() !== 'local' || !defined('SHARED_PRODUCT_LAB_ONLY') || !SHARED_PRODUCT_LAB_ONLY) return;
+require_once __DIR__.'/rate-authoring-policy.php';
+if(!defined('ABSPATH')||!mad4b_rate_authoring_enabled())return;
 
 require_once __DIR__.'/accommodation-assignment.php';
+require_once __DIR__.'/package-stage-rate-guard-v1.php';
 
 final class Shared_Product_Rate_Generation {
  const SCHEMA='shared-rate-generation.v1';
@@ -25,13 +27,45 @@ final class Shared_Product_Rate_Generation {
   $d=DateTimeImmutable::createFromFormat('!Y-m-d',$value,new DateTimeZone('UTC'));
   return $d&&$d->format('Y-m-d')===$value;
  }
+ /** Resolve only a persisted signed price; no caller-supplied amount or scope marker. */
+ public static function scopedPriceInput(array $request):array|WP_Error {
+  if(!class_exists('MAD4B_Lifecycle_Access')||!MAD4B_Lifecycle_Access::can('commerce_manage_pricing')||!current_user_can('manage_woocommerce'))return new WP_Error('rate_generator_scoped_price_forbidden');
+  $fields=['kind','parent_id','package_term_id','valid_from','valid_to','package_scoped_price'];
+  if(array_diff(array_keys($request),$fields)||count($request)!==count($fields)||$request['kind']!=='tour'||!is_int($request['parent_id'])||!is_int($request['package_term_id'])||$request['package_term_id']<1||!self::day($request['valid_from'])||$request['valid_to']!==$request['valid_from'])return new WP_Error('rate_generator_scoped_price_request_invalid');
+  $tour=$request['parent_id'];$tier=$request['package_term_id'];$date=$request['valid_from'];$selection=$request['package_scoped_price'];
+  if(!is_array($selection)||count($selection)!==4||array_diff(array_keys($selection),['nationality','currency','market_profile_id','approval_sha256'])||!is_string($selection['nationality'])||!is_string($selection['currency'])||!is_string($selection['market_profile_id'])||!is_string($selection['approval_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$selection['approval_sha256'])||!current_user_can('edit_post',$tour))return new WP_Error('rate_generator_scoped_price_selection_invalid');
+  $g=MAD4B_Generic_Cost_Composition_V1::class;
+  if(!is_callable([$g,'verifiedPackageScopedPriceReadback']))return new WP_Error('rate_generator_scoped_price_provider_missing');
+  $r=$g::verifiedPackageScopedPriceReadback($tour,$tier,$date,$selection['nationality'],$selection['currency'],$selection['market_profile_id']);
+  if(is_wp_error($r))return $r;
+  if(($r['contract']??null)!=='mad4b.package-scoped-approved-price.v1'||($r['saved']??null)!==true||($r['scoped_price_approved']??null)!==true||($r['tax_policy_verified']??null)!==true||($r['approval_sha256']??null)!==$selection['approval_sha256']||($r['origin']??null)!==home_url('/')||($r['market_rate_id']??null)!==null)return new WP_Error('rate_generator_scoped_price_evidence_mismatch');
+  // New drafts must use the parent Tour market rule, not inherit a different Rate override.
+  $stage=MAD4B_Package_Stage_Rate_Guard_V1::assertReady($tour,$tier,$date,$date);
+  if(is_wp_error($stage))return $stage;
+  if(($stage['applies']??null)!==true||($stage['ready']??null)!==true)return new WP_Error('rate_generator_scoped_price_stage_unqualified');
+  $p=Commerce\Composition\CompanyCommercePolicy::class;
+  $market=class_exists('MAD4B_SCP_Market_Profiles')?MAD4B_SCP_Market_Profiles::approved($selection['market_profile_id']):[];
+  if(!is_callable([$p,'resolve'])||!$market||($market['revision']??null)!==$r['profile_revision']||($market['site_uuid']??null)!==$r['site_uuid'])return new WP_Error('rate_generator_scoped_price_policy_provider_missing');
+  $policy=$p::resolve($tour,null,$market['country'],'web');
+  if(is_wp_error($policy))return $policy;
+  if(($policy['status']??null)!=='active'||($policy['site_uuid']??null)!==$r['site_uuid']||($policy['effective']['pricing_source']??null)!=='rate_engine'||($policy['effective']['tax_mode']??null)!=='woocommerce'||!is_string($policy['policy_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$policy['policy_digest']))return new WP_Error('rate_generator_scoped_price_commerce_policy_unqualified');
+  $native=['kind'=>'tour','parent_id'=>$tour,'package_term_id'=>$tier,'valid_from'=>$date,'valid_to'=>$date,'amount'=>$r['amount'],'currency'=>$r['currency'],'price_unit'=>'per_person','accommodation_assignment_mode'=>'auto'];
+  foreach(['single','double','triple'] as $key)$native[$key.'_factor']=$r['factors'][$key];
+  $scope=['contract'=>'mad4b.package-market-rate-scope.v1','rate_id'=>0,'tour_id'=>$tour,'package_id'=>$tier,'departure'=>$date,'market_profile_id'=>$r['market_profile_id'],'profile_revision'=>$r['profile_revision'],'site_uuid'=>$r['site_uuid'],'nationality'=>$r['nationality'],'currency'=>$r['currency'],'net_person_minor'=>$r['net_person_minor'],'candidate_sha256'=>$r['market_candidate_sha256'],'expires_epoch'=>$r['expires_epoch']];
+  return ['native_input'=>$native,'scope'=>$scope,'approval_sha256'=>$r['approval_sha256'],'scenarios'=>$r['scenarios'],'stage_source_digest'=>$stage['source_digest'],'commerce_policy_digest'=>$policy['policy_digest']];
+ }
  public static function prepare($input) {
   if(!is_array($input))return new WP_Error('rate_generator_input_invalid');
+  $scoped=null;
+  if(array_key_exists('package_scoped_price',$input)){
+   $scoped=self::scopedPriceInput($input);if(is_wp_error($scoped))return $scoped;
+   $input=$scoped['native_input'];
+  }
   $allowed=['kind','parent_id','unit_id','amount','currency','price_unit','valid_from','valid_to',
-   'single_factor','double_factor','triple_factor','package_term_id','program_term_id','season_term_id','seed_origin','seed_source_rate_id','rate_scope',
+   'pricing_locale_mode','pricing_language','single_factor','double_factor','triple_factor','package_term_id','program_term_id','season_term_id','seed_origin','seed_source_rate_id','rate_scope',
    'min_nights','max_nights','max_adults','max_children','inventory_policy',
    'supplier_sku','supplier_cost','pricing_rule_kind','pricing_rule_value',
-   'accommodation_assignment_mode','accommodation_stage_source_rate_id'];
+   'accommodation_assignment_mode','accommodation_stage_source_rate_id','property_generation_mode','transport_generation_mode'];
   if(array_diff(array_keys($input),$allowed))return new WP_Error('rate_generator_fields_unknown');
   $kind=$input['kind']??null;
   $types=['tour'=>'tour-rates','accommodation'=>'property-rates','transport'=>'transport-rates'];
@@ -40,14 +74,28 @@ final class Shared_Product_Rate_Generation {
   $id=filter_var($input['parent_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($id===false||$id===null||get_post_type($id)!==$parents[$kind]||get_post_status($id)!=='publish')
    return new WP_Error('rate_generator_parent_invalid');
+  $propGenMode=(string)($input['property_generation_mode']??(!empty($input['unit_id'])?'unit_base':'property_base'));
+  if($kind==='accommodation'&&!in_array($propGenMode,['property_base','unit_base'],true))return new WP_Error('rate_generator_property_mode_invalid');
+  $transGenMode=(string)($input['transport_generation_mode']??'trans_type_base');
+  if($kind==='transport'&&!in_array($transGenMode,['trans_type_base','trans_mode_base'],true))return new WP_Error('rate_generator_transport_mode_invalid');
   $hasPrice=isset($input['amount'])&&$input['amount']!=='';
   $hasCost=isset($input['supplier_cost'])&&$input['supplier_cost']!=='';
   $money=$hasPrice?self::money($input['amount']):null;
   if(is_wp_error($money))return $money;
   $currency=$input['currency']??null;
+  // Retail-only authoring: inherit company base when omitted; never infer an
+  // original SUPPLIER cost currency from a WooCommerce sales currency.
+  if(($currency===null||$currency==='')&&!$hasCost &&
+    class_exists('MAD4B_Component_Selling_Basis_V1',false))
+      $currency=MAD4B_Component_Selling_Basis_V1::currency((int)$id);
   if(!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)||
       !in_array($currency,array_keys(get_woocommerce_currencies()),true))
    return new WP_Error('rate_generator_currency_invalid');
+  // Company admin policy restricts NEW Rate authoring only. Existing
+  // saved Rate quotes, WCML conversion and checkout stay independent.
+  if(class_exists('MAD4B_Pricing_Currency_Configuration_V1')
+    &&!MAD4B_Pricing_Currency_Configuration_V1::authoring_allowed($currency))
+   return new WP_Error('rate_generator_currency_policy_restricted');
   $from=$input['valid_from']??null;$to=$input['valid_to']??null;
   if(!self::day($from)||!self::day($to)||$to<$from)return new WP_Error('rate_generator_dates_invalid');
   $supplierProposal=null;$supplierContext=null;
@@ -61,7 +109,7 @@ final class Shared_Product_Rate_Generation {
     return new WP_Error('rate_generator_pricing_rule_kind_invalid');
    $ruleValue=self::money($input['pricing_rule_value']??null);
    if(is_wp_error($ruleValue))return new WP_Error('rate_generator_pricing_rule_value_invalid');
-   if(!function_exists('BookingExperience\supplier_price_proposal'))
+   if(!function_exists('BookingExperience'.chr(92).'supplier_price_proposal'))
     return new WP_Error('rate_generator_supplier_engine_unavailable');
    $domain=match($kind){'tour'=>'tour','accommodation'=>'accommodation','transport'=>'transportation'};
    $supplierProposal=BookingExperience\supplier_price_proposal([
@@ -85,12 +133,34 @@ final class Shared_Product_Rate_Generation {
    return new WP_Error('rate_generator_supplier_fields_incomplete');
   if($money===null)return new WP_Error('rate_generator_amount_or_supplier_cost_required');
   $unit=$input['price_unit']??null;
+  if(($unit===null||$unit==='') &&
+    class_exists('MAD4B_Component_Selling_Basis_V1',false))
+     $unit=MAD4B_Component_Selling_Basis_V1::unit((int)$id);
   $supported=self::units($kind);
   if(!is_string($unit)||!isset($supported[$unit]))return new WP_Error('rate_generator_unit_invalid');
   $rateType=$types[$kind];
   $meta=[];$params=['kind'=>$kind,'parent_id'=>(int)$id,'price_unit'=>$unit,
     'amount'=>$money,'currency'=>$currency,'valid_from'=>$from,'valid_to'=>$to];
   if($kind==='tour'){
+   // Backward compatible: omitting the option or explicitly selecting
+   // 'inherit' follows the original generator and preserves its fingerprint.
+   // A localized override is opt-in; it never overwrites inherited Rates.
+   $localeMode=$input['pricing_locale_mode']??'inherit';
+   if(!is_string($localeMode)||!in_array($localeMode,['inherit','independent'],true))
+     return new WP_Error('rate_generator_locale_mode_invalid');
+   if($localeMode==='independent'){
+    $detail=apply_filters('wpml_post_language_details',null,(int)$id);
+    $language=is_array($detail)?($detail['language_code']??''):null;
+    if(!is_string($language)||!preg_match('/^[a-z]{2}(?:-[a-z]{2})?$/D',$language))
+      return new WP_Error('rate_generator_parent_language_unverified');
+    $requested=$input['pricing_language']??$language;
+    if(!is_string($requested)||$requested!==$language)
+      return new WP_Error('rate_generator_locale_parent_mismatch');
+    $params['pricing_locale_mode']='independent';
+    $params['pricing_language']=$language;
+   }elseif(isset($input['pricing_language'])&&$input['pricing_language']!==''){
+    return new WP_Error('rate_generator_locale_override_required');
+   }
    $factors=[];
    foreach(['single','double','triple'] as $tier){
     $raw=$input[$tier.'_factor']??'1';
@@ -100,6 +170,13 @@ final class Shared_Product_Rate_Generation {
    }
    $package=absint($input['package_term_id']??0);
    if($package && !term_exists($package,'package_levels'))return new WP_Error('rate_generator_package_term_invalid');
+   // Package source is a per-stage cost+location contract. Neither manual,
+   // auto, excluded hotel mode nor a retail seed bypasses missing stage proof.
+   $stageProof=MAD4B_Package_Stage_Rate_Guard_V1::assertReady(
+     (int)$id,(int)$package,(string)$from,(string)$to);
+   if(is_wp_error($stageProof))return $stageProof;
+   if(!empty($stageProof['applies']))
+     $params['package_stage_source_digest']=$stageProof['source_digest'];
    $params['factors']=$factors;$params['package_term_id']=$package;
    // Optional relations from the Tour CPT Seed. Native rate discovery reads the
    // Program ID from postmeta and Season from the actual WordPress taxonomy.
@@ -128,8 +205,12 @@ final class Shared_Product_Rate_Generation {
     }else{
       if($source)return new WP_Error('rate_generator_seed_origin_source_conflict');
       if((string)get_post_meta($id,'start_price',true)!==(string)$input['amount']||
-        (string)get_post_meta($id,'tour_base_currency',true)!==$currency||
-        (string)get_post_meta($id,'tour_price_unit',true)!=='per_person')
+        (class_exists('MAD4B_Component_Selling_Basis_V1',false)
+         ? MAD4B_Component_Selling_Basis_V1::currency((int)$id)
+         : (string)get_post_meta($id,'tour_base_currency',true))!==$currency||
+        (class_exists('MAD4B_Component_Selling_Basis_V1',false)
+         ? MAD4B_Component_Selling_Basis_V1::unit((int)$id)
+         : (string)get_post_meta($id,'tour_price_unit',true))!=='per_person')
         return new WP_Error('rate_generator_seed_direct_snapshot_mismatch');
       $snapshot=['start_price'=>get_post_meta($id,'start_price',true),
         'tour_base_currency'=>$currency,'tour_price_unit'=>'per_person'];
@@ -146,6 +227,11 @@ final class Shared_Product_Rate_Generation {
     'tour_rate_end_date'=>(string)strtotime($to.' 00:00:00 UTC'),
     'base_currency'=>$currency,'unit_type'=>$unit,'is_on_sale'=>'0'];
    foreach($factors as $tier=>$factor)$meta[$tier.'_price']=number_format((float)$money*(float)$factor,2,'.','');
+   if($localeMode==='independent'){
+    $meta['_shared_generated_locale_policy']='independent';
+    $meta['_shared_generated_locale_language']=$language;
+    $meta['_shared_generated_price_authority']='explicit_locale_amount_and_currency';
+   }
    if($package)$meta['related_package_term_id']=$package;
    if($program)$meta['related_program_term_id']=$program;
    if($season)$meta['_shared_generation_season_term_id']=$season;
@@ -155,7 +241,24 @@ final class Shared_Product_Rate_Generation {
    $source=filter_var($input['accommodation_stage_source_rate_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
    if($source===false)return new WP_Error('accommodation_assignment_source_rate_invalid');
    if($assignmentMode==='manual'&&$source)return new WP_Error('accommodation_assignment_manual_source_conflict');
-   if($assignmentMode==='auto'){
+   $typedRequired=!empty($stageProof['applies'])&&array_intersect(array_column($stageProof['stages']??[],'kind'),['cruise','sleeper_train']);
+   if($typedRequired){
+    if($assignmentMode!=='auto'||$source||$program||$from!==$to)return new WP_Error('rate_generator_typed_assignment_scope_invalid');
+    if(!function_exists('BookingExperience'.chr(92).'tour_stay_source_assignment'))return new WP_Error('rate_generator_typed_assignment_provider_missing');
+    $typed=BookingExperience\tour_stay_source_assignment((int)$id,(int)$package,$from);
+    if(is_wp_error($typed))return $typed;
+    if(($typed['source_digest']??null)!==$stageProof['source_digest'])return new WP_Error('rate_generator_package_stage_source_changed');
+    $params['typed_stage_assignment']=$typed;
+    $meta['_booking_experience_stay_stages_v1']=$typed['rows'];
+    $meta['accommodation_assignment_mode']='auto';$meta['has_multiple_accommodation_stages']='1';
+    $meta['has_properties']=array_filter(array_column($typed['rows'],'properties'))?'1':'0';$meta['_accommodation_assignment_status']='typed_draft_references_only';
+   }elseif($assignmentMode==='auto'){
+    // Some early MU loaders evaluate this helper before their runtime grant.
+    // A previously skipped include must not produce a fatal on Staging.
+    if(!function_exists('shared_product_accommodation_assignment'))
+      require __DIR__.'/accommodation-assignment.php';
+    if(!function_exists('shared_product_accommodation_assignment'))
+      return new WP_Error('rate_generator_assignment_provider_unavailable');
     $assignment=shared_product_accommodation_assignment((int)$id,(int)$source,(int)$package);if(is_wp_error($assignment))return $assignment;
     $params['accommodation_assignment']=$assignment;
     $meta['accommodation_assignment_mode']='auto';
@@ -173,7 +276,7 @@ final class Shared_Product_Rate_Generation {
    $unitId=filter_var($input['unit_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
    if($unitId===false||$unitId===null||get_post_type($unitId)!=='units'||get_post_status($unitId)!=='publish')
      return new WP_Error('rate_generator_accommodation_unit_invalid');
-   if(!function_exists('BookingExperience\\booking_experience_stay_context'))
+   if(!function_exists('BookingExperience'.chr(92).'booking_experience_stay_context'))
      return new WP_Error('rate_generator_stay_relation_provider_missing');
    $related=BookingExperience\booking_experience_stay_context($id,$unitId);
    if(is_wp_error($related))return $related;
@@ -223,16 +326,46 @@ final class Shared_Product_Rate_Generation {
    $params['supplier_pricing']=$supplierContext;
    $meta['_shared_generation_supplier_proposal']=$supplierProposal;
   }
+  // Policy provenance is advisory. Existing amount/currency and fingerprint authority remain unchanged.
+  $policyDecision=null;
+  if(function_exists('mad4b_company_adaptive_pricing_resolve') && $kind!=='transport'){
+   $policyDecision=mad4b_company_adaptive_pricing_resolve(
+    $kind==='tour'?(int)$id:0,$kind==='accommodation'?(int)$id:0,0,
+    absint($input['program_term_id']??0));
+   $meta['_mad4b_policy_decision_v2']=$policyDecision;
+  }
+  if($scoped!==null){
+   if(($params['package_stage_source_digest']??null)!==$scoped['stage_source_digest'])return new WP_Error('rate_generator_scoped_price_stage_changed');
+   // Do not use a tour-wide pool when the signed cost is for one selected stay.
+   if(!isset($params['typed_stage_assignment'])){
+    $stages=$stageProof['stages']??[];
+    if(count($stages)!==1||!in_array($stages[0]['kind']??null,['hotel','resort'],true)||!empty($stages[0]['selected_unit_ids'])||($params['accommodation_assignment']['status']??null)!=='ready'||($params['accommodation_assignment']['property_ids']??null)!==[$stages[0]['selected_property_id']??null])return new WP_Error('rate_generator_scoped_price_stay_assignment_unqualified');
+   }
+   foreach($scoped['scope']['net_person_minor'] as $occupancy=>$minor)if((int)round((float)$meta[$occupancy.'_price']*100)!==$minor)return new WP_Error('rate_generator_scoped_price_arithmetic_changed');
+   $params['package_scoped_price']=['scope'=>$scoped['scope'],'approval_sha256'=>$scoped['approval_sha256'],'commerce_policy_digest'=>$scoped['commerce_policy_digest'],'scenarios'=>$scoped['scenarios']];
+   $identity=hash('sha256',wp_json_encode(array_intersect_key($scoped['scope'],array_flip(['tour_id','package_id','departure','market_profile_id','nationality','currency']))));
+   $params['package_scoped_price']['scope_identity']=$identity;
+   $meta['_mad4b_package_scoped_rate_identity_v1']=$identity;
+   $meta['_mad4b_package_scoped_price_scenarios_v1']=$scoped['scenarios'];
+   $meta['_mad4b_package_scoped_stage_source_sha256']=$scoped['stage_source_digest'];
+   $meta['_mad4b_package_market_scope_v1']=$scoped['scope'];
+   $meta['_mad4b_package_scoped_price_approval_sha256']=$scoped['approval_sha256'];
+   $meta['_mad4b_package_scoped_commerce_policy_sha256']=$scoped['commerce_policy_digest'];
+  }
   $key=hash('sha256',wp_json_encode(['schema'=>self::SCHEMA,'parameters'=>$params]));
   $meta[self::META]=$key;
   $meta['_shared_generation_schema']=self::SCHEMA;
   $meta['_shared_generation_source']='parameterized_proposal';
   if($kind==='transport')$meta['rate_code']='generated-'.substr($key,0,18);
   $title=__('Draft generated rate','woocommerce').' · '.get_the_title($id).' · '.$from.' – '.$to;
-  return ['schema'=>self::SCHEMA,'kind'=>$kind,'post_type'=>$rateType,'parent_id'=>(int)$id,
+  $result=['schema'=>self::SCHEMA,'kind'=>$kind,'post_type'=>$rateType,'parent_id'=>(int)$id,
     'fingerprint'=>$key,'parameters'=>$params,'meta'=>$meta,'post_title'=>$title,
+    'company_policy_decision'=>$policyDecision,
     'post_status'=>'draft','commercial_ready'=>false,'checkout_ready'=>false,
     'requires_review'=>true,'warnings'=>['Rates are drafts with stop_sale enabled','Availability, inventory and supplier approval are not inferred']];
+  $insight=apply_filters('mad4b/rate_generator/plan',[],$result,$input);
+  if(is_array($insight)&&($insight['schema']??'')==='mad4b-rate-generator-hybrid-context.v1')$result['hybrid_policy_context']=$insight;
+  return $result;
  }
  /**
   * Shared, read-only Rate-to-Rate comparison for saved CPTs and unsaved CSV rows.
@@ -251,6 +384,7 @@ final class Shared_Product_Rate_Generation {
   if($type!==$right['post_type'])return $not;
   $lm=$left['meta'];$rm=$right['meta'];$relation=$keys[$type];
   $lparent=absint($lm[$relation]??0);$rparent=absint($rm[$relation]??0);
+  if($type==='property-rates'&&!$lparent&&!$rparent){$lparent=absint($lm['prop_related_property_id']??0);$rparent=absint($rm['prop_related_property_id']??0);}
   if(!$lparent||!$rparent)return new WP_Error('rate_overlap_parent_invalid');
   if($lparent!==$rparent)return $not;
   if($type==='property-rates'&&
@@ -354,8 +488,8 @@ final class Shared_Product_Rate_Generation {
   * providers; never grant publication, inventory or Checkout authority.
   */
  public static function selection_inspect($input){
-  if(!current_user_can('manage_woocommerce'))return new WP_Error('rate_choice_permission_denied');
-  if(wp_get_environment_type()!=='local'||!is_array($input))return new WP_Error('rate_choice_context_invalid');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_choice_permission_denied');
+  if(!mad4b_rate_authoring_enabled()||!is_array($input))return new WP_Error('rate_choice_context_invalid');
   $allowed=['kind','parent_id','unit_id','service_date','checkout','rooms','adults','children',
     'audience','occupancy','package_term_id','rate_scope','rate_id'];
   if(array_diff(array_keys($input),$allowed))return new WP_Error('rate_choice_context_fields_unknown');
@@ -443,7 +577,7 @@ final class Shared_Product_Rate_Generation {
      elseif(($quote['checkout_ready']??null)!==false)$error='stay_quote_safety_contract_invalid';
     }
    }else{
-    if(!function_exists('BookingExperience\transport_rate_eligible'))$error='transport_source_provider_missing';
+    if(!function_exists('BookingExperience'.chr(92).'transport_rate_eligible'))$error='transport_source_provider_missing';
     else{
      $src=BookingExperience\transport_rate_eligible($id,$day,$scope);
      if(is_wp_error($src))$error=$src->get_error_code();
@@ -462,8 +596,11 @@ final class Shared_Product_Rate_Generation {
   $status=$rateId?'explicit_rate_accepted_for_quote':
     (count($eligible)===0?'no_eligible_rate':
       (count($eligible)===1?'one_rate_candidate':'explicit_rate_selection_required'));
-  return ['schema'=>'shared-rate-choice-inspection.v1','kind'=>$kind,'parent_id'=>(int)$parent,
+  $result=['schema'=>'shared-rate-choice-inspection.v1','kind'=>$kind,'parent_id'=>(int)$parent,
    'service_date'=>$day,'status'=>$status,'selected_rate_id'=>$selected,
+   'company_policy_decision'=>function_exists('mad4b_company_adaptive_pricing_resolve')&&$kind!=='transport'
+       ?mad4b_company_adaptive_pricing_resolve($kind==='tour'?(int)$parent:0,
+          $kind==='accommodation'?(int)$parent:0,$rateId?:0,0):null,
    'eligible'=>$eligible,'excluded'=>$excluded,'candidate_count'=>count($eligible),
    'operator_review_required'=>count($eligible)!==1||!$selected,
    'native_quote_owner'=>['tour'=>'shared_product_booking_v2_preview',
@@ -472,14 +609,33 @@ final class Shared_Product_Rate_Generation {
    'rate_to_rate_auto_selection'=>false,
    'availability_checked'=>false,'finance_approved'=>false,
    'publication_authorized'=>false,'checkout_ready'=>false];
+  $insight=apply_filters('mad4b/rate_generator/selection',[],$result,$input);
+  if(is_array($insight)&&($insight['schema']??'')==='mad4b-rate-generator-hybrid-context.v1')$result['hybrid_policy_context']=$insight;
+  return $result;
  }
  /** Recheck explicit Rate against native owner immediately before a price-only preview. */
  public static function quote_for_explicit_rate($input){
-  if(!current_user_can('manage_woocommerce'))return new WP_Error('rate_quote_permission_denied');
-  if(wp_get_environment_type()!=='local'||!is_array($input))return new WP_Error('rate_quote_context_invalid');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_quote_permission_denied');
+  if(!mad4b_rate_authoring_enabled()||!is_array($input))return new WP_Error('rate_quote_context_invalid');
   $allowed=['kind','parent_id','rate_id','service_date','checkout','unit_id','rooms',
    'adults','children','persons','audience','occupancy','package_term_id','rate_scope'];
   if(array_diff(array_keys($input),$allowed))return new WP_Error('rate_quote_unexpected_fields');
+  // A governed Property Rate may be auto-selected for an operator's
+  // price-only quote when the company policy is dynamic/hybrid and a
+  // fully specified stay has exactly one native-valid rate candidate.
+  $autoHotel=null;
+  if(($input['kind']??'')==='accommodation' && empty($input['rate_id']) &&
+     function_exists('mad4b_policy_hotel_rate_select_v2')) {
+   $autoHotel=mad4b_policy_hotel_rate_select_v2([
+    'property_id'=>(int)($input['parent_id']??0),
+    'unit_id'=>(int)($input['unit_id']??0),
+    'checkin'=>$input['service_date']??'','checkout'=>$input['checkout']??'',
+    'rooms'=>(int)($input['rooms']??1),'adults'=>(int)($input['adults']??2),
+    'children'=>(int)($input['children']??0),
+   ]);
+   if(is_wp_error($autoHotel))return $autoHotel;
+   $input['rate_id']=$autoHotel['rate_id'];
+  }
   $rate=filter_var($input['rate_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($rate===false)return new WP_Error('rate_quote_explicit_rate_required');
   $persons=filter_var($input['persons']??2,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>99]]);
@@ -512,7 +668,7 @@ final class Shared_Product_Rate_Generation {
    $currency=is_array($native)?($native['currency']??null):null;
    $availability=is_array($native)?($native['inventory_status']??'not_checked_price_only'):'not_checked_price_only';
   }else{
-   if(!function_exists('BookingExperience\\transport_rate_preview'))return new WP_Error('rate_quote_transport_provider_missing');
+   if(!function_exists('BookingExperience'.chr(92).'transport_rate_preview'))return new WP_Error('rate_quote_transport_provider_missing');
    $native=BookingExperience\transport_rate_preview($parent,['persons'=>$persons],$day,
      $rate,$input['rate_scope']??'tour_component');
    $total=is_array($native)?($native['preview_price']??null):null;
@@ -527,7 +683,7 @@ final class Shared_Product_Rate_Generation {
   $priceApproval='domain_price_approval_not_verified';
   $priceApprovalRevision=0;
   if($kind==='transport'){
-   if(!function_exists('BookingExperience\\transport_rate_approval_verified')||
+   if(!function_exists('BookingExperience'.chr(92).'transport_rate_approval_verified')||
       !BookingExperience\transport_rate_approval_verified($rate))
     return new WP_Error('rate_quote_transport_price_approval_stale');
    $priceApprovalRevision=(int)($native['approval_revision']??0);
@@ -552,12 +708,14 @@ final class Shared_Product_Rate_Generation {
     'post_id'=>$rate,'modified_gmt'=>get_post_field('post_modified_gmt',$rate),
     'rate_meta'=>get_post_meta($rate),'context'=>$input,'quote_status'=>$native['status']??null,
     'quote_total'=>$total,'currency'=>$currency]));
-  return ['contract'=>'shared-rate-choice-quote-handoff.v1','kind'=>$kind,
+  $result=['contract'=>'shared-rate-choice-quote-handoff.v1','kind'=>$kind,
     'parent_id'=>$parent,'rate_id'=>$rate,'travel_date'=>$day,
     'amount'=>round((float)$total,2),'currency'=>$currency,
     'native_provider'=>$provider,'native_status'=>(string)($native['status']??'unknown'),
     'inventory_status'=>$availability,
     'rate_source_sha256'=>$sourceFingerprint,
+    'company_policy_decision'=>$check['company_policy_decision']??null,
+    'company_hotel_auto_rate'=>$autoHotel,
     'price_only'=>true,'native_price_approval_state'=>$priceApproval,
     'native_price_approval_revision'=>$priceApprovalRevision,
     'supplier_approval_verified'=>false,
@@ -572,6 +730,9 @@ final class Shared_Product_Rate_Generation {
     'supplier_confirmation_received'=>false,
     'booking_confirmed'=>false,'publication_authorized'=>false,
     'checkout_ready'=>false,'mutation_performed'=>false];
+  $insight=apply_filters('mad4b/rate_generator/quote',[],$result,$input);
+  if(is_array($insight)&&($insight['schema']??'')==='mad4b-rate-generator-hybrid-context.v1')$result['hybrid_policy_context']=$insight;
+  return $result;
  }
  /** Existing source readback, never an authority to publish or take payment. */
  public static function readiness($id){
@@ -608,7 +769,7 @@ final class Shared_Product_Rate_Generation {
    }
    $warnings[]='accommodation_board_and_supplier_policy_review';
   }else{
-   if(function_exists('BookingExperience\transport_rate_approval_verified')&&
+   if(function_exists('BookingExperience'.chr(92).'transport_rate_approval_verified')&&
       !BookingExperience\transport_rate_approval_verified($id))
     $blockers[]='transport_price_approval_missing_or_stale';
    $warnings[]='transport_schedule_and_supplier_capacity_review';
@@ -638,13 +799,54 @@ final class Shared_Product_Rate_Generation {
    'overlap_review'=>$overlap,
    'status'=>empty($blockers)?'source_requires_commercial_approval':'incomplete_draft_or_rate'];
  }
+ /** Capture only generator-owned meta, preserving the actual WP scalar storage form. */
+ private static function scopedDraftSnapshot(int $id,array $expected):array|WP_Error {
+  $out=[];
+  foreach($expected as $k=>$v){
+   if($k==='_mad4b_package_market_scope_v1')$v['rate_id']=$id;
+   $rows=get_post_meta($id,$k,false);
+   if(count($rows)!==1||(is_array($v)?$rows[0]!==$v:(is_array($rows[0])||(string)$rows[0]!==(string)$v)))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+   $out[$k]=$rows[0];
+  }
+  return $out;
+ }
+ private static function scopedStoppedDraft(int $id):bool {
+  return get_post_type($id)==='tour-rates'&&get_post_status($id)==='draft'&&current_user_can('edit_post',$id)&&(string)get_post_meta($id,'stop_sale',true)==='1'&&(string)get_post_meta($id,'avilabile_status',true)==='0';
+ }
+ /** Existing scope mutex is held. Refresh only a completely unchanged owned draft. */
+ private static function reconcileScopedDraft(int $id,array $plan,array $input):array|WP_Error {
+  $snapshotKey='_mad4b_scoped_rate_owned_snapshot_v1';$journalKey='_mad4b_scoped_rate_reconciliation_pending_v1';
+  if(!self::scopedStoppedDraft($id)||get_post_meta($id,$journalKey,false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $rows=get_post_meta($id,$snapshotKey,false);
+  if(count($rows)!==1||!is_array($rows[0])||array_keys($rows[0])!==array_keys($plan['meta']))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $old=$rows[0];
+  if(($old['_mad4b_package_scoped_rate_identity_v1']??null)!==$plan['meta']['_mad4b_package_scoped_rate_identity_v1']||($old['related_tour_id']??null)!==get_post_meta($id,'related_tour_id',true))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  foreach($old as $key=>$value)if(get_post_meta($id,$key,false)!==[$value])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $new=$plan['meta'];$new['_mad4b_package_market_scope_v1']['rate_id']=$id;
+  // Durable intent before the first mutation; interrupted writes remain held.
+  $journal=['contract'=>'mad4b.scoped-rate-reconciliation.v1','old'=>$old,'new'=>$new,'target_fingerprint'=>$plan['fingerprint']];
+  if(!add_post_meta($id,$journalKey,wp_slash($journal),true)||get_post_meta($id,$journalKey,false)!==[$journal])return new WP_Error('rate_generator_scoped_draft_journal_failed');
+  foreach($new as $key=>$value){
+   if(!self::scopedStoppedDraft($id)||get_post_meta($id,$key,false)!==[$old[$key]])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+   if(is_array($value)?$value===$old[$key]:(string)$value===(string)$old[$key])continue;
+   if(!update_post_meta($id,$key,wp_slash($value),$old[$key]))return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  }
+  $fresh=self::prepare($input);
+  $actual=self::scopedDraftSnapshot($id,$plan['meta']);
+  if(is_wp_error($fresh)||$fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta']||is_wp_error($actual)||!self::scopedStoppedDraft($id))return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  if(!update_post_meta($id,$snapshotKey,wp_slash($actual),$old)||get_post_meta($id,$snapshotKey,false)!==[$actual])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  if(!delete_post_meta($id,$journalKey,$journal)||get_post_meta($id,$journalKey,false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  return ['status'=>'reconciled','post_id'=>$id,'plan'=>$plan];
+ }
  public static function create($input) {
-  if(!current_user_can('manage_woocommerce'))return new WP_Error('rate_generator_permission_denied');
-  if(wp_get_environment_type()!=='local')return new WP_Error('rate_generator_nonlab_denied');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_generator_permission_denied');
+  if(!mad4b_rate_authoring_enabled())
+   return new WP_Error('rate_generator_authoring_disabled');
   $plan=self::prepare($input);if(is_wp_error($plan))return $plan;
+  $type=get_post_type_object($plan['post_type']);if(!current_user_can('edit_post',(int)$plan['parent_id'])||!$type||!current_user_can($type->cap->create_posts))return new WP_Error('rate_generator_object_permission_denied');
   // Unique wp_options key is an atomic mutex across PHP processes.
   // Locks never authorize publication; stale locks fail closed for operator review.
-  $lockKey='shared_rate_generation_lock_'.$plan['fingerprint'];
+  $lockKey='shared_rate_generation_lock_'.($plan['parameters']['package_scoped_price']['scope_identity']??$plan['fingerprint']);
   $token=wp_generate_uuid4();
   if(!add_option($lockKey,['token'=>$token,'created_at'=>time()],'',false)){
    $held=get_option($lockKey);
@@ -653,6 +855,34 @@ final class Shared_Product_Rate_Generation {
    return new WP_Error('rate_generator_source_busy');
   }
   try {
+  // Renew the package admission after native locking, before any reuse/write.
+  if(($plan['kind']??'')==='tour' &&
+     MAD4B_Package_Stage_Rate_Guard_V1::applies((int)$plan['parent_id'])){
+    $proof=MAD4B_Package_Stage_Rate_Guard_V1::assertReady(
+      (int)$plan['parent_id'],
+      (int)($plan['parameters']['package_term_id']??0),
+      (string)($plan['parameters']['valid_from']??''),
+      (string)($plan['parameters']['valid_to']??''));
+    if(is_wp_error($proof))return $proof;
+    if(!is_string($plan['parameters']['package_stage_source_digest']??null) ||
+       !hash_equals((string)$plan['parameters']['package_stage_source_digest'],
+                    (string)($proof['source_digest']??'')))
+      return new WP_Error('rate_generator_package_stage_source_changed');
+  }
+  if(isset($plan['parameters']['typed_stage_assignment'])||isset($plan['parameters']['package_scoped_price'])){
+   $fresh=self::prepare($input);if(is_wp_error($fresh))return $fresh;
+   if($fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta'])return new WP_Error('rate_generator_typed_assignment_changed');
+  }
+  if(isset($plan['parameters']['package_scoped_price'])){
+   $scopeIdentity=$plan['parameters']['package_scoped_price']['scope_identity'];
+   $scopeIds=get_posts(['post_type'=>'tour-rates','post_status'=>'any','numberposts'=>2,'suppress_filters'=>true,'fields'=>'ids','meta_key'=>'_mad4b_package_scoped_rate_identity_v1','meta_value'=>$scopeIdentity]);
+   if(count($scopeIds)>1)return new WP_Error('rate_generator_duplicate_scoped_identity');
+   if($scopeIds){
+    $id=(int)$scopeIds[0];
+    if(get_post_meta($id,'_mad4b_scoped_rate_reconciliation_pending_v1',false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+    if(get_post_meta($id,self::META,true)!==$plan['fingerprint'])return self::reconcileScopedDraft($id,$plan,$input);
+   }
+  }
   // Same input, same Rate; do not replicate CPT records on retries.
   $existing=get_posts(['post_type'=>$plan['post_type'],'post_status'=>'any','numberposts'=>2,
    'suppress_filters'=>true,'fields'=>'ids','meta_key'=>self::META,'meta_value'=>$plan['fingerprint']]);
@@ -660,7 +890,12 @@ final class Shared_Product_Rate_Generation {
   if($existing){
    $found=(int)$existing[0];
    if(get_post_status($found)!=='draft')return new WP_Error('rate_generator_existing_rate_changed');
+   if(isset($plan['parameters']['package_scoped_price'])&&!current_user_can('edit_post',$found))return new WP_Error('rate_generator_object_permission_denied');
    foreach($plan['meta'] as $k=>$v){
+    if($k==='_mad4b_package_market_scope_v1'){
+     $v['rate_id']=$found;
+     if(get_post_meta($found,$k,false)!==[$v])return new WP_Error('rate_generator_scoped_price_readback_failed');
+    }
     $current=get_post_meta($found,$k,true);
     if(is_array($v)||is_array($current)){
      if(wp_json_encode($current)!==wp_json_encode($v))return new WP_Error('rate_generator_existing_rate_modified');
@@ -669,6 +904,7 @@ final class Shared_Product_Rate_Generation {
    if(!empty($plan['parameters']['season_term_id'])&&
       !has_term((int)$plan['parameters']['season_term_id'],'season',$found))
       return new WP_Error('rate_generator_existing_season_modified');
+   if(isset($plan['parameters']['typed_stage_assignment'])&&get_post_meta($found,'_booking_experience_stay_stages_v1',false)!==[$plan['meta']['_booking_experience_stay_stages_v1']])return new WP_Error('rate_generator_typed_assignment_readback_failed');
    return ['status'=>'reused','post_id'=>$found,'plan'=>$plan];
   }
   $created=wp_insert_post(['post_type'=>$plan['post_type'],'post_title'=>$plan['post_title'],
@@ -681,10 +917,65 @@ final class Shared_Product_Rate_Generation {
     return new WP_Error('rate_generator_season_save_failed');
    }
   }
+  if($plan['kind']==='tour'){
+   $independent=($plan['parameters']['pricing_locale_mode']??'')==='independent';
+   $parentLanguage=apply_filters('wpml_post_language_details',null,(int)$plan['parent_id']);
+   $lang=$independent?$plan['parameters']['pricing_language']:
+     (is_array($parentLanguage)?($parentLanguage['language_code']??null):null);
+   // Both the inherited/default and override drafts belong to the selected
+   // translated Tour; only override changes the price-provenance fingerprint.
+   if(is_string($lang)&&preg_match('/^[a-z]{2}(?:-[a-z]{2})?$/D',$lang)){
+    do_action('wpml_set_element_language_details',[
+     'element_id'=>(int)$created,'element_type'=>'post_tour-rates',
+     'trid'=>false,'language_code'=>$lang,'source_language_code'=>null
+    ]);
+    $detail=apply_filters('wpml_post_language_details',null,(int)$created);
+    if(!is_array($detail)||($detail['language_code']??'')!==$lang){
+     wp_delete_post($created,true);
+     return new WP_Error('rate_generator_locale_binding_failed');
+    }
+   }elseif($independent){
+    wp_delete_post($created,true);
+    return new WP_Error('rate_generator_parent_language_unverified');
+   }
+   // WordPress/WPML can remap the linked parent on insert. Rebind once,
+   // then validate for both modes; do not touch source price or other Rates.
+   if((int)get_post_meta($created,'related_tour_id',true)!==(int)$plan['parent_id'])
+     update_post_meta($created,'related_tour_id',(int)$plan['parent_id']);
+   if((int)get_post_meta($created,'related_tour_id',true)!==(int)$plan['parent_id']){
+    wp_delete_post($created,true);
+    return new WP_Error('rate_generator_locale_parent_binding_failed');
+   }
+  }
   if(get_post_type($created)!==$plan['post_type']||get_post_status($created)!=='draft'||
      get_post_meta($created,self::META,true)!==$plan['fingerprint']){
    wp_delete_post($created,true);
    return new WP_Error('rate_generator_storage_readback_failed');
+  }
+  if(isset($plan['parameters']['typed_stage_assignment'])){
+   $rows=get_post_meta($created,'_booking_experience_stay_stages_v1',false);
+   if($rows!==[$plan['meta']['_booking_experience_stay_stages_v1']]||(string)get_post_meta($created,'stop_sale',true)!=='1'||(string)get_post_meta($created,'avilabile_status',true)!=='0'){
+    wp_delete_post($created,true);return new WP_Error('rate_generator_typed_assignment_readback_failed');
+   }
+  }
+  if(isset($plan['parameters']['package_scoped_price'])){
+   $scope=$plan['meta']['_mad4b_package_market_scope_v1'];$scope['rate_id']=(int)$created;
+   // The insert already has a restrictive marker; until the actual ID is bound,
+   // Booking v2 rejects it. Never leave a priced draft without a valid marker.
+   update_post_meta($created,'_mad4b_package_market_scope_v1',$scope);
+   $fresh=self::prepare($input);
+   if(is_wp_error($fresh)||$fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta']||get_post_meta($created,'_mad4b_package_market_scope_v1',false)!==[$scope]||(string)get_post_meta($created,'stop_sale',true)!=='1'||(string)get_post_meta($created,'avilabile_status',true)!=='0'||get_post_status($created)!=='draft'){
+    wp_delete_post($created,true);return new WP_Error('rate_generator_scoped_price_readback_failed');
+   }
+   foreach($plan['meta'] as $k=>$v){
+    if($k==='_mad4b_package_market_scope_v1')$v=$scope;
+    $actual=get_post_meta($created,$k,true);
+    if(is_array($v)?$actual!==$v:(string)$actual!==(string)$v){wp_delete_post($created,true);return new WP_Error('rate_generator_scoped_price_readback_failed');}
+   }
+   $snapshot=self::scopedDraftSnapshot((int)$created,$plan['meta']);
+   if(is_wp_error($snapshot)||!add_post_meta($created,'_mad4b_scoped_rate_owned_snapshot_v1',wp_slash($snapshot),true)||get_post_meta($created,'_mad4b_scoped_rate_owned_snapshot_v1',false)!==[$snapshot]){
+    wp_delete_post($created,true);return new WP_Error('rate_generator_scoped_draft_snapshot_failed');
+   }
   }
   return ['status'=>'created','post_id'=>(int)$created,'plan'=>$plan];
   } finally {
