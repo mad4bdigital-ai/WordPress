@@ -17,9 +17,6 @@
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child)[data-dfsb-has-frame="1"] > :first-child {
     background-image: var(--dfsb-first-frame) !important;
 }
-:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > :is(.dfsb-background-stage, .etg-dfsb-background-stage) {
-    z-index: 0;
-}
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > .elementor-element:not(:is(.dfsb-background-stage, .etg-dfsb-background-stage)) {
     position: relative;
     z-index: 1;
@@ -37,6 +34,11 @@
     pointer-events: none;
     border-radius: inherit;
     background: transparent;
+}
+/* Keep first_child background stage above the frame's own --dfsb-first-frame
+   background-image inside its isolated stacking context, below content/shapes. */
+:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > :is(.dfsb-background-stage, .etg-dfsb-background-stage) {
+    z-index: 0;
 }
 
 :is(.dfsb-dynamic-background, .etg-dfsb-dynamic-background) > :is(.dfsb-background-stage, .etg-dfsb-background-stage)[hidden] {
