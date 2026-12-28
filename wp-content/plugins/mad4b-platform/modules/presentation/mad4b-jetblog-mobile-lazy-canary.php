@@ -26,16 +26,21 @@ final class MAD4B_JetBlog_Mobile_Lazy_Canary {
     }
     public static function script_tag($tag,$handle,$src): string {
         if ($handle !== 'jet-blog' || !self::enabled())return (string)$tag;
-        $expected=content_url('/mu-plugins/assets/'.self::ASSET);
+        $expected=self::asset_url();
         if (!is_string($src)||strpos($src,$expected)!==0)return (string)$tag;
         // LiteSpeed must not replace the canary with its old optimized
         // JetBlog bundle; leave Elementor dependencies unchanged.
         return str_replace('<script ', '<script data-no-optimize="1" ', (string)$tag);
     }
+    private static function asset_url(): string {
+        return is_file(__DIR__.'/assets/'.self::ASSET)
+            ? plugins_url('assets/'.self::ASSET, __FILE__)
+            : content_url('/mu-plugins/assets/'.self::ASSET);
+    }
     public static function enqueue(): void {
         if (!self::enabled())return;
         $source=WP_PLUGIN_DIR.'/jet-blog/assets/js/jet-blog.js';
-        $asset=WPMU_PLUGIN_DIR.'/assets/'.self::ASSET;
+        $asset=is_file(__DIR__.'/assets/'.self::ASSET)?__DIR__.'/assets/'.self::ASSET:(WPMU_PLUGIN_DIR.'/assets/'.self::ASSET);
         if (!is_file($source)||!is_file($asset)
             ||!hash_equals(self::SOURCE_SHA,(string)hash_file('sha256',$source))
             ||!hash_equals(self::ASSET_SHA,(string)hash_file('sha256',$asset)))return;
@@ -44,7 +49,7 @@ final class MAD4B_JetBlog_Mobile_Lazy_Canary {
         $script=$scripts->registered['jet-blog'];
         // Preserve JetBlog's dependencies, localized JetBlogSettings, version
         // resolution and Elementor widget registration. Replace only src.
-        $script->src=content_url('/mu-plugins/assets/'.self::ASSET);
+        $script->src=self::asset_url();
         $script->ver='0.3.0';
     }
 }

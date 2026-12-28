@@ -1,6 +1,6 @@
 <?php
 /**
- * Read-only fleet performance, device-parity, and LCP invariant audit.
+ * Read-only fleet performance, device-parity, AVIF/LCP, and asset-integrity audit.
  *
  * Exposes:
  *  - REST:    GET /wp-json/mad4b/v1/perf-parity
@@ -26,8 +26,8 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$ttl_effective = get_option( 'elementor_element_cache_ttl', '' );
 		$ecache_rows   = isset( $wpdb ) ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'" ) : -1;
 		$checks['elementor_element_cache'] = array(
-			'ok'        => ( (string) $ttl_effective === 'disable' && $ecache_rows === 0 ),
-			'ttl'       => (string) $ttl_effective,
+			'ok'         => ( (string) $ttl_effective === 'disable' && $ecache_rows === 0 ),
+			'ttl'        => (string) $ttl_effective,
 			'cache_rows' => $ecache_rows,
 		);
 
@@ -61,13 +61,15 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'handles'  => array_values( $defer_handles ),
 		);
 
-		// 5. Hero LCP preload option must be configured and avoid raw logo/heavy non-WebP assets.
+		// 5. Hero LCP preload option must be configured and prefer AVIF over WebP.
 		$lcp_opt  = get_option( 'mad4b_hero_lcp_preload_v1', array() );
 		$mob_url  = is_array( $lcp_opt ) ? trim( (string) ( $lcp_opt['mobile'] ?? '' ) ) : '';
 		$desk_url = is_array( $lcp_opt ) ? trim( (string) ( $lcp_opt['desktop'] ?? '' ) ) : '';
 		$is_logo  = ( $mob_url !== '' && (bool) preg_match( '/logo/i', basename( (string) wp_parse_url( $mob_url, PHP_URL_PATH ) ) ) );
+		$is_avif  = ( $mob_url !== '' && (bool) preg_match( '/\.avif(\?|$)/i', $mob_url ) );
 		$is_webp  = ( $mob_url !== '' && (bool) preg_match( '/\.(webp|avif)(\?|$)/i', $mob_url ) );
 		$mob_bytes = -1;
+		$avif_sidecar_exists = false;
 		if ( $mob_url !== '' && defined( 'WP_CONTENT_DIR' ) ) {
 			$path = (string) wp_parse_url( $mob_url, PHP_URL_PATH );
 			if ( strpos( $path, '/wp-content/' ) === 0 ) {
@@ -75,15 +77,23 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				if ( is_file( $disk ) ) {
 					$mob_bytes = (int) filesize( $disk );
 				}
+				if ( $is_avif && is_file( $disk ) ) {
+					$avif_sidecar_exists = true;
+				} elseif ( is_file( preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $disk ) ) ) {
+					$avif_sidecar_exists = true;
+				}
 			}
 		}
 		$checks['hero_lcp_preload'] = array(
-			'ok'           => ( $mob_url !== '' && ! $is_logo && $is_webp && ( $mob_bytes < 0 || $mob_bytes <= 102400 ) ),
-			'mobile_url'   => $mob_url,
-			'desktop_url'  => $desk_url,
-			'mobile_bytes' => $mob_bytes,
-			'is_webp'      => $is_webp,
-			'is_logo'      => $is_logo,
+			'ok'                  => ( $mob_url !== '' && ! $is_logo && $is_webp && ( $mob_bytes < 0 || $mob_bytes <= 102400 ) ),
+			'mobile_url'          => $mob_url,
+			'desktop_url'         => $desk_url,
+			'mobile_bytes'        => $mob_bytes,
+			'preferred_format'    => $is_avif ? 'avif' : ( $is_webp ? 'webp' : 'legacy' ),
+			'is_avif'             => $is_avif,
+			'is_webp'             => $is_webp,
+			'avif_available'      => $avif_sidecar_exists,
+			'is_logo'             => $is_logo,
 		);
 
 		// 6. Cache parity snapshot (read-only).
@@ -95,18 +105,79 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'cache_mobile' => $lsc_mobile,
 		);
 
-		$all_ok = true;
-		foreach ( $checks as $c ) {
-			if ( empty( $c['ok'] ) ) {
-				$all_ok = false;
-				break;
+		// 7. Migrated-mu canary asset URL integrity (prevents 404 script regressions like JetBlog mobile lazy canary).
+		$canary_ok   = true;
+		$canary_info = array();
+		if ( class_exists( 'MAD4B_JetBlog_Mobile_Lazy_Canary', false ) && method_exists( 'MAD4B_JetBlog_Mobile_Lazy_Canary', 'enabled' ) ) {
+			$canary_info['jetblog_mobile_lazy_enabled'] = MAD4B_JetBlog_Mobile_Lazy_Canary::enabled();
+			if ( defined( 'WP_CONTENT_DIR' ) ) {
+				$mu_dir = WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/presentation/migrated-mu';
+				$code   = is_file( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) ? (string) file_get_contents( $mu_dir . '/mad4b-jetblog-mobile-lazy-canary.php' ) : '';
+				$uses_bad_mu_url = ( strpos( $code, "plugins_url('assets/'" ) === false && is_file( $mu_dir . '/assets/mad4b-jetblog-lazy-mobile.js' ) && ! is_file( WP_CONTENT_DIR . '/mu-plugins/assets/mad4b-jetblog-lazy-mobile.js' ) );
+				if ( $uses_bad_mu_url ) {
+					$canary_ok = false;
+				}
+				$canary_info['jetblog_asset_url_matches_disk'] = ! $uses_bad_mu_url;
 			}
 		}
+		$checks['migrated_mu_asset_integrity'] = array_merge( array( 'ok' => $canary_ok ), $canary_info );
+
+		// 8. Critical image delivery hygiene & AVIF-first coverage (dynamic scan).
+		$oversized    = array();
+		$total_scan   = 0;
+		$avif_covered = 0;
+		$uploads      = function_exists( 'wp_upload_dir' ) ? wp_upload_dir() : array();
+		$base_dir     = isset( $uploads['basedir'] ) ? rtrim( (string) $uploads['basedir'], '/' ) : '';
+		if ( $base_dir !== '' && is_dir( $base_dir ) ) {
+			$patterns = array(
+				$base_dir . '/*/*/mad4b-gov-*.jpg'      => 131072,
+				$base_dir . '/*/*/home-mix-mad4b-*.webp' => 65536,
+			);
+			foreach ( $patterns as $glob => $limit ) {
+				foreach ( (array) glob( $glob ) as $img_path ) {
+					if ( ! is_string( $img_path ) || ! is_file( $img_path ) ) {
+						continue;
+					}
+					$bn = basename( $img_path );
+					if ( preg_match( '/-(100x100|150x150|300x\d+)\.jpg$/i', $bn ) ) {
+						continue;
+					}
+					$total_scan++;
+					$sz       = (int) filesize( $img_path );
+					$avif_sib = (string) preg_replace( '/\.(jpe?g|png|webp)$/i', '.avif', $img_path );
+					$has_avif = ( $avif_sib !== $img_path && is_file( $avif_sib ) && (int) filesize( $avif_sib ) > 0 && (int) filesize( $avif_sib ) < $sz );
+					if ( $has_avif ) {
+						$avif_covered++;
+						continue;
+					}
+					if ( $sz > $limit ) {
+						$oversized[] = array( 'file' => $bn, 'bytes' => $sz, 'limit' => $limit, 'has_avif' => false );
+					}
+				}
+			}
+		}
+		$checks['image_delivery_hygiene'] = array(
+			'ok'            => empty( $oversized ),
+			'scanned'       => $total_scan,
+			'avif_covered'  => $avif_covered,
+			'avif_coverage' => $total_scan > 0 ? round( $avif_covered / $total_scan, 3 ) : 1.0,
+			'oversized'     => array_slice( $oversized, 0, 20 ),
+			'count'         => count( $oversized ),
+		);
+
+		$alerts = array();
+		foreach ( $checks as $k => $c ) {
+			if ( empty( $c['ok'] ) ) {
+				$alerts[] = $k;
+			}
+		}
+		$all_ok = empty( $alerts );
 
 		return array(
 			'site'       => home_url( '/' ),
 			'ok'         => $all_ok,
 			'checked_at' => gmdate( 'c' ),
+			'alerts'     => $alerts,
 			'checks'     => $checks,
 		);
 	}
@@ -131,7 +202,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'mad4b/perf-parity-audit',
 			array(
 				'label'               => 'Performance & Device Parity Audit',
-				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, and responsive WebP hero LCP preload.',
+				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, and image delivery hygiene.',
 				'category'            => 'mad4b-read',
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => array(
