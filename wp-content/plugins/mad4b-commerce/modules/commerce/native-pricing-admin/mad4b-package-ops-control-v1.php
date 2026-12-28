@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -371,7 +371,16 @@ final class MAD4B_Package_Ops_Control_V1 {
    ? (bool)$gate_cfg['block_auto_split_retail_room_price_to_per_person']
    : true;
   $src_class = (string)($pf['price_source_class'] ?? '');
-  $is_retail = ($src_class === 'retail_web_offer_reference_only') || (is_array($ref) && (($ref['role'] ?? '') === 'retail_web_offer_reference_only'));
+  $unverified_sources = is_array($gate_cfg['unverified_direct_price_sources'] ?? null)
+   ? array_map('strval', $gate_cfg['unverified_direct_price_sources'])
+   : ['retail_web_offer_reference_only','ota_displayed_snapshot','ota_historical','ota_dated','operator_undated','direct_price_unverified','unknown'];
+  $observed_cls = is_array($ref) ? (string)($ref['observed_rate_class'] ?? '') : '';
+  $ref_role = is_array($ref) ? (string)($ref['role'] ?? '') : '';
+  $is_unverified_src = in_array($src_class, $unverified_sources, true)
+   || in_array($ref_role, $unverified_sources, true)
+   || in_array($observed_cls, $unverified_sources, true)
+   || (!empty($pf['has_direct_price']) && empty($pf['has_direct_cost']) && $src_class === '');
+  $is_retail = $is_unverified_src;
   $taxes = is_array($ref) ? (string)($ref['taxes'] ?? '') : '';
   $occ = is_array($ref) ? (string)($ref['guest_occupancy'] ?? '') : '';
   $sup_ok = is_array($ref) ? (bool)($ref['supplier_agreement_approved'] ?? false) : false;
@@ -406,6 +415,79 @@ final class MAD4B_Package_Ops_Control_V1 {
    'supplier_agreement_approved' => $sup_ok,
    'blockers' => array_values(array_unique($blockers)),
   ];
+ }
+
+ public static function simulate_room_to_per_person_factor(int $property_type_term_id = 0, float $room_start_price = 0.0, bool $persist_term_meta = false): array {
+  global $wpdb;
+  $ids = array_map('intval', (array)$wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='properties' AND post_status='publish'"));
+  $by_type = [];
+  $global_sd = [];
+  $global_td = [];
+  foreach ($ids as $id) {
+   $s = get_post_meta($id, 'property_single_cost', true);
+   $d = get_post_meta($id, 'property_double_cost', true);
+   $t = get_post_meta($id, 'property_triple_cost', true);
+   $sf = (is_numeric($s) && (float)$s > 0) ? (float)$s : 0.0;
+   $df = (is_numeric($d) && (float)$d > 0) ? (float)$d : 0.0;
+   $tf = (is_numeric($t) && (float)$t > 0) ? (float)$t : 0.0;
+   if ($df <= 0 && $sf <= 0 && $tf <= 0) continue;
+   $terms = wp_get_post_terms($id, 'property-types');
+   if (is_wp_error($terms) || empty($terms)) continue;
+   foreach ($terms as $tm) {
+    $tid = (int)$tm->term_id;
+    if (!isset($by_type[$tid])) {
+     $by_type[$tid] = ['term_id'=>$tid,'slug'=>(string)$tm->slug,'name'=>(string)$tm->name,'sd'=>[],'td'=>[]];
+    }
+    if ($sf > 0 && $df > 0) { $r = round($sf / $df, 4); $by_type[$tid]['sd'][] = $r; $global_sd[] = $r; }
+    if ($tf > 0 && $df > 0) { $r = round($tf / $df, 4); $by_type[$tid]['td'][] = $r; $global_td[] = $r; }
+   }
+  }
+  $med = static function(array $a): ?float {
+   if (!$a) return null;
+   sort($a); $n = count($a); $m = intdiv($n, 2);
+   return round(($n % 2 === 0) ? (($a[$m - 1] + $a[$m]) / 2) : $a[$m], 4);
+  };
+  $g_sd = $med($global_sd) ?? 1.7;
+  $g_td = $med($global_td) ?? 1.0;
+  $now = gmdate('c');
+  $summary = [];
+  foreach ($by_type as $tid => $row) {
+   $sd = $med($row['sd']) ?? $g_sd;
+   $td = $med($row['td']) ?? $g_td;
+   $cnt = max(count($row['sd']), count($row['td']));
+   if ($persist_term_meta && $tid > 0) {
+    update_term_meta($tid, 'mad4b_room_to_pp_double_factor', 0.5);
+    update_term_meta($tid, 'mad4b_occ_single_vs_double_ratio', $sd);
+    update_term_meta($tid, 'mad4b_occ_triple_vs_double_ratio', $td);
+    update_term_meta($tid, 'mad4b_occ_simulation_sample_count', $cnt);
+    update_term_meta($tid, 'mad4b_occ_simulation_updated_at', $now);
+   }
+   $summary[$tid] = [
+    'term_id' => $tid,
+    'name' => $row['name'],
+    'slug' => $row['slug'],
+    'sample_count' => $cnt,
+    'room_to_pp_double_factor' => 0.5,
+    'single_vs_double_ratio' => $sd,
+    'triple_vs_double_ratio' => $td,
+   ];
+  }
+  $chosen = ($property_type_term_id > 0 && isset($summary[$property_type_term_id]))
+   ? $summary[$property_type_term_id]
+   : ['term_id'=>0,'name'=>'global_fallback','room_to_pp_double_factor'=>0.5,'single_vs_double_ratio'=>$g_sd,'triple_vs_double_ratio'=>$g_td,'sample_count'=>count($global_sd)];
+  $sim = null;
+  if ($room_start_price > 0) {
+   $pp_double = round($room_start_price * (float)$chosen['room_to_pp_double_factor'], 2);
+   $sim = [
+    'simulation_only' => true,
+    'input_room_start_price' => $room_start_price,
+    'basis_used' => $chosen['name'],
+    'estimated_per_person_double' => $pp_double,
+    'estimated_per_person_single' => round($pp_double * (float)$chosen['single_vs_double_ratio'], 2),
+    'estimated_per_person_triple' => round($pp_double * (float)$chosen['triple_vs_double_ratio'], 2),
+   ];
+  }
+  return ['persisted'=>$persist_term_meta,'updated_at'=>$now,'global_defaults'=>['room_to_pp_double_factor'=>0.5,'single_vs_double_ratio'=>$g_sd,'triple_vs_double_ratio'=>$g_td],'by_property_type'=>array_values($summary),'simulation'=>$sim];
  }
 
  public static function component_has_direct_price(int $post_id, string $pt): bool {
