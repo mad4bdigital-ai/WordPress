@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.0
+ * Version: 1.2.1
  * Description: Give the real Elementor mobile menu priority over fixed lower
- * booking/inquiry actions, release layout containment on ancestor template
- * wrappers so single-tour sticky-bottom mobile CTA docks anchor to the
- * viewport bottom rather than the template box, and retain original Elementor spacers.
+ * booking/inquiry actions, release layout containment and parent stacking-context
+ * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
+ * controls (sliders, arrows, form steppers) at the viewport bottom.
  */
 defined('ABSPATH') || exit;
 
@@ -32,9 +32,15 @@ add_action('wp_head', static function (): void {
  :is(.elementor-widget-template,.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]):has([data-settings*='"sticky":"bottom"']) {
    contain:style!important;
  }
+ /* Prevent parent container --z-index (e.g. 999) from capping the fixed CTA
+    dock below later page carousels, slider arrows, or form controls. */
+ body.single-tours-and-activities
+ .elementor-element:has(> [data-settings*='"sticky":"bottom"']) {
+   z-index:auto!important;
+ }
  /* Native CSS fallback for Elementor single-tour sticky-bottom CTA docks
-    so they stay docked to the bottom viewport even while Elementor Pro sticky
-    JS is deferred, delayed, or blocked by an ancestor layout/overflow context. */
+    so they stay docked to the bottom viewport above page content controls
+    (z-index:9990 stays below open mobile menus, search overlays, and dialogs). */
  body.single-tours-and-activities
  [data-settings*='"sticky":"bottom"']:not(.elementor-sticky__spacer) {
    position:fixed!important;
@@ -42,7 +48,7 @@ add_action('wp_head', static function (): void {
    right:0!important;
    bottom:0!important;
    width:100%!important;
-   z-index:998!important;
+   z-index:9990!important;
    margin:0!important;
    padding-bottom:env(safe-area-inset-bottom,0px)!important;
  }
