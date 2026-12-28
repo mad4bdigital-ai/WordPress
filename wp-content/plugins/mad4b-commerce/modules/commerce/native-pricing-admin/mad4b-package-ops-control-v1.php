@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -77,6 +77,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/operational-services-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::operational_services_audit(),200)]);
   register_rest_route(self::REST_NS, '/ops/wpml-parity', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::wpml_parity_audit(),200)]);
   register_rest_route(self::REST_NS, '/ops/web-search-queue', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_web_search_trigger_queue_summary(),200)]);
+  register_rest_route(self::REST_NS, '/ops/media-integrity', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::audit_media_integrity(),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -1074,6 +1075,118 @@ final class MAD4B_Package_Ops_Control_V1 {
    'triggered_count' => count($triggered),
    'queue_summary' => self::get_web_search_trigger_queue_summary(),
   ];
+ }
+
+ public static function media_placement_profiles(): array {
+  return [
+   'hero_header'    => ['min_width'=>1200,'min_height'=>600,'target_aspect_ratio'=>1.6,'ratio_tolerance'=>0.45,'orientation'=>'landscape'],
+   'card_thumbnail' => ['min_width'=>600, 'min_height'=>400,'target_aspect_ratio'=>1.5,'ratio_tolerance'=>0.55,'orientation'=>'landscape'],
+   'gallery_item'   => ['min_width'=>800, 'min_height'=>500,'target_aspect_ratio'=>1.5,'ratio_tolerance'=>0.60,'orientation'=>'any'],
+   'unit_card'      => ['min_width'=>600, 'min_height'=>400,'target_aspect_ratio'=>1.5,'ratio_tolerance'=>0.55,'orientation'=>'landscape'],
+  ];
+ }
+
+ public static function evaluate_media_integrity_gate(int $attachment_id, int $post_id = 0, string $placement = 'card_thumbnail'): array {
+  global $wpdb;
+  $profiles = self::media_placement_profiles();
+  $prof = $profiles[$placement] ?? $profiles['card_thumbnail'];
+  $meta = wp_get_attachment_metadata($attachment_id);
+  $w = is_array($meta) ? (int)($meta['width'] ?? 0) : 0;
+  $h = is_array($meta) ? (int)($meta['height'] ?? 0) : 0;
+  $mime = (string)get_post_mime_type($attachment_id);
+  $actual_ratio = ($w > 0 && $h > 0) ? round($w / $h, 3) : null;
+
+  // Reuse MAD4B_Tour_Layout_Control_V1 frame_aspect_ratio when set on the post
+  $frame_override = $post_id > 0 ? get_post_meta($post_id, 'frame_aspect_ratio', true) : '';
+  $target_ratio = (is_numeric($frame_override) && (float)$frame_override >= 0.25 && (float)$frame_override <= 5.0)
+   ? (float)$frame_override
+   : (float)$prof['target_aspect_ratio'];
+
+  $shared_count = (int)$wpdb->get_var($wpdb->prepare(
+   "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_thumbnail_id' AND pm.meta_value=%d WHERE p.post_type IN ('tours-and-activities','properties','units','transportations') AND p.post_status IN ('publish','draft')",
+   $attachment_id
+  ));
+
+  $blockers = [];
+  $score = 100;
+  if ($shared_count > 1) { $blockers[] = 'duplicate_attachment_across_posts'; $score -= 35; }
+  if ($w <= 0 || $h <= 0) { $blockers[] = 'missing_attachment_dimensions'; $score -= 40; }
+  else {
+   if ($w < $prof['min_width'] || $h < $prof['min_height']) { $blockers[] = 'low_resolution_for_placement'; $score -= 25; }
+   if ($prof['orientation'] === 'landscape' && $w < $h) { $blockers[] = 'wrong_orientation_for_placement'; $score -= 20; }
+   if ($actual_ratio !== null && abs($actual_ratio - $target_ratio) > (float)$prof['ratio_tolerance']) {
+    $blockers[] = 'aspect_ratio_crop_risk'; $score -= 15;
+   }
+  }
+  $score = max(0, $score);
+  return [
+   'attachment_id' => $attachment_id,
+   'post_id' => $post_id,
+   'placement' => $placement,
+   'mime_type' => $mime,
+   'dimensions' => ['width'=>$w,'height'=>$h],
+   'actual_ratio' => $actual_ratio,
+   'target_ratio' => $target_ratio,
+   'shared_post_count' => $shared_count,
+   'quality_score' => $score,
+   'passed' => empty($blockers),
+   'blockers' => $blockers,
+  ];
+ }
+
+ public static function audit_media_integrity(array $post_types = []): array {
+  global $wpdb;
+  if (empty($post_types)) {
+   $post_types = ['tours-and-activities','properties','units','transportations'];
+  }
+  $ph = implode(',', array_fill(0, count($post_types), '%s'));
+  $rows = (array)$wpdb->get_results($wpdb->prepare(
+   "SELECT p.ID, p.post_type, CAST(pm.meta_value AS UNSIGNED) AS aid FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_thumbnail_id' WHERE p.post_type IN ($ph) AND p.post_status IN ('publish','draft') AND CAST(pm.meta_value AS UNSIGNED) > 0",
+   ...$post_types
+  ), ARRAY_A);
+
+  $by_aid = [];
+  $low_res = 0; $crop_risk = 0; $missing_dim = 0; $passed = 0;
+  $eval_cache = [];
+  foreach ($rows as $r) {
+   $aid = (int)$r['aid'];
+   $pid = (int)$r['ID'];
+   $pt = (string)$r['post_type'];
+   $by_aid[$aid][] = $pid;
+   $pl = ($pt === 'tours-and-activities') ? 'hero_header' : (($pt === 'units') ? 'unit_card' : 'card_thumbnail');
+   $ck = $aid . ':' . $pl;
+   if (!isset($eval_cache[$ck])) {
+    $eval_cache[$ck] = self::evaluate_media_integrity_gate($aid, $pid, $pl);
+   }
+   $ev = $eval_cache[$ck];
+   if ($ev['passed']) $passed++;
+   if (in_array('low_resolution_for_placement', $ev['blockers'], true)) $low_res++;
+   if (in_array('aspect_ratio_crop_risk', $ev['blockers'], true)) $crop_risk++;
+   if (in_array('missing_attachment_dimensions', $ev['blockers'], true)) $missing_dim++;
+  }
+
+  $dups = [];
+  foreach ($by_aid as $aid => $pids) {
+   $uniq = array_values(array_unique($pids));
+   if (count($uniq) > 1) {
+    $dups[] = ['attachment_id'=>$aid,'title'=>get_the_title($aid),'shared_count'=>count($uniq),'sample_post_ids'=>array_slice($uniq, 0, 8)];
+   }
+  }
+  usort($dups, static fn($a, $b) => $b['shared_count'] <=> $a['shared_count']);
+
+  $out = [
+   'updated_at' => gmdate('c'),
+   'scanned_thumbnails' => count($rows),
+   'unique_attachments' => count($by_aid),
+   'duplicate_attachment_groups' => count($dups),
+   'top_duplicates' => array_slice($dups, 0, 10),
+   'passed_all_gates' => $passed,
+   'low_resolution_count' => $low_res,
+   'aspect_ratio_crop_risk_count' => $crop_risk,
+   'missing_dimensions_count' => $missing_dim,
+  ];
+  update_option('mad4b_media_integrity_audit_v1', $out, false);
+  return $out;
  }
 
  public static function component_has_direct_price(int $post_id, string $pt): bool {
