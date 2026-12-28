@@ -3628,6 +3628,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
     ]
   },
+  "cb23303c4809bdf7cf37aff11be6598256ddd24f551b1bfac66756b6276a8ff8": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives and preserves the native Cost & Sheet Sync meta box without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "cb87fc87a19b3e59ef9bd0d5de18f7458a64a9effa499bcc8780c7a05ac67985": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/440-mad4b-elementor-css-unification-v1.php (@file-or-unattributed) with dependency classes [actor_context, configuration, hook]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
