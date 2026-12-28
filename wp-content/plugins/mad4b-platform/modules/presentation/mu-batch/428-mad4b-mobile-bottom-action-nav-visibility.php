@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.1.0
+ * Version: 1.2.0
  * Description: Give the real Elementor mobile menu priority over fixed lower
- * booking/inquiry actions, ensure single-tour sticky-bottom mobile CTA docks
- * stay fixed at the viewport bottom even before/without Elementor sticky JS,
- * and retain original Elementor spacers.
+ * booking/inquiry actions, release layout containment on ancestor template
+ * wrappers so single-tour sticky-bottom mobile CTA docks anchor to the
+ * viewport bottom rather than the template box, and retain original Elementor spacers.
  */
 defined('ABSPATH') || exit;
 
@@ -25,6 +25,13 @@ add_action('wp_head', static function (): void {
    visibility:hidden!important;
    pointer-events:none!important;
  }
+ /* Release layout containment on ancestor template wrappers holding a
+    sticky-bottom dock; contain:layout creates a containing block that traps
+    position:fixed at the bottom of the template instead of the viewport. */
+ body.single-tours-and-activities
+ :is(.elementor-widget-template,.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]):has([data-settings*='"sticky":"bottom"']) {
+   contain:style!important;
+ }
  /* Native CSS fallback for Elementor single-tour sticky-bottom CTA docks
     so they stay docked to the bottom viewport even while Elementor Pro sticky
     JS is deferred, delayed, or blocked by an ancestor layout/overflow context. */
@@ -37,6 +44,7 @@ add_action('wp_head', static function (): void {
    width:100%!important;
    z-index:998!important;
    margin:0!important;
+   padding-bottom:env(safe-area-inset-bottom,0px)!important;
  }
  body:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
  :is(
