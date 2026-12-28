@@ -232,14 +232,15 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$checks['dfsb_archive_ajax_health'] = array_merge( array( 'ok' => $dfsb_ok ), $dfsb_info );
 
 
-		// 12. Style Layer Parity & Un-homed Override Audit (detects duplicate/conflicting Elementor CSS overrides & JS style mutations).
+		// 12. Style Layer Parity & Un-homed Override Audit (separates hardcoded Elementor ID overrides from dynamic runtime guards).
 		$mu_dir       = defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/mu-plugins' : '' );
 		$platform_dir = defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR . '/mad4b-platform/modules/presentation' : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/presentation' : '' );
 		$search_dirs  = array_filter( array( $platform_dir, $mu_dir . '/portable-modules', $mu_dir ), static fn( $d ) => $d !== '' && is_dir( $d ) );
 
 		$atf_dedup_active      = false;
 		$noscript_guard_active = false;
-		$unhomed_overrides     = array();
+		$hardcoded_overrides   = array();
+		$runtime_guards        = array();
 		$scanned_files         = 0;
 
 		foreach ( $search_dirs as $dir ) {
@@ -283,32 +284,45 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				$js_style_hits     = (int) preg_match_all( '/(?:\.style\.(?:alignItems|textAlign|flexDirection|justifyContent|display|position|cssText)\b|\.cssText\s*=|setProperty\s*\([^)]*important)/i', $content );
 				$important_hits    = $has_elementor_sel ? (int) preg_match_all( '/(?:align-items|text-align|flex-direction|justify-content)\s*:[^;}]*!important/i', $content ) : 0;
 
+				$hardcoded_ids = array();
+				if ( preg_match_all( '/\.elementor-(?:element-)?([0-9a-f]{7,8}|\d{4,})\b/i', $content, $idm ) ) {
+					$hardcoded_ids = array_values( array_unique( $idm[1] ) );
+				}
+
 				if ( ( $has_elementor_sel && ( $inline_style_hits > 0 || $important_hits > 0 ) ) || $js_style_hits > 0 ) {
-					$recommended = 'registered_stylesheet';
-					if ( $has_elementor_sel && $important_hits > 0 ) {
-						$recommended = 'elementor_widget';
-					} elseif ( $has_elementor_sel ) {
-						$recommended = 'elementor_global';
+					$is_hardcoded = ! empty( $hardcoded_ids );
+					$recommended  = $is_hardcoded ? 'elementor_widget' : 'runtime_guard_keep';
+					if ( ! $is_hardcoded && $js_style_hits > 0 ) {
+						$recommended = 'registered_stylesheet';
 					}
-					$unhomed_overrides[] = array(
-						'file'              => $base,
-						'inline_style_hits' => $inline_style_hits,
-						'js_style_hits'     => $js_style_hits,
-						'important_hits'    => $important_hits,
-						'recommended_layer' => $recommended,
+					$entry = array(
+						'file'                  => $base,
+						'category'              => $is_hardcoded ? 'hardcoded_override' : 'runtime_guard',
+						'inline_style_hits'     => $inline_style_hits,
+						'js_style_hits'         => $js_style_hits,
+						'important_hits'        => $important_hits,
+						'hardcoded_element_ids' => $hardcoded_ids,
+						'recommended_layer'     => $recommended,
 					);
+					if ( $is_hardcoded ) {
+						$hardcoded_overrides[] = $entry;
+					} else {
+						$runtime_guards[] = $entry;
+					}
 				}
 			}
 		}
 
 		$style_layer_ok = ( $atf_dedup_active && $noscript_guard_active );
 		$checks['style_layer_parity_audit'] = array(
-			'ok'                      => $style_layer_ok,
-			'atf_dedup_active'        => $atf_dedup_active,
-			'noscript_guard_active'   => $noscript_guard_active,
-			'scanned_files'           => $scanned_files,
-			'unhomed_override_count'  => count( $unhomed_overrides ),
-			'unhomed_style_overrides' => $unhomed_overrides,
+			'ok'                       => $style_layer_ok,
+			'atf_dedup_active'         => $atf_dedup_active,
+			'noscript_guard_active'    => $noscript_guard_active,
+			'scanned_files'            => $scanned_files,
+			'hardcoded_override_count' => count( $hardcoded_overrides ),
+			'runtime_guard_count'      => count( $runtime_guards ),
+			'hardcoded_overrides'      => $hardcoded_overrides,
+			'runtime_guards'           => $runtime_guards,
 		);
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
