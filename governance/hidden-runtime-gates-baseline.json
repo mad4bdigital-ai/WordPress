@@ -465,6 +465,24 @@
       ],
       "read_file_count": 3
     },
+    "_mad4b_visa_charge_basis": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_visa_currency": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_visa_unit_price_usd": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_qa_disallow_public_checkout": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
