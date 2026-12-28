@@ -4933,14 +4933,14 @@
     "reason": "PR #1352 SCP 0.4.217 DFSB publication alerts critical dfsb_boot_guard_hold check using read-only BootGuard::status()",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "209ecad0ae3c5b2a6420be1d637e05e36287b063abcad190e73617aeb95b15a0": {
     "reason": "PR #1352 SCP 0.4.217 perf-parity audit check #11 dfsb_archive_ajax_health with read-only BootGuard/BuildIdentity status and neutral DFSB script handle suffix matching",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   }
 }
