@@ -694,6 +694,13 @@
       "tests/native-wcml-preference-actor-hermetic.php"
     ]
   },
+  "24c602a929f0ad238c3e6b296cbd725e332dc1d9f9f130b9841705ccd991cc44": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "25bd4d9664ce6cd08b8b398783e76de7d7a705749e0c1df04def4696db169185": {
     "reason": "Reviewed PR #1351 runtime module mad4b-early-payment-benefits-v1.php (mad4b_early_payment_benefits_v1::admin) with dependency classes ['actor_context', 'configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -4259,6 +4266,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
+  "e680a8babffa68254b552c8f13b9516dfc327d6ccd25b0674af7375629f7ee6c": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::wpml_parity_audit) with dependency classes ['configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "e69672ec4d76ea2df9ff13eb136c8008ca015b307ef6d6b7353611fc8b50aee0": {
