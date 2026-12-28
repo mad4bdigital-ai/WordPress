@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.6
+ * Version: 1.2.8
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -150,61 +150,79 @@ add_action('init', static function () {
     update_option($opt_key, wp_json_encode(['status' => empty($changes) ? 'already_clean' : 'updated', 'changes' => $changes]), false);
 }, 25);
 
-/* Native Elementor 24784 localization for price widget 482f13f (replaces CSS/JS overlay). */
+/* Native Elementor localization across all published templates for legacy price-migrated class (replaces CSS/JS overlay). */
 add_action('init', static function () {
-    $opt_key = 'mad4b_24784_price_dock_localized_v127';
+    $opt_key = 'mad4b_all_templates_price_cls_localized_v128';
     if (get_option($opt_key)) {
         return;
     }
-    $post_id = 24784;
-    $raw = get_post_meta($post_id, '_elementor_data', true);
-    if (!is_string($raw) || $raw === '') {
-        update_option($opt_key, 'skipped_no_data', false);
+    global $wpdb;
+    if (!isset($wpdb) || !is_object($wpdb)) {
         return;
     }
-    $tree = json_decode($raw, true);
-    if (!is_array($tree)) {
-        update_option($opt_key, 'skipped_invalid_json', false);
+    $like = '%' . $wpdb->esc_like('"css_classes":"price-migrated"') . '%';
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT pm.post_id, pm.meta_value
+         FROM {$wpdb->postmeta} pm
+         INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+         WHERE pm.meta_key = '_elementor_data'
+           AND p.post_status = 'publish'
+           AND pm.meta_value LIKE %s",
+        $like
+    ), ARRAY_A);
+    if (!is_array($rows) || empty($rows)) {
+        update_option($opt_key, wp_json_encode(['status' => 'already_clean', 'updated' => []]), false);
         return;
     }
-    $changes = [];
-    $walk = static function (&$nodes) use (&$walk, &$changes) {
-        foreach ($nodes as &$node) {
-            if (($node['id'] ?? '') === '482f13f') {
-                if (!isset($node['settings']) || !is_array($node['settings'])) {
-                    $node['settings'] = [];
+    $updated = [];
+    foreach ($rows as $row) {
+        $post_id = (int)($row['post_id'] ?? 0);
+        $raw = (string)($row['meta_value'] ?? '');
+        if ($post_id <= 0 || $raw === '') {
+            continue;
+        }
+        $tree = json_decode($raw, true);
+        if (!is_array($tree)) {
+            continue;
+        }
+        $node_changes = [];
+        $walk = static function (&$nodes) use (&$walk, &$node_changes) {
+            foreach ($nodes as &$node) {
+                $nid = (string)($node['id'] ?? '');
+                if (isset($node['settings']) && is_array($node['settings'])) {
+                    $old_cls = (string)($node['settings']['css_classes'] ?? '');
+                    if ($old_cls === 'price-migrated') {
+                        unset($node['settings']['css_classes']);
+                        $cur_native = trim((string)($node['settings']['_css_classes'] ?? ''));
+                        if (strpos($cur_native, 'etg-price-migrated') === false) {
+                            $node['settings']['_css_classes'] = trim($cur_native . ' etg-price-migrated');
+                        }
+                        $node_changes[] = $nid;
+                    }
                 }
-                $old_cls = (string)($node['settings']['css_classes'] ?? '');
-                if ($old_cls === 'price-migrated') {
-                    unset($node['settings']['css_classes']);
-                    $changes['removed_legacy_css_classes'] = $old_cls;
-                }
-                $cur_native = trim((string)($node['settings']['_css_classes'] ?? ''));
-                if (strpos($cur_native, 'etg-price-migrated') === false) {
-                    $node['settings']['_css_classes'] = trim($cur_native . ' etg-price-migrated');
-                    $changes['_css_classes'] = ['from' => $cur_native, 'to' => $node['settings']['_css_classes']];
+                if (!empty($node['elements']) && is_array($node['elements'])) {
+                    $walk($node['elements']);
                 }
             }
-            if (!empty($node['elements']) && is_array($node['elements'])) {
-                $walk($node['elements']);
+        };
+        $walk($tree);
+        if (!empty($node_changes)) {
+            $backup_key = 'mad4b_backup_legacy_price_cls_v1_' . $post_id;
+            if (!get_option($backup_key)) {
+                update_option($backup_key, $raw, false);
             }
-        }
-    };
-    $walk($tree);
-    if (!empty($changes)) {
-        if (!get_option('mad4b_backup_24784_price_dock_v1')) {
-            update_option('mad4b_backup_24784_price_dock_v1', $raw, false);
-        }
-        $encoded = wp_json_encode($tree);
-        if (is_string($encoded) && $encoded !== '') {
-            update_post_meta($post_id, '_elementor_data', wp_slash($encoded));
-            delete_post_meta($post_id, '_elementor_css');
-            if (class_exists('\Elementor\Plugin') && isset(\Elementor\Plugin::$instance->files_manager)) {
-                \Elementor\Plugin::$instance->files_manager->clear_cache();
+            $encoded = wp_json_encode($tree);
+            if (is_string($encoded) && $encoded !== '') {
+                update_post_meta($post_id, '_elementor_data', wp_slash($encoded));
+                delete_post_meta($post_id, '_elementor_css');
+                $updated[$post_id] = $node_changes;
             }
         }
     }
-    update_option($opt_key, wp_json_encode(['status' => empty($changes) ? 'already_clean' : 'updated', 'changes' => $changes]), false);
+    if (!empty($updated) && class_exists('\Elementor\Plugin') && isset(\Elementor\Plugin::$instance->files_manager)) {
+        \Elementor\Plugin::$instance->files_manager->clear_cache();
+    }
+    update_option($opt_key, wp_json_encode(['status' => empty($updated) ? 'already_clean' : 'updated', 'updated' => $updated]), false);
 }, 26);
 
 /* Server-side native markup upgrade for legacy plain etg-tour-price shortcode output (no JS/CSS overlay). */
