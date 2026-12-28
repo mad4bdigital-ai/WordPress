@@ -749,7 +749,20 @@ final class MAD4B_Package_Ops_Control_V1 {
    $ld = get_post_meta($jp->ID, '_listing_data', true);
    if (is_array($ld) && ($ld['post_type'] ?? '') === 'operational-services') $listing_ids[] = (int)$jp->ID;
   }
-  $visa_cnt = (int)(wp_count_posts('travel-visa')->publish ?? 0);
+  $visa_posts = get_posts(['post_type'=>'travel-visa','post_status'=>'publish','numberposts'=>20,'fields'=>'ids']);
+  $visa_cnt = count((array)$visa_posts);
+  $pkg_terms = get_terms(['taxonomy'=>'package_levels','hide_empty'=>false]);
+  $tm_configured = 0;
+  foreach ((array)$pkg_terms as $ptm) {
+   $tr = get_term_meta((int)$ptm->term_id, 'mad4b_package_service_rules_v1', true);
+   if (is_array($tr) && !empty($tr)) $tm_configured++;
+  }
+  $legacy_leftovers = 0;
+  foreach ($items as $it_chk) {
+   foreach (['silver','gold','platinum','diamond'] as $ts_chk) {
+    if (metadata_exists('post', (int)$it_chk['id'], '_mad4b_os_tier_'.$ts_chk)) $legacy_leftovers++;
+   }
+  }
   $alerts = [];
   if (!$pol_persisted) $alerts[] = ['severity'=>'high','kind'=>'content_job','code'=>'optional_services_policy_unpersisted','message'=>'mad4b_optional_services_policy_v1 is not explicitly saved in wp_options.'];
   if (empty($listing_ids)) $alerts[] = ['severity'=>'high','kind'=>'content_job','code'=>'operational_services_listing_missing','message'=>'No published JetEngine Listing targets operational-services CPT.'];
@@ -770,6 +783,10 @@ final class MAD4B_Package_Ops_Control_V1 {
    'jet_engine_listing_ready'=>!empty($listing_ids),
    'jet_engine_listing_ids'=>$listing_ids,
    'travel_visa_published_count'=>$visa_cnt,
+   'travel_visa_post_ids'=>array_map('intval', (array)$visa_posts),
+   'package_levels_term_meta_ready'=>($tm_configured > 0),
+   'package_levels_configured_count'=>$tm_configured,
+   'legacy_post_tier_meta_leftovers'=>$legacy_leftovers,
    'alerts'=>$alerts,
    'items'=>$items,
   ];
@@ -828,7 +845,19 @@ final class MAD4B_Package_Ops_Control_V1 {
    $elig = array_map('strtolower',(array)($pol['entry_visa']['eligible_tour_types'] ?? []));
    if (empty($elig) || empty($ts) || !empty(array_intersect($ts,$elig))) {
     $vp = (float)($pol['entry_visa']['unit_price_usd'] ?? 25.0);
-    $opt_svcs[] = ['key'=>'entry_visa','post_id'=>0,'category'=>'visa','label'=>(string)($pol['entry_visa']['label']??'Egypt Entry Visa Assistance (Optional)'),'charge_basis'=>(string)($pol['entry_visa']['charge_basis']??'per_person'),'price_usd'=>$vp,'price_label'=>($vp>0?number_format($vp,2).' USD /pp · Indicative':'Optional'),'default_checked'=>!empty($pol['entry_visa']['default_checked'])];
+    $v_pid = 0; $v_lbl = (string)($pol['entry_visa']['label']??'Egypt Entry Visa Assistance (Optional)'); $v_basis = (string)($pol['entry_visa']['charge_basis']??'per_person'); $v_cur = 'USD';
+    $v_posts = get_posts(['post_type'=>'travel-visa','post_status'=>'publish','numberposts'=>1,'tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[665]]]]);
+    if (!empty($v_posts)) {
+     $v_pid = (int)$v_posts[0]->ID;
+     $v_lbl = html_entity_decode((string)$v_posts[0]->post_title, ENT_QUOTES, 'UTF-8');
+     $mvp = get_post_meta($v_pid, '_mad4b_visa_unit_price_usd', true);
+     if ($mvp !== '') $vp = (float)$mvp;
+     $mvb = (string)get_post_meta($v_pid, '_mad4b_visa_charge_basis', true);
+     if ($mvb !== '') $v_basis = $mvb;
+     $mvc = strtoupper((string)get_post_meta($v_pid, '_mad4b_visa_currency', true));
+     if ($mvc !== '') $v_cur = $mvc;
+    }
+    $opt_svcs[] = ['key'=>'entry_visa','post_id'=>$v_pid,'category'=>'visa','label'=>$v_lbl,'charge_basis'=>$v_basis,'price_usd'=>$vp,'currency'=>$v_cur,'price_label'=>($vp>0?number_format($vp,2).' '.$v_cur.' /pp · Indicative':'Optional'),'default_checked'=>!empty($pol['entry_visa']['default_checked'])];
    }
   }
   $tier_slug = 'silver';
@@ -845,7 +874,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   $final_svcs = [];
   foreach ($opt_svcs as $sv) {
    $sk = (string)$sv['key'];
-   $mode=(string)($tier_map[$sk]??'optional');$source='package_tier:'.$tier_slug;$sp=(int)($sv['post_id']??0);if($sp>0){$cm=strtolower(trim((string)get_post_meta($sp,'_mad4b_os_tier_'.$tier_slug,true)));if(in_array($cm,['optional','included','hidden'],true)){$mode=$cm;$source='operational_service_cpt:'.$sp.':'.$tier_slug;}}
+   $mode=(string)($tier_map[$sk]??'optional');$source='package_tier:'.$tier_slug;if($pkg_term_id>0){$trules=get_term_meta($pkg_term_id,'mad4b_package_service_rules_v1',true);if(is_array($trules)&&isset($trules[$sk])&&in_array($trules[$sk],['optional','included','hidden'],true)){$mode=(string)$trules[$sk];$source='package_level_term_meta:'.$pkg_term_id.':'.$tier_slug;}}
    if ($sk === 'entry_visa' && preg_match('/\bvisa\b|entry visa/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
    if ($sk === 'op_arrival_airport' && preg_match('/meet\s*(&|and)\s*assist|airport representative/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
    if ($mode === 'hidden') continue;
@@ -2090,7 +2119,7 @@ MAD4B_Package_Ops_Control_V1::boot();
 
 // MAD4B Native Operational Services Pricing & Tier Controls
 add_action('init', static function () {
- foreach (['_mad4b_os_cost_state'=>'string','_mad4b_os_service_unit'=>'string','_mad4b_os_unit_price_usd'=>'number','_mad4b_os_currency'=>'string','_mad4b_os_charge_basis'=>'string','_mad4b_os_category'=>'string','_mad4b_os_auto_signal'=>'string','_mad4b_os_default_checked'=>'string','_mad4b_os_tier_silver'=>'string','_mad4b_os_tier_gold'=>'string','_mad4b_os_tier_platinum'=>'string','_mad4b_os_tier_diamond'=>'string'] as $k=>$t) {
+ foreach (['_mad4b_os_cost_state'=>'string','_mad4b_os_service_unit'=>'string','_mad4b_os_unit_price_usd'=>'number','_mad4b_os_currency'=>'string','_mad4b_os_charge_basis'=>'string','_mad4b_os_category'=>'string','_mad4b_os_auto_signal'=>'string','_mad4b_os_default_checked'=>'string'] as $k=>$t) {
   register_post_meta('operational-services', $k, ['type'=>$t,'single'=>true,'show_in_rest'=>true,'auth_callback'=>static fn()=>current_user_can('edit_posts')]);
  }
 }, 25);
@@ -2111,13 +2140,7 @@ add_action('add_meta_boxes_operational-services', static function () {
   foreach (['representative'=>'Meet & Assist','visa'=>'Entry Visa','operational'=>'Operational','addon'=>'Add-on'] as $k=>$l) echo '<option value="'.$k.'"'.selected($g('_mad4b_os_category','representative'),$k,false).'>'.$l.'</option>';
   echo '</select></label><label><b>Auto-Signal</b><br><select name="_mad4b_os_auto_signal" style="width:100%">';
   foreach (['manual'=>'Manual','always'=>'Always','arrival_airport'=>'Arrival Airport','departure_airport'=>'Departure Airport','train_station'=>'Train Station','cruise_embark'=>'Cruise Embark','hotel_checkin'=>'Hotel Check-in'] as $k=>$l) echo '<option value="'.$k.'"'.selected($g('_mad4b_os_auto_signal','manual'),$k,false).'>'.$l.'</option>';
-  echo '</select></label></div><p style="margin-top:10px"><b>Tier Rules</b> (override <code>mad4b_optional_services_policy_v1</code>):</p><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">';
-  foreach (['silver'=>'Silver','gold'=>'Gold','platinum'=>'Platinum','diamond'=>'Diamond'] as $ts=>$tl) {
-   echo '<label><b>'.$tl.'</b><br><select name="_mad4b_os_tier_'.$ts.'" style="width:100%">';
-   foreach ([''=>'Global Policy','optional'=>'Optional','included'=>'Included','hidden'=>'Hidden'] as $k=>$l) echo '<option value="'.$k.'"'.selected($g('_mad4b_os_tier_'.$ts,''),$k,false).'>'.$l.'</option>';
-   echo '</select></label>';
-  }
-  echo '</div><p><label><input type="checkbox" name="_mad4b_os_default_checked" value="1"'.checked($g('_mad4b_os_default_checked','0'),'1',false).'> Default checked when optional</label></p>';
+  echo '</select></label></div><p style="margin-top:10px;color:#475569"><i>Package tier rules (Optional / Included / Hidden) are managed natively on <b>Package Levels</b> term meta (<code>mad4b_package_service_rules_v1</code>).</i></p><p><label><input type="checkbox" name="_mad4b_os_default_checked" value="1"'.checked($g('_mad4b_os_default_checked','0'),'1',false).'> Default checked when optional</label></p>';
  }, 'operational-services', 'normal', 'high');
 });
 
@@ -2145,4 +2168,39 @@ add_shortcode('mad4b_optional_services_listing', static function ($atts) {
   $out.='<label class="mad4b-opt-service-card'.($inc?' is-opt-included is-opt-checked':'').'" data-opt-id="'.(int)($sv['post_id']??0).'" data-opt-mode="'.esc_attr($sv['inclusion_mode']??'optional').'" data-opt-price="'.esc_attr((string)($sv['price_usd']??0)).'"><input type="checkbox" class="mad4b-opt-service-checkbox" value="'.esc_attr($sv['key']??'').'"'.($inc?' checked disabled':'').'><span class="mad4b-opt-service-body"><span class="mad4b-opt-service-title">'.esc_html($sv['label']??'').'</span><span class="mad4b-opt-service-meta"><span class="mad4b-opt-cat-badge'.($cat==='visa'?' is-visa':'').'">'.($cat==='visa'?'Entry Visa':'Meet &amp; Assist').'</span><span class="mad4b-opt-mode-badge is-'.($inc?'included':'optional').'">'.($inc?'Included':'Optional').'</span><span class="mad4b-opt-price-pill">'.esc_html($sv['price_label']??'').'</span></span></span></label>';
  }
  return $out.'</div></div>';
+});
+
+
+// MAD4B Native Package Levels Term Meta (mad4b_package_service_rules_v1)
+add_action('init', static function () {
+ register_term_meta('package_levels', 'mad4b_package_service_rules_v1', [
+  'type' => 'object', 'single' => true, 'show_in_rest' => true,
+  'auth_callback' => static fn() => current_user_can('manage_categories'),
+ ]);
+}, 25);
+
+add_action('package_levels_edit_form_fields', static function ($term) {
+ $rules = get_term_meta((int)$term->term_id, 'mad4b_package_service_rules_v1', true);
+ if (!is_array($rules)) $rules = [];
+ $keys = ['op_arrival_airport'=>'Airport Meet & Assist','op_train_station'=>'Train Station Assistance','op_cruise_embark'=>'Cruise Embarkation Support','op_departure_airport'=>'Airport Departure Assistance','entry_visa'=>'Egypt Entry Visa Assistance'];
+ wp_nonce_field('mad4b_pkg_svc_rules_save', 'mad4b_pkg_svc_rules_nonce');
+ echo '<tr class="form-field"><th scope="row"><label>Service Inclusion Rules</label></th><td><div style="display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:10px">';
+ foreach ($keys as $k => $lbl) {
+  $val = (string)($rules[$k] ?? 'optional');
+  echo '<label><b>'.esc_html($lbl).'</b><br><select name="mad4b_pkg_svc_rules['.esc_attr($k).']" style="width:100%">';
+  foreach (['optional'=>'Optional (Checkbox)','included'=>'Included (Locked)','hidden'=>'Hidden'] as $m => $ml) echo '<option value="'.$m.'"'.selected($val,$m,false).'>'.$ml.'</option>';
+  echo '</select></label>';
+ }
+ echo '</div><p class="description">Stored natively as term meta <code>mad4b_package_service_rules_v1</code>.</p></td></tr>';
+});
+
+add_action('edited_package_levels', static function ($term_id) {
+ if (!isset($_POST['mad4b_pkg_svc_rules_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_pkg_svc_rules_nonce'])), 'mad4b_pkg_svc_rules_save') || !current_user_can('manage_categories')) return;
+ $raw = (array)($_POST['mad4b_pkg_svc_rules'] ?? []);
+ $clean = [];
+ foreach ($raw as $k => $v) {
+  $sk = sanitize_key((string)$k); $sv = sanitize_key((string)$v);
+  if ($sk !== '' && in_array($sv, ['optional','included','hidden'], true)) $clean[$sk] = $sv;
+ }
+ update_term_meta((int)$term_id, 'mad4b_package_service_rules_v1', $clean);
 });
