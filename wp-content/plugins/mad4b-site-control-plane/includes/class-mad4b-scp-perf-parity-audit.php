@@ -217,30 +217,99 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				$dfsb_info['installed_content_reason'] = (string) ( $bid['installed_content_reason'] ?? '' );
 			}
 			global $wp_scripts;
-			$expected_exact    = array( 'dfsb-archive-editorial', 'dfsb-jsf-native-rebind' );
-			$expected_suffixes = array( '-dfsb-container-background', '-dfsb-ajax-taxonomy-reconcile', '-dfsb-ajax-filter-state' );
-			$registered        = array();
+			$handles = array( 'dfsb-archive-editorial', 'etg-dfsb-container-background', 'etg-dfsb-ajax-taxonomy-reconcile', 'etg-dfsb-ajax-filter-state', 'dfsb-jsf-native-rebind' );
+			$registered = array();
 			if ( is_object( $wp_scripts ) && isset( $wp_scripts->registered ) && is_array( $wp_scripts->registered ) ) {
-				foreach ( $expected_exact as $h ) {
+				foreach ( $handles as $h ) {
 					if ( isset( $wp_scripts->registered[ $h ] ) ) {
 						$registered[] = $h;
 					}
 				}
-				foreach ( array_keys( $wp_scripts->registered ) as $handle ) {
-					$h = (string) $handle;
-					foreach ( $expected_suffixes as $suffix ) {
-						if ( strlen( $h ) >= strlen( $suffix ) && substr( $h, -strlen( $suffix ) ) === $suffix ) {
-							$registered[] = $h;
-							break;
-						}
-					}
-				}
 			}
 			$dfsb_info['registered_handles'] = $registered;
-			$dfsb_info['expected_handles']   = array_merge( $expected_exact, $expected_suffixes );
+			$dfsb_info['expected_handles']   = $handles;
 		}
 		$checks['dfsb_archive_ajax_health'] = array_merge( array( 'ok' => $dfsb_ok ), $dfsb_info );
 
+
+		// 12. Style Layer Parity & Un-homed Override Audit (detects duplicate/conflicting Elementor CSS overrides & JS style mutations).
+		$mu_dir       = defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/mu-plugins' : '' );
+		$platform_dir = defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR . '/mad4b-platform/modules/presentation' : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR . '/plugins/mad4b-platform/modules/presentation' : '' );
+		$search_dirs  = array_filter( array( $platform_dir, $mu_dir . '/portable-modules', $mu_dir ), static fn( $d ) => $d !== '' && is_dir( $d ) );
+
+		$atf_dedup_active      = false;
+		$noscript_guard_active = false;
+		$unhomed_overrides     = array();
+		$scanned_files         = 0;
+
+		foreach ( $search_dirs as $dir ) {
+			if ( ! $atf_dedup_active && is_file( $dir . '/mad4b-atf-elementor-css-v1.php' ) ) {
+				$atf_src = (string) @file_get_contents( $dir . '/mad4b-atf-elementor-css-v1.php' );
+				$atf_dedup_active = ( strpos( $atf_src, 'function deduplicate_same_scope_css' ) !== false );
+			}
+			if ( ! $noscript_guard_active && is_file( $dir . '/mad4b-head-lcp-and-render-optimizer-v1.php' ) ) {
+				$opt_src = (string) @file_get_contents( $dir . '/mad4b-head-lcp-and-render-optimizer-v1.php' );
+				$noscript_guard_active = ( strpos( $opt_src, 'function collapse_nested_noscript_links' ) !== false );
+			}
+		}
+
+		$skip_files = array(
+			'mad4b-atf-elementor-css-v1.php',
+			'mad4b-head-lcp-and-render-optimizer-v1.php',
+		);
+		$seen_bases = array();
+		foreach ( $search_dirs as $dir ) {
+			$files = glob( $dir . '/*.php' );
+			if ( ! is_array( $files ) ) {
+				continue;
+			}
+			foreach ( $files as $file ) {
+				$base = basename( $file );
+				if ( in_array( $base, $skip_files, true ) || isset( $seen_bases[ $base ] ) || ! is_file( $file ) ) {
+					continue;
+				}
+				$seen_bases[ $base ] = true;
+				++$scanned_files;
+				$size = @filesize( $file );
+				if ( $size === false || $size > 524288 ) {
+					continue;
+				}
+				$content = (string) @file_get_contents( $file );
+				if ( $content === '' ) {
+					continue;
+				}
+				$has_elementor_sel = (bool) preg_match( '/\.elementor-(?:element|widget|icon-box|heading|button)[a-z0-9_-]*/i', $content );
+				$inline_style_hits = (int) preg_match_all( '/<style\b/i', $content );
+				$js_style_hits     = (int) preg_match_all( '/(?:\.style\.(?:alignItems|textAlign|flexDirection|justifyContent|display|position|cssText)\b|\.cssText\s*=|setProperty\s*\([^)]*important)/i', $content );
+				$important_hits    = $has_elementor_sel ? (int) preg_match_all( '/(?:align-items|text-align|flex-direction|justify-content)\s*:[^;}]*!important/i', $content ) : 0;
+
+				if ( ( $has_elementor_sel && ( $inline_style_hits > 0 || $important_hits > 0 ) ) || $js_style_hits > 0 ) {
+					$recommended = 'registered_stylesheet';
+					if ( $has_elementor_sel && $important_hits > 0 ) {
+						$recommended = 'elementor_widget';
+					} elseif ( $has_elementor_sel ) {
+						$recommended = 'elementor_global';
+					}
+					$unhomed_overrides[] = array(
+						'file'              => $base,
+						'inline_style_hits' => $inline_style_hits,
+						'js_style_hits'     => $js_style_hits,
+						'important_hits'    => $important_hits,
+						'recommended_layer' => $recommended,
+					);
+				}
+			}
+		}
+
+		$style_layer_ok = ( $atf_dedup_active && $noscript_guard_active );
+		$checks['style_layer_parity_audit'] = array(
+			'ok'                      => $style_layer_ok,
+			'atf_dedup_active'        => $atf_dedup_active,
+			'noscript_guard_active'   => $noscript_guard_active,
+			'scanned_files'           => $scanned_files,
+			'unhomed_override_count'  => count( $unhomed_overrides ),
+			'unhomed_style_overrides' => $unhomed_overrides,
+		);
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
 			if ( empty( $c['ok'] ) ) {
@@ -278,7 +347,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'mad4b/perf-parity-audit',
 			array(
 				'label'               => 'Performance & Device Parity Audit',
-				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, image delivery hygiene, ARD manifest reachability, social rail defer, and DFSB BootGuard/archive AJAX runtime health.',
+				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, image delivery hygiene, ARD manifest reachability, social rail defer, DFSB BootGuard/archive AJAX runtime health, and style-layer parity/un-homed Elementor override audit.',
 				'category'            => 'mad4b-read',
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => array(
