@@ -131,19 +131,10 @@ final class MAD4B_Rate_Planner {
   return ['status'=>'resolved','digest'=>$r['policy_digest'],'revision'=>$r['policy_revision'],'effective'=>$r['effective'],'provenance'=>$r['provenance']];
  }
  private static function source(int $tour,array $rates,array $window,int $package):array {
-  $direct=null;$rateChoices=[];$amount=null;$currency='';
-  if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
-   $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$tour,(int)$package);
-   if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
-    $amount=(float)$mapped['selling_amount'];$currency=$mapped['selling_currency'];
-   }
-  }
-  if($amount===null){
-   $amount=get_post_meta($tour,'start_price',true);
-   $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-     ?MAD4B_Component_Selling_Basis_V1::currency($tour)
-     :(string)get_post_meta($tour,'tour_base_currency',true);
-  }
+  $direct=null;$rateChoices=[];$amount=get_post_meta($tour,'start_price',true);
+  $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::currency($tour)
+    :(string)get_post_meta($tour,'tour_base_currency',true);
   $basis=class_exists('MAD4B_Component_Selling_Basis_V1',false)
     ?MAD4B_Component_Selling_Basis_V1::unit($tour)
     :get_post_meta($tour,'tour_price_unit',true);
@@ -549,7 +540,7 @@ final class MAD4B_Rate_Planner {
    return array_replace($result,['post_id'=>(int)$id,'state'=>'created_draft']);
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
  }
- private static function managedKeys():array {return ['related_tour_id','related_package_term_id','related_program_term_id','tour_rate_start_date','tour_rate_end_date','stop_sale','is_on_sale','avilabile_status','unit_type','base_currency','single_price','double_price','triple_price','has_properties','related_properties_id','has_multiple_accommodation_stages','_booking_experience_stay_stages_v1','_accommodation_assignment_status','_accommodation_assignment_receipt','_shared_generated_rate_key','_shared_generation_schema','_shared_generation_source','_shared_generation_season_term_id','_mad4b_unpriced_proposal'];}
+ private static function managedKeys():array {return ['related_tour_id','related_package_term_id','related_program_term_id','tour_rate_start_date','tour_rate_end_date','stop_sale','is_on_sale','avilabile_status','unit_type','base_currency','single_price','double_price','triple_price','has_properties','related_properties_id','has_multiple_accommodation_stages','_booking_experience_stay_stages_v1','_accommodation_assignment_status','_accommodation_assignment_receipt','_shared_generated_rate_key','_shared_generation_schema','_shared_generation_source','_shared_generation_season_term_id','_mad4b_unpriced_proposal','_mad4b_transport_rate_id','_mad4b_shared_vehicle_line_id'];}
  private static function managedSnapshot(int $id):array {$out=[];foreach(self::managedKeys() as $k)$out[$k]=metadata_exists('post',$id,$k)?get_post_meta($id,$k,true):null;$out['season_terms']=self::terms($id,'season');return $out;}
  private static function refreshDraft(int $id,array $c,array $result):array {
   if(get_post_meta($id,'_mad4b_rate_plan_owned_snapshot',true)!==self::managedSnapshot($id))return array_replace($result,['post_id'=>$id,'error'=>'draft_manually_changed_review_required']);
@@ -652,9 +643,9 @@ final class MAD4B_Rate_Planner {
   if(defined('WP_CLI')&&WP_CLI)WP_CLI::add_command('mad4b rate-plan',[self::class,'cli']);
   add_action('init',static function(){register_post_type(self::TYPE,['label'=>'Rate Planning Runs','public'=>false,'show_ui'=>false,'supports'=>['title'],'capability_type'=>['commerce_rate','commerce_rates'],'map_meta_cap'=>true]);});
   add_action('mad4b_rate_plan_recheck',[self::class,'recheck']);
-  foreach(['updated_post_meta','added_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){if(str_starts_with($key,'_rate_plan_')||str_starts_with($key,'_mad4b_rate_plan'))return;if(in_array(get_post_type($id),['tours-and-activities','tour-rates','properties','units','property-rates'],true))self::schedule();},100,3);
+  foreach(['updated_post_meta','added_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){if(str_starts_with($key,'_rate_plan_')||str_starts_with($key,'_mad4b_rate_plan'))return;if(in_array(get_post_type($id),['tours-and-activities','tour-rates','properties','units','property-rates','transportations','transport-rates','shared-vehicle-lines'],true))self::schedule();},100,3);
   foreach(['updated_term_meta','added_term_meta','deleted_term_meta'] as $hook)add_action($hook,static function(){self::schedule();},100);
-  add_action('save_post',static function($id){if(in_array(get_post_type($id),['tours-and-activities','tour-rates','properties','units','property-rates'],true))self::schedule();},100);
+  add_action('save_post',static function($id){if(in_array(get_post_type($id),['tours-and-activities','tour-rates','properties','units','property-rates','transportations','transport-rates','shared-vehicle-lines'],true))self::schedule();},100);
   add_action('set_object_terms',static function(){self::schedule();},100);add_action('edited_term',static function(){self::schedule();},100);foreach(['added_option','updated_option','deleted_option'] as $hook)add_action($hook,static function($key){if(str_contains($key,'site_profile')||preg_match('/(?:^|_)shared_/',$key)||in_array($key,['commerce_company_policy_registry_v1','service-activation','commerce_management_company_definitions_v1','mad4b_content_readiness_workflow_v1','commerce_request_review_board'],true))self::schedule();},100);
   add_filter('mad4b/content_readiness/external_issues',static function($rows){if(!is_array($rows))return $rows;foreach((array)get_option(MAD4B_SCP_Content_Readiness_Alerts::STORE,[]) as $r)if(($r['source']??'')===self::SOURCE&&($r['status']??'open')!=='resolved')$rows[]=array_intersect_key($r,array_flip(['id','post_type','object_id','code','severity','label','source']));return $rows;},35);
   add_action('wp_abilities_api_init',[self::class,'registerAbilities'],61);
