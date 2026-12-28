@@ -362,6 +362,52 @@ final class MAD4B_Package_Ops_Control_V1 {
   ];
  }
 
+ public static function evaluate_direct_price_occupancy_gate(int $post_id, string $target_basis = 'per_person'): array {
+  $pf = self::component_price_cost_profile($post_id, 'properties');
+  $ref = get_post_meta($post_id, '_mad4b_resort_public_offer_reference_v1', true);
+  $policy = get_option('mad4b_optional_services_policy_v1', []);
+  $gate_cfg = is_array($policy['activation_gate'] ?? null) ? $policy['activation_gate'] : [];
+  $enforce = array_key_exists('block_auto_split_retail_room_price_to_per_person', $gate_cfg)
+   ? (bool)$gate_cfg['block_auto_split_retail_room_price_to_per_person']
+   : true;
+  $src_class = (string)($pf['price_source_class'] ?? '');
+  $is_retail = ($src_class === 'retail_web_offer_reference_only') || (is_array($ref) && (($ref['role'] ?? '') === 'retail_web_offer_reference_only'));
+  $taxes = is_array($ref) ? (string)($ref['taxes'] ?? '') : '';
+  $occ = is_array($ref) ? (string)($ref['guest_occupancy'] ?? '') : '';
+  $sup_ok = is_array($ref) ? (bool)($ref['supplier_agreement_approved'] ?? false) : false;
+  $taxes_verified = (bool)get_post_meta($post_id, '_mad4b_direct_price_taxes_verified_v1', true);
+  $occ_verified = (bool)get_post_meta($post_id, '_mad4b_direct_price_occupancy_verified_v1', true);
+
+  $blockers = [];
+  if ($is_retail && !$sup_ok) {
+   $blockers[] = 'supplier_cost_agreement_pending';
+   if ($taxes === '' || stripos($taxes, 'EXCLUDE') !== false) {
+    if (!$taxes_verified) $blockers[] = 'taxes_and_fees_unverified';
+   }
+   if ($occ === '' || $occ === 'unknown_unless_ota_two_adult_sample') {
+    if (!$occ_verified) $blockers[] = 'guest_occupancy_unconfirmed';
+   }
+  }
+  $allow_split = true;
+  if ($enforce && $target_basis === 'per_person' && $is_retail && !$sup_ok && (!$taxes_verified || !$occ_verified)) {
+   $allow_split = false;
+   array_unshift($blockers, 'retail_room_price_no_auto_split_per_person');
+  }
+  return [
+   'post_id' => $post_id,
+   'target_basis' => $target_basis,
+   'price_source_class' => $src_class,
+   'is_retail_web_offer' => $is_retail,
+   'enforce_gate' => $enforce,
+   'allow_auto_split_to_per_person' => $allow_split,
+   'allow_display_as_direct_reference' => !empty($pf['has_direct_price']),
+   'taxes_verified' => $taxes_verified,
+   'occupancy_verified' => $occ_verified,
+   'supplier_agreement_approved' => $sup_ok,
+   'blockers' => array_values(array_unique($blockers)),
+  ];
+ }
+
  public static function component_has_direct_price(int $post_id, string $pt): bool {
   $pf = self::component_price_cost_profile($post_id, $pt);
   return !empty($pf['has_any_amount']);
