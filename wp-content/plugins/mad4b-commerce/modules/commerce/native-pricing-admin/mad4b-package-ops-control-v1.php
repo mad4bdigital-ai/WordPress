@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -75,6 +75,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/optional-services-policy', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_optional_services_policy(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_optional_services_policy((array)$q->get_json_params()),200)]]);
   register_rest_route(self::REST_NS, '/ops/tour-context-services', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_tour_context_services((int)$q->get_param('tour_id'),(int)$q->get_param('pkg_term_id')),200)]);
   register_rest_route(self::REST_NS, '/ops/operational-services-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::operational_services_audit(),200)]);
+  register_rest_route(self::REST_NS, '/ops/wpml-parity', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::wpml_parity_audit(),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -107,6 +108,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['name'=>'mad4b_ops_get_optional_services_policy','description'=>'Read global optional services policy.','method'=>'GET','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_save_optional_services_policy','description'=>'Save global optional services and per-tier inclusion policy.','method'=>'POST','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>['entry_visa'=>['type'=>'object'],'operational_services'=>['type'=>'object'],'road_transfers'=>['type'=>'object'],'tier_inclusions'=>['type'=>'object']]]],
    ['name'=>'mad4b_ops_list_tour_context_services','description'=>'Resolve itinerary-qualified road transfers and optional checkbox services.','method'=>'GET','endpoint'=>"$ns/ops/tour-context-services",'inputSchema'=>['type'=>'object','required'=>['tour_id'],'properties'=>['tour_id'=>['type'=>'integer']]]],
+   ['name'=>'mad4b_ops_wpml_parity','description'=>'Thin aggregator for WPML Copy(1) field hygiene, per-language parity alerts, native plugin handshakes (wp-abilities/v1, wpml/v1, elementor-mcp, jet-engine/v2, wc/v3), and jobs-family bindings.','method'=>'GET','endpoint'=>"$ns/ops/wpml-parity",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_operational_services_audit','description'=>'Audit operational-services CPT pricing, tier rules, JetEngine listing readiness, travel-visa CPT count, and optional_services_policy DB persistence.','method'=>'GET','endpoint'=>"$ns/ops/operational-services-audit",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
@@ -427,6 +429,78 @@ final class MAD4B_Package_Ops_Control_V1 {
   return $out;
  }
 
+
+ public static function native_plugin_handshakes(): array {
+  $abs = function_exists('wp_get_abilities') ? array_keys((array)wp_get_abilities()) : [];
+  $has_ab = static fn(string $n): bool => in_array($n, $abs, true);
+  $ns = function_exists('rest_get_server') ? (array)rest_get_server()->get_namespaces() : [];
+  $has_ns = static fn(string $n): bool => in_array($n, $ns, true);
+  return [
+   'abilities_total' => count($abs),
+   'wpml' => [
+    'rest_wpml_v1' => $has_ns('wpml/v1'),
+    'wpml_status' => $has_ab('wpml/status'),
+    'taxonomy_parity_audit' => $has_ab('mad4b/wpml-taxonomy-parity-audit'),
+    'review_dashboard' => $has_ab('mad4b/wpml-review-dashboard'),
+    'contentjob_binding' => $has_ab('mad4b/wpml-contentjob-binding'),
+   ],
+   'localization_jobs' => [
+    'jobs' => $has_ab('mad4b/localization-jobs'),
+    'claim' => $has_ab('mad4b/localization-claim'),
+    'ack' => $has_ab('mad4b/localization-ack'),
+   ],
+   'templates' => [
+    'elementor_mcp' => $has_ns('elementor-mcp-composer/v1.0.19'),
+    'elementor_integrity_audit' => $has_ab('mad4b/elementor-template-integrity-audit'),
+    'elementor_integrity_reconcile' => $has_ab('mad4b/elementor-template-integrity-reconcile'),
+    'jet_engine_v2' => $has_ns('jet-engine/v2'),
+   ],
+   'commerce_notifications' => [
+    'wc_v3' => $has_ns('wc/v3'),
+    'wp_abilities_v1' => $has_ns('wp-abilities/v1'),
+    'notifications_v1' => $has_ns('mad4b-notifications/v1'),
+    'runtime_gates_handshake' => $has_ab('mad4b/runtime-gates-handshake'),
+    'external_handshake_status' => $has_ab('mad4b/external-handshake-attestation-status'),
+   ],
+  ];
+ }
+
+ public static function wpml_parity_audit(): array {
+  global $wpdb;
+  $copy_keys = ['prop_puplic','trans_is_puplic','unit_is_public','prop_use_in_tour_rate_generation','trans_use_in_tour_rate_generation','trans_available_status','unit_available','avilabile_status','stop_sale','_qa_disallow_public_checkout','_mad4b_slot_inventory_available','trans_cost_currency','trans_cost_basis','trans_cost_sync_status','trans_profit_override_mode','trans_service_kind','_mad4b_transport_rate_id','property_double_cost','property_single_cost','property_triple_cost','property_start_cost','unit_start_price','base_amount','currency'];
+  $s = get_option('icl_sitepress_settings', []);
+  $cft = (array)($s['translation-management']['custom_fields_translation'] ?? []);
+  $drift = [];
+  foreach ($copy_keys as $k) {
+   $v = $cft[$k] ?? null;
+   if ($v !== 1 && $v !== '1') $drift[$k] = $v ?? 'unset';
+  }
+  $t_icl = $wpdb->prefix . 'icl_translations';
+  $cpts = ['properties','units','transportations','tours-and-activities','tour-rates','property-rates','transport-rates','jet-engine','elementor_library'];
+  $parity = [];
+  foreach ($cpts as $pt) {
+   $rows = $wpdb->get_results($wpdb->prepare("SELECT COALESCE(t.language_code,'none') as lang, COUNT(*) as cnt FROM {$wpdb->posts} p LEFT JOIN {$t_icl} t ON t.element_id=p.ID AND t.element_type=%s WHERE p.post_type=%s AND p.post_status='publish' GROUP BY lang", 'post_'.$pt, $pt), ARRAY_A);
+   $m = [];
+   foreach ((array)$rows as $r) $m[$r['lang']] = (int)$r['cnt'];
+   $parity[$pt] = $m;
+  }
+  return [
+   'mode' => 'thin_aggregator_with_native_handshakes',
+   'copy_keys_checked' => count($copy_keys),
+   'copy_keys_drift_count' => count($drift),
+   'copy_keys_drift' => $drift,
+   'parity' => $parity,
+   'native_handshakes' => self::native_plugin_handshakes(),
+   'jobs_family_routes' => [
+    'tour_rates_gap' => 'mad4b/localization-jobs',
+    'content_job_binding' => 'mad4b/wpml-contentjob-binding',
+    'taxonomy_parity' => 'mad4b/wpml-taxonomy-parity-audit',
+    'elementor_templates' => 'mad4b/elementor-template-integrity-reconcile',
+    'notifications' => 'mad4b-notifications/v1',
+   ],
+  ];
+ }
+
  public static function activation_gate_audit(): array {
   global $wpdb;
   $p_pub = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='properties' AND post_status='publish'");
@@ -544,6 +618,22 @@ final class MAD4B_Package_Ops_Control_V1 {
   }
   $df_on = !empty($agp['default_false_when_unpriced']);
   $alerts[] = ['code'=>'activation_gate_unpriced_price_mode','severity'=>'info','default_false_when_unpriced'=>$df_on,'unpriced_count_total'=>$ud_cnt,'display_mode'=>($df_on?'blocked_default_false':'price_on_request'),'message'=>($df_on ? 'Unpriced components defaulted to is_public=false: ' : 'Unpriced components allowed as Price on request / on confirmation: ').'properties='.(int)($pg['properties']['unpriced_default_false']??0).', units='.(int)($pg['units']['unpriced_default_false']??0).', transportations='.(int)($pg['transportations']['unpriced_default_false']??0).'.'];
+  $wpa = self::wpml_parity_audit();
+  if (($wpa['copy_keys_drift_count'] ?? 0) > 0) {
+   $alerts[] = ['code'=>'wpml_custom_fields_copy_drift','severity'=>'warning','job_family'=>'wpml_config','target_ability'=>'wpml/status','count'=>(int)$wpa['copy_keys_drift_count'],'drift'=>(array)$wpa['copy_keys_drift'],'message'=>'WPML non-translatable fields not set to Copy (1): '.(int)$wpa['copy_keys_drift_count'].'.'];
+  }
+  $trp = (array)($wpa['parity']['tour-rates'] ?? []);
+  $en_tr = (int)($trp['en'] ?? 0);
+  if ($en_tr > 0) {
+   $gaps = [];
+   foreach (['ar','fr','de','es','it'] as $lc) { $cnt = (int)($trp[$lc] ?? 0); if ($cnt < $en_tr) $gaps[$lc] = $cnt.'/'.$en_tr; }
+   if (!empty($gaps)) $alerts[] = ['code'=>'wpml_tour_rates_parity_gap','severity'=>'warning','job_family'=>'localization_jobs','target_ability'=>'mad4b/localization-jobs','binding_ability'=>'mad4b/wpml-contentjob-binding','en_count'=>$en_tr,'gaps'=>$gaps,'message'=>'WPML tour-rates parity gap vs EN ('.$en_tr.'): '.json_encode($gaps)];
+  }
+  $je = (array)($wpa['parity']['jet-engine'] ?? []);
+  $el = (array)($wpa['parity']['elementor_library'] ?? []);
+  if (((int)($je['ar']??0) < (int)($je['en']??0)) || ((int)($el['ar']??0) < (int)($el['en']??0))) {
+   $alerts[] = ['code'=>'wpml_templates_parity_gap','severity'=>'info','job_family'=>'template_integrity','target_ability'=>'mad4b/elementor-template-integrity-reconcile','jet_engine'=>$je,'elementor_library'=>$el,'message'=>'WPML template parity gap: jet-engine EN='.(int)($je['en']??0).' vs AR='.(int)($je['ar']??0).', elementor_library EN='.(int)($el['en']??0).' vs AR='.(int)($el['ar']??0).'.'];
+  }
   if (empty($agp['enforce_slot_inventory'])) {
    $alerts[] = ['code'=>'activation_gate_slot_inventory_disabled','severity'=>'info','message'=>'enforce_slot_inventory is disabled; per-company room/cabin slot checks are ready to enable.'];
   }
