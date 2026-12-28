@@ -535,6 +535,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
     ]
   },
+  "1b608da4ee8c063bb6ecd78b28d9e360ea11775561f33e39e32d57a7d8cf2e40": {
+    "reason": "CI-only exact-source review of wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php (@file-or-unattributed) with dependency classes [configuration, hook]. The plugins_loaded boot remains guarded by BootGuard and safe boot retains read-only boundaries. Verified by tests/dfsb-release-boot-authority.php; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php"
+    ]
+  },
   "1bfe428fec01c4562fe8e57cce408c4b458aa3c5cf68d2a28e7f02f055649667": {
     "reason": "Loads migrated ArchiveRuntimeProfileFallback.php from dynamic-filter-seo-bridge/includes/Config/ (100% git mv from mu-plugins/386-mad4b-archive-runtime-profile.php). Verified by tests/test_mad4b_archive_runtime_profiles.php (10/10 PASS, seo_publication=OFF); CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1284,6 +1291,14 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "44f34db5a21e6a3646c9493bf94bdaa7a8b03b05de5f3b4ce02d5734183bc754": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::discover) with dependency classes [configuration]. Discovery performs bounded diagnostic reads, fails closed on invalid or unavailable inventories, and does not persist; explicit CLI persistence remains separate. Verified by native-pr1352-presentation-integrity-contract.php and tests/presentation-integrity-jetengine-source-hermetic.php; no live-site certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
+    ]
+  },
   "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
     "reason": "Technical source self-review of queue_renderer_origin on 4f873302e9719b9256377260cc2cb6d657126180. The only option initialization uses the existing Cache Lifecycle OPTION; the local match closure checks exact URL, reason, revision and predecessor. Native mutate_route_ledger owns SELECT FOR UPDATE, commit and rollback; replay performs authoritative readback and does not dispatch a provider. Hermetic fixture exercises exact replay, stale and competing intents, active or unknown delivery states, invalid revisions and foreign URL, external transaction preservation and commit failure. Separate disposable WordPress/InnoDB concurrency fixture passed 16 checks on VPS; this declaration runs the tracked hermetic fixture only and conveys no live certification or caller authorization.",
     "scope": "trusted_cli",
@@ -1400,6 +1415,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "4bf8bc01275c4455f26f09c30c3f2b2864e45991f57014f485cd2d6d6fc5fa30": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php (mad4b_scp_perf_parity_audit::evaluate) with dependency classes [configuration, dynamic_dispatch]. Evaluation is diagnostic and read-only; external probes use wp_safe_remote_head and local paths are checked under the uploads root. Verified by native-pr1352-perf-parity-contract.php; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php"
+    ]
+  },
   "4d1aeb9af2481b173dd468167dbad1cd0b09c67bec6ae5ade48e558a4c005e10": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/mad4b-home-seo-translation-priority.php (mad4b_home_seo_translation_priority::admin_dispatch) with dependency classes [actor_context]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -1495,7 +1517,15 @@
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/mad4b-plugin-native-license-activation.php (mad4b_company_native_plugin_license_activation::render) with dependency classes [actor_context]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
     "tests": [
-      "tests/native-dependency-review-pr1348-hermetic.php"
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "520273f4f060095e34deb7ed656f7f2cec82dd2622b2527b5e76cc8d095de9a4": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::scan_theme_tree_and_taxonomy_drift) with dependency classes [dynamic_dispatch, provider_configuration, taxonomy, translation]. The scan is SQL-capped, skips contextual query probes, uses provider data only when available, and restores the original WPML language. Verified by the native Presentation Integrity and root hermetic fixtures; no exhaustive live-site claim.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
     ]
   },
   "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
@@ -4408,6 +4438,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "ec7aa8e7ce4ad85bbb7f04d37b3c6d98394b1b4f340eaf71ff3223d0e0a7ee14": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php (@file-or-unattributed) with dependency classes [configuration, field_storage, hook, provider_configuration, taxonomy]. The one-time published Elementor localization preserves a preimage backup and option idempotency; JetEngine taxonomy fallbacks retain the current query constraints. Verified by the dedicated hermetic mobile-bottom-nav fixture; no live-site mutation was performed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/mobile-bottom-action-nav-visibility-hermetic.php"
+    ]
+  },
   "eced0c140ad05d4a485e68a64f81d9cf76dbadc4ffbb286d3ad46c1310db93b0": {
     "reason": "Reviewed PR #1339 source dependency in wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-pricing-control-v1.php (mad4b_tour_pricing_control_v1::render_sheet_sync_bindings_html) with classes [configuration, native_schema]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -4606,6 +4643,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "f804aa97bd2c6333c1c400fae67ad90a6f549877c4a94472092c1c36242df69d": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php (mad4b_scp_perf_parity_audit::run_scheduled_audit) with dependency classes [configuration]. The scheduled path writes only its named report option after evaluation; cron setup is idempotent. Verified by native-pr1352-perf-parity-contract.php; this is not an operator or production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php"
+    ]
+  },
   "f80ccf8703c6d3ae1b45a0588cd07df0e533e1c901e111d2b6bf9830061d3a95": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/mad4b-taxonomy-ancestor-closure-v1.php (mad4b_taxonomy_ancestor_closure_v1::on_set_object_terms) with dependency classes [taxonomy, translation]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -4646,6 +4690,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "fb47cbb4bea535afe5c839b038b55106436c9b78febe39d91309eebf2a608159": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::component_inventory) with dependency classes [field_storage]. Prepared keyset pagination caps each page at 500 plus one lookahead, reads native Elementor metadata, and fails incomplete on invalid inventory without writes. Verified by native-pr1352-presentation-integrity-contract.php and tests/presentation-integrity-jetengine-source-hermetic.php; no live-site certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
     ]
   },
   "fc0ab20b54cd2b82ab50e7f2c99261ae1f6077eb0f6832ff937e2acb8b0788f8": {

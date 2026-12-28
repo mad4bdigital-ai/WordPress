@@ -7,6 +7,23 @@ define('ABSPATH', __DIR__.'/');
 define('ARRAY_A', 'ARRAY_A');
 define('WP_CLI', true);
 define('WP_CONTENT_DIR', '/tmp/mad4b-isolated-wp-content');
+$presentation_test_mu_dir = sys_get_temp_dir().'/mad4b-presentation-integrity-'.getmypid();
+$presentation_test_fx_dir = $presentation_test_mu_dir.'/currency-data';
+$presentation_test_fx_file = $presentation_test_fx_dir.'/public-rates.json';
+if (!is_dir($presentation_test_fx_dir) && !mkdir($presentation_test_fx_dir, 0777, true) && !is_dir($presentation_test_fx_dir)) {
+ throw new RuntimeException('PRESENTATION_INTEGRITY: could not create isolated FX fixture');
+}
+if (file_put_contents($presentation_test_fx_file, json_encode([
+ 'base'=>'USD','rates'=>['EUR'=>0.9],'fetched_at'=>gmdate('c'),'source'=>'hermetic-fixture'
+])) === false) {
+ throw new RuntimeException('PRESENTATION_INTEGRITY: could not write isolated FX fixture');
+}
+define('WPMU_PLUGIN_DIR', $presentation_test_mu_dir);
+register_shutdown_function(static function() use ($presentation_test_fx_file, $presentation_test_fx_dir, $presentation_test_mu_dir) {
+ if (is_file($presentation_test_fx_file)) @unlink($presentation_test_fx_file);
+ if (is_dir($presentation_test_fx_dir)) @rmdir($presentation_test_fx_dir);
+ if (is_dir($presentation_test_mu_dir)) @rmdir($presentation_test_mu_dir);
+});
 $GLOBALS['presentation_test_rows'] = [];
 $GLOBALS['presentation_test_error'] = '';
 $GLOBALS['presentation_test_reads'] = 0;
@@ -17,7 +34,12 @@ class TestPresentationDB {
  public function prepare($sql,...$args){return $sql;}
  public function get_results($sql,$type=null){
   ++$GLOBALS['presentation_test_reads'];$this->last_error=$GLOBALS['presentation_test_error'];
-  return $GLOBALS['presentation_test_rows'];
+  if ($this->last_error !== '') return [];
+  if (strpos($sql, "p.post_status IN ('publish','private','draft')") !== false
+      || strpos($sql, 'p.ID>%d AND p.post_status NOT IN') !== false) {
+   return $GLOBALS['presentation_test_rows'];
+  }
+  return [];
  }
 }
 $GLOBALS['wpdb'] = new TestPresentationDB();
@@ -85,7 +107,7 @@ $GLOBALS['presentation_test_error'] = 'WordPress database failed';
 $dbfail=$c::discover();
 p_check($dbfail['complete']===false && $dbfail['reason']==='template_inventory_unavailable',
  'Unavailable database inventory is not an empty, complete scan');
-p_check($GLOBALS['presentation_test_writes']===0 && $GLOBALS['presentation_test_reads']===3,
+p_check($GLOBALS['presentation_test_writes']===0 && $GLOBALS['presentation_test_reads']===5,
  'Native audit may read only; no template, plugin, cache or authorization mutation');
 $GLOBALS['presentation_test_error']='';
 $GLOBALS['presentation_test_rows']=[];

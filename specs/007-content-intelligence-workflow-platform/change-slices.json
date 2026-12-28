@@ -15700,6 +15700,17 @@
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g6-delivery.json",
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g7-delivery.json"
       ]
+    },
+    {
+      "id": "pr1352-mobile-bottom-action-nav-regression",
+      "semantic_unit": "PR #1352 mobile bottom actions navigation localization and taxonomy fallback regression fixture.",
+      "revert_boundary": "Revert this hermetic fixture with its scoped review of the existing 428 module; it performs no live-site operation.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/tests/mobile-bottom-action-nav-visibility-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

@@ -42557,6 +42557,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and readiness controls remain binding; no deployment, production promotion, live browser certification, or repair authority is created.",
       "review_rationale": "Exact-source CI review of the current Presentation Integrity source: discover remains non-persisting except explicit WP-CLI --persist; source/FX reads are bounded and component inventory caps at 500. The Theme Builder scan is SQL-limited to 700 documents, skips contextual queries, reports WPML/page/query parity, and restores the original language after query evaluation. Hermetic fixture covers the WPML-inactive empty-scan path; no exhaustive live-site or multilingual claim."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "0ae929fec9aafe41474743a02235d9b65dc6ecc6",
+      "prior_source_blob_sha": "09951bd1d6a8283f89f67fd38bacd2d52717e5d6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+        "tests/presentation-integrity-jetengine-source-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; this exact-source record adds no deployment, production promotion, repair or live-certification authority.",
+      "review_rationale": "Exact-source CI-only review of the 0ae929 Presentation Integrity blob: published/private/draft discovery is bounded and non-persisting; component inventory uses prepared keyset pagination capped at 500 plus one lookahead; FX input is size-bounded and stale/missing snapshots fail closed. The Theme Builder and taxonomy scan is read-only and bounded, and the hermetic regression now models SQL-filtered fixtures, fresh temporary FX input, and draft-only issue suppression. Regression tests pass locally; no live-site, multilingual-completeness, production or repair claim."
     }
   ],
   "code_change_rules": {
