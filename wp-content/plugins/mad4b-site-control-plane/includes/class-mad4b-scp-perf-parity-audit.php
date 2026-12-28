@@ -194,6 +194,43 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'checked' => ( $sr_path !== '' && is_file( $sr_path ) ),
 		);
 
+		// 11. DFSB BootGuard & archive AJAX runtime health (prevents silent hold breaking dynamic archive widgets).
+		$dfsb_ok   = true;
+		$dfsb_info = array( 'active' => false );
+		if ( class_exists( '\\DynamicFilterSEOBridge\\Runtime\\BootGuard' ) && method_exists( '\\DynamicFilterSEOBridge\\Runtime\\BootGuard', 'status' ) ) {
+			$dfsb_info['active'] = true;
+			$bg = \DynamicFilterSEOBridge\Runtime\BootGuard::status();
+			$hold    = ! empty( $bg['effective_hold'] );
+			$boot_ok = ! empty( $bg['boot_ok'] );
+			$rel_ok  = ! empty( $bg['release_ready'] );
+			$reason  = (string) ( $bg['release_reason'] ?? '' );
+			$dfsb_ok = ( ! $hold && $rel_ok && $boot_ok );
+			$dfsb_info['effective_hold'] = $hold;
+			$dfsb_info['boot_ok']        = $boot_ok;
+			$dfsb_info['release_ready']  = $rel_ok;
+			$dfsb_info['release_reason'] = $reason;
+			$dfsb_info['build_matches']  = ! empty( $bg['build_matches'] );
+			if ( class_exists( '\\DynamicFilterSEOBridge\\Diagnostics\\BuildIdentity' ) && method_exists( '\\DynamicFilterSEOBridge\\Diagnostics\\BuildIdentity', 'collect' ) ) {
+				$bid = \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();
+				$dfsb_info['embedded_identity_valid'] = ! empty( $bid['valid'] );
+				$dfsb_info['installed_content_valid'] = ! empty( $bid['installed_content_valid'] );
+				$dfsb_info['installed_content_reason'] = (string) ( $bid['installed_content_reason'] ?? '' );
+			}
+			global $wp_scripts;
+			$handles = array( 'dfsb-archive-editorial', 'etg-dfsb-container-background', 'etg-dfsb-ajax-taxonomy-reconcile', 'etg-dfsb-ajax-filter-state', 'dfsb-jsf-native-rebind' );
+			$registered = array();
+			if ( is_object( $wp_scripts ) && isset( $wp_scripts->registered ) && is_array( $wp_scripts->registered ) ) {
+				foreach ( $handles as $h ) {
+					if ( isset( $wp_scripts->registered[ $h ] ) ) {
+						$registered[] = $h;
+					}
+				}
+			}
+			$dfsb_info['registered_handles'] = $registered;
+			$dfsb_info['expected_handles']   = $handles;
+		}
+		$checks['dfsb_archive_ajax_health'] = array_merge( array( 'ok' => $dfsb_ok ), $dfsb_info );
+
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
 			if ( empty( $c['ok'] ) ) {
@@ -231,7 +268,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'mad4b/perf-parity-audit',
 			array(
 				'label'               => 'Performance & Device Parity Audit',
-				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, image delivery hygiene, ARD manifest reachability, and social rail defer.',
+				'description'         => 'Read-only audit of Elementor cache TTL, device-aware render guard, faint-overlay mobile LCP guard, deferred WPML redirect JS, AVIF-preferred hero LCP preload, migrated-mu asset integrity, image delivery hygiene, ARD manifest reachability, social rail defer, and DFSB BootGuard/archive AJAX runtime health.',
 				'category'            => 'mad4b-read',
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => array(
