@@ -12902,6 +12902,91 @@
       "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-activation-policy-audit-operations.php split from wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php on PR #1347.",
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/perf-parity-audit",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
+      "review_rationale": "Reviewed read-only perf-parity audit ability in PR #1352 (0.4.215)."
+    },
+    {
+      "id": "ability:mad4b/site-optimization-plan",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
+      "review_rationale": "Reviewed site-optimization-plan ability in PR #1352 (0.4.216)."
+    },
+    {
+      "id": "ability:mad4b/site-optimization-apply",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
+      "review_rationale": "Reviewed site-optimization-apply ability in PR #1352 (0.4.216)."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
+      "review_rationale": "Reviewed MAD4B_SCP_Perf_Parity_Audit service in PR #1352 (0.4.215)."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped to existing readiness controls; no live authorization granted.",
+      "review_rationale": "Reviewed MAD4B_SCP_Site_Optimization_Planner service in PR #1352 (0.4.216)."
     }
   ],
   "lifecycle": [
@@ -42108,6 +42193,82 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Critical plugin health guard changes remain within existing governance, platform, and security controls.",
       "review_rationale": "CI-only exact-source review backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php (CANDIDATE_PASS_REVIEW_REQUIRED 1/1 in CI). No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "83b2e9acb46c1ac053e65febe9926d60a66b272b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "CI-only exact-source review of mad4b-site-control-plane.php 0.4.216 on PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
+      "source_blob_sha": "80a4b1a532b7880722b98dbb620b83aa0bf14962",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "CI-only exact-source review of MAD4B_SCP_Perf_Parity_Audit (GET /mad4b/v1/perf-parity and mad4b/perf-parity-audit) on PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
+      "source_blob_sha": "055dc489d112d7a22d859a7d0b893803fe97c190",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "CI-only exact-source review of MAD4B_SCP_Site_Optimization_Planner (site-optimization-plan/apply) on PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "dfd33b200069c6da4f67c274dfa66bde9c9e9ec8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "CI-only exact-source review of 9 LCP/device parity policy registrations on PR #1352."
     }
   ],
   "code_change_rules": {

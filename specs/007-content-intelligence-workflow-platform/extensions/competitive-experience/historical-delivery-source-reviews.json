@@ -2331,6 +2331,54 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only version marker and runtime metadata alignment to 0.4.214 on PR #1347; verified by tests/test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "83b2e9acb46c1ac053e65febe9926d60a66b272b",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only SCP 0.4.216 version bump and perf-parity/optimization-planner registration on PR #1352; verified by pr1352-readiness-regression-contract.py and test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "6aabc075d724bb0e9756d4dbf9fff750ed779a49",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker alignment to 0.4.216 on PR #1352; verified by test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "671fa5b55a91e20269c1f64fa7eaadb5026f38e3",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only README version marker alignment to 0.4.216 on PR #1352; verified by test_mad4b_plugin_numeric_versions.py."
     }
   ]
 }
