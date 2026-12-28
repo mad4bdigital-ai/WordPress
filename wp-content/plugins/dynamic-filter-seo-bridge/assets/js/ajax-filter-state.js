@@ -416,8 +416,9 @@
             var parts = key.split('/');
             sameState = !!group && presentationPayload(parts[0], parts.slice(1).join('/'), effectiveCurrentQuery(key, group), bindings(key)) === acceptedPayloads[key];
         }
-        var hasExistingContext = !!activeKeys[key] || !!acceptedPayloads[key];
-        if (!sameState && hasExistingContext && reason !== 'filters_cleared') {
+        var isFacetBlocked = (reason === 'blocked' || reason === 'unsupported_facet' || reason === 'facet_limit_exceeded');
+        var hasExistingContext = isFacetBlocked && ((typeof activeKeys !== 'undefined' && activeKeys && !!activeKeys[key]) || !!acceptedPayloads[key]);
+        if (!sameState && hasExistingContext) {
             detail = Object.assign({}, detail || {}, { retained_context: true });
         } else if (!sameState) {
             clearTransient(reason, key);
