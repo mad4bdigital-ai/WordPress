@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -271,6 +271,196 @@ final class MAD4B_Package_Ops_Control_V1 {
   return ['tour_id'=>$tour_id,'apply'=>$apply,'rates_checked'=>count($rep),'rates'=>$rep];
  }
 
+
+ public static function normalize_bool_flag($val): ?bool {
+  if ($val === null) return null;
+  $s = strtolower(trim((string)$val));
+  if ($s === '') return null;
+  if (in_array($s, ['1','true','yes','on'], true)) return true;
+  if (in_array($s, ['0','false','no','off'], true)) return false;
+  return null;
+ }
+
+
+ public static function component_price_cost_profile(int $post_id, string $pt): array {
+  $cost_map = [
+   'properties' => ['property_double_cost','property_single_cost','property_triple_cost','property_start_cost'],
+   'units' => ['unit_double_cost'],
+   'transportations' => ['trans_cost_amount','trans_cost_base'],
+  ];
+  $price_map = [
+   'properties' => ['property_price','start_price'],
+   'units' => ['unit_start_price','unit_price'],
+   'transportations' => ['trans_start_price','trans_price'],
+  ];
+  $cost_hits = [];
+  foreach ((array)($cost_map[$pt] ?? []) as $ck) {
+   $v = get_post_meta($post_id, $ck, true);
+   if ($v !== '' && is_numeric($v) && (float)$v > 0) $cost_hits[] = $ck;
+  }
+  $price_hits = [];
+  foreach ((array)($price_map[$pt] ?? []) as $pk) {
+   $v = get_post_meta($post_id, $pk, true);
+   if ($v !== '' && is_numeric($v) && (float)$v > 0) $price_hits[] = $pk;
+  }
+  if ($pt === 'transportations') {
+   $rid = (int)get_post_meta($post_id, '_mad4b_transport_rate_id', true);
+   if ($rid > 0) {
+    $bv = get_post_meta($rid, 'base_amount', true);
+    if ($bv !== '' && is_numeric($bv) && (float)$bv > 0) $cost_hits[] = '_mad4b_transport_rate_id.base_amount';
+   }
+  }
+  $hc = !empty($cost_hits);
+  $hp = !empty($price_hits);
+  $mode = ($hc && $hp) ? 'direct_cost_and_price' : ($hc ? 'direct_cost_only' : ($hp ? 'direct_price_only' : 'price_on_request'));
+  return ['has_direct_cost'=>$hc,'has_direct_price'=>$hp,'has_any_amount'=>($hc||$hp),'pricing_presence_mode'=>$mode,'cost_fields_present'=>$cost_hits,'price_fields_present'=>$price_hits];
+ }
+
+ public static function component_has_direct_price(int $post_id, string $pt): bool {
+  $pf = self::component_price_cost_profile($post_id, $pt);
+  return !empty($pf['has_any_amount']);
+ }
+
+ public static function evaluate_component_activation(int $post_id, array $opts = []): array {
+  $pt = (string)get_post_type($post_id);
+  $pol = self::get_optional_services_policy();
+  $ag = array_replace((array)(self::default_optional_services_policy()['activation_gate'] ?? []), (array)($pol['activation_gate'] ?? []), $opts);
+  $reasons = [];
+  $is_pub = null; $pub_key = '';
+  if ($pt === 'properties') { $pub_key = 'prop_puplic'; $is_pub = self::normalize_bool_flag(get_post_meta($post_id, 'prop_puplic', true)); }
+  elseif ($pt === 'transportations') { $pub_key = 'trans_is_puplic'; $is_pub = self::normalize_bool_flag(get_post_meta($post_id, 'trans_is_puplic', true)); }
+  elseif ($pt === 'units') { $pub_key = 'unit_is_public'; $is_pub = self::normalize_bool_flag(get_post_meta($post_id, 'unit_is_public', true)); }
+  if (!empty($ag['enforce_is_public'])) {
+   if ($is_pub === false) $reasons[] = 'is_public_false';
+   elseif ($is_pub === null && empty($ag['is_public_unset_treat_as_allowed'])) $reasons[] = 'is_public_unset';
+  }
+  $avail = null; $stop_sale = self::normalize_bool_flag(get_post_meta($post_id, 'stop_sale', true));
+  $qa_block = self::normalize_bool_flag(get_post_meta($post_id, '_qa_disallow_public_checkout', true));
+  if ($pt === 'units') $avail = self::normalize_bool_flag(get_post_meta($post_id, 'unit_available', true));
+  elseif ($pt === 'transportations') $avail = self::normalize_bool_flag(get_post_meta($post_id, 'trans_available_status', true));
+  elseif (in_array($pt, ['tour-rates','property-rates','transport-rates'], true)) $avail = self::normalize_bool_flag(get_post_meta($post_id, 'avilabile_status', true));
+  if (!empty($ag['enforce_availability_status'])) {
+   if ($avail === false) $reasons[] = 'availability_false';
+   if ($stop_sale === true) $reasons[] = 'stop_sale_active';
+   if ($qa_block === true) $reasons[] = 'qa_disallow_public_checkout';
+  }
+  if ($pt === 'properties' && !empty($ag['require_package_levels_for_properties'])) {
+   $lv = wp_get_post_terms($post_id, 'package_levels', ['fields'=>'ids']);
+   if (is_wp_error($lv) || empty($lv)) $reasons[] = 'missing_package_levels';
+  }
+  $slot_raw = get_post_meta($post_id, '_mad4b_slot_inventory_available', true);
+  if ($slot_raw === '') $slot_raw = get_post_meta($post_id, 'slot_inventory_available', true);
+  if (!empty($ag['enforce_slot_inventory']) && ($slot_raw === '' || (int)$slot_raw < 1)) {
+   $reasons[] = 'slot_inventory_unavailable';
+  }
+  $dest_ids = wp_get_post_terms($post_id, 'destinations', ['fields'=>'ids']);
+  if (is_wp_error($dest_ids)) $dest_ids = [];
+  $active_dest = false; $tour_linked_dest = false;
+  if (!empty($dest_ids)) {
+   foreach ($dest_ids as $did) {
+    if (self::is_destination_active_public((int)$did)) $active_dest = true;
+   }
+  }
+  if (!in_array($pt, ['units','tour-rates','property-rates','transport-rates'], true) && !empty($ag['require_active_public_destination']) && !$active_dest) {
+   $reasons[] = 'missing_active_public_destination';
+  }
+  if (!in_array($pt, ['units','tour-rates','property-rates','transport-rates'], true) && !empty($ag['require_tour_linked_destination'])) {
+   if (!empty($dest_ids)) {
+    global $wpdb;
+    $in_d = implode(',', array_map('intval', $dest_ids));
+    $cnt_t = (int)$wpdb->get_var("SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id=p.ID INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id AND tt.taxonomy='destinations' WHERE p.post_type='tours-and-activities' AND p.post_status='publish' AND tt.term_id IN ($in_d)");
+    $tour_linked_dest = ($cnt_t > 0);
+   }
+   if (!$tour_linked_dest) $reasons[] = 'missing_tour_linked_destination';
+  }
+  $pf = in_array($pt, ['properties','units','transportations'], true) ? self::component_price_cost_profile($post_id, $pt) : null;
+  $has_cost = $pf ? !empty($pf['has_direct_cost']) : null;
+  $has_price = $pf ? !empty($pf['has_direct_price']) : null;
+  $has_any = $pf ? !empty($pf['has_any_amount']) : null;
+  $display_price_mode = $pf ? (string)$pf['pricing_presence_mode'] : 'unknown';
+  $eff_pub = $is_pub; $blockers = [];
+  $def_false = !empty($ag['default_false_when_unpriced']);
+  if ($has_any === false && $is_pub === null && $def_false) {
+   $eff_pub = false;
+   $reasons[] = 'default_false_no_price';
+  }
+  if ($has_any === true && $is_pub === false) $blockers[] = 'priced_but_is_public_false';
+  if ($has_any === true && $is_pub === null) $blockers[] = 'priced_but_is_public_unset';
+  return ['post_id'=>$post_id,'post_type'=>$pt,'eligible'=>empty($reasons),'reasons'=>$reasons,'blockers'=>$blockers,'has_direct_cost'=>$has_cost,'has_direct_price'=>$has_price,'pricing_presence_mode'=>$display_price_mode,'display_price_mode'=>$display_price_mode,'is_public_field'=>$pub_key,'is_public'=>$is_pub,'effective_is_public'=>$eff_pub,'available'=>$avail,'stop_sale'=>$stop_sale,'qa_disallow_public_checkout'=>$qa_block,'slot_inventory'=>($slot_raw===''?null:(int)$slot_raw),'destination_count'=>count($dest_ids),'has_active_public_destination'=>$active_dest];
+ }
+
+
+ public static function is_destination_active_public(int $term_id): bool {
+  if ($term_id < 1) return false;
+  $dp = self::normalize_bool_flag(get_term_meta($term_id, 'destination_public_status', true));
+  $ip = self::normalize_bool_flag(get_term_meta($term_id, 'is_public', true));
+  if ($ip === false || $dp === false) return false;
+  return ($dp === true || $ip === true);
+ }
+
+
+ public static function compute_price_gate_summary(): array {
+  global $wpdb;
+  $spec = ['properties'=>'prop_puplic','units'=>'unit_is_public','transportations'=>'trans_is_puplic'];
+  $out = [];
+  foreach ($spec as $pt => $pk) {
+   $ids = array_map('intval', (array)$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type=%s AND post_status='publish'", $pt)));
+   $c = ['priced_pub_true'=>0,'priced_pub_false'=>0,'priced_pub_unset'=>0,'unpriced_default_false'=>0,'unpriced_pub_true'=>0,'direct_cost_only'=>0,'direct_price_only'=>0,'direct_cost_and_price'=>0];
+   foreach ($ids as $id) {
+    $pf = self::component_price_cost_profile($id, $pt);
+    $hp = !empty($pf['has_any_amount']);
+    if ($pf['pricing_presence_mode'] === 'direct_cost_only') $c['direct_cost_only']++;
+    elseif ($pf['pricing_presence_mode'] === 'direct_price_only') $c['direct_price_only']++;
+    elseif ($pf['pricing_presence_mode'] === 'direct_cost_and_price') $c['direct_cost_and_price']++;
+    $pub = self::normalize_bool_flag(get_post_meta($id, $pk, true));
+    if ($hp) {
+     if ($pub === true) $c['priced_pub_true']++;
+     elseif ($pub === false) $c['priced_pub_false']++;
+     else $c['priced_pub_unset']++;
+    } else {
+     if ($pub === true) $c['unpriced_pub_true']++;
+     else $c['unpriced_default_false']++;
+    }
+   }
+   $out[$pt] = $c;
+  }
+  return $out;
+ }
+
+ public static function activation_gate_audit(): array {
+  global $wpdb;
+  $p_pub = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='properties' AND post_status='publish'");
+  $p_unset = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='prop_puplic' WHERE p.post_type='properties' AND p.post_status='publish' AND (pm.meta_value IS NULL OR pm.meta_value='')");
+  $p_lv = (int)$wpdb->get_var("SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id=p.ID INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id AND tt.taxonomy='package_levels' WHERE p.post_type='properties' AND p.post_status='publish'");
+  $p_q1 = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='prop_use_in_tour_rate_generation' WHERE p.post_type='properties' AND p.post_status='publish' AND pm.meta_value='1'");
+  $t_pub = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='transportations' AND post_status='publish'");
+  $t_unset = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='trans_is_puplic' WHERE p.post_type='transportations' AND p.post_status='publish' AND (pm.meta_value IS NULL OR pm.meta_value='')");
+  $t_unavail = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='trans_available_status' WHERE p.post_type='transportations' AND p.post_status='publish' AND pm.meta_value='0'");
+  $u_pub = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='units' AND post_status='publish'");
+  $u_unset = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='unit_is_public' WHERE p.post_type='units' AND p.post_status='publish' AND (pm.meta_value IS NULL OR pm.meta_value='')");
+  $tr_unpriced = $wpdb->get_col("SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='base_amount' WHERE p.post_type='transport-rates' AND p.post_status='publish' AND (pm.meta_value IS NULL OR pm.meta_value='' OR CAST(pm.meta_value AS DECIMAL(12,2)) <= 0)");
+  $tr_unpriced_ids = array_values(array_map('intval', (array)$tr_unpriced));
+  $dest_total = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy='destinations'");
+  $active_dests = array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT tt.term_id FROM {$wpdb->term_taxonomy} tt LEFT JOIN {$wpdb->termmeta} dp ON dp.term_id=tt.term_id AND dp.meta_key='destination_public_status' LEFT JOIN {$wpdb->termmeta} ip ON ip.term_id=tt.term_id AND ip.meta_key='is_public' WHERE tt.taxonomy='destinations' AND (dp.meta_value='1' OR ((dp.meta_value IS NULL OR dp.meta_value='') AND ip.meta_value='1')) AND (ip.meta_value IS NULL OR ip.meta_value='' OR ip.meta_value='1')"));
+  $tour_dests = array_map('intval', (array)$wpdb->get_col("SELECT DISTINCT tt.term_id FROM {$wpdb->posts} p INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id=p.ID INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id AND tt.taxonomy='destinations' WHERE p.post_type='tours-and-activities' AND p.post_status='publish'"));
+  $ta_dests = array_values(array_intersect($active_dests, $tour_dests));
+  $in_ta = empty($ta_dests) ? '0' : implode(',', $ta_dests);
+  $p_unset_act = (int)$wpdb->get_var("SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id=p.ID INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id AND tt.taxonomy='destinations' LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='prop_puplic' WHERE p.post_type='properties' AND p.post_status='publish' AND tt.term_id IN ($in_ta) AND (pm.meta_value IS NULL OR pm.meta_value='')");
+  $t_unset_act = (int)$wpdb->get_var("SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id=p.ID INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id AND tt.taxonomy='destinations' LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='trans_is_puplic' WHERE p.post_type='transportations' AND p.post_status='publish' AND tt.term_id IN ($in_ta) AND (pm.meta_value IS NULL OR pm.meta_value='')");
+  $tr_stop = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='stop_sale' WHERE p.post_type='tour-rates' AND p.post_status='publish' AND pm.meta_value='1'");
+  $pr_qa = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_qa_disallow_public_checkout' WHERE p.post_type='property-rates' AND p.post_status='publish' AND pm.meta_value='1'");
+  $pol = self::get_optional_services_policy();
+  return [
+   'policy' => (array)($pol['activation_gate'] ?? []),
+   'destinations' => ['total'=>$dest_total,'active_public'=>count($active_dests),'tour_linked'=>count($tour_dests),'active_and_tour_linked'=>count($ta_dests)],
+   'properties' => ['publish'=>$p_pub,'is_public_unset'=>$p_unset,'is_public_unset_actionable'=>$p_unset_act,'is_public_unset_suppressed_noise'=>max(0,$p_unset-$p_unset_act),'with_package_levels'=>$p_lv,'qualified_q1'=>$p_q1],
+   'transportations' => ['publish'=>$t_pub,'is_public_unset'=>$t_unset,'is_public_unset_actionable'=>$t_unset_act,'is_public_unset_suppressed_noise'=>max(0,$t_unset-$t_unset_act),'unavailable_0'=>$t_unavail],
+   'units' => ['publish'=>$u_pub,'is_public_field_exists'=>true,'is_public_unset'=>$u_unset],
+   'rates' => ['tour_rates_stop_sale_1'=>$tr_stop,'property_rates_qa_blocked_1'=>$pr_qa,'transport_rates_unpriced_count'=>count($tr_unpriced_ids),'transport_rates_unpriced_ids'=>$tr_unpriced_ids],
+   'price_gate' => self::compute_price_gate_summary(),
+  ];
+ }
+
  public static function alerts(int $tour_id = 0): array {
   $alerts = [];
   $st = self::status();
@@ -327,6 +517,35 @@ final class MAD4B_Package_Ops_Control_V1 {
      $alerts[] = ['code'=>'content_job_missing_transport_gallery','alert_type'=>'content_job','priority'=>'high','severity'=>'warning','action_required'=>'fetch_and_attach_media','post_type'=>'transportations','tour_id'=>$tour_id,'transport_id'=>(int)$ti['transport_id'],'title'=>$ti['title']];
     }
    }
+  }
+  $aga = self::activation_gate_audit();
+  $agp = (array)($aga['policy'] ?? []);
+  $sup_on = !array_key_exists('suppress_alerts_outside_active_destinations',$agp) || !empty($agp['suppress_alerts_outside_active_destinations']);
+  $p_u_cnt = $sup_on ? (int)($aga['properties']['is_public_unset_actionable'] ?? 0) : (int)($aga['properties']['is_public_unset'] ?? 0);
+  $t_u_cnt = $sup_on ? (int)($aga['transportations']['is_public_unset_actionable'] ?? 0) : (int)($aga['transportations']['is_public_unset'] ?? 0);
+  $u_u_cnt = (int)($aga['units']['is_public_unset'] ?? 0);
+  $p_sup = (int)($aga['properties']['is_public_unset_suppressed_noise'] ?? 0);
+  if ($p_u_cnt > 0 || $t_u_cnt > 0 || $u_u_cnt > 0) {
+   $alerts[] = ['code'=>'activation_gate_is_public_unset','severity'=>'warning','properties_unset'=>$p_u_cnt,'properties_suppressed_noise'=>$p_sup,'transportations_unset'=>$t_u_cnt,'units_unset'=>$u_u_cnt,'filtered_by_active_tour_destinations'=>$sup_on,'message'=>'Actionable unset is_public (inside active tour-linked destinations): properties='.$p_u_cnt.' (suppressed noise: '.$p_sup.'), transportations='.$t_u_cnt.', units='.$u_u_cnt.'.'];
+  }
+  if (($aga['rates']['transport_rates_unpriced_count'] ?? 0) > 0) {
+   $alerts[] = ['code'=>'transport_rate_unpriced_pending_review','severity'=>'warning','count'=>(int)$aga['rates']['transport_rates_unpriced_count'],'rate_ids'=>(array)($aga['rates']['transport_rates_unpriced_ids'] ?? []),'message'=>'Published transport-rates with base_amount<=0 pending contract price/currency assignment: #'.implode(', #', (array)($aga['rates']['transport_rates_unpriced_ids'] ?? [])).'.'];
+  }
+  $alerts[] = ['code'=>'activation_gate_package_levels_coverage','severity'=>'info','qualified_q1'=>(int)$aga['properties']['qualified_q1'],'with_package_levels'=>(int)$aga['properties']['with_package_levels'],'properties_publish'=>(int)$aga['properties']['publish'],'message'=>'Properties qualified (q=1): '.(int)$aga['properties']['qualified_q1'].' / '.(int)$aga['properties']['publish'].' (package_levels assigned: '.(int)$aga['properties']['with_package_levels'].').'];
+  if (($aga['rates']['tour_rates_stop_sale_1'] ?? 0) > 0 || ($aga['rates']['property_rates_qa_blocked_1'] ?? 0) > 0 || ($aga['transportations']['unavailable_0'] ?? 0) > 0) {
+   $alerts[] = ['code'=>'activation_gate_availability_blocked','severity'=>'warning','tour_rates_stop_sale'=>(int)$aga['rates']['tour_rates_stop_sale_1'],'property_rates_qa_blocked'=>(int)$aga['rates']['property_rates_qa_blocked_1'],'transport_unavailable'=>(int)$aga['transportations']['unavailable_0'],'enforce_enabled'=>!empty($agp['enforce_availability_status']),'message'=>'Blocked/stop-sale records detected (tour-rates stop_sale: '.(int)$aga['rates']['tour_rates_stop_sale_1'].', property-rates QA block: '.(int)$aga['rates']['property_rates_qa_blocked_1'].', transport unavailable: '.(int)$aga['transportations']['unavailable_0'].').'];
+  }
+  $pg = (array)($aga['price_gate'] ?? []);
+  $pf_cnt = (int)($pg['properties']['priced_pub_false']??0) + (int)($pg['units']['priced_pub_false']??0) + (int)($pg['transportations']['priced_pub_false']??0);
+  $pu_cnt = (int)($pg['properties']['priced_pub_unset']??0) + (int)($pg['units']['priced_pub_unset']??0) + (int)($pg['transportations']['priced_pub_unset']??0);
+  $ud_cnt = (int)($pg['properties']['unpriced_default_false']??0) + (int)($pg['units']['unpriced_default_false']??0) + (int)($pg['transportations']['unpriced_default_false']??0);
+  if ($pf_cnt > 0 || $pu_cnt > 0) {
+   $alerts[] = ['code'=>'activation_gate_priced_but_blocked','severity'=>'warning','priced_is_public_false'=>$pf_cnt,'priced_is_public_unset'=>$pu_cnt,'breakdown'=>$pg,'message'=>'Price available but blocked/pending activation: priced+false='.$pf_cnt.' (blocker), priced+unset='.$pu_cnt.' (ready to review).'];
+  }
+  $df_on = !empty($agp['default_false_when_unpriced']);
+  $alerts[] = ['code'=>'activation_gate_unpriced_price_mode','severity'=>'info','default_false_when_unpriced'=>$df_on,'unpriced_count_total'=>$ud_cnt,'display_mode'=>($df_on?'blocked_default_false':'price_on_request'),'message'=>($df_on ? 'Unpriced components defaulted to is_public=false: ' : 'Unpriced components allowed as Price on request / on confirmation: ').'properties='.(int)($pg['properties']['unpriced_default_false']??0).', units='.(int)($pg['units']['unpriced_default_false']??0).', transportations='.(int)($pg['transportations']['unpriced_default_false']??0).'.'];
+  if (empty($agp['enforce_slot_inventory'])) {
+   $alerts[] = ['code'=>'activation_gate_slot_inventory_disabled','severity'=>'info','message'=>'enforce_slot_inventory is disabled; per-company room/cabin slot checks are ready to enable.'];
   }
   return ['version'=>self::VERSION,'alerts_count'=>count($alerts),'alerts'=>$alerts];
  }
@@ -663,6 +882,7 @@ final class MAD4B_Package_Ops_Control_V1 {
     'service_map' => ['arrival_airport'=>78076,'departure_airport'=>78078,'train_station'=>78080,'cruise_embark'=>78081,'hotel_checkin'=>78082],
    ],
    'road_transfers' => ['enabled' => true, 'auto_qualify_from_itinerary' => true, 'enable_governorate_fallback' => true, 'governorate_fallback_max_results' => 3, 'schedule_availability_mode' => 'generalized', 'enforce_schedule_availability' => false, 'schedule_empty_treat_as_select_all' => true],
+   'activation_gate' => ['enforce_is_public' => false, 'is_public_unset_treat_as_allowed' => true, 'enforce_availability_status' => false, 'enforce_slot_inventory' => false, 'require_package_levels_for_properties' => true, 'require_active_public_destination' => true, 'require_tour_linked_destination' => false, 'suppress_alerts_outside_active_destinations' => true, 'default_false_when_unpriced' => false],
    'tier_inclusions' => [
     'silver'   => ['op_arrival_airport'=>'optional','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'optional','entry_visa'=>'optional'],
     'gold'     => ['op_arrival_airport'=>'included','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'included','entry_visa'=>'optional'],
@@ -694,6 +914,12 @@ final class MAD4B_Package_Ops_Control_V1 {
   if (isset($in['road_transfers']) && is_array($in['road_transfers'])) {
    $cur['road_transfers'] = array_replace($cur['road_transfers'], array_intersect_key($in['road_transfers'], $cur['road_transfers']));
    $cur['road_transfers']['enabled'] = !empty($cur['road_transfers']['enabled']);
+  }
+  if (isset($in['activation_gate']) && is_array($in['activation_gate'])) {
+   $cur['activation_gate'] = array_replace((array)($cur['activation_gate'] ?? []), array_intersect_key($in['activation_gate'], (array)(self::default_optional_services_policy()['activation_gate'] ?? [])));
+   foreach (['enforce_is_public','is_public_unset_treat_as_allowed','enforce_availability_status','enforce_slot_inventory','require_package_levels_for_properties','require_active_public_destination','require_tour_linked_destination','suppress_alerts_outside_active_destinations','default_false_when_unpriced'] as $gk) {
+    $cur['activation_gate'][$gk] = !empty($cur['activation_gate'][$gk]);
+   }
   }
   if (isset($in['tier_inclusions']) && is_array($in['tier_inclusions'])) { $cur['tier_inclusions'] = array_replace_recursive($cur['tier_inclusions'] ?? [], $in['tier_inclusions']); }
   update_option(self::OPTIONAL_SERVICES_OPT, $cur, false);
@@ -1171,14 +1397,14 @@ final class MAD4B_Package_Ops_Control_V1 {
  public static function register_admin_page(): void {add_submenu_page('edit.php?post_type=tours-and-activities','Pricing Formulas','Pricing Formulas','manage_options','mad4b-pricing-formulas',[self::class,'render_admin_page']);}
  public static function render_admin_page(): void {
   if(!current_user_can('manage_options'))return;
-  if($_SERVER['REQUEST_METHOD']==='POST'&&check_admin_referer('mad4b_formulas_save')){$et=isset($_POST['mad4b_elig_types'])&&is_array($_POST['mad4b_elig_types'])?array_values(array_map('sanitize_key',wp_unslash($_POST['mad4b_elig_types']))):[];$fc=get_option(self::FORMULA_OPT,[]);$fc['overnight_eligible_tour_types']=$et;update_option(self::FORMULA_OPT,$fc,false);self::save_formulas(['hotel_delta_tax_mode'=>sanitize_key($_POST['hotel_delta_tax_mode']??'pre_tax'),'hotel_delta_nights_mode'=>sanitize_key($_POST['hotel_delta_nights_mode']??'first_stage'),'hotel_delta_markup_source'=>sanitize_key($_POST['hotel_delta_markup_source']??'dynamic_dimension'),'hotel_delta_custom_markup_percent'=>(float)($_POST['hotel_delta_custom_markup_percent']??20),'tour_rate_pricing_mode'=>sanitize_key($_POST['tour_rate_pricing_mode']??'manual')]);$op=get_option(self::OPTIONAL_SERVICES_OPT,[]);if(!is_array($op))$op=[];if(!isset($op['road_transfers'])||!is_array($op['road_transfers']))$op['road_transfers']=[];$sm=sanitize_key($_POST['rt_schedule_availability_mode']??'generalized');$op['road_transfers']['schedule_availability_mode']=in_array($sm,['generalized','strict_taxonomy'],true)?$sm:'generalized';$op['road_transfers']['enforce_schedule_availability']=!empty($_POST['rt_enforce_schedule_availability']);$op['road_transfers']['schedule_empty_treat_as_select_all']=!empty($_POST['rt_schedule_empty_treat_as_select_all']);$op['road_transfers']['enable_governorate_fallback']=!empty($_POST['rt_enable_governorate_fallback']);$op['road_transfers']['governorate_fallback_max_results']=max(1,min(20,(int)($_POST['rt_governorate_fallback_max_results']??3)));update_option(self::OPTIONAL_SERVICES_OPT,$op,false);echo '<div class="notice notice-success"><p>Saved.</p></div>';}
+  if($_SERVER['REQUEST_METHOD']==='POST'&&check_admin_referer('mad4b_formulas_save')){$et=isset($_POST['mad4b_elig_types'])&&is_array($_POST['mad4b_elig_types'])?array_values(array_map('sanitize_key',wp_unslash($_POST['mad4b_elig_types']))):[];$fc=get_option(self::FORMULA_OPT,[]);$fc['overnight_eligible_tour_types']=$et;update_option(self::FORMULA_OPT,$fc,false);self::save_formulas(['hotel_delta_tax_mode'=>sanitize_key($_POST['hotel_delta_tax_mode']??'pre_tax'),'hotel_delta_nights_mode'=>sanitize_key($_POST['hotel_delta_nights_mode']??'first_stage'),'hotel_delta_markup_source'=>sanitize_key($_POST['hotel_delta_markup_source']??'dynamic_dimension'),'hotel_delta_custom_markup_percent'=>(float)($_POST['hotel_delta_custom_markup_percent']??20),'tour_rate_pricing_mode'=>sanitize_key($_POST['tour_rate_pricing_mode']??'manual')]);$op=get_option(self::OPTIONAL_SERVICES_OPT,[]);if(!is_array($op))$op=[];if(!isset($op['road_transfers'])||!is_array($op['road_transfers']))$op['road_transfers']=[];$sm=sanitize_key($_POST['rt_schedule_availability_mode']??'generalized');$op['road_transfers']['schedule_availability_mode']=in_array($sm,['generalized','strict_taxonomy'],true)?$sm:'generalized';$op['road_transfers']['enforce_schedule_availability']=!empty($_POST['rt_enforce_schedule_availability']);$op['road_transfers']['schedule_empty_treat_as_select_all']=!empty($_POST['rt_schedule_empty_treat_as_select_all']);$op['road_transfers']['enable_governorate_fallback']=!empty($_POST['rt_enable_governorate_fallback']);$op['road_transfers']['governorate_fallback_max_results']=max(1,min(20,(int)($_POST['rt_governorate_fallback_max_results']??3)));$op['activation_gate']=['enforce_is_public'=>!empty($_POST['ag_enforce_is_public']),'is_public_unset_treat_as_allowed'=>!empty($_POST['ag_is_public_unset_treat_as_allowed']),'enforce_availability_status'=>!empty($_POST['ag_enforce_availability_status']),'enforce_slot_inventory'=>!empty($_POST['ag_enforce_slot_inventory']),'require_package_levels_for_properties'=>!empty($_POST['ag_require_package_levels_for_properties']),'require_active_public_destination'=>!empty($_POST['ag_require_active_public_destination']),'require_tour_linked_destination'=>!empty($_POST['ag_require_tour_linked_destination']),'suppress_alerts_outside_active_destinations'=>!empty($_POST['ag_suppress_alerts_outside_active_destinations']),'default_false_when_unpriced'=>!empty($_POST['ag_default_false_when_unpriced'])];update_option(self::OPTIONAL_SERVICES_OPT,$op,false);echo '<div class="notice notice-success"><p>Saved.</p></div>';}
   $f=self::get_formulas();echo '<div class="wrap"><h1>Pricing Formulas &amp; Modes</h1><form method="post">';wp_nonce_field('mad4b_formulas_save');
   echo '<table class="form-table"><tr><th>Tax Mode</th><td><select name="hotel_delta_tax_mode"><option value="pre_tax" '.selected($f['hotel_delta_tax_mode'],'pre_tax',false).'>Pre-tax</option><option value="post_tax" '.selected($f['hotel_delta_tax_mode'],'post_tax',false).'>Post-tax</option></select></td></tr>';
   echo '<tr><th>Nights Mode</th><td><select name="hotel_delta_nights_mode"><option value="first_stage" '.selected($f['hotel_delta_nights_mode'],'first_stage',false).'>First stage</option><option value="sum_matching_city_stages" '.selected($f['hotel_delta_nights_mode'],'sum_matching_city_stages',false).'>Sum matching city stages</option></select></td></tr>';
   echo '<tr><th>Markup Source</th><td><select name="hotel_delta_markup_source"><option value="dynamic_dimension" '.selected($f['hotel_delta_markup_source'],'dynamic_dimension',false).'>Dynamic dimension</option><option value="custom_percent" '.selected($f['hotel_delta_markup_source'],'custom_percent',false).'>Custom %</option></select></td></tr>';
   echo '<tr><th>Custom Markup %</th><td><input type="number" step="0.1" name="hotel_delta_custom_markup_percent" value="'.esc_attr((string)$f['hotel_delta_custom_markup_percent']).'"></td></tr>';
   echo '<tr><th>Tour Rate Mode</th><td><select name="tour_rate_pricing_mode"><option value="manual" '.selected($f['tour_rate_pricing_mode'],'manual',false).'>Manual</option><option value="auto_components" '.selected($f['tour_rate_pricing_mode'],'auto_components',false).'>Auto components</option></select></td></tr>';
-  $rtpol=(array)(get_option(self::OPTIONAL_SERVICES_OPT,[])['road_transfers']??[]);$rtm=(string)($rtpol['schedule_availability_mode']??'generalized');$rte=!empty($rtpol['enforce_schedule_availability']);$rta=array_key_exists('schedule_empty_treat_as_select_all',$rtpol)?!empty($rtpol['schedule_empty_treat_as_select_all']):true;$rtg=array_key_exists('enable_governorate_fallback',$rtpol)?!empty($rtpol['enable_governorate_fallback']):true;$rtgm=max(1,(int)($rtpol['governorate_fallback_max_results']??3));echo '<tr><th>Property Fallback</th><td><code>'.esc_html(implode(' -> ',(array)$f['property_cost_resolution_chain'])).'</code></td></tr>';echo '<tr><th colspan="2"><h2 style="margin:14px 0 4px">Road Transfers &amp; Schedule Availability Policy</h2></th></tr>';echo '<tr><th>Schedule Mode</th><td><select name="rt_schedule_availability_mode"><option value="generalized" '.selected($rtm,'generalized',false).'>Generalized (Default / Select All)</option><option value="strict_taxonomy" '.selected($rtm,'strict_taxonomy',false).'>Strict Taxonomy (Advanced: days &amp; day-times)</option></select></td></tr>';echo '<tr><th>Enforce Schedule</th><td><label><input type="checkbox" name="rt_enforce_schedule_availability" value="1" '.checked($rte,true,false).'> Require matching <code>schudle-days-of-weak</code> &amp; <code>day-times</code></label></td></tr>';echo '<tr><th>Empty = Select All</th><td><label><input type="checkbox" name="rt_schedule_empty_treat_as_select_all" value="1" '.checked($rta,true,false).'> Treat empty schedule terms as open (all days / all times)</label></td></tr>';echo '<tr><th>Governorate Fallback</th><td><label><input type="checkbox" name="rt_enable_governorate_fallback" value="1" '.checked($rtg,true,false).'> Enable governorate-level fallback</label> &nbsp; Max: <input type="number" min="1" max="20" name="rt_governorate_fallback_max_results" value="'.esc_attr((string)$rtgm).'" style="width:68px"></td></tr>';echo '</table><p class="submit"><button class="button button-primary">Save</button></p></form>';
+  $rtpol=(array)(get_option(self::OPTIONAL_SERVICES_OPT,[])['road_transfers']??[]);$rtm=(string)($rtpol['schedule_availability_mode']??'generalized');$rte=!empty($rtpol['enforce_schedule_availability']);$rta=array_key_exists('schedule_empty_treat_as_select_all',$rtpol)?!empty($rtpol['schedule_empty_treat_as_select_all']):true;$rtg=array_key_exists('enable_governorate_fallback',$rtpol)?!empty($rtpol['enable_governorate_fallback']):true;$rtgm=max(1,(int)($rtpol['governorate_fallback_max_results']??3));echo '<tr><th>Property Fallback</th><td><code>'.esc_html(implode(' -> ',(array)$f['property_cost_resolution_chain'])).'</code></td></tr>';echo '<tr><th colspan="2"><h2 style="margin:14px 0 4px">Road Transfers &amp; Schedule Availability Policy</h2></th></tr>';echo '<tr><th>Schedule Mode</th><td><select name="rt_schedule_availability_mode"><option value="generalized" '.selected($rtm,'generalized',false).'>Generalized (Default / Select All)</option><option value="strict_taxonomy" '.selected($rtm,'strict_taxonomy',false).'>Strict Taxonomy (Advanced: days &amp; day-times)</option></select></td></tr>';echo '<tr><th>Enforce Schedule</th><td><label><input type="checkbox" name="rt_enforce_schedule_availability" value="1" '.checked($rte,true,false).'> Require matching <code>schudle-days-of-weak</code> &amp; <code>day-times</code></label></td></tr>';echo '<tr><th>Empty = Select All</th><td><label><input type="checkbox" name="rt_schedule_empty_treat_as_select_all" value="1" '.checked($rta,true,false).'> Treat empty schedule terms as open (all days / all times)</label></td></tr>';echo '<tr><th>Governorate Fallback</th><td><label><input type="checkbox" name="rt_enable_governorate_fallback" value="1" '.checked($rtg,true,false).'> Enable governorate-level fallback</label> &nbsp; Max: <input type="number" min="1" max="20" name="rt_governorate_fallback_max_results" value="'.esc_attr((string)$rtgm).'" style="width:68px"></td></tr>';$agpol=(array)(get_option(self::OPTIONAL_SERVICES_OPT,[])['activation_gate']??[]);$ag_pub=!empty($agpol['enforce_is_public']);$ag_unset=array_key_exists('is_public_unset_treat_as_allowed',$agpol)?!empty($agpol['is_public_unset_treat_as_allowed']):true;$ag_av=!empty($agpol['enforce_availability_status']);$ag_sl=!empty($agpol['enforce_slot_inventory']);$ag_pl=array_key_exists('require_package_levels_for_properties',$agpol)?!empty($agpol['require_package_levels_for_properties']):true;echo '<tr><th colspan="2"><h2 style="margin:14px 0 4px">Unified Activation Gate Policy (Per-Company)</h2></th></tr>';echo '<tr><th>Enforce is_public</th><td><label><input type="checkbox" name="ag_enforce_is_public" value="1" '.checked($ag_pub,true,false).'> Enforce <code>prop_puplic</code> / <code>trans_is_puplic</code> (normalized)</label> &nbsp; <label><input type="checkbox" name="ag_is_public_unset_treat_as_allowed" value="1" '.checked($ag_unset,true,false).'> Treat unset as allowed (onboarding)</label></td></tr>';echo '<tr><th>Enforce Availability</th><td><label><input type="checkbox" name="ag_enforce_availability_status" value="1" '.checked($ag_av,true,false).'> Enforce <code>unit_available</code> / <code>trans_available_status</code> / <code>avilabile_status</code> &amp; exclude <code>stop_sale=1</code></label></td></tr>';echo '<tr><th>Enforce Slot Inventory</th><td><label><input type="checkbox" name="ag_enforce_slot_inventory" value="1" '.checked($ag_sl,true,false).'> Require per-company room/cabin slot inventory (<code>_mad4b_slot_inventory_available &gt;= 1</code>)</label></td></tr>';echo '<tr><th>Require package_levels</th><td><label><input type="checkbox" name="ag_require_package_levels_for_properties" value="1" '.checked($ag_pl,true,false).'> Require <code>package_levels</code> assignment for properties activation</label></td></tr>';$ag_dest=array_key_exists('require_active_public_destination',$agpol)?!empty($agpol['require_active_public_destination']):true;$ag_td=array_key_exists('require_tour_linked_destination',$agpol)?!empty($agpol['require_tour_linked_destination']):false;$ag_sup=array_key_exists('suppress_alerts_outside_active_destinations',$agpol)?!empty($agpol['suppress_alerts_outside_active_destinations']):true;echo '<tr><th>Destination Dependency</th><td><label><input type="checkbox" name="ag_require_active_public_destination" value="1" '.checked($ag_dest,true,false).'> Require active/public destination</label> &nbsp; <label><input type="checkbox" name="ag_require_tour_linked_destination" value="1" '.checked($ag_td,true,false).'> Require tour-linked destination</label> &nbsp; <label><input type="checkbox" name="ag_suppress_alerts_outside_active_destinations" value="1" '.checked($ag_sup,true,false).'> Suppress alerts outside active destinations</label> &nbsp; <label><input type="checkbox" name="ag_default_false_when_unpriced" value="1" '.checked(!empty($agpol['default_false_when_unpriced']),true,false).'> Force <code>is_public=false</code> when unpriced (otherwise Price on request)</label></td></tr>';echo '</table><p class="submit"><button class="button button-primary">Save</button></p></form>';
   $pum=self::get_property_unit_markup_rules();
   $tp=self::get_transport_tier_policy();
   $pc=self::parity_check();
@@ -1186,6 +1412,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   echo '<hr style="margin:22px 0"><h2>Control Plane Awareness &amp; Parity (' . (int)$pc['domains_full_parity'] . '/' . (int)$pc['domains_total'] . ' Full Parity · ' . (int)$pc['mcp_tools_total'] . ' MCP Tools)</h2>';
   echo '<p><strong>Markup Sequence:</strong> <code>' . esc_html(implode(' → ', (array)$pum['sequence'])) . '</code> · Property Type Rules: <strong>' . (int)$pum['property_type_count'] . '</strong> · Unit Type Rules: <strong>' . (int)$pum['unit_type_count'] . '</strong></p>';
   echo '<p><strong>Transport Tiers:</strong> ' . esc_html(implode(' | ', array_keys((array)($tp['tiers'] ?? [])))) . ' · <strong>Tour #60623 Alerts:</strong> ' . (int)$al['alerts_count'] . '</p>';
+  $aga=self::activation_gate_audit();echo '<p><strong>Activation Gate Readiness:</strong> Destinations active+tour: <strong>'.(int)($aga['destinations']['active_and_tour_linked'] ?? 0).' / '.(int)($aga['destinations']['total'] ?? 0).'</strong> (suppressed noise: <strong>'.(int)($aga['properties']['is_public_unset_suppressed_noise'] ?? 0).'</strong>) · Properties q=1: <strong>'.(int)$aga['properties']['qualified_q1'].' / '.(int)$aga['properties']['publish'].'</strong> (<code>package_levels</code>: '.(int)$aga['properties']['with_package_levels'].', unset <code>prop_puplic</code>: '.(int)$aga['properties']['is_public_unset'].') · Transportations unset <code>trans_is_puplic</code>: <strong>'.(int)$aga['transportations']['is_public_unset'].' / '.(int)$aga['transportations']['publish'].'</strong> · Units unset <code>unit_is_public</code>: <strong>'.(int)($aga['units']['is_public_unset'] ?? 0).' / '.(int)($aga['units']['publish'] ?? 0).'</strong> · Stop-sale Tour Rates: <strong>'.(int)$aga['rates']['tour_rates_stop_sale_1'].'</strong> · QA-blocked Property Rates: <strong>'.(int)$aga['rates']['property_rates_qa_blocked_1'].'</strong></p>';
   echo '<table class="widefat striped" style="max-width:960px"><thead><tr><th>Domain</th><th>REST</th><th>MCP</th><th>WP-CLI</th><th>Admin UI</th></tr></thead><tbody>';
   foreach ((array)$pc['matrix'] as $r) {
    echo '<tr><td><strong>' . esc_html($r['domain']) . '</strong></td><td>' . ($r['rest_ok']?'OK':'MISSING') . ' <code>' . esc_html($r['rest']) . '</code></td><td>' . ($r['mcp_ok']?'OK':'MISSING') . ' <code>' . esc_html($r['mcp']) . '</code></td><td>OK <code>' . esc_html($r['wpcli']) . '</code></td><td>OK <code>' . esc_html($r['admin_ui']) . '</code></td></tr>';

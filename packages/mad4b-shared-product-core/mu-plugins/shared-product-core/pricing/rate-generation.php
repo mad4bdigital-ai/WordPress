@@ -791,12 +791,40 @@ final class Shared_Product_Rate_Generation {
    elseif($overlap['count']>0)$warnings[]='potential_rate_window_overlap_review_required';
   }
   $warnings[]='supplier_cost_and_margin_policy_not_verified';
+  $activation_gate = null;
+  if (class_exists('MAD4B_Package_Ops_Control_V1', false) && method_exists('MAD4B_Package_Ops_Control_V1', 'evaluate_component_activation')) {
+   $gate_targets = [$id];
+   if ($kind === 'accommodation') {
+    foreach (['prop_related_property_id','prop_related_unit_id'] as $gk) {
+     $gid = (int)get_post_meta($id, $gk, true);
+     if ($gid > 0) $gate_targets[] = $gid;
+    }
+   } elseif ($kind === 'transport') {
+    $gid = (int)get_post_meta($id, 'source_post_id', true);
+    if ($gid > 0) $gate_targets[] = $gid;
+   } else {
+    $tid = (int)get_post_meta($id, 'related_tour_id', true);
+    if ($tid > 0) $gate_targets[] = $tid;
+    $rp = get_post_meta($id, 'rate_properties', true);
+    if (is_array($rp)) foreach ($rp as $rid) if ((int)$rid > 0) $gate_targets[] = (int)$rid;
+    elseif (is_string($rp) && $rp !== '') foreach (explode(',', $rp) as $rid) if ((int)$rid > 0) $gate_targets[] = (int)$rid;
+   }
+   $gate_evals = [];
+   foreach (array_values(array_unique(array_map('intval', $gate_targets))) as $gtid) {
+    $ev = \MAD4B_Package_Ops_Control_V1::evaluate_component_activation($gtid);
+    $gate_evals[] = $ev;
+    foreach ((array)($ev['reasons'] ?? []) as $gr) $blockers[] = 'gate_' . $ev['post_type'] . '_' . $gr;
+    foreach ((array)($ev['blockers'] ?? []) as $gb) $warnings[] = 'gate_blocker_' . $ev['post_type'] . '_' . $gb;
+   }
+   $activation_gate = ['targets_checked'=>count($gate_evals),'evaluations'=>$gate_evals];
+  }
   $warnings[]='checkout_inventory_and_hpos_acceptance_required';
   return ['post_id'=>$id,'kind'=>$kind,'post_type'=>$post->post_type,
    'commercial_ready'=>false,'checkout_ready'=>false,
    'blocking_conditions'=>array_values(array_unique($blockers)),
    'review_notes'=>array_values(array_unique($warnings)),
    'overlap_review'=>$overlap,
+   'activation_gate'=>$activation_gate,
    'status'=>empty($blockers)?'source_requires_commercial_approval':'incomplete_draft_or_rate'];
  }
  /** Capture only generator-owned meta, preserving the actual WP scalar storage form. */
