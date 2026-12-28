@@ -17,7 +17,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
     public const SOURCE = 'mad4b-presentation-integrity';
     private const MAX_TEMPLATES = 700;
-    private const MAX_ISSUES = 240;
+    private const MAX_ISSUES = 400;
     private static $complete = false;
 
     /** Native provider decisions and observations are deliberately separate inputs. */
@@ -447,6 +447,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 'FX rates directory (currency-data) is not writable by PHP-FPM; automatic refresh cannot persist updates.',
                 ['remediation_job' => 'fx_rates_refresh_audit']);
         }
+        self::scan_theme_tree_and_taxonomy_drift($counts, $issues);
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
@@ -455,6 +456,231 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     'jet_engine_optimized_dom'=>!empty(((array)get_option('jet-engine-performance-tweaks',[]))['optimized_dom']),
                     'elementor_optimized_markup'=>get_option('elementor_experiment-e_optimized_markup')==='active',
                 ], 'scan_at'=>gmdate('c'), 'scan_mode'=>'readonly_source'];
+    }
+
+    /**
+     * Read-only scan across the Theme Builder tree (elementor_library, jet-engine)
+     * and published static pages for:
+     *  1) jet-listing-grid widgets referencing missing or empty JetEngine queries
+     *     (especially hierarchical terms queries that silently blank sections).
+     *  2) Parent-only taxonomy assignment drift across hierarchical taxonomies
+     *     where published posts sit only on a parent term while child tiers exist.
+     */
+    private static function scan_theme_tree_and_taxonomy_drift(array &$counts, array &$issues): void {
+        global $wpdb;
+        $counts['theme_tree_pages_scanned'] = 0;
+        $counts['theme_tree_templates_scanned'] = 0;
+        $counts['listing_grid_widgets'] = 0;
+        $counts['broken_listing_queries'] = 0;
+        $counts['empty_listing_queries'] = 0;
+        $counts['parent_only_term_drift_alerts'] = 0;
+
+        $sql = $wpdb->prepare(
+            "SELECT p.ID, p.post_type, p.post_title, pm.meta_value AS elementor_data
+             FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+             WHERE pm.meta_key = '_elementor_data'
+               AND p.post_status = 'publish'
+               AND p.post_type IN ('elementor_library', 'jet-engine', 'page')
+               AND (pm.meta_value LIKE %s OR pm.meta_value LIKE %s)
+             ORDER BY p.ID LIMIT %d",
+            '%"jet-listing-grid"%',
+            '%"widgetType":"template"%',
+            self::MAX_TEMPLATES
+        );
+        $docs = $wpdb->get_results($sql, ARRAY_A);
+        $query_dependents = [];
+        if (is_array($docs) && !$wpdb->last_error) {
+            foreach ($docs as $doc) {
+                $doc_id = (int)$doc['ID'];
+                $doc_type = (string)$doc['post_type'];
+                if ($doc_type === 'page') {
+                    $counts['theme_tree_pages_scanned']++;
+                } else {
+                    $counts['theme_tree_templates_scanned']++;
+                }
+                $nodes = json_decode((string)$doc['elementor_data'], true);
+                if (!is_array($nodes)) continue;
+                $stack = $nodes;
+                while ($stack) {
+                    $node = array_pop($stack);
+                    if (!is_array($node)) continue;
+                    $wtype = (string)($node['widgetType'] ?? '');
+                    if ($wtype === 'jet-listing-grid') {
+                        $counts['listing_grid_widgets']++;
+                        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+                        $qid = trim((string)($settings['custom_query_id'] ?? ''));
+                        if ($qid !== '') {
+                            if (!isset($query_dependents[$qid])) {
+                                $query_dependents[$qid] = [
+                                    'doc_ids' => [],
+                                    'has_page_or_home' => false,
+                                    'listing_ids' => [],
+                                ];
+                            }
+                            $query_dependents[$qid]['doc_ids'][$doc_id] = $doc_type;
+                            if ($doc_type === 'page') {
+                                $query_dependents[$qid]['has_page_or_home'] = true;
+                            }
+                            $lid = (int)($settings['lisitng_id'] ?? 0);
+                            if ($lid > 0) {
+                                $query_dependents[$qid]['listing_ids'][$lid] = true;
+                            }
+                        }
+                    }
+                    if (!empty($node['elements']) && is_array($node['elements'])) {
+                        foreach ($node['elements'] as $child) {
+                            $stack[] = $child;
+                        }
+                    }
+                }
+            }
+        }
+
+        $qb_cls = 'Jet_Engine\\Query_Builder\\Manager';
+        $qb_ready = class_exists($qb_cls, false);
+        $empty_alerts_emitted = 0;
+        if ($qb_ready && !empty($query_dependents)) {
+            $qb = $qb_cls::instance();
+            foreach ($query_dependents as $qid => $meta) {
+                $qobj = is_numeric($qid) ? $qb->get_query_by_id((int)$qid) : $qb->get_query_by_id($qid);
+                $doc_ids = array_keys($meta['doc_ids']);
+                $listing_ids = array_keys($meta['listing_ids']);
+                if (!$qobj) {
+                    $counts['broken_listing_queries']++;
+                    if (count($issues) < self::MAX_ISSUES - 20) {
+                        $code = 'pres_broken_listing_query_' . substr(hash('sha256', (string)$qid), 0, 12);
+                        $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'high',
+                            'Theme/Page listing grid references missing JetEngine query ID ' . $qid . '.',
+                            [
+                                'query_id' => (string)$qid,
+                                'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                'listing_ids' => array_slice($listing_ids, 0, 10),
+                                'remediation_job' => 'theme_tree_query_dependency_audit',
+                            ]);
+                    }
+                    continue;
+                }
+                $qslug = (string)($qobj->query_id ?? $qid);
+                $qtype = (string)($qobj->query_type ?? '');
+                // Skip context-dependent single-item queries when auditing statically without a current object.
+                if (strpos($qslug, 'single_') === 0 || strpos($qslug, 'current_') === 0) {
+                    continue;
+                }
+                if ($qtype === 'terms' || $meta['has_page_or_home']) {
+                    try {
+                        $qobj->setup_query();
+                        $items = $qobj->get_items();
+                        $item_count = is_array($items) ? count($items) : 0;
+                        if ($item_count === 0) {
+                            $counts['empty_listing_queries']++;
+                            if ($empty_alerts_emitted < 25 && count($issues) < self::MAX_ISSUES - 20) {
+                                $empty_alerts_emitted++;
+                                $sev = $qtype === 'terms' ? 'high' : 'medium';
+                                $code = 'pres_empty_listing_query_' . substr(hash('sha256', $qslug), 0, 12);
+                                $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, $sev,
+                                    'JetEngine ' . $qtype . ' query "' . $qslug . '" returns 0 items for published Theme/Page section(s).',
+                                    [
+                                        'query_id' => (string)$qid,
+                                        'query_slug' => $qslug,
+                                        'query_type' => $qtype,
+                                        'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                        'listing_ids' => array_slice($listing_ids, 0, 10),
+                                        'remediation_job' => 'theme_tree_query_dependency_audit',
+                                    ]);
+                            }
+                        }
+                    } catch (Throwable $e) {
+                        // Passive audit: never abort on third-party query exceptions.
+                    }
+                }
+            }
+        }
+
+        // Hierarchical taxonomy parent-only assignment drift scan.
+        $taxonomies = ['tour-types', 'destinations', 'property-types', 'programs', 'transportation-types'];
+        foreach ($taxonomies as $tax) {
+            if (!taxonomy_exists($tax)) continue;
+            $terms = get_terms([
+                'taxonomy'     => $tax,
+                'hide_empty'   => false,
+                'hierarchical' => false,
+            ]);
+            if (!is_array($terms) || is_wp_error($terms) || empty($terms)) continue;
+            $children_by_parent = [];
+            $term_map = [];
+            foreach ($terms as $t) {
+                if (!$t instanceof WP_Term) continue;
+                $tid = (int)$t->term_id;
+                $term_map[$tid] = $t;
+                $pid = (int)$t->parent;
+                if ($pid > 0) {
+                    $children_by_parent[$pid][] = $tid;
+                }
+            }
+            foreach ($children_by_parent as $parent_id => $child_ids) {
+                if (!isset($term_map[$parent_id]) || empty($child_ids)) continue;
+                $parent_term = $term_map[$parent_id];
+                $child_ph = implode(',', array_fill(0, count($child_ids), '%d'));
+                $populated_children = (int)$wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(DISTINCT tt.term_id)
+                     FROM {$wpdb->term_taxonomy} tt
+                     INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+                     INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+                     WHERE tt.taxonomy = %s
+                       AND tt.term_id IN ($child_ph)
+                       AND p.post_status = 'publish'",
+                    array_merge([$tax], $child_ids)
+                ));
+                $parent_only_sql = $wpdb->prepare(
+                    "SELECT DISTINCT p.ID
+                     FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->term_relationships} tr_p ON tr_p.object_id = p.ID
+                     INNER JOIN {$wpdb->term_taxonomy} tt_p ON tt_p.term_taxonomy_id = tr_p.term_taxonomy_id
+                     WHERE p.post_status = 'publish'
+                       AND tt_p.taxonomy = %s
+                       AND tt_p.term_id = %d
+                       AND NOT EXISTS (
+                           SELECT 1
+                           FROM {$wpdb->term_relationships} tr_c
+                           INNER JOIN {$wpdb->term_taxonomy} tt_c ON tt_c.term_taxonomy_id = tr_c.term_taxonomy_id
+                           WHERE tr_c.object_id = p.ID
+                             AND tt_c.taxonomy = %s
+                             AND tt_c.term_id IN ($child_ph)
+                       )
+                     ORDER BY p.ID DESC
+                     LIMIT 50",
+                    array_merge([$tax, $parent_id, $tax], $child_ids)
+                );
+                $parent_only_ids = array_map('intval', (array)$wpdb->get_col($parent_only_sql));
+                if (empty($parent_only_ids)) continue;
+                $counts['parent_only_term_drift_alerts']++;
+                if (count($issues) < self::MAX_ISSUES - 10) {
+                    $sev = $populated_children === 0 ? 'high' : 'medium';
+                    $code = 'pres_parent_only_term_drift_' . substr(hash('sha256', $tax . '|' . $parent_id), 0, 12);
+                    $issues[] = self::issue('taxonomy', $parent_id, $code, $sev,
+                        sprintf(
+                            'Parent term "%s" (%s) has %d published item(s) without any child term assigned (%d/%d child terms populated).',
+                            (string)$parent_term->name,
+                            $tax,
+                            count($parent_only_ids),
+                            $populated_children,
+                            count($child_ids)
+                        ),
+                        [
+                            'taxonomy' => $tax,
+                            'parent_term_id' => $parent_id,
+                            'parent_slug' => (string)$parent_term->slug,
+                            'parent_name' => (string)$parent_term->name,
+                            'child_terms_total' => count($child_ids),
+                            'child_terms_populated' => $populated_children,
+                            'parent_only_posts_count' => count($parent_only_ids),
+                            'sample_post_ids' => array_slice($parent_only_ids, 0, 10),
+                            'remediation_job' => 'taxonomy_child_tier_assignment_audit',
+                        ]);
+                }
+            }
+        }
     }
 
     public static function cli($args=[], $assoc=[]): void {
