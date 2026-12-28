@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.35.0
+ * Version: 1.36.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.34.0';
+        public const VERSION = '1.36.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -610,6 +610,62 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * Collapses any pre-existing nested <noscript><link ...><noscript><link ...></noscript></noscript>
          * emitted by upstream filters into a single clean <noscript><link ...></noscript>.
          */
+        public static function send_content_language_header(): void {
+            if (is_admin() || is_feed() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST) || headers_sent()) {
+                return;
+            }
+            $lang = '';
+            $wpml = apply_filters('wpml_current_language', null);
+            if (is_string($wpml) && $wpml !== '') {
+                $details = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
+                if (is_array($details) && !empty($details[$wpml]['default_locale'])) {
+                    $lang = str_replace('_', '-', (string) $details[$wpml]['default_locale']);
+                } else {
+                    $lang = $wpml;
+                }
+            }
+            if ($lang === '') {
+                $lang = str_replace('_', '-', (string) get_bloginfo('language'));
+            }
+            if ($lang !== '' && preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,4})?$/', $lang)) {
+                header('Content-Language: ' . $lang);
+            }
+        }
+
+        public static function shield_mixed_language_ugc_blocks(string $html): string {
+            if ($html === '' || stripos($html, '<html') === false) {
+                return $html;
+            }
+            $doc_lang = '';
+            if (preg_match('/<html\b[^>]*\blang=["\']([^"\']+)["\']/i', $html, $lm)) {
+                $doc_lang = trim($lm[1]);
+            }
+            if ($doc_lang !== '' && preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,4})?$/', $doc_lang)) {
+                if (stripos($html, 'http-equiv="Content-Language"') === false && stripos($html, "http-equiv='Content-Language'") === false) {
+                    $meta = '<meta http-equiv="Content-Language" content="' . htmlspecialchars($doc_lang, ENT_QUOTES, 'UTF-8') . '">';
+                    $html = preg_replace('/(<meta\b[^>]*\bcharset=[^>]*>)/i', '$1' . $meta, $html, 1) ?? $html;
+                }
+            }
+            if (strpos($html, 'ti-review-content') !== false || strpos($html, 'ti-review-item') !== false) {
+                $html = preg_replace_callback(
+                    '/<([a-z][a-z0-9]*)\b([^>]*\bclass=["\'][^"\']*\b(?:ti-review-content|ti-review-header|ti-review-item)\b[^"\']*["\'][^>]*)>/i',
+                    static function (array $m): string {
+                        $tag = $m[1];
+                        $attrs = $m[2];
+                        if (stripos($attrs, 'translate=') === false) {
+                            $attrs .= ' translate="no"';
+                        }
+                        if (strpos($attrs, 'notranslate') === false) {
+                            $attrs = preg_replace('/(\bclass=["\'])([^"\']*)(["\'])/i', '$1$2 notranslate$3', $attrs, 1) ?? $attrs;
+                        }
+                        return '<' . $tag . $attrs . '>';
+                    },
+                    $html
+                ) ?? $html;
+            }
+            return $html;
+        }
+
         public static function collapse_nested_noscript_links(string $html): string {
             if ($html === '' || stripos($html, '<noscript') === false) {
                 return $html;
@@ -1790,6 +1846,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $defer_ids = 'woocommerce-layout-css|woocommerce-smallscreen-css|woocommerce-general-css|hfe-woo-product-grid-css|flatpickr-css|jquery-chosen-css|font-awesome-4-shim-css|mad4b-age-fluent-forms-css|mad4b-footer-css|e-animation-fadeInUp-css|e-animation-fadeIn-css|e-animation-shrink-css|hfe-widget-blockquote-css';
                 $he = stripos($html, '</head>');
                 if ($he !== false) {
+                    $html = self::shield_mixed_language_ugc_blocks($html);
                     $hd = self::collapse_nested_noscript_links(substr($html, 0, $he));
                     $hd2 = self::replace_links_outside_noscript(
                         $hd,
@@ -2310,6 +2367,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('wp_get_attachment_image_attributes', [__CLASS__, 'filter_lcp_image_attributes'], 999, 3);
             add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
+            add_action('send_headers', [__CLASS__, 'send_content_language_header'], 20);
             add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
             add_action('wp_enqueue_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 998);
             add_action('wp_print_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 1);
