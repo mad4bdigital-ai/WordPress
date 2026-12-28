@@ -2154,7 +2154,6 @@ add_action('save_post_operational-services', static function ($id) {
  $cat=sanitize_key((string)($_POST['_mad4b_os_category']??'representative')); update_post_meta($id,'_mad4b_os_category',in_array($cat,['representative','visa','operational','addon'],true)?$cat:'representative');
  $sig=sanitize_key((string)($_POST['_mad4b_os_auto_signal']??'manual')); update_post_meta($id,'_mad4b_os_auto_signal',in_array($sig,['manual','always','arrival_airport','departure_airport','train_station','cruise_embark','hotel_checkin'],true)?$sig:'manual');
  update_post_meta($id,'_mad4b_os_default_checked',!empty($_POST['_mad4b_os_default_checked'])?'1':'0');
- foreach (['silver','gold','platinum','diamond'] as $ts) { $mv=sanitize_key((string)($_POST['_mad4b_os_tier_'.$ts]??'')); if ($mv==='') delete_post_meta($id,'_mad4b_os_tier_'.$ts); elseif (in_array($mv,['optional','included','hidden'],true)) update_post_meta($id,'_mad4b_os_tier_'.$ts,$mv); }
 });
 
 add_shortcode('mad4b_optional_services_listing', static function ($atts) {
