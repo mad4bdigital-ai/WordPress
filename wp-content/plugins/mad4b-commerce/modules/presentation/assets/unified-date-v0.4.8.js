@@ -696,6 +696,7 @@
     });
   })();
 
+  const boundHomeForms=new WeakSet();
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
     const desktopForms=[...document.querySelectorAll('[data-mad4b-travel-date-search] .jet-ajax-search__form')];
@@ -704,7 +705,9 @@
         '#elementor-popup-modal-'+Math.floor(popupId)+' .elementor-widget-jet-ajax-search .jet-ajax-search__form')]
       :[];
     [...desktopForms,...popupForms].forEach(form=>{
-    if(form.dataset.mad4bDateReady)return;
+    if(boundHomeForms.has(form))return;
+    // Elementor Popup clones DOM nodes without JS listeners; remove inert cloned shells.
+    form.querySelectorAll('.mad4b-ud,.mad4b-ud-dest').forEach(el=>el.remove());
     const submit=form.querySelector('.jet-ajax-search__submit');
     if(!submit)return;
     const holder=form.querySelector('.jet-ajax-search__fields-holder');
@@ -823,13 +826,18 @@
       panel.addEventListener('click',e=>e.stopPropagation());
       clr.addEventListener('click',e=>{e.stopPropagation();pick(null);});
       document.addEventListener('click',e=>{if(!panel.hidden&&e.target&&e.target.isConnected&&!wrap.contains(e.target))closePanel();});
-      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();closePanel();}});
+      const inPopup=!!form.closest('.elementor-popup-modal');
+      if(inPopup){
+        window.addEventListener('keyup',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();closePanel();}},true);
+      }else{
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();closePanel();}});
+      }
     }else{destSel=holder.querySelector('input[name="mad4b_dest"]');}
     // Ensure the active search popup stays above optional consent banners
     // on compact screens. This does not change consent state or other popups.
     const popupHost=form.closest('.elementor-popup-modal');
     if(popupHost)popupHost.classList.add('mad4b-ud-popup-host');
-    form.dataset.mad4bDateReady='1';form.classList.add('mad4b-ud-search-form');
+    boundHomeForms.add(form);form.dataset.mad4bDateReady='1';form.classList.add('mad4b-ud-search-form');
     picker(root,'home');
     // Preserve the JetSearch native flow when no date is selected.
     const redirectWithDate = e=>{
