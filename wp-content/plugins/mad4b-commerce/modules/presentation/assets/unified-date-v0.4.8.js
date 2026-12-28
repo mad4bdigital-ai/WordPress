@@ -623,7 +623,8 @@
       q('.mad4b-ud__close').focus({preventScroll:true});
     }
     if(context==='rates')q('.mad4b-ud__apply').textContent=words.use;
-    trigger.addEventListener('click',open);
+    trigger.addEventListener('click',e=>{/*mad4b-popup-stop*/e.stopPropagation();open();});
+    panel.addEventListener('click',e=>e.stopPropagation());
     q('.mad4b-ud__close').addEventListener('click',close);
     panel.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.mode===draft.mode)return;
@@ -667,10 +668,33 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)close();});
     }
     document.addEventListener('click',e=>{
-      if(opened&&!root.contains(e.target)&&!panel.contains(e.target))close();
+      if(opened&&e.target&&e.target.isConnected&&!root.contains(e.target)&&!panel.contains(e.target))close();
     });
     instances.push({root,render,close});render();
   }
+
+
+  // Relocate Destinations Mega Menu "See all >" button into the Destinations item header row on mobile.
+  (function relocateDestSeeAll(){
+    document.querySelectorAll('.e-n-menu-item').forEach(item=>{
+      const destTabs=item.querySelector('.native-destinations-tabs');
+      if(!destTabs)return;
+      const titleBar=item.querySelector('.e-n-menu-title');
+      if(!titleBar||titleBar.querySelector('.mad4b-mega-seeall-pill'))return;
+      const link=[...destTabs.querySelectorAll('a[href]')].find(a=>{
+        const txt=String(a.textContent||'').trim().toLowerCase();
+        return txt.includes('see all')||a.href.includes('from=destinations');
+      });
+      if(!link)return;
+      const pill=document.createElement('a');
+      pill.href=link.href;pill.className='mad4b-mega-seeall-pill';
+      pill.textContent=String(link.textContent||'See all').replace(/\s+/g,' ').trim();
+      pill.addEventListener('click',e=>e.stopPropagation());
+      const icon=titleBar.querySelector('.e-n-menu-dropdown-icon');
+      if(icon)titleBar.insertBefore(pill,icon);else titleBar.appendChild(pill);
+      if(window.innerWidth<=1024){const wrap=link.closest('.elementor-widget-button')||link;wrap.style.display='none';}
+    });
+  })();
 
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
@@ -688,6 +712,119 @@
     const categories=holder.querySelector('.jet-ajax-search__categories');
     const root=document.createElement('div');
     holder.insertBefore(root,categories || null);
+    // Passport-style searchable hierarchical Destination popover (native match to Tour Type / Travel Dates).
+    let destSel=null;
+    const destItems=Array.isArray(cfg.destinations)?cfg.destinations:[];
+    if((destItems.length||cfg.ajaxUrl)&&!holder.querySelector('.mad4b-ud-dest')){
+      const wrap=document.createElement('div');
+      wrap.className='mad4b-ud-dest';
+      destSel=document.createElement('input');
+      destSel.type='hidden';destSel.name='mad4b_dest';destSel.value='';
+      const btn=document.createElement('button');
+      btn.type='button';btn.className='mad4b-ud-dest__trigger';
+      btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
+      const lbl=document.createElement('span');lbl.className='mad4b-ud-dest__label';
+      lbl.textContent=cfg.destinationPlaceholder||'Destination';
+      const chev=document.createElement('span');chev.className='mad4b-ud-dest__chev';chev.innerHTML='&#9662;';
+      btn.append(lbl,chev);
+      const panel=document.createElement('div');panel.className='mad4b-ud-dest__panel';panel.hidden=true;panel.setAttribute('role','dialog');
+      const head=document.createElement('div');head.className='mad4b-ud-dest__head';
+      const title=document.createElement('span');title.className='mad4b-ud-dest__title';title.textContent=cfg.destinationPlaceholder||'Destination';
+      const clr=document.createElement('button');clr.type='button';clr.className='mad4b-ud-dest__clear';clr.textContent='Clear';clr.hidden=true;
+      head.append(title,clr);
+      const search=document.createElement('input');search.type='search';search.className='mad4b-ud-dest__search';
+      search.placeholder='Search destination...';search.setAttribute('autocomplete','off');
+      const list=document.createElement('div');list.className='mad4b-ud-dest__list';
+      panel.append(head,search,list);
+      wrap.append(destSel,btn,panel);
+      holder.insertBefore(wrap,categories || null);
+      const byParent={};
+      destItems.forEach(it=>{const p=String(it.parent||0);(byParent[p]=byParent[p]||[]).push(it);});
+      const closePanel=()=>{panel.hidden=true;btn.setAttribute('aria-expanded','false');};
+      const pick=it=>{
+        destSel.value=it?String(it.id):'';
+        lbl.textContent=it?String(it.name):(cfg.destinationPlaceholder||'Destination');
+        btn.classList.toggle('is-selected',!!it);
+        clr.hidden=!it;
+        closePanel();
+      };
+      const makeRow=(it,depth,showParent)=>{
+        const row=document.createElement('div');row.className='mad4b-ud-dest__row';row.dataset.id=String(it.id);
+        row.style.paddingInlineStart=(8+depth*16)+'px';
+        const kids=byParent[String(it.id)]||[];
+        if(kids.length&&!showParent){
+          const exp=document.createElement('button');exp.type='button';exp.className='mad4b-ud-dest__exp';exp.textContent='+';
+          exp.addEventListener('click',e=>{
+            e.stopPropagation();
+            const closing=exp.textContent==='−';
+            exp.textContent=closing?'+':'−';
+            const toggleKids=(pid,hide)=>{
+              list.querySelectorAll('.mad4b-ud-dest__row[data-parent="'+pid+'"]').forEach(n=>{
+                n.hidden=hide;
+                if(hide){
+                  const ne=n.querySelector('.mad4b-ud-dest__exp');
+                  if(ne)ne.textContent='+';
+                  if(n.dataset.id)toggleKids(n.dataset.id,true);
+                }
+              });
+            };
+            toggleKids(String(it.id),closing);
+          });
+          row.appendChild(exp);
+        }else{
+          const sp=document.createElement('span');sp.className='mad4b-ud-dest__sp';row.appendChild(sp);
+        }
+        const b=document.createElement('button');b.type='button';b.className='mad4b-ud-dest__opt';
+        const nm=document.createElement('span');nm.textContent=String(it.name||'');
+        b.appendChild(nm);
+        if(showParent&&it.parentName){const sub=document.createElement('small');sub.textContent=it.parentName;b.appendChild(sub);}
+        else if(it.count){const cnt=document.createElement('small');cnt.textContent=String(it.count);b.appendChild(cnt);}
+        b.addEventListener('click',e=>{e.stopPropagation();pick(it);});
+        row.appendChild(b);
+        return row;
+      };
+      const renderTree=()=>{
+        list.innerHTML='';
+        const roots=byParent['0']||destItems;
+        roots.forEach(r=>{
+          list.appendChild(makeRow(r,0,false));
+          (byParent[String(r.id)]||[]).forEach(ch=>{
+            const cr=makeRow(ch,1,false);cr.dataset.parent=String(r.id);cr.hidden=true;list.appendChild(cr);
+          });
+        });
+        if(!roots.length)list.innerHTML='<div class="mad4b-ud-dest__empty">No destinations found</div>';
+      };
+      const renderAjax=items=>{
+        list.innerHTML='';
+        if(!items.length){list.innerHTML='<div class="mad4b-ud-dest__empty">No destinations found</div>';return;}
+        items.forEach(it=>list.appendChild(makeRow(it,0,true)));
+      };
+      let tmr=null;
+      search.addEventListener('input',()=>{
+        const q=search.value.trim();
+        clearTimeout(tmr);
+        if(!q){renderTree();return;}
+        tmr=setTimeout(()=>{
+          if(cfg.ajaxUrl){
+            fetch(cfg.ajaxUrl+'?action=mad4b_ud_dest_search&q='+encodeURIComponent(q),{credentials:'same-origin'})
+              .then(r=>r.json()).then(d=>{renderAjax(d&&d.success&&Array.isArray(d.data)?d.data:[]);})
+              .catch(()=>{const ql=q.toLowerCase();renderAjax(destItems.filter(x=>String(x.name||'').toLowerCase().includes(ql)));});
+          }else{const ql=q.toLowerCase();renderAjax(destItems.filter(x=>String(x.name||'').toLowerCase().includes(ql)));}
+        },180);
+      });
+      btn.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(!panel.hidden){closePanel();return;}
+        instances.forEach(x=>x.close&&x.close());
+        panel.hidden=false;btn.setAttribute('aria-expanded','true');
+        search.value='';renderTree();
+        setTimeout(()=>search.focus({preventScroll:true}),20);
+      });
+      panel.addEventListener('click',e=>e.stopPropagation());
+      clr.addEventListener('click',e=>{e.stopPropagation();pick(null);});
+      document.addEventListener('click',e=>{if(!panel.hidden&&e.target&&e.target.isConnected&&!wrap.contains(e.target))closePanel();});
+      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();closePanel();}});
+    }else{destSel=holder.querySelector('input[name="mad4b_dest"]');}
     // Ensure the active search popup stays above optional consent banners
     // on compact screens. This does not change consent state or other popups.
     const popupHost=form.closest('.elementor-popup-modal');
@@ -696,14 +833,16 @@
     picker(root,'home');
     // Preserve the JetSearch native flow when no date is selected.
     const redirectWithDate = e=>{
-      if(!valid())return;
+      const destVal=destSel&&destSel.value?String(destSel.value).trim():'';
+      if(!valid()&&!destVal)return;
       e.preventDefault();e.stopImmediatePropagation();
       const url=new URL(cfg.archiveUrl,window.location.href);
       new FormData(form).forEach((value,key)=>{
         if(typeof value==='string'&&value.length<=4000&&!key.startsWith('mad4b_'))
           url.searchParams.append(key,value);
       });
-      window.location.assign(params(url).toString());
+      if(destVal)url.searchParams.set('tax','destinations:'+destVal);
+      window.location.assign((valid()?params(url):url).toString());
     };
     form.addEventListener('submit',redirectWithDate,true);
     form.addEventListener('click',e=>{
