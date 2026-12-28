@@ -160,6 +160,39 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         return array_slice($matches, 0, 30);
     }
 
+    /** Scan wp_footer hooks for MAD4B DOM/style-overlay scripts that should be localized natively. */
+    private static function forced_js_injection_callbacks(): array {
+        global $wp_filter;
+        $callbacks = $wp_filter['wp_footer']->callbacks ?? [];
+        $matches = [];
+        foreach ($callbacks as $priority => $group) {
+            foreach ($group as $entry) {
+                $cb = $entry['function'] ?? null;
+                try {
+                    if (is_array($cb) && count($cb) === 2) {
+                        $ref = new ReflectionMethod($cb[0], $cb[1]);
+                        $label = (is_object($cb[0]) ? get_class($cb[0]) : (string)$cb[0]).'::'.$cb[1];
+                    } elseif (is_string($cb) || $cb instanceof Closure) {
+                        $ref = new ReflectionFunction($cb);
+                        $label = $ref->getName();
+                    } else continue;
+                    $file = (string)$ref->getFileName();
+                    if (!$file || false===strpos($file, WP_CONTENT_DIR.'/') ||
+                        false===strpos(strtolower($file), 'mad4b')) continue;
+                    $lines = @file($file, FILE_IGNORE_NEW_LINES);
+                    if (!is_array($lines)) continue;
+                    $length = min(350, $ref->getEndLine() - $ref->getStartLine() + 1);
+                    $source = implode("\n", array_slice($lines, $ref->getStartLine() - 1, $length));
+                    if (!preg_match('/data-mad4b-[a-z0-9_-]*normalized|setProperty\([^)]*important|elementor-element-[a-f0-9]+/i', $source)) continue;
+                    $matches[] = ['callback'=>$label, 'priority'=>(int)$priority,
+                                  'file'=>basename($file), 'kind'=>'dom_style_overlay_candidate',
+                                  'remediation_job'=>'native_localization_audit'];
+                } catch (Throwable $e) { continue; }
+            }
+        }
+        return array_slice($matches, 0, 30);
+    }
+
     private static function walk(array $nodes, int $post_id, string $post_type,
                                  array &$counts, array &$issues, array &$query_cache): void {
         foreach ($nodes as $node) {
@@ -323,7 +356,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $counts=['templates'=>0,'dynamic_fields'=>0,'query_var_missing_name'=>0,
                  'unreachable_fallback'=>0,'intentional_fallback_candidates'=>0,
                  'unbound_empty_fields'=>0,'missing_visibility_queries'=>0,
-                 'forced_style_callbacks'=>0];
+                 'forced_style_callbacks'=>0,'forced_js_injection_callbacks'=>0,'legacy_css_classes_drift'=>0];
         $issues=[]; $query_cache=[];
         $sql = $wpdb->prepare(
             "SELECT p.ID,p.post_type,p.post_status,pm.meta_value AS elementor_data
@@ -360,6 +393,28 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
             $code='pres_forced_css_'.substr(hash('sha256',$row['callback']),0,12);
             $issues[]=self::issue('site',0,$code,'medium',
                 'MAD4B active frontend CSS may override authored Elementor styles: '.$row['callback'], $row);
+        }
+        $js_overlays=self::forced_js_injection_callbacks();
+        $counts['forced_js_injection_callbacks']=count($js_overlays);
+        foreach ($js_overlays as $row) {
+            $code='pres_js_overlay_'.substr(hash('sha256',$row['callback']),0,12);
+            $issues[]=self::issue('site',0,$code,'medium',
+                'MAD4B wp_footer script injects DOM/style overlay instead of native widget localization: '.$row['callback'], $row);
+        }
+        $legacy_tpl=$wpdb->get_results(
+            $wpdb->prepare("SELECT p.ID,p.post_type FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
+             WHERE pm.meta_key='_elementor_data' AND p.post_status='publish'
+               AND p.post_type IN ('jet-engine','elementor_library')
+               AND pm.meta_value LIKE %s LIMIT 40", '%"css_classes":"price-migrated"%'),
+            ARRAY_A
+        );
+        if (is_array($legacy_tpl) && $legacy_tpl) {
+            $counts['legacy_css_classes_drift']=count($legacy_tpl);
+            foreach ($legacy_tpl as $lt) {
+                $issues[]=self::issue((string)$lt['post_type'],(int)$lt['ID'],'pres_legacy_price_class_'.(int)$lt['ID'],'medium',
+                    'Elementor template uses legacy css_classes="price-migrated" instead of native _css_classes="etg-price-migrated"',
+                    ['post_id'=>(int)$lt['ID'],'remediation_job'=>'native_localization_audit','recommended_fix'=>'set _css_classes=etg-price-migrated']);
+            }
         }
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,

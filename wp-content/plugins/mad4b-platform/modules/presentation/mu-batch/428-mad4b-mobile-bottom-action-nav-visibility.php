@@ -150,69 +150,91 @@ add_action('init', static function () {
     update_option($opt_key, wp_json_encode(['status' => empty($changes) ? 'already_clean' : 'updated', 'changes' => $changes]), false);
 }, 25);
 
-/* Unify mobile sticky dock price styling & markup across ALL tour price sources (tour-rates & simple fallback). */
-add_action('wp_head', static function () {
-    if (!is_singular('tours-and-activities')) {
+/* Native Elementor 24784 localization for price widget 482f13f (replaces CSS/JS overlay). */
+add_action('init', static function () {
+    $opt_key = 'mad4b_24784_price_dock_localized_v127';
+    if (get_option($opt_key)) {
         return;
     }
-    $scopes = [
-        'body.single-tours-and-activities .elementor-element-bf8a70e .etg-tour-price',
-        'body.single-tours-and-activities .elementor-element-482f13f .etg-tour-price',
-        'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price',
-        'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price',
-    ];
-    $sel = static fn(string $suffix = '') => implode(',', array_map(static fn($x) => $x . $suffix, $scopes));
-    echo '<style id="mad4b-mobile-dock-price-parity-css" data-no-optimize="1">'
-        . $sel() . '{color:#ffffff!important;font-weight:700!important;font-size:14px!important;line-height:1.25!important;opacity:1!important;unicode-bidi:isolate;}'
-        . $sel(' .etg-price-prefix') . '{color:#edf5fc!important;font-weight:400!important;}'
-        . $sel(' .etg-price-number') . '{color:#ffffff!important;font-weight:700!important;}'
-        . $sel(' .etg-price-code') . '{color:#e2c18d!important;font-weight:600!important;}'
-        . '</style>' . "\n";
-}, 9);
+    $post_id = 24784;
+    $raw = get_post_meta($post_id, '_elementor_data', true);
+    if (!is_string($raw) || $raw === '') {
+        update_option($opt_key, 'skipped_no_data', false);
+        return;
+    }
+    $tree = json_decode($raw, true);
+    if (!is_array($tree)) {
+        update_option($opt_key, 'skipped_invalid_json', false);
+        return;
+    }
+    $changes = [];
+    $walk = static function (&$nodes) use (&$walk, &$changes) {
+        foreach ($nodes as &$node) {
+            if (($node['id'] ?? '') === '482f13f') {
+                if (!isset($node['settings']) || !is_array($node['settings'])) {
+                    $node['settings'] = [];
+                }
+                $old_cls = (string)($node['settings']['css_classes'] ?? '');
+                if ($old_cls === 'price-migrated') {
+                    unset($node['settings']['css_classes']);
+                    $changes['removed_legacy_css_classes'] = $old_cls;
+                }
+                $cur_native = trim((string)($node['settings']['_css_classes'] ?? ''));
+                if (strpos($cur_native, 'etg-price-migrated') === false) {
+                    $node['settings']['_css_classes'] = trim($cur_native . ' etg-price-migrated');
+                    $changes['_css_classes'] = ['from' => $cur_native, 'to' => $node['settings']['_css_classes']];
+                }
+            }
+            if (!empty($node['elements']) && is_array($node['elements'])) {
+                $walk($node['elements']);
+            }
+        }
+    };
+    $walk($tree);
+    if (!empty($changes)) {
+        if (!get_option('mad4b_backup_24784_price_dock_v1')) {
+            update_option('mad4b_backup_24784_price_dock_v1', $raw, false);
+        }
+        $encoded = wp_json_encode($tree);
+        if (is_string($encoded) && $encoded !== '') {
+            update_post_meta($post_id, '_elementor_data', wp_slash($encoded));
+            delete_post_meta($post_id, '_elementor_css');
+            if (class_exists('\Elementor\Plugin') && isset(\Elementor\Plugin::$instance->files_manager)) {
+                \Elementor\Plugin::$instance->files_manager->clear_cache();
+            }
+        }
+    }
+    update_option($opt_key, wp_json_encode(['status' => empty($changes) ? 'already_clean' : 'updated', 'changes' => $changes]), false);
+}, 26);
 
-add_action('wp_footer', static function () {
-    if (!is_singular('tours-and-activities')) {
-        return;
+/* Server-side native markup upgrade for legacy plain etg-tour-price shortcode output (no JS/CSS overlay). */
+add_filter('do_shortcode_tag', static function ($output, $tag) {
+    if (!in_array($tag, ['etg_dynamic_tour_price', 'travel_dynamic_tour_price'], true)) {
+        return $output;
     }
-    echo <<<'JS'
-<script id="mad4b-mobile-dock-price-parity-js" data-no-optimize="1">
-(function(){
-  'use strict';
-  var FROM_LABELS = {en:'From',ar:'من',es:'Desde',fr:'À partir de',de:'Ab',it:'Da'};
-  function normalizeDockPrices(){
-    var lang = (document.documentElement.lang || 'en').slice(0,2).toLowerCase();
-    var prefixText = FROM_LABELS[lang] || FROM_LABELS.en;
-    document.querySelectorAll('.etg-tour-price[data-price-source="simple"]:not([data-mad4b-price-normalized])').forEach(function(el){
-      var inDock = el.closest('.elementor-element-bf8a70e, .elementor-element-482f13f, .mad4b-tour-mobile-action-dock') ||
-        (el.closest('[data-settings]') && (el.closest('[data-settings]').getAttribute('data-settings') || '').indexOf('"sticky":"bottom"') !== -1);
-      if (!inDock) return;
-      var raw = (el.textContent || '').trim().replace(/\s+/g, ' ');
-      var m = raw.match(/^([A-Z]{3})\s+([\d,.]+)$/) || raw.match(/^([\d,.]+)\s+([A-Z]{3})$/);
-      if (!m) return;
-      var code = /^[A-Z]{3}$/.test(m[1]) ? m[1] : m[2];
-      var num = /^[A-Z]{3}$/.test(m[1]) ? m[2] : m[1];
-      el.classList.add('etg-price-native');
-      el.setAttribute('data-price-surface', 'dark');
-      el.setAttribute('data-mad4b-price-normalized', '1');
-      el.textContent = '';
-      var sp = document.createElement('span');
-      sp.className = 'etg-price-prefix';
-      sp.textContent = prefixText;
-      var st = document.createElement('strong');
-      st.className = 'etg-price-number';
-      st.textContent = num;
-      var cd = document.createElement('span');
-      cd.className = 'etg-price-code';
-      cd.textContent = code;
-      el.append(sp, document.createTextNode(' '), st, document.createTextNode(' '), cd);
-    });
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', normalizeDockPrices, {once:true});
-  } else {
-    normalizeDockPrices();
-  }
-})();
-</script>
-JS;
-}, 95);
+    if (!is_string($output) || $output === '' || strpos($output, 'etg-price-native') !== false) {
+        return $output;
+    }
+    if (strpos($output, 'etg-tour-price') === false) {
+        return $output;
+    }
+    return (string)preg_replace_callback(
+        '/<span\s+class="etg-tour-price"([^>]*)>\s*(?:([A-Z]{3})\s+([\d,.]+)|([\d,.]+)\s+([A-Z]{3}))\s*<\/span>/u',
+        static function ($m) {
+            $attrs = $m[1];
+            $code = $m[2] !== '' ? $m[2] : $m[5];
+            $num  = $m[2] !== '' ? $m[3] : $m[4];
+            $is_upcoming = strpos($attrs, 'data-price-period="upcoming"') !== false;
+            $label = $is_upcoming ? __('Upcoming from', 'woocommerce') : __('From', 'woocommerce');
+            if (strpos($attrs, 'data-price-surface=') === false) {
+                $attrs .= ' data-price-surface="dark"';
+            }
+            return '<span class="etg-tour-price etg-price-native"' . $attrs . '>'
+                . '<span class="etg-price-prefix">' . esc_html($label) . '</span> '
+                . '<strong class="etg-price-number">' . esc_html($num) . '</strong> '
+                . '<span class="etg-price-code">' . esc_html($code) . '</span>'
+                . '</span>';
+        },
+        $output
+    );
+}, 20, 2);
