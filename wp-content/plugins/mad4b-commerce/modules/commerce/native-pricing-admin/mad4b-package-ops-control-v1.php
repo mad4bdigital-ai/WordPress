@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -851,6 +851,12 @@ final class MAD4B_Package_Ops_Control_V1 {
    'jet_engine_listing_ready'=>!empty($listing_ids),
    'jet_engine_listing_ids'=>$listing_ids,
    'street_transport_count'=>(int)(($t=get_term_by('slug','street-transport','transportation-types')) && !is_wp_error($t) ? $t->count : 0),
+   'road_transfer_governorate_fallback_enabled'=>!empty($pol['road_transfers']['enable_governorate_fallback']),
+   'road_transfer_governorate_fallback_max_results'=>max(1,(int)($pol['road_transfers']['governorate_fallback_max_results']??3)),
+   'transportations_total_published'=>(int)$GLOBALS['wpdb']->get_var("SELECT COUNT(*) FROM {$GLOBALS['wpdb']->posts} WHERE post_type='transportations' AND post_status='publish'"),
+   'transportations_qualified_for_tour_rates'=>(int)$GLOBALS['wpdb']->get_var("SELECT COUNT(DISTINCT pm.post_id) FROM {$GLOBALS['wpdb']->postmeta} pm JOIN {$GLOBALS['wpdb']->posts} p ON p.ID=pm.post_id WHERE p.post_type='transportations' AND p.post_status='publish' AND pm.meta_key='trans_use_in_tour_rate_generation' AND pm.meta_value='1'"),
+   'transportations_linked_vehicle_lines'=>(int)$GLOBALS['wpdb']->get_var("SELECT COUNT(DISTINCT pm.post_id) FROM {$GLOBALS['wpdb']->postmeta} pm JOIN {$GLOBALS['wpdb']->posts} p ON p.ID=pm.post_id WHERE p.post_type='transportations' AND p.post_status='publish' AND pm.meta_key='_mad4b_shared_vehicle_line_id' AND pm.meta_value!=''"),
+   'transportations_linked_transport_rates'=>(int)$GLOBALS['wpdb']->get_var("SELECT COUNT(DISTINCT pm.post_id) FROM {$GLOBALS['wpdb']->postmeta} pm JOIN {$GLOBALS['wpdb']->posts} p ON p.ID=pm.post_id WHERE p.post_type='transportations' AND p.post_status='publish' AND pm.meta_key='_mad4b_transport_rate_id' AND pm.meta_value!=''"),
    'travel_visa_published_count'=>$visa_cnt,
    'travel_visa_post_ids'=>array_map('intval', (array)$visa_posts),
    'package_levels_term_meta_ready'=>($tm_configured > 0),
@@ -883,7 +889,9 @@ final class MAD4B_Package_Ops_Control_V1 {
   if (!empty($pol['road_transfers']['enabled']) && !empty($pol['road_transfers']['auto_qualify_from_itinerary'])) {
    if ($has_arr) {
     $ac = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
-    $opts = self::find_road_transfers_by_city('airport-transfer', $ac) ?: self::find_road_transfers_by_city('private-road-transfer', $ac) ?: self::find_road_transfers_by_city('street-transport', $ac) ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'street-transport']];
+    $raw_a = self::find_road_transfers_by_city('airport-transfer', $ac) ?: self::find_road_transfers_by_city('private-road-transfer', $ac) ?: self::find_road_transfers_by_city('street-transport', $ac);
+    $dir_a = array_values(array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='facility_to_hotel' || stripos((string)($o['title']??''),'airport to hotel')!==false; }));
+    $opts = $dir_a ?: ($raw_a ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'street-transport']]);
     $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → Hotel ($ac)",'badge'=>'Road Transfer','options'=>$opts];
    }
    if ($has_tr && isset($cities['aswan'])) {
@@ -896,7 +904,9 @@ final class MAD4B_Package_Ops_Control_V1 {
    }
    if ($has_dep) {
     $dc = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
-    $opts = self::find_road_transfers_by_city('airport-transfer', $dc) ?: self::find_road_transfers_by_city('private-road-transfer', $dc) ?: self::find_road_transfers_by_city('street-transport', $dc) ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'street-transport']];
+    $raw_d = self::find_road_transfers_by_city('airport-transfer', $dc) ?: self::find_road_transfers_by_city('private-road-transfer', $dc) ?: self::find_road_transfers_by_city('street-transport', $dc);
+    $dir_d = array_values(array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='hotel_to_facility' || stripos((string)($o['title']??''),'hotel to airport')!==false; }));
+    $opts = $dir_d ?: ($raw_d ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'street-transport']]);
     $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: Hotel → Airport ($dc)",'badge'=>'Road Transfer','options'=>$opts];
    }
   }
