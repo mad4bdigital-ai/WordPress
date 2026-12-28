@@ -728,20 +728,39 @@ final class MAD4B_Package_Ops_Control_V1 {
     "SELECT ID, post_status FROM {$wpdb->posts} WHERE post_type=%s AND post_status IN ('publish','draft') ORDER BY ID ASC LIMIT %d",
     $pt, max(1, min(2000, $max_per_type))
    ), ARRAY_A);
-   $pub = 0; $drf = 0; $miss_th = 0; $miss_gal = 0; $miss_dest = 0; $cj_bound = 0; $p0_gap = [];
+   $pol = get_option('mad4b_optional_services_policy_v1', []);
+   $gate = is_array($pol['activation_gate'] ?? null) ? $pol['activation_gate'] : [];
+   $suppress_outside = !empty($gate['suppress_alerts_outside_active_destinations']);
+   $pub_meta_map = ['tours-and-activities'=>'tour_public_status','properties'=>'prop_puplic','units'=>'unit_is_public','transportations'=>'trans_is_puplic'];
+   $pub_k = $pub_meta_map[$pt] ?? '';
+
+   $pub = 0; $drf = 0; $suppressed = 0; $actionable = 0;
+   $miss_th = 0; $miss_gal = 0; $miss_dest = 0; $cj_bound = 0; $p0_gap = [];
    $is_vis = in_array($pt, $visual_pts, true);
    $is_dest = in_array($pt, $dest_pts, true);
    $gk = $gal_meta_map[$pt] ?? '';
    foreach ($rows as $r) {
     $id = (int)$r['ID'];
-    if ($r['post_status'] === 'publish') $pub++; else $drf++;
+    $is_pub = ($r['post_status'] === 'publish');
+    if ($is_pub) $pub++; else $drf++;
     $has_cj = isset($cj_post_ids[$id]) || (string)get_post_meta($id, '_mad4b_content_job_id', true) !== '';
     if ($has_cj) $cj_bound++;
+
+    // Noise-suppression gate to fight false positives:
+    // 1. Draft posts are excluded from live missing-media/gallery alerts.
+    // 2. Explicitly hidden posts (is_public === false / 0) are excluded.
+    // 3. Posts outside active public destinations (when enabled) are suppressed.
+    $is_hidden = ($pub_k !== '') && (self::normalize_bool_flag(get_post_meta($id, $pub_k, true)) === false);
+    $dest_ok = !$is_dest || has_term('', 'destinations', $id);
+    if (!$is_pub || $is_hidden || ($suppress_outside && $is_dest && !$dest_ok)) {
+     $suppressed++;
+     continue;
+    }
+    $actionable++;
     $th_ok = !$is_vis || (int)get_post_meta($id, '_thumbnail_id', true) > 0;
     if (!$th_ok) $miss_th++;
     $gal_ok = ($gk === '') || !empty(get_post_meta($id, $gk, true));
     if (!$gal_ok) $miss_gal++;
-    $dest_ok = !$is_dest || has_term('', 'destinations', $id);
     if (!$dest_ok) $miss_dest++;
     if ($pt === 'properties' && (!$th_ok || !$gal_ok) && in_array(get_post_meta($id, 'prop_use_in_tour_rate_generation', true), ['1', 1, true], true)) {
      $p0_gap[] = $id;
@@ -751,9 +770,11 @@ final class MAD4B_Package_Ops_Control_V1 {
     'publish' => $pub,
     'draft' => $drf,
     'total' => $pub + $drf,
-    'missing_thumbnail' => $is_vis ? $miss_th : null,
-    'missing_gallery' => $gk !== '' ? $miss_gal : null,
-    'missing_destinations' => $is_dest ? $miss_dest : null,
+    'actionable' => $actionable,
+    'suppressed_noise' => $suppressed,
+    'actionable_missing_thumbnail' => $is_vis ? $miss_th : null,
+    'actionable_missing_gallery' => $gk !== '' ? $miss_gal : null,
+    'actionable_missing_destinations' => $is_dest ? $miss_dest : null,
     'content_job_bound' => $cj_bound,
     'qualified_missing_media_ids' => $pt === 'properties' ? array_slice($p0_gap, 0, 20) : [],
    ];
