@@ -96,6 +96,9 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_from_label": [
+      "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+    ],
     "_mad4b_ground_provider_id": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/381-mad4b-ground-provider-woo-guard.php"
@@ -304,6 +307,9 @@
       ],
       "read_file_count": 5
     },
+    "_mad4b_route_direction": [
+      "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+    ],
     "_mad4b_scoped_rate_reconciliation_pending_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/market-price-policy.php",
@@ -405,6 +411,9 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_to_label": [
+      "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+    ],
     "_mad4b_tour_archetype_property_id_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-owner-v1.php"

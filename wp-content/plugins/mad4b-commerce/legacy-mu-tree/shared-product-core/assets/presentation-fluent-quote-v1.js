@@ -980,7 +980,7 @@
       stateObj.fxByCur=stateObj.fxByCur||{};
       if(Number(data.fx_usd_to_target)>0)stateObj.fxByCur[dispCur]=Number(data.fx_usd_to_target);
       const rateGrid=document.querySelector('.jet-listing-grid__items.jet-listing-grid--46402[data-queried-id="'+rateId+'|WP_Post"]');
-      const tplStagesHost=document.querySelector('#mad4b-tour-section-59e3135 .elementor-25183 .e-con-inner')||document.querySelector('.elementor-25183 .e-con-inner');
+      const tplStagesHost=(cfg.stagesHostSelector?document.querySelector(String(cfg.stagesHostSelector)):null)||document.querySelector('#mad4b-tour-section-59e3135 .e-con-inner')||document.querySelector('#tour_rates_accordion');
       if(tplStagesHost&&Array.isArray(data.stages)&&data.stages.length){
        let sbox=tplStagesHost.querySelector('.mad4b-accom-stages-box');
        if(!sbox){
