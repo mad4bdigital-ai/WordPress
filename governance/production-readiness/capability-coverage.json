@@ -42280,6 +42280,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
       "review_rationale": "CI-only exact-source review of 9 LCP/device parity policy registrations on PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "7a1a49c4807a59f1f75ab2477d352a3febf07d1b",
+      "prior_source_blob_sha": "83b2e9acb46c1ac053e65febe9926d60a66b272b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Read-only agentic discovery alerts bootstrap wiring remains within existing mapped SCP readiness controls with no unguarded public write surface.",
+      "review_rationale": "CI-only exact-source review of mad4b-site-control-plane.php registering MAD4B_SCP_Agentic_Discovery_Alerts::register() on PR #1352."
     }
   ],
   "code_change_rules": {

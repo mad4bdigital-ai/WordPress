@@ -1,0 +1,42 @@
+{
+  "name": "mad4b-shared-product-core",
+  "version": "0.1.9",
+  "status": "source-only-candidate",
+  "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
+  "php_test_matrix": [
+    "8.3",
+    "8.5"
+  ],
+  "source_file_count": 137,
+  "source_manifest_sha256": "6b3c07aa5fae229dcfb6434961f8818ef728b09b3a795f726a1616015f8cb8b2",
+  "activation": "local Lab only; production activation not authorized",
+  "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
+  "deploy_automatically": false,
+  "recovered_source_file": {
+    "path": "shared-product-core/adapters/tour-program-source-contract-v1.php",
+    "sha256": "2f3b25944115d01a27db9d59ee6ba0f7e0dab965ccfb6c881cf6b2dd816874ce",
+    "line_count": 182
+  },
+  "post_import_patch": {
+    "path": "shared-product-core/pricing/booking-cart-v2.php",
+    "sha256": "cac0505d58b69c890f08a58dc580f7aefe1ea7b9fc3491fdf2c61e3b3737a744",
+    "reason": "cart_quote_preview_uses_raw_validated_shape"
+  },
+  "source_snapshot_lineage": {
+    "prior_version": "0.1.8",
+    "prior_manifest_path": "docs/snapshots/0.1.8/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.8/source-files.sha256",
+    "prior_source_manifest_sha256": "85bb2fab14c211629ee4a6d8d611d0615f892943eab53ef105058bc2c60148ec",
+    "state": "source_only_not_deployment"
+  },
+  "integration_candidate": {
+    "source_base": "129ce38f51682eedb2aba0d2027f4f5b52b3d020",
+    "changed_source_paths": [
+      "shared-product-core/admin/rate-generation.php",
+      "shared-product-core/pricing/rate-generation.php"
+    ],
+    "state": "pending_exact_head_ci_and_semantic_runtime_review",
+    "live_parity_verified": false,
+    "review_note": "Added property_base/unit_base and trans_type_base/trans_mode_base rate generation modes; source-only successor, not deployment approval."
+  }
+}

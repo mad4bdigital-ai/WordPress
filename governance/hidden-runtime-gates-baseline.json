@@ -346,6 +346,9 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_slot_inventory_available": [
+      "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+    ],
     "_mad4b_source_company": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/196-mad4b-curated-legacy-demo.php",
