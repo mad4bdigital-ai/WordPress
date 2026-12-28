@@ -67,4 +67,6 @@ if (!function_exists('mad4b_boot_explicit_modules_mad4b_commerce')) {
         return $loaded;
     }
 }
-mad4b_boot_explicit_modules_mad4b_commerce(dirname(__DIR__));
+if (function_exists('add_action') && function_exists('add_filter') && function_exists('add_shortcode')) {
+    mad4b_boot_explicit_modules_mad4b_commerce(dirname(__DIR__));
+}
