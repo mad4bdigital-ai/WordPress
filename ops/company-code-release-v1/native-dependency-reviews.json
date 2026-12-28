@@ -4788,5 +4788,19 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "a9efd9899415f8b854ed84f7348db7d626cacaf7493c0258235dfa923f2bf757": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and covers reverse per_person_to_room simulation updates in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "293f81a737c04931248977db216ace7b624609553eeacf3f6f7ae16b30a4c472": {
+    "reason": "simulate_per_person_to_room_factor computes reverse room pricing factors with optional inverse property-types term meta persistence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }
