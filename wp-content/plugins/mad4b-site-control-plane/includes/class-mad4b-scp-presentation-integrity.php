@@ -461,19 +461,45 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     /**
      * Read-only scan across the Theme Builder tree (elementor_library, jet-engine)
      * and published static pages for:
-     *  1) jet-listing-grid widgets referencing missing or empty JetEngine queries
-     *     (especially hierarchical terms queries that silently blank sections).
-     *  2) Parent-only taxonomy assignment drift across hierarchical taxonomies
-     *     where published posts sit only on a parent term while child tiers exist.
+     *  1) jet-listing-grid widgets referencing missing or empty non-contextual
+     *     JetEngine queries (skipping dynamic current-object/repeater queries).
+     *  2) Multilingual (WPML) parity across active languages for scanned pages,
+     *     templates, and non-contextual queries.
+     *  3) Parent-only taxonomy assignment drift per language across hierarchical
+     *     taxonomies where published posts sit only on a parent term while child tiers exist.
      */
     private static function scan_theme_tree_and_taxonomy_drift(array &$counts, array &$issues): void {
-        global $wpdb;
+        global $wpdb, $sitepress;
         $counts['theme_tree_pages_scanned'] = 0;
         $counts['theme_tree_templates_scanned'] = 0;
         $counts['listing_grid_widgets'] = 0;
         $counts['broken_listing_queries'] = 0;
+        $counts['contextual_queries_skipped'] = 0;
         $counts['empty_listing_queries'] = 0;
         $counts['parent_only_term_drift_alerts'] = 0;
+        $counts['multilingual_parity_alerts'] = 0;
+        $counts['active_languages'] = [];
+
+        $wpml_ready = is_object($sitepress)
+            && is_callable([$sitepress, 'get_active_languages'])
+            && is_callable([$sitepress, 'get_default_language'])
+            && is_callable([$sitepress, 'get_current_language'])
+            && is_callable([$sitepress, 'switch_lang']);
+        $active_langs = [];
+        $default_lang = '';
+        $orig_lang = '';
+        if ($wpml_ready) {
+            $raw_langs = $sitepress->get_active_languages();
+            if (is_array($raw_langs) && !empty($raw_langs)) {
+                $active_langs = array_keys($raw_langs);
+                sort($active_langs, SORT_STRING);
+                $default_lang = (string)$sitepress->get_default_language();
+                $orig_lang = (string)$sitepress->get_current_language();
+                $counts['active_languages'] = $active_langs;
+            } else {
+                $wpml_ready = false;
+            }
+        }
 
         $sql = $wpdb->prepare(
             "SELECT p.ID, p.post_type, p.post_title, pm.meta_value AS elementor_data
@@ -490,6 +516,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         );
         $docs = $wpdb->get_results($sql, ARRAY_A);
         $query_dependents = [];
+        $missing_trans_alerts = 0;
         if (is_array($docs) && !$wpdb->last_error) {
             foreach ($docs as $doc) {
                 $doc_id = (int)$doc['ID'];
@@ -499,6 +526,40 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 } else {
                     $counts['theme_tree_templates_scanned']++;
                 }
+
+                // Multilingual parity check for default-language documents with listing widgets.
+                if ($wpml_ready && count($active_langs) > 1 && $default_lang !== '' && $missing_trans_alerts < 25 && count($issues) < self::MAX_ISSUES - 30) {
+                    $doc_lang = (string)apply_filters('wpml_element_language_code', null, [
+                        'element_id'   => $doc_id,
+                        'element_type' => $doc_type,
+                    ]);
+                    if ($doc_lang === $default_lang && $doc_type === 'page') {
+                        $missing_langs = [];
+                        foreach ($active_langs as $lang) {
+                            if ($lang === $default_lang) continue;
+                            $tr_id = (int)apply_filters('wpml_object_id', $doc_id, $doc_type, false, $lang);
+                            if ($tr_id < 1 || get_post_status($tr_id) !== 'publish') {
+                                $missing_langs[] = $lang;
+                            }
+                        }
+                        if (!empty($missing_langs)) {
+                            $missing_trans_alerts++;
+                            $counts['multilingual_parity_alerts']++;
+                            $code = 'pres_wpml_missing_page_trans_' . $doc_id;
+                            $issues[] = self::issue($doc_type, $doc_id, $code, 'medium',
+                                sprintf('Published %s "%s" (#%d) is missing published translation(s) in: %s.',
+                                    $doc_type, (string)$doc['post_title'], $doc_id, implode(', ', $missing_langs)),
+                                [
+                                    'doc_id' => $doc_id,
+                                    'doc_type' => $doc_type,
+                                    'default_language' => $default_lang,
+                                    'missing_languages' => $missing_langs,
+                                    'remediation_job' => 'multilingual_presentation_parity_audit',
+                                ]);
+                        }
+                    }
+                }
+
                 $nodes = json_decode((string)$doc['elementor_data'], true);
                 if (!is_array($nodes)) continue;
                 $stack = $nodes;
@@ -537,9 +598,23 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
             }
         }
 
+        $is_contextual_query = static function ($qobj, string $qslug, string $qtype): bool {
+            if ($qtype === 'repeater') return true;
+            $slug_l = strtolower($qslug);
+            foreach (['single_', 'current_', 'related_', '-related-', '_related_', 'itenary', 'itinerary', 'upsell', 'exept_current', 'except_current', 'archive_related', '_context'] as $pat) {
+                if (strpos($slug_l, $pat) !== false) return true;
+            }
+            $raw = wp_json_encode($qobj->query ?? []);
+            if (is_string($raw) && preg_match('/%(current_|object_|queried_|term_|post_)/i', $raw)) {
+                return true;
+            }
+            return false;
+        };
+
         $qb_cls = 'Jet_Engine\\Query_Builder\\Manager';
         $qb_ready = class_exists($qb_cls, false);
         $empty_alerts_emitted = 0;
+        $lang_empty_alerts = 0;
         if ($qb_ready && !empty($query_dependents)) {
             $qb = $qb_cls::instance();
             foreach ($query_dependents as $qid => $meta) {
@@ -563,122 +638,180 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 }
                 $qslug = (string)($qobj->query_id ?? $qid);
                 $qtype = (string)($qobj->query_type ?? '');
-                // Skip context-dependent single-item queries when auditing statically without a current object.
-                if (strpos($qslug, 'single_') === 0 || strpos($qslug, 'current_') === 0) {
+                if ($is_contextual_query($qobj, $qslug, $qtype)) {
+                    $counts['contextual_queries_skipped']++;
                     continue;
                 }
                 if ($qtype === 'terms' || $meta['has_page_or_home']) {
+                    $default_count = null;
                     try {
+                        if ($wpml_ready) $sitepress->switch_lang($default_lang);
                         $qobj->setup_query();
                         $items = $qobj->get_items();
-                        $item_count = is_array($items) ? count($items) : 0;
-                        if ($item_count === 0) {
-                            $counts['empty_listing_queries']++;
-                            if ($empty_alerts_emitted < 25 && count($issues) < self::MAX_ISSUES - 20) {
-                                $empty_alerts_emitted++;
-                                $sev = $qtype === 'terms' ? 'high' : 'medium';
-                                $code = 'pres_empty_listing_query_' . substr(hash('sha256', $qslug), 0, 12);
-                                $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, $sev,
-                                    'JetEngine ' . $qtype . ' query "' . $qslug . '" returns 0 items for published Theme/Page section(s).',
-                                    [
-                                        'query_id' => (string)$qid,
-                                        'query_slug' => $qslug,
-                                        'query_type' => $qtype,
-                                        'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
-                                        'listing_ids' => array_slice($listing_ids, 0, 10),
-                                        'remediation_job' => 'theme_tree_query_dependency_audit',
-                                    ]);
-                            }
-                        }
+                        $default_count = is_array($items) ? count($items) : 0;
                     } catch (Throwable $e) {
-                        // Passive audit: never abort on third-party query exceptions.
+                        $default_count = null;
+                    } finally {
+                        if ($wpml_ready && $orig_lang !== '') $sitepress->switch_lang($orig_lang);
+                    }
+                    if ($default_count === 0) {
+                        $counts['empty_listing_queries']++;
+                        if ($empty_alerts_emitted < 25 && count($issues) < self::MAX_ISSUES - 20) {
+                            $empty_alerts_emitted++;
+                            $sev = $qtype === 'terms' ? 'high' : 'medium';
+                            $code = 'pres_empty_listing_query_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, $sev,
+                                'Non-contextual JetEngine ' . $qtype . ' query "' . $qslug . '" returns 0 items for published Theme/Page section(s).',
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'language_code' => $wpml_ready ? $default_lang : 'default',
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'listing_ids' => array_slice($listing_ids, 0, 10),
+                                    'remediation_job' => 'theme_tree_query_dependency_audit',
+                                ]);
+                        }
+                    } elseif ($default_count !== null && $default_count > 0 && $wpml_ready && count($active_langs) > 1 && $lang_empty_alerts < 20) {
+                        $empty_langs = [];
+                        try {
+                            foreach ($active_langs as $lang) {
+                                if ($lang === $default_lang) continue;
+                                $sitepress->switch_lang($lang);
+                                $qobj->setup_query();
+                                $t_items = $qobj->get_items();
+                                if (!is_array($t_items) || count($t_items) === 0) {
+                                    $empty_langs[] = $lang;
+                                }
+                            }
+                        } catch (Throwable $e) {
+                            // Ignore transient third-party query errors.
+                        } finally {
+                            if ($orig_lang !== '') $sitepress->switch_lang($orig_lang);
+                        }
+                        if (!empty($empty_langs) && count($issues) < self::MAX_ISSUES - 20) {
+                            $lang_empty_alerts++;
+                            $counts['multilingual_parity_alerts']++;
+                            $code = 'pres_wpml_empty_query_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'high',
+                                sprintf('Non-contextual %s query "%s" returns %d item(s) in "%s" but 0 in: %s.',
+                                    $qtype, $qslug, $default_count, $default_lang, implode(', ', $empty_langs)),
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'default_language' => $default_lang,
+                                    'default_count' => $default_count,
+                                    'empty_languages' => $empty_langs,
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'remediation_job' => 'multilingual_presentation_parity_audit',
+                                ]);
+                        }
                     }
                 }
             }
         }
 
-        // Hierarchical taxonomy parent-only assignment drift scan.
+        // Hierarchical taxonomy parent-only assignment drift scan (scoped per WPML language).
         $taxonomies = ['tour-types', 'destinations', 'property-types', 'programs', 'transportation-types'];
-        foreach ($taxonomies as $tax) {
-            if (!taxonomy_exists($tax)) continue;
-            $terms = get_terms([
-                'taxonomy'     => $tax,
-                'hide_empty'   => false,
-                'hierarchical' => false,
-            ]);
-            if (!is_array($terms) || is_wp_error($terms) || empty($terms)) continue;
-            $children_by_parent = [];
-            $term_map = [];
-            foreach ($terms as $t) {
-                if (!$t instanceof WP_Term) continue;
-                $tid = (int)$t->term_id;
-                $term_map[$tid] = $t;
-                $pid = (int)$t->parent;
-                if ($pid > 0) {
-                    $children_by_parent[$pid][] = $tid;
+        $scan_langs = ($wpml_ready && !empty($active_langs)) ? $active_langs : [''];
+        $seen_parent_ids = [];
+        try {
+            foreach ($scan_langs as $lang) {
+                if ($wpml_ready && $lang !== '') {
+                    $sitepress->switch_lang($lang);
+                }
+                foreach ($taxonomies as $tax) {
+                    if (!taxonomy_exists($tax)) continue;
+                    $terms = get_terms([
+                        'taxonomy'     => $tax,
+                        'hide_empty'   => false,
+                        'hierarchical' => false,
+                    ]);
+                    if (!is_array($terms) || is_wp_error($terms) || empty($terms)) continue;
+                    $children_by_parent = [];
+                    $term_map = [];
+                    foreach ($terms as $t) {
+                        if (!$t instanceof WP_Term) continue;
+                        $tid = (int)$t->term_id;
+                        $term_map[$tid] = $t;
+                        $pid = (int)$t->parent;
+                        if ($pid > 0) {
+                            $children_by_parent[$pid][] = $tid;
+                        }
+                    }
+                    foreach ($children_by_parent as $parent_id => $child_ids) {
+                        if (isset($seen_parent_ids[$tax . ':' . $parent_id])) continue;
+                        $seen_parent_ids[$tax . ':' . $parent_id] = true;
+                        if (!isset($term_map[$parent_id]) || empty($child_ids)) continue;
+                        $parent_term = $term_map[$parent_id];
+                        $child_ph = implode(',', array_fill(0, count($child_ids), '%d'));
+                        $populated_children = (int)$wpdb->get_var($wpdb->prepare(
+                            "SELECT COUNT(DISTINCT tt.term_id)
+                             FROM {$wpdb->term_taxonomy} tt
+                             INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+                             INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+                             WHERE tt.taxonomy = %s
+                               AND tt.term_id IN ($child_ph)
+                               AND p.post_status = 'publish'",
+                            array_merge([$tax], $child_ids)
+                        ));
+                        $parent_only_sql = $wpdb->prepare(
+                            "SELECT DISTINCT p.ID
+                             FROM {$wpdb->posts} p
+                             INNER JOIN {$wpdb->term_relationships} tr_p ON tr_p.object_id = p.ID
+                             INNER JOIN {$wpdb->term_taxonomy} tt_p ON tt_p.term_taxonomy_id = tr_p.term_taxonomy_id
+                             WHERE p.post_status = 'publish'
+                               AND tt_p.taxonomy = %s
+                               AND tt_p.term_id = %d
+                               AND NOT EXISTS (
+                                   SELECT 1
+                                   FROM {$wpdb->term_relationships} tr_c
+                                   INNER JOIN {$wpdb->term_taxonomy} tt_c ON tt_c.term_taxonomy_id = tr_c.term_taxonomy_id
+                                   WHERE tr_c.object_id = p.ID
+                                     AND tt_c.taxonomy = %s
+                                     AND tt_c.term_id IN ($child_ph)
+                               )
+                             ORDER BY p.ID DESC
+                             LIMIT 50",
+                            array_merge([$tax, $parent_id, $tax], $child_ids)
+                        );
+                        $parent_only_ids = array_map('intval', (array)$wpdb->get_col($parent_only_sql));
+                        if (empty($parent_only_ids)) continue;
+                        $counts['parent_only_term_drift_alerts']++;
+                        if (count($issues) < self::MAX_ISSUES - 10) {
+                            $sev = $populated_children === 0 ? 'high' : 'medium';
+                            $lang_label = $lang !== '' ? $lang : 'default';
+                            $code = 'pres_parent_only_term_drift_' . substr(hash('sha256', $tax . '|' . $lang_label . '|' . $parent_id), 0, 12);
+                            $issues[] = self::issue('taxonomy', $parent_id, $code, $sev,
+                                sprintf(
+                                    '[%s] Parent term "%s" (%s) has %d published item(s) without any child term assigned (%d/%d child terms populated).',
+                                    $lang_label,
+                                    (string)$parent_term->name,
+                                    $tax,
+                                    count($parent_only_ids),
+                                    $populated_children,
+                                    count($child_ids)
+                                ),
+                                [
+                                    'language_code' => $lang_label,
+                                    'taxonomy' => $tax,
+                                    'parent_term_id' => $parent_id,
+                                    'parent_slug' => (string)$parent_term->slug,
+                                    'parent_name' => (string)$parent_term->name,
+                                    'child_terms_total' => count($child_ids),
+                                    'child_terms_populated' => $populated_children,
+                                    'parent_only_posts_count' => count($parent_only_ids),
+                                    'sample_post_ids' => array_slice($parent_only_ids, 0, 10),
+                                    'remediation_job' => 'taxonomy_child_tier_assignment_audit',
+                                ]);
+                        }
+                    }
                 }
             }
-            foreach ($children_by_parent as $parent_id => $child_ids) {
-                if (!isset($term_map[$parent_id]) || empty($child_ids)) continue;
-                $parent_term = $term_map[$parent_id];
-                $child_ph = implode(',', array_fill(0, count($child_ids), '%d'));
-                $populated_children = (int)$wpdb->get_var($wpdb->prepare(
-                    "SELECT COUNT(DISTINCT tt.term_id)
-                     FROM {$wpdb->term_taxonomy} tt
-                     INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
-                     INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
-                     WHERE tt.taxonomy = %s
-                       AND tt.term_id IN ($child_ph)
-                       AND p.post_status = 'publish'",
-                    array_merge([$tax], $child_ids)
-                ));
-                $parent_only_sql = $wpdb->prepare(
-                    "SELECT DISTINCT p.ID
-                     FROM {$wpdb->posts} p
-                     INNER JOIN {$wpdb->term_relationships} tr_p ON tr_p.object_id = p.ID
-                     INNER JOIN {$wpdb->term_taxonomy} tt_p ON tt_p.term_taxonomy_id = tr_p.term_taxonomy_id
-                     WHERE p.post_status = 'publish'
-                       AND tt_p.taxonomy = %s
-                       AND tt_p.term_id = %d
-                       AND NOT EXISTS (
-                           SELECT 1
-                           FROM {$wpdb->term_relationships} tr_c
-                           INNER JOIN {$wpdb->term_taxonomy} tt_c ON tt_c.term_taxonomy_id = tr_c.term_taxonomy_id
-                           WHERE tr_c.object_id = p.ID
-                             AND tt_c.taxonomy = %s
-                             AND tt_c.term_id IN ($child_ph)
-                       )
-                     ORDER BY p.ID DESC
-                     LIMIT 50",
-                    array_merge([$tax, $parent_id, $tax], $child_ids)
-                );
-                $parent_only_ids = array_map('intval', (array)$wpdb->get_col($parent_only_sql));
-                if (empty($parent_only_ids)) continue;
-                $counts['parent_only_term_drift_alerts']++;
-                if (count($issues) < self::MAX_ISSUES - 10) {
-                    $sev = $populated_children === 0 ? 'high' : 'medium';
-                    $code = 'pres_parent_only_term_drift_' . substr(hash('sha256', $tax . '|' . $parent_id), 0, 12);
-                    $issues[] = self::issue('taxonomy', $parent_id, $code, $sev,
-                        sprintf(
-                            'Parent term "%s" (%s) has %d published item(s) without any child term assigned (%d/%d child terms populated).',
-                            (string)$parent_term->name,
-                            $tax,
-                            count($parent_only_ids),
-                            $populated_children,
-                            count($child_ids)
-                        ),
-                        [
-                            'taxonomy' => $tax,
-                            'parent_term_id' => $parent_id,
-                            'parent_slug' => (string)$parent_term->slug,
-                            'parent_name' => (string)$parent_term->name,
-                            'child_terms_total' => count($child_ids),
-                            'child_terms_populated' => $populated_children,
-                            'parent_only_posts_count' => count($parent_only_ids),
-                            'sample_post_ids' => array_slice($parent_only_ids, 0, 10),
-                            'remediation_job' => 'taxonomy_child_tier_assignment_audit',
-                        ]);
-                }
+        } finally {
+            if ($wpml_ready && $orig_lang !== '') {
+                $sitepress->switch_lang($orig_lang);
             }
         }
     }
