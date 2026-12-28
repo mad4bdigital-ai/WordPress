@@ -3065,6 +3065,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "a82be03e0f1c2794782d33575fa29bafcb5cc401e0efed85501b02d1e173087d": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a8406515a48a9c7f221bf4e838dc0aa88e04ad06d31191a262176e06782e0a11": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/002-wayfa-dynamic-page-options.php (wayfa_dynamic_page_options::save_term) with dependency classes [actor_context, field_storage]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -3081,6 +3088,13 @@
   },
   "a90472b6d5c8c5b54dcda23c87fc30c4cb3e22a400e817708bd07d63256b2071": {
     "reason": "Reviewed native module mad4b-fluent-woo-age-context-v1.php (mad4b_fluent_woo_age_context_v1::created) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "a97c02e225d940e08066ff6e0a2d48272003b7cb421fef1899347b589cdf4fce": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::render_admin_page) with dependency classes ['actor_context', 'configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
