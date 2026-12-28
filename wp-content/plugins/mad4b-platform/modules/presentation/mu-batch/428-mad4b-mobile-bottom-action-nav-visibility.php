@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.8
+ * Version: 1.2.9
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -256,3 +256,140 @@ add_filter('do_shortcode_tag', static function ($output, $tag) {
         $output
     );
 }, 20, 2);
+
+/* Nile Cruise category grid fallback: if mad4b-nile-cruise-child-types resolved to [0]
+ * (e.g., WPML family lookup returned empty or published cruises are assigned only to the
+ * parent nile-cruises term), safely retry direct children then the parent term in the
+ * active language while preserving all WP_Query visibility/demo/test exclusions.
+ */
+add_action('jet-engine/query-builder/query/after-query-setup', static function ($q) {
+    if (!is_array($q->final_query ?? null)) {
+        return;
+    }
+    $qid = (string)($q->query_id ?? '');
+    $qtype = (string)($q->query_type ?? '');
+
+    $resolve_family = static function (): array {
+        $family = function_exists('mad4b_tour_type_family_ids')
+            ? array_values(array_filter(array_map('intval', (array)mad4b_tour_type_family_ids('nile-cruises'))))
+            : [];
+        if (!empty($family)) {
+            return $family;
+        }
+        $anchors = get_terms([
+            'taxonomy'     => 'tour-types',
+            'slug'         => 'nile-cruises',
+            'hide_empty'   => false,
+            'hierarchical' => false,
+        ]);
+        if (!is_array($anchors) || is_wp_error($anchors)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($anchors as $t) {
+            if ($t instanceof WP_Term && $t->taxonomy === 'tour-types') {
+                $ids[] = (int)$t->term_id;
+            }
+        }
+        return array_values(array_unique($ids));
+    };
+
+    if ($qid === 'mad4b-nile-cruise-child-types' && $qtype === 'terms'
+        && array_values((array)($q->final_query['taxonomy'] ?? [])) === ['tour-types']) {
+        $inc = array_values(array_map('intval', (array)($q->final_query['include'] ?? [])));
+        if ($inc !== [0]) {
+            return; // Primary query already resolved populated categories.
+        }
+        $family = $resolve_family();
+        if (empty($family)) {
+            return;
+        }
+        $all_terms = get_terms([
+            'taxonomy'     => 'tour-types',
+            'hide_empty'   => false,
+            'hierarchical' => false,
+        ]);
+        if (!is_array($all_terms) || is_wp_error($all_terms)) {
+            return;
+        }
+        $probe_has_posts = static function (int $term_id): bool {
+            $probe = new WP_Query([
+                'post_type'              => 'tours-and-activities',
+                'post_status'            => 'publish',
+                'posts_per_page'         => 1,
+                'fields'                 => 'ids',
+                'no_found_rows'          => true,
+                'ignore_sticky_posts'    => true,
+                'update_post_meta_cache' => false,
+                'update_post_term_cache' => false,
+                'tax_query'              => [[
+                    'taxonomy'         => 'tour-types',
+                    'field'            => 'term_id',
+                    'terms'            => [$term_id],
+                    'include_children' => true,
+                ]],
+            ]);
+            return !empty($probe->posts);
+        };
+        $ids = [];
+        foreach ($all_terms as $term) {
+            if (!$term instanceof WP_Term || $term->taxonomy !== 'tour-types'
+                || !in_array((int)$term->parent, $family, true)) {
+                continue;
+            }
+            if ($probe_has_posts((int)$term->term_id)) {
+                $ids[] = (int)$term->term_id;
+            }
+        }
+        if (empty($ids)) {
+            foreach ($all_terms as $term) {
+                if (!$term instanceof WP_Term || $term->taxonomy !== 'tour-types'
+                    || !in_array((int)$term->term_id, $family, true)) {
+                    continue;
+                }
+                if ($probe_has_posts((int)$term->term_id)) {
+                    $ids[] = (int)$term->term_id;
+                }
+            }
+        }
+        if (!empty($ids)) {
+            $q->final_query['hide_empty'] = false;
+            $q->final_query['include'] = array_values(array_unique($ids));
+        }
+        return;
+    }
+
+    if ($qid === 'mad4b-nile-cruise-type-count' && $qtype === 'posts'
+        && array_values((array)($q->final_query['post_type'] ?? [])) === ['tours-and-activities']
+        && array_values(array_map('intval', (array)($q->final_query['post__in'] ?? []))) === [0]) {
+        $data = function_exists('jet_engine') ? (jet_engine()->listings->data ?? null) : null;
+        $term = is_object($data) && is_callable([$data, 'get_current_object']) ? $data->get_current_object() : null;
+        $family = $resolve_family();
+        if (!$term instanceof WP_Term || $term->taxonomy !== 'tour-types' || empty($family)) {
+            return;
+        }
+        if (!in_array((int)$term->parent, $family, true) && !in_array((int)$term->term_id, $family, true)) {
+            return;
+        }
+        $base = (array)($q->query['tax_query'] ?? []);
+        if (count($base) !== 1 || ($base[0]['taxonomy'] ?? '') !== 'tour-types' || !isset($base[0]['_id'])) {
+            return;
+        }
+        $rows = [];
+        foreach ((array)($q->final_query['tax_query'] ?? []) as $row) {
+            if (!is_array($row)) continue;
+            if (($row['taxonomy'] ?? '') === 'tour-types' && ($row['_id'] ?? null) === $base[0]['_id']) continue;
+            $rows[] = $row;
+        }
+        $rows[] = [
+            'taxonomy'         => 'tour-types',
+            'field'            => 'term_id',
+            'terms'            => [(int)$term->term_id],
+            'operator'         => 'IN',
+            'include_children' => true,
+            'custom'           => true,
+        ];
+        unset($q->final_query['post__in']);
+        $q->final_query['tax_query'] = $rows;
+    }
+}, 1007);
