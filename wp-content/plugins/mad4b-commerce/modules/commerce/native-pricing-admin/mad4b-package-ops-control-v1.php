@@ -782,6 +782,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    'missing_tier_rules_mapped'=>$missing_tier_rules,
    'jet_engine_listing_ready'=>!empty($listing_ids),
    'jet_engine_listing_ids'=>$listing_ids,
+   'street_transport_count'=>(int)(($t=get_term_by('slug','street-transport','transportation-types')) && !is_wp_error($t) ? $t->count : 0),
    'travel_visa_published_count'=>$visa_cnt,
    'travel_visa_post_ids'=>array_map('intval', (array)$visa_posts),
    'package_levels_term_meta_ready'=>($tm_configured > 0),
@@ -814,7 +815,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   if (!empty($pol['road_transfers']['enabled']) && !empty($pol['road_transfers']['auto_qualify_from_itinerary'])) {
    if ($has_arr) {
     $ac = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
-    $opts = self::find_road_transfers_by_city('airport-transfer', $ac) ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'airport-transfer']];
+    $opts = self::find_road_transfers_by_city('airport-transfer', $ac) ?: self::find_road_transfers_by_city('private-road-transfer', $ac) ?: self::find_road_transfers_by_city('street-transport', $ac) ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'street-transport']];
     $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → Hotel ($ac)",'badge'=>'Road Transfer','options'=>$opts];
    }
    if ($has_tr && isset($cities['aswan'])) {
@@ -827,7 +828,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    }
    if ($has_dep) {
     $dc = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
-    $opts = self::find_road_transfers_by_city('airport-transfer', $dc) ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'airport-transfer']];
+    $opts = self::find_road_transfers_by_city('airport-transfer', $dc) ?: self::find_road_transfers_by_city('private-road-transfer', $dc) ?: self::find_road_transfers_by_city('street-transport', $dc) ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'street-transport']];
     $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: Hotel → Airport ($dc)",'badge'=>'Road Transfer','options'=>$opts];
    }
   }
