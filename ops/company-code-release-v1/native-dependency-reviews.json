@@ -4886,5 +4886,40 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "3aabb033fd5e9f043fe4e29dcb9d61f2a500187bb8276c493fdb7dbfcd4df3da": {
+    "reason": "Reviewed PR #1352 file-level media integrity/WPML trid dedup and package ops control wiring after rebase over 0a7234e5e6; permission guard preserved.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "bc29d0a71eb7103ff6ba7bc15d4cf3091606acadeb6bfc395d0859c2dd892120": {
+    "reason": "Reviewed mad4b_package_ops_control_v1::audit_media_integrity WPML trid deduplication in PR #1352; configuration and dynamic dispatch stay bounded to existing read-only audit flow.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "62c9a85369e9606d833c213cc294d054f88d8ae28b04bdcc3004c6d60b31318d": {
+    "reason": "Reviewed mad4b_package_ops_control_v1::evaluate_media_integrity_gate field_storage check following WPML trid deduplication in PR #1352.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "bbe7412729adefac48e36a907cc89f50ac1b53468885a35d3e08f89a5f2d0242": {
+    "reason": "Reviewed mad4b_adaptive_media_optimizer_v1::flush_visit_queue load-aware AVIF queue throttling (2.1.0, commit a8d8ec4831) on PR #1352; bounded configuration and scheduler usage.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "b26b5be5615b6ba9fbcbc2689f07ece3eebd1382ec6af8a8483fbc2742d3876b": {
+    "reason": "Reviewed mad4b_adaptive_media_optimizer_v1::run_priority_batch load-aware AVIF queue throttling (2.1.0, commit a8d8ec4831) on PR #1352; bounded configuration read.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }

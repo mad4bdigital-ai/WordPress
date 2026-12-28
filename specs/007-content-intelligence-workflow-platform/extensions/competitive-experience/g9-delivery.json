@@ -78,8 +78,8 @@
   "evidence_integrity": [
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
-      "sha256": "889e5db65f937d6a56c62c78a185e7372911165f19374c40e388671ced2ebe76",
-      "bytes": 60528
+      "sha256": "ba5a22849d8b7b6bb3071c90a75b09ca42596a2417dee62293c33dfb052dd9e1",
+      "bytes": 69710
     },
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-adversarial-closure.md",
@@ -143,8 +143,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "dd83808f144a3e9669339c1ae7f3ce5c33562c0552067d38b2b620df8ca01ea0",
-      "bytes": 72644
+      "sha256": "8bd2d683edbf851d49284a8f69ac63fb92ec47d880b32e85f68c021c3ccd8c60",
+      "bytes": 72774
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-ability-collision-runtime.php",
@@ -158,8 +158,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
-      "sha256": "9de459975163a8cac67bb71964dbbd74beb089491f0caedff37a00d91c54dfb3",
-      "bytes": 10119
+      "sha256": "385e45a318771261c510c11b5d7056a249e80f9d6f6d8f9f714ae87c75e55bb1",
+      "bytes": 11032
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-fleet-rollout-runtime.php",

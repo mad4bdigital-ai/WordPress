@@ -15649,6 +15649,34 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1352-source-cohort-perf-parity-and-agentic-01",
+      "semantic_unit": "PR #1352 performance parity, agentic discovery alerts, shared product core snapshots, rate generation and readiness regression contracts.",
+      "revert_boundary": "Revert the 17 listed PR #1352 files together with their readiness regression tests; preserve owner attestation and release boundaries.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "authorizing": false,
+      "path_globs": [
+        ".github/workflows/mad4b-perf-parity-guards.yml",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.8/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.8/source-files.sha256",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.9/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.9/source-files.sha256",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/admin/rate-generation.php",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/pricing/rate-generation.php",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g8-delivery.json",
+        "tools/audit_perf_parity_guards.py",
+        "wp-content/plugins/mad4b-commerce/includes/class-mad4b-explicit-shim-registry.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-stay-conditions.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/listing-media/runtime.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-agentic-discovery-v1.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agentic-discovery-alerts.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ui-delivery.json"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
