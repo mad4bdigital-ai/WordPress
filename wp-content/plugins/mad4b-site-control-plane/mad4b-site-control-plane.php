@@ -1054,3 +1054,6 @@ register_activation_hook( __FILE__, array( 'MAD4B_SCP_Plugin', 'activate' ) );
 add_action( 'init', array( 'MAD4B_SCP_Plugin', 'boot' ), -1000000 );
 if ( ! defined( 'MAD4B_SCP_BOOT_HOOKS_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_HOOKS_READY_AT', microtime( true ) );
 unset( $mad4b_passive_admin_read, $mad4b_diagnostic_catalog_target );
+
+require_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';
+MAD4B_SCP_Agentic_Discovery_Alerts::register();

@@ -993,3 +993,5 @@ add_filter('elementor/widget/render_content',static function(string $html,$widge
  $pill='<a class="mad4b-native-dest-seeall" href="'.esc_url($url).'" onclick="event.stopPropagation();">'.esc_html__('See all >','mad4b-platform').'</a>';
  return substr($html,0,$bp).$pill.substr($html,$bp);
 },20,2);
+
+require_once __DIR__ . '/mad4b-agentic-discovery-v1.php';
