@@ -167,8 +167,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/runtime-convergence-contract.py",
-      "sha256": "8f25e9f58598bd33d0ba5d4814d5df59ff799c117235b716ed5a19e65a1927f5",
-      "bytes": 8776
+      "sha256": "b1d05dabb8efb5ef163f50cb4a25a02050c4669065b9df9ee73c9a3db029565b",
+      "bytes": 9346
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php",
@@ -277,7 +277,7 @@
       "pending": "Actual disposable WordPress/provider execution isolation, process/network fault injection and native review/canary evidence linkage"
     }
   ],
-  "g9_integration_support": "G8 restore-convergence is passive prerequisite support; G9 owns T4091–T4095. It neither acknowledges restore, reconciles real grants, replays effects nor issues acceptance receipts.",
+  "g9_integration_support": "G8 restore-convergence is passive prerequisite support; G9 owns T4091\u2013T4095. It neither acknowledges restore, reconciles real grants, replays effects nor issues acceptance receipts.",
   "remaining_acceptance": [
     "Final exact-head PHP 7.4/8.3 Actions and disposable MySQL 8.4/MariaDB 11.4 CAS matrix must complete; source fixtures are not a passing runtime receipt",
     "Existing governed Staging host, identity, context, consent, signing-key and native journal boundaries require independent current readbacks",
