@@ -475,6 +475,8 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $counts['listing_grid_widgets'] = 0;
         $counts['broken_listing_queries'] = 0;
         $counts['contextual_queries_skipped'] = 0;
+        $counts['contextual_queries_probed'] = 0;
+        $counts['contextual_queries_probe_empty'] = 0;
         $counts['empty_listing_queries'] = 0;
         $counts['parent_only_term_drift_alerts'] = 0;
         $counts['multilingual_parity_alerts'] = 0;
@@ -615,6 +617,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $qb_ready = class_exists($qb_cls, false);
         $empty_alerts_emitted = 0;
         $lang_empty_alerts = 0;
+        $ctx_probe_alerts = 0;
         if ($qb_ready && !empty($query_dependents)) {
             $qb = $qb_cls::instance();
             foreach ($query_dependents as $qid => $meta) {
@@ -639,7 +642,34 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 $qslug = (string)($qobj->query_id ?? $qid);
                 $qtype = (string)($qobj->query_type ?? '');
                 if ($is_contextual_query($qobj, $qslug, $qtype)) {
-                    $counts['contextual_queries_skipped']++;
+                    $sample_ctx = self::resolve_sample_context_object($qslug, $qtype);
+                    if ($sample_ctx === null) {
+                        $counts['contextual_queries_skipped']++;
+                        continue;
+                    }
+                    $counts['contextual_queries_probed']++;
+                    $probe_count = self::probe_query_with_context($qobj, $sample_ctx['object'], $sample_ctx['id']);
+                    if ($probe_count === 0) {
+                        $counts['contextual_queries_probe_empty']++;
+                        if ($ctx_probe_alerts < 15 && count($issues) < self::MAX_ISSUES - 25) {
+                            $ctx_probe_alerts++;
+                            $code = 'pres_contextual_probe_empty_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'low',
+                                sprintf(
+                                    'Contextual %s query "%s" returned 0 items even with live sample %s #%d (verify via browser evidence).',
+                                    $qtype, $qslug, $sample_ctx['kind'], $sample_ctx['id']
+                                ),
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'sample_kind' => $sample_ctx['kind'],
+                                    'sample_object_id' => $sample_ctx['id'],
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'remediation_job' => 'contextual_sample_probe_review',
+                                ]);
+                        }
+                    }
                     continue;
                 }
                 if ($qtype === 'terms' || $meta['has_page_or_home']) {
@@ -812,6 +842,91 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         } finally {
             if ($wpml_ready && $orig_lang !== '') {
                 $sitepress->switch_lang($orig_lang);
+            }
+        }
+    }
+
+    /** Resolve one real, published representative object for probing contextual queries. */
+    private static function resolve_sample_context_object(string $qslug, string $qtype): ?array {
+        static $cache = [];
+        $slug_l = strtolower($qslug);
+        if (strpos($slug_l, 'destination') !== false || strpos($slug_l, 'location') !== false
+            || strpos($slug_l, 'city') !== false || strpos($slug_l, 'country') !== false
+            || strpos($slug_l, 'governorate') !== false || strpos($slug_l, 'attraction') !== false) {
+            $key = 'term:destinations';
+            if (!array_key_exists($key, $cache)) {
+                $terms = get_terms([
+                    'taxonomy'   => 'destinations',
+                    'hide_empty' => true,
+                    'orderby'    => 'count',
+                    'order'      => 'DESC',
+                    'number'     => 1,
+                ]);
+                $t = (is_array($terms) && !is_wp_error($terms) && !empty($terms) && $terms[0] instanceof WP_Term) ? $terms[0] : null;
+                $cache[$key] = $t ? ['kind' => 'destinations_term', 'id' => (int)$t->term_id, 'object' => $t] : null;
+            }
+            return $cache[$key];
+        }
+        $pt = 'tours-and-activities';
+        if (strpos($slug_l, 'unit_') !== false || strpos($slug_l, 'single_unit') !== false) {
+            $pt = 'units';
+        } elseif (strpos($slug_l, 'property') !== false) {
+            $pt = 'properties';
+        } elseif (strpos($slug_l, 'transport') !== false) {
+            $pt = 'transportations';
+        }
+        $key = 'post:' . $pt;
+        if (!array_key_exists($key, $cache)) {
+            $posts = get_posts([
+                'post_type'      => $pt,
+                'post_status'    => 'publish',
+                'posts_per_page' => 1,
+                'orderby'        => 'modified',
+                'order'          => 'DESC',
+                'suppress_filters' => false,
+            ]);
+            $p = (is_array($posts) && !empty($posts) && $posts[0] instanceof WP_Post) ? $posts[0] : null;
+            $cache[$key] = $p ? ['kind' => $pt, 'id' => (int)$p->ID, 'object' => $p] : null;
+        }
+        return $cache[$key];
+    }
+
+    /** Execute a contextual JetEngine query against a real sample object and restore global state. */
+    private static function probe_query_with_context($qobj, $sample_obj, int $sample_id): ?int {
+        global $wp_query, $post;
+        $orig_queried = is_object($wp_query) ? ($wp_query->queried_object ?? null) : null;
+        $orig_queried_id = is_object($wp_query) ? ($wp_query->queried_object_id ?? null) : null;
+        $orig_post = $post ?? null;
+        $je_data = function_exists('jet_engine') ? (jet_engine()->listings->data ?? null) : null;
+        $orig_je_obj = (is_object($je_data) && is_callable([$je_data, 'get_current_object'])) ? $je_data->get_current_object() : null;
+        try {
+            if (is_object($wp_query)) {
+                $wp_query->queried_object = $sample_obj;
+                $wp_query->queried_object_id = $sample_id;
+            }
+            if ($sample_obj instanceof WP_Post) {
+                $post = $sample_obj;
+                setup_postdata($sample_obj);
+            }
+            if (is_object($je_data) && is_callable([$je_data, 'set_current_object'])) {
+                $je_data->set_current_object($sample_obj);
+            }
+            $qobj->setup_query();
+            $items = $qobj->get_items();
+            return is_array($items) ? count($items) : 0;
+        } catch (Throwable $e) {
+            return null;
+        } finally {
+            if (is_object($wp_query)) {
+                $wp_query->queried_object = $orig_queried;
+                $wp_query->queried_object_id = $orig_queried_id;
+            }
+            $post = $orig_post;
+            if ($orig_post instanceof WP_Post) {
+                setup_postdata($orig_post);
+            }
+            if (is_object($je_data) && is_callable([$je_data, 'set_current_object']) && $orig_je_obj !== null) {
+                $je_data->set_current_object($orig_je_obj);
             }
         }
     }
