@@ -210,3 +210,41 @@
 }
 
 .dfsb-archive-editorial .dfsb-term-detail__meta-value p { margin: 0; }
+
+/* Kill Elementor saved repeat(2, 1fr) empty-row expansion and tighten the 3 archive editorial containers. */
+.dfsb-archive-editorial.dfsb-editorial-native-layout {
+  --padding-top: 12px !important;
+  --padding-bottom: 12px !important;
+  --padding-left: 12px !important;
+  --padding-right: 12px !important;
+  --gap: 10px 10px !important;
+  --row-gap: 10px !important;
+  --column-gap: 10px !important;
+  padding: 12px !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.dfsb-archive-editorial.dfsb-editorial-native-layout > .e-grid {
+  --e-con-grid-template-rows: auto !important;
+  grid-template-rows: auto !important;
+  grid-auto-rows: auto !important;
+  --gap: 10px 10px !important;
+  --row-gap: 10px !important;
+  --column-gap: 10px !important;
+  align-items: start !important;
+  align-content: start !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.dfsb-archive-editorial.dfsb-editorial-native-layout > .e-grid:not(:has(> .elementor-widget-jet-listing-dynamic-field:not([hidden]) ~ .elementor-widget-jet-listing-dynamic-field:not([hidden]))) {
+  --e-con-grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.dfsb-archive-editorial.dfsb-editorial-native-layout > .e-grid > .elementor-widget-jet-listing-dynamic-field {
+  padding: 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.dfsb-archive-editorial .dfsb-term-set {
+  align-items: start !important;
+}
