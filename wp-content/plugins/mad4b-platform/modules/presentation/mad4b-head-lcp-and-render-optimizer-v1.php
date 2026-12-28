@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.34.0
+ * Version: 1.35.0
  */
 defined('ABSPATH') || exit;
 
@@ -584,11 +584,56 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * conditionals/transitions.min.css) that may bypass style_loader_tag.
          * Converts synchronous stylesheet links to print/onload async with <noscript> fallback.
          */
+        /**
+         * Skips existing <noscript>...</noscript> blocks when rewriting <link> tags
+         * so repeated async-CSS passes never create nested <noscript> duplicates.
+         */
+        private static function replace_links_outside_noscript(string $html, string $link_pattern, callable $callback): string {
+            $body = $link_pattern;
+            if ($body !== '' && $body[0] === '/') {
+                $last = strrpos($body, '/');
+                if ($last !== false && $last > 0) {
+                    $body = substr($body, 1, $last - 1);
+                }
+            }
+            $combined = '/(<noscript\b[^>]*>.*?<\/noscript>)|(' . $body . ')/is';
+            $out = preg_replace_callback($combined, static function (array $m) use ($callback): string {
+                if (!empty($m[1])) {
+                    return $m[1];
+                }
+                return (string) $callback([$m[0], preg_replace('/^<link\b|\/?>$/i', '', $m[0])]);
+            }, $html);
+            return is_string($out) ? $out : $html;
+        }
+
+        /**
+         * Collapses any pre-existing nested <noscript><link ...><noscript><link ...></noscript></noscript>
+         * emitted by upstream filters into a single clean <noscript><link ...></noscript>.
+         */
+        public static function collapse_nested_noscript_links(string $html): string {
+            if ($html === '' || stripos($html, '<noscript') === false) {
+                return $html;
+            }
+            $prev = '';
+            $curr = $html;
+            $guard = 0;
+            while ($curr !== $prev && $guard < 6) {
+                $prev = $curr;
+                $curr = (string) preg_replace_callback(
+                    '/<noscript\b[^>]*>\s*(?:<link\b[^>]*>\s*)*(<noscript\b[^>]*>.*?<\/noscript>)\s*<\/noscript>/is',
+                    static fn(array $m): string => $m[1],
+                    $curr
+                );
+                $guard++;
+            }
+            return $curr;
+        }
+
         public static function normalize_render_blocking_css_tag(string $html): string {
             if ($html === '' || stripos($html, '<link') === false) {
                 return $html;
             }
-            return (string) preg_replace_callback('/<link\b[^>]*>/i', static function (array $m): string {
+            return self::replace_links_outside_noscript(self::collapse_nested_noscript_links($html), '/<link\b[^>]*>/i', static function (array $m): string {
                 $tag = $m[0];
                 if (stripos($tag, 'stylesheet') === false || stripos($tag, 'onload=') !== false) {
                     return $tag;
@@ -1745,8 +1790,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $defer_ids = 'woocommerce-layout-css|woocommerce-smallscreen-css|woocommerce-general-css|hfe-woo-product-grid-css|flatpickr-css|jquery-chosen-css|font-awesome-4-shim-css|mad4b-age-fluent-forms-css|mad4b-footer-css|e-animation-fadeInUp-css|e-animation-fadeIn-css|e-animation-shrink-css|hfe-widget-blockquote-css';
                 $he = stripos($html, '</head>');
                 if ($he !== false) {
-                    $hd = substr($html, 0, $he);
-                    $hd2 = (string) preg_replace_callback(
+                    $hd = self::collapse_nested_noscript_links(substr($html, 0, $he));
+                    $hd2 = self::replace_links_outside_noscript(
+                        $hd,
                         '/<link\b[^>]*\brel=(["\'])stylesheet\1[^>]*\bid=(["\'])(?:' . $defer_ids . ')\2[^>]*>/i',
                         static function (array $lm): string {
                             $tag = $lm[0];
@@ -1759,7 +1805,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                         },
                         $hd
                     );
-                    if ($hd2 !== $hd) {
+                    $hd_orig = substr($html, 0, $he);
+                    if ($hd2 !== $hd_orig) {
                         $html = $hd2 . substr($html, $he);
                     }
                 }
@@ -1952,12 +1999,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             );
             // 2. Defer below-the-fold Trustindex widget stylesheet (keeps <noscript> fallback)
             if (strpos($html, 'trustindex-tripadvisor-widget.css') !== false) {
-                $html = (string) preg_replace_callback(
+                $html = self::replace_links_outside_noscript(
+                    $html,
                     '/<link\b([^>]*href=["\'][^"\']*trustindex-tripadvisor-widget\.css[^"\']*["\'][^>]*)>/i',
                     static function (array $m): string {
                         $tag = $m[0];
                         $attrs = $m[1];
-                        if (stripos($attrs, 'media="print"') !== false || stripos($attrs, "media='print'") !== false) {
+                        if (stripos($attrs, 'onload=') !== false || stripos($attrs, 'media="print"') !== false || stripos($attrs, "media='print'") !== false) {
                             return $tag;
                         }
                         if (stripos($attrs, 'rel="stylesheet"') === false && stripos($attrs, "rel='stylesheet'") === false) {
@@ -1970,7 +2018,6 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                         $deferred_attrs .= ' onload="this.media=\'all\'"';
                         return '<link' . $deferred_attrs . '><noscript>' . $tag . '</noscript>';
                     },
-                    $html
                 );
             }
             return $html;
