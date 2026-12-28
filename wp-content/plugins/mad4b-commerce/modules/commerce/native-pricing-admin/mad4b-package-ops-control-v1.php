@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -74,6 +74,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/parity-check', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::parity_check(),200)]);
   register_rest_route(self::REST_NS, '/ops/optional-services-policy', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_optional_services_policy(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_optional_services_policy((array)$q->get_json_params()),200)]]);
   register_rest_route(self::REST_NS, '/ops/tour-context-services', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_tour_context_services((int)$q->get_param('tour_id'),(int)$q->get_param('pkg_term_id')),200)]);
+  register_rest_route(self::REST_NS, '/ops/operational-services-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::operational_services_audit(),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -106,6 +107,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['name'=>'mad4b_ops_get_optional_services_policy','description'=>'Read global optional services policy.','method'=>'GET','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_save_optional_services_policy','description'=>'Save global optional services and per-tier inclusion policy.','method'=>'POST','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>['entry_visa'=>['type'=>'object'],'operational_services'=>['type'=>'object'],'road_transfers'=>['type'=>'object'],'tier_inclusions'=>['type'=>'object']]]],
    ['name'=>'mad4b_ops_list_tour_context_services','description'=>'Resolve itinerary-qualified road transfers and optional checkbox services.','method'=>'GET','endpoint'=>"$ns/ops/tour-context-services",'inputSchema'=>['type'=>'object','required'=>['tour_id'],'properties'=>['tour_id'=>['type'=>'integer']]]],
+   ['name'=>'mad4b_ops_operational_services_audit','description'=>'Audit operational-services CPT pricing, tier rules, JetEngine listing readiness, travel-visa CPT count, and optional_services_policy DB persistence.','method'=>'GET','endpoint'=>"$ns/ops/operational-services-audit",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
  }
@@ -714,6 +716,65 @@ final class MAD4B_Package_Ops_Control_V1 {
   return array_slice($out, 0, 3);
  }
 
+ public static function operational_services_audit(): array {
+  $opt_raw = get_option(self::OPTIONAL_SERVICES_OPT, null);
+  $pol_persisted = is_array($opt_raw) && !empty($opt_raw);
+  $pol = self::get_optional_services_policy();
+  $smap = (array)($pol['operational_services']['service_map'] ?? []);
+  $mapped_ids = array_values(array_unique(array_filter(array_map('intval', $smap))));
+  $posts = get_posts(['post_type'=>'operational-services','post_status'=>'publish','numberposts'=>100,'suppress_filters'=>false]);
+  $items = []; $priced = 0; $unpriced = 0; $included_only = 0; $missing_tier_rules = 0;
+  foreach ((array)$posts as $pid_obj) {
+   $id = (int)$pid_obj->ID;
+   $cs = (string)get_post_meta($id, '_mad4b_os_cost_state', true) ?: 'unpriced';
+   if ($cs === 'priced') $priced++; elseif ($cs === 'included_only') $included_only++; else $unpriced++;
+   $tiers = [];
+   foreach (['silver','gold','platinum','diamond'] as $t) { $tiers[$t] = (string)get_post_meta($id, '_mad4b_os_tier_'.$t, true); }
+   $is_mapped = in_array($id, $mapped_ids, true);
+   if ($is_mapped && count(array_filter($tiers)) < 4) $missing_tier_rules++;
+   $items[] = [
+    'id'=>$id, 'title'=>html_entity_decode((string)$pid_obj->post_title, ENT_QUOTES, 'UTF-8'),
+    'mapped'=>$is_mapped, 'cost_state'=>$cs,
+    'unit_price'=>(float)get_post_meta($id, '_mad4b_os_unit_price_usd', true),
+    'currency'=>(string)(get_post_meta($id, '_mad4b_os_currency', true) ?: 'USD'),
+    'charge_basis'=>(string)(get_post_meta($id, '_mad4b_os_charge_basis', true) ?: get_post_meta($id, '_mad4b_os_service_unit', true)),
+    'category'=>(string)get_post_meta($id, '_mad4b_os_category', true),
+    'auto_signal'=>(string)get_post_meta($id, '_mad4b_os_auto_signal', true),
+    'tier_overrides'=>$tiers,
+   ];
+  }
+  $je_posts = get_posts(['post_type'=>'jet-engine','post_status'=>'publish','numberposts'=>50]);
+  $listing_ids = [];
+  foreach ((array)$je_posts as $jp) {
+   $ld = get_post_meta($jp->ID, '_listing_data', true);
+   if (is_array($ld) && ($ld['post_type'] ?? '') === 'operational-services') $listing_ids[] = (int)$jp->ID;
+  }
+  $visa_cnt = (int)(wp_count_posts('travel-visa')->publish ?? 0);
+  $alerts = [];
+  if (!$pol_persisted) $alerts[] = ['severity'=>'high','kind'=>'content_job','code'=>'optional_services_policy_unpersisted','message'=>'mad4b_optional_services_policy_v1 is not explicitly saved in wp_options.'];
+  if (empty($listing_ids)) $alerts[] = ['severity'=>'high','kind'=>'content_job','code'=>'operational_services_listing_missing','message'=>'No published JetEngine Listing targets operational-services CPT.'];
+  foreach ($items as $it) {
+   if ($it['mapped'] && $it['cost_state'] === 'unpriced' && $it['unit_price'] <= 0) {
+    $alerts[] = ['severity'=>'medium','kind'=>'content_job','code'=>'operational_service_unpriced','post_id'=>$it['id'],'message'=>'Mapped operational-services post #' . $it['id'] . ' (' . $it['title'] . ') is unpriced.'];
+   }
+  }
+  if ($visa_cnt < 1) $alerts[] = ['severity'=>'info','kind'=>'content_job','code'=>'travel_visa_cpt_empty','message'=>'No published travel-visa CPT posts; Entry Visa uses global policy fallback.'];
+  return [
+   'policy_option'=>self::OPTIONAL_SERVICES_OPT,
+   'policy_persisted'=>$pol_persisted,
+   'total_published'=>count($items),
+   'priced_count'=>$priced,
+   'unpriced_count'=>$unpriced,
+   'included_only_count'=>$included_only,
+   'missing_tier_rules_mapped'=>$missing_tier_rules,
+   'jet_engine_listing_ready'=>!empty($listing_ids),
+   'jet_engine_listing_ids'=>$listing_ids,
+   'travel_visa_published_count'=>$visa_cnt,
+   'alerts'=>$alerts,
+   'items'=>$items,
+  ];
+ }
+
  public static function resolve_tour_context_services(int $tour_id, int $pkg_term_id = 0): array {
   $pol = self::get_optional_services_policy();
   $im = get_post_meta($tour_id, 'itinerary_item', true);
@@ -810,6 +871,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['domain'=>'media_specs_audit',    'rest'=>'/ops/media-specs-audit',      'mcp'=>'mad4b_ops_media_specs_audit',        'wpcli'=>'wp mad4b-ops media-specs-audit',      'admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'optional_services_policy','rest'=>'/ops/optional-services-policy','mcp'=>'mad4b_ops_get_optional_services_policy','wpcli'=>'wp mad4b-ops optional-services-policy','admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'tour_context_services', 'rest'=>'/ops/tour-context-services',   'mcp'=>'mad4b_ops_list_tour_context_services', 'wpcli'=>'wp mad4b-ops tour-context-services',   'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'operational_services_audit','rest'=>'/ops/operational-services-audit','mcp'=>'mad4b_ops_operational_services_audit','wpcli'=>'wp mad4b-ops operational-services-audit','admin_ui'=>'mad4b-pricing-formulas'],
    ['domain'=>'parity_check',         'rest'=>'/ops/parity-check',           'mcp'=>'mad4b_ops_parity_check',             'wpcli'=>'wp mad4b-ops parity-check',           'admin_ui'=>'mad4b-pricing-formulas'],
   ];
   $routes = function_exists('rest_get_server') ? rest_get_server()->get_routes() : [];
@@ -1157,6 +1219,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   if ($s==='media-specs-audit'){WP_CLI::line(wp_json_encode(self::media_specs_audit((int)($assoc['tour']??0)),$j));return;}
   if ($s==='optional-services-policy'){if($a==='set'&&!empty($assoc['json'])){$in=json_decode((string)$assoc['json'],true);if(!is_array($in))WP_CLI::error('Invalid JSON');WP_CLI::line(wp_json_encode(self::save_optional_services_policy($in),$j));return;}WP_CLI::line(wp_json_encode(self::get_optional_services_policy(),$j));return;}
   if ($s==='tour-context-services'){WP_CLI::line(wp_json_encode(self::resolve_tour_context_services((int)($assoc['tour']??0),(int)($assoc['pkg']??0)),$j));return;}
+  if ($s==='operational-services-audit'){WP_CLI::line(wp_json_encode(self::operational_services_audit(),$j));return;}
   if ($s==='parity-check'){WP_CLI::line(wp_json_encode(self::parity_check(),$j));return;}
   WP_CLI::error('Use: status | alerts | formulas | package-rules | property-cost | rate-mode | charm-pricing | property-unit-markup | transport-policy | transport-options | itinerary-overnight | hotel-alternatives | media-specs-audit | parity-check | rate-properties sync');
  }
