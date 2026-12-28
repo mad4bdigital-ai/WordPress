@@ -565,6 +565,138 @@ final class MAD4B_Package_Ops_Control_V1 {
   return ['persisted'=>$persist_term_meta,'updated_at'=>$now,'by_property_type'=>$by_type,'simulation'=>$sim];
  }
 
+ public static function discover_and_enrich_units(bool $apply = false, int $max_units = 250): array {
+  global $wpdb;
+  $t = $wpdb->prefix . 'jet_rel_default';
+  $rel_map = [];
+  foreach ((array)$wpdb->get_results("SELECT parent_object_id, child_object_id FROM {$t} WHERE rel_id=223", ARRAY_A) as $r) {
+   $rel_map[(int)$r['child_object_id']] = (int)$r['parent_object_id'];
+  }
+  $rows = (array)$wpdb->get_results($wpdb->prepare(
+   "SELECT ID, post_title, post_status FROM {$wpdb->posts} WHERE post_type='units' AND post_status IN ('publish','draft') ORDER BY ID ASC LIMIT %d",
+   max(1, min(1000, $max_units))
+  ), ARRAY_A);
+
+  $items = [];
+  $enriched_thumb = 0;
+  $enriched_gallery = 0;
+  $enriched_kind = 0;
+  $orphan_units = [];
+
+  foreach ($rows as $row) {
+   $uid = (int)$row['ID'];
+   $title = (string)$row['post_title'];
+   $pid = $rel_map[$uid] ?? 0;
+   if ($pid <= 0) $orphan_units[] = $uid;
+
+   $p_qual = $pid > 0 && in_array(get_post_meta($pid, 'prop_use_in_tour_rate_generation', true), ['1', 1, true], true);
+   $priority = $p_qual ? 'P0_qualified_parent' : ($pid > 0 ? 'P1_linked_parent' : 'P2_orphan_no_parent');
+
+   $th = (int)get_post_meta($uid, '_thumbnail_id', true);
+   $gal = get_post_meta($uid, 'unit_gellery', true);
+   $det = trim((string)get_post_meta($uid, 'unit_details', true));
+   $uk = trim((string)get_post_meta($uid, 'unit_kind', true));
+   $rt = trim((string)get_post_meta($uid, 'room_type', true));
+   $mo = get_post_meta($uid, 'unit_max_occupancy', true);
+   $has_amen = has_term('', 'amenities', $uid);
+
+   $media_actions = [];
+   if ($pid > 0 && ($th <= 0 || empty($gal))) {
+    $p_thumb = (int)get_post_meta($pid, '_thumbnail_id', true);
+    $p_gal_raw = get_post_meta($pid, 'property_gallery', true);
+    $p_gal_ids = [];
+    if (is_array($p_gal_raw)) {
+     foreach ($p_gal_raw as $g) {
+      if (is_numeric($g) && (int)$g > 0) $p_gal_ids[] = (int)$g;
+      elseif (is_array($g) && !empty($g['id'])) $p_gal_ids[] = (int)$g['id'];
+     }
+    } elseif (is_string($p_gal_raw) && $p_gal_raw !== '') {
+     foreach (explode(',', $p_gal_raw) as $part) {
+      $part = trim($part);
+      if (is_numeric($part) && (int)$part > 0) $p_gal_ids[] = (int)$part;
+     }
+    }
+    $fallback_thumb = $p_thumb > 0 ? $p_thumb : ($p_gal_ids[0] ?? 0);
+    if ($th <= 0 && $fallback_thumb > 0) {
+     if ($apply) {
+      update_post_meta($uid, '_thumbnail_id', $fallback_thumb);
+      update_post_meta($uid, '_mad4b_unit_media_source_v1', 'parent_property_fallback');
+     }
+     $th = $fallback_thumb;
+     $enriched_thumb++;
+     $media_actions[] = 'thumb_from_parent';
+    }
+    if (empty($gal) && !empty($p_gal_ids)) {
+     if ($apply) {
+      update_post_meta($uid, 'unit_gellery', implode(',', array_slice($p_gal_ids, 0, 8)));
+      update_post_meta($uid, '_mad4b_unit_media_source_v1', 'parent_property_fallback');
+     }
+     $gal = $p_gal_ids;
+     $enriched_gallery++;
+     $media_actions[] = 'gallery_from_parent';
+    }
+   }
+
+   if ($uk === '') {
+    $low = strtolower($title);
+    $inferred = '';
+    if (strpos($low, 'suite') !== false) $inferred = 'suite';
+    elseif (strpos($low, 'villa') !== false) $inferred = 'villa';
+    elseif (strpos($low, 'cabin') !== false) $inferred = 'cabin';
+    elseif (strpos($low, 'family') !== false) $inferred = 'family_room';
+    elseif (strpos($low, 'room') !== false) $inferred = 'room';
+    if ($inferred !== '') {
+     if ($apply) {
+      update_post_meta($uid, 'unit_kind', $inferred);
+      update_post_meta($uid, '_mad4b_unit_kind_source_v1', 'title_inference');
+     }
+     $uk = $inferred;
+     $enriched_kind++;
+     $media_actions[] = 'kind_inferred:' . $inferred;
+    }
+   }
+
+   $missing = [];
+   if ($pid <= 0) $missing[] = 'parent_rel_223';
+   if ($th <= 0) $missing[] = 'thumbnail';
+   if (empty($gal)) $missing[] = 'gallery';
+   if ($det === '') $missing[] = 'details';
+   if ($uk === '') $missing[] = 'unit_kind';
+   if ($rt === '') $missing[] = 'room_type';
+   if ($mo === '' || !is_numeric($mo) || (float)$mo <= 0) $missing[] = 'max_occupancy';
+   if (!$has_amen) $missing[] = 'amenities';
+
+   $score = (int)round(((8 - count($missing)) / 8) * 100);
+   $items[] = [
+    'unit_id' => $uid,
+    'parent_id' => $pid,
+    'status' => $row['post_status'],
+    'priority' => $priority,
+    'readiness_score' => $score,
+    'missing' => $missing,
+    'actions' => $media_actions,
+   ];
+  }
+
+  usort($items, static fn($a, $b) => strcmp($a['priority'], $b['priority']) ?: ($a['readiness_score'] <=> $b['readiness_score']));
+  $p0_missing_media = count(array_filter($items, static fn($i) => $i['priority'] === 'P0_qualified_parent' && (in_array('thumbnail', $i['missing'], true) || in_array('gallery', $i['missing'], true))));
+  $out = [
+   'updated_at' => gmdate('c'),
+   'applied' => $apply,
+   'total_units' => count($items),
+   'orphan_units' => $orphan_units,
+   'enriched_thumb_from_parent' => $enriched_thumb,
+   'enriched_gallery_from_parent' => $enriched_gallery,
+   'enriched_unit_kind_inferred' => $enriched_kind,
+   'p0_still_missing_media_count' => $p0_missing_media,
+   'top_p0_backlog' => array_slice(array_values(array_filter($items, static fn($i) => $i['priority'] === 'P0_qualified_parent' && !empty($i['missing']))), 0, 12),
+  ];
+  if ($apply) {
+   update_option('mad4b_unit_enrichment_queue_v1', $out, false);
+  }
+  return $out;
+ }
+
  public static function component_has_direct_price(int $post_id, string $pt): bool {
   $pf = self::component_price_cost_profile($post_id, $pt);
   return !empty($pf['has_any_amount']);
