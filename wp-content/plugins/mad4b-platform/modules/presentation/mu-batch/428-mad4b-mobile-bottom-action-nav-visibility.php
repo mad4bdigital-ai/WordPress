@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.9
+ * Version: 1.2.10
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -393,3 +393,85 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function (
         $q->final_query['tax_query'] = $rows;
     }
 }, 1007);
+/* Defensive items-level safety net for mad4b-nile-cruise-child-types (v1.2.10):
+ * if the terms query still produces an empty items list after all setup/filter
+ * passes (e.g. legacy plugin mismatch or cached query state), re-resolve real
+ * eligible child terms of nile-cruises, falling back to the parent term. */
+add_filter('jet-engine/query-builder/query/items', static function ($items, $query) {
+    if (is_array($items) && !empty($items)) {
+        return $items;
+    }
+    if (!is_object($query)
+        || (string)($query->query_id ?? '') !== 'mad4b-nile-cruise-child-types'
+        || (string)($query->query_type ?? '') !== 'terms'
+        || !taxonomy_exists('tour-types')) {
+        return $items;
+    }
+    $family = function_exists('mad4b_tour_type_family_ids')
+        ? array_values(array_filter(array_map('intval', (array)mad4b_tour_type_family_ids('nile-cruises'))))
+        : [];
+    if (empty($family)) {
+        $anchors = get_terms([
+            'taxonomy'     => 'tour-types',
+            'slug'         => 'nile-cruises',
+            'hide_empty'   => false,
+            'hierarchical' => false,
+        ]);
+        if (is_array($anchors) && !is_wp_error($anchors)) {
+            foreach ($anchors as $t) {
+                if ($t instanceof WP_Term && $t->taxonomy === 'tour-types') {
+                    $family[] = (int)$t->term_id;
+                }
+            }
+            $family = array_values(array_unique($family));
+        }
+    }
+    if (empty($family)) {
+        return $items;
+    }
+    $all_terms = get_terms([
+        'taxonomy'     => 'tour-types',
+        'hide_empty'   => false,
+        'hierarchical' => false,
+    ]);
+    if (!is_array($all_terms) || is_wp_error($all_terms)) {
+        return $items;
+    }
+    $probe_has_posts = static function (int $term_id): bool {
+        $probe = new WP_Query([
+            'post_type'              => 'tours-and-activities',
+            'post_status'            => 'publish',
+            'posts_per_page'         => 1,
+            'fields'                 => 'ids',
+            'no_found_rows'          => true,
+            'ignore_sticky_posts'    => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+            'tax_query'              => [[
+                'taxonomy'         => 'tour-types',
+                'field'            => 'term_id',
+                'terms'            => [$term_id],
+                'include_children' => true,
+            ]],
+        ]);
+        return !empty($probe->posts);
+    };
+    $resolved = [];
+    foreach ($all_terms as $term) {
+        if ($term instanceof WP_Term && $term->taxonomy === 'tour-types'
+            && in_array((int)$term->parent, $family, true)
+            && $probe_has_posts((int)$term->term_id)) {
+            $resolved[] = $term;
+        }
+    }
+    if (empty($resolved)) {
+        foreach ($all_terms as $term) {
+            if ($term instanceof WP_Term && $term->taxonomy === 'tour-types'
+                && in_array((int)$term->term_id, $family, true)
+                && $probe_has_posts((int)$term->term_id)) {
+                $resolved[] = $term;
+            }
+        }
+    }
+    return !empty($resolved) ? $resolved : $items;
+}, 2800, 2);
