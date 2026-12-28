@@ -416,6 +416,37 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     ['post_id'=>(int)$lt['ID'],'remediation_job'=>'native_localization_audit','recommended_fix'=>'set _css_classes=etg-price-migrated']);
             }
         }
+        $fx_dir = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR . '/currency-data' : '';
+        $fx_file = $fx_dir !== '' ? $fx_dir . '/public-rates.json' : '';
+        $fx_age = null;
+        $fx_source = '';
+        $fx_writable = $fx_dir !== '' && is_dir($fx_dir) && is_writable($fx_dir);
+        $fx_valid = false;
+        if ($fx_file !== '' && is_readable($fx_file)) {
+            $fx_json = json_decode((string)file_get_contents($fx_file), true);
+            if (is_array($fx_json) && ($fx_json['base'] ?? '') === 'USD' && is_array($fx_json['rates'] ?? null)) {
+                $fx_ts = strtotime((string)($fx_json['fetched_at'] ?? ''));
+                if ($fx_ts) {
+                    $fx_age = time() - $fx_ts;
+                    $fx_source = (string)($fx_json['source'] ?? '');
+                    $fx_valid = ($fx_age >= -300 && $fx_age <= 36 * 3600);
+                }
+            }
+        }
+        $counts['fx_snapshot_age_hours'] = $fx_age !== null ? round($fx_age / 3600, 1) : null;
+        $counts['fx_snapshot_stale_alerts'] = 0;
+        if (!$fx_valid) {
+            $counts['fx_snapshot_stale_alerts']++;
+            $issues[] = self::issue('site', 0, 'pres_fx_rates_stale', 'high',
+                'FX rates snapshot (public-rates.json) is missing, invalid, or older than 36 hours (48h TTL).',
+                ['age_hours' => $counts['fx_snapshot_age_hours'], 'source' => $fx_source, 'dir_writable' => $fx_writable, 'remediation_job' => 'fx_rates_refresh_audit']);
+        }
+        if ($fx_dir !== '' && is_dir($fx_dir) && !$fx_writable) {
+            $counts['fx_snapshot_stale_alerts']++;
+            $issues[] = self::issue('site', 0, 'pres_fx_dir_not_writable', 'high',
+                'FX rates directory (currency-data) is not writable by PHP-FPM; automatic refresh cannot persist updates.',
+                ['remediation_job' => 'fx_rates_refresh_audit']);
+        }
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
