@@ -3656,6 +3656,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "cd90b2b06921e1f5cd080d67bf2ce02f7dad07308edb287ee9fe3c79de3a7fb9": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php (mad4b_scp_site_optimization_planner::apply_plan) with dependency classes [configuration, hook]. Preserves existing guards, option allowlists, and fail-closed controls without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "cd9751e87ee9b2575e32a4f427ae0090d605f7a87e8ea1b72df8cc4083994454": {
     "reason": "Reviewed mad4b_tour_card_integrity_guard_v1::ensure_destination_terms_published (field_storage). Save-time guard ensuring linked destination terms are published; verified by tour card integrity hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
@@ -4132,6 +4139,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-sheet-sync-hermetic.php"
+    ]
+  },
+  "e5e5d16cfc72a85d5b0821813b91a8d6e19a55884a240a2373aa1c19cdbb9934": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) after relabeling non-overnight train/flight stages as transport-only with dependency classes [actor_context, field_storage, hook, provider_configuration]. Preserves existing permission_callback and single-owner module boundaries without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "e5fae6bd568a4c23869d4623d33ca092cb3051a21990e99837e656a972280f52": {
