@@ -14,10 +14,7 @@ final class MAD4B_Package_Ops_Control_V1 {
  public const DIM_BAK = 'mad4b_dynamic_dimension_markup_v1_bak_20261227';
  public const FORMULA_OPT = 'mad4b_pricing_formula_config_v1';
 
-  public static function public_read_permission(WP_REST_Request $q): bool {
-  return $q->get_method() === 'GET';
- }
-public static function boot(): void {
+ public static function boot(): void {
   add_action('rest_api_init', [self::class, 'register_rest_routes']);
   add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
@@ -56,7 +53,7 @@ public static function boot(): void {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -107,7 +104,7 @@ public static function boot(): void {
    ['name'=>'mad4b_ops_parity_check','description'=>'Live parity matrix across REST, MCP, WP-CLI, and Admin UI.','method'=>'GET','endpoint'=>"$ns/ops/parity-check",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_hotel_alternatives','description'=>'List qualified hotel alternatives and stage options for a tour rate.','method'=>'GET','endpoint'=>"$ns/ops/hotel-alternatives",'inputSchema'=>['type'=>'object','required'=>['tour_id','rate_id'],'properties'=>['tour_id'=>['type'=>'integer'],'rate_id'=>['type'=>'integer'],'adults'=>['type'=>'integer'],'currency'=>['type'=>'string']]]],
    ['name'=>'mad4b_ops_get_optional_services_policy','description'=>'Read global optional services policy.','method'=>'GET','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
-   ['name'=>'mad4b_ops_save_optional_services_policy','description'=>'Save global optional services policy.','method'=>'POST','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>['entry_visa'=>['type'=>'object'],'operational_services'=>['type'=>'object'],'road_transfers'=>['type'=>'object']]]],
+   ['name'=>'mad4b_ops_save_optional_services_policy','description'=>'Save global optional services and per-tier inclusion policy.','method'=>'POST','endpoint'=>"$ns/ops/optional-services-policy",'inputSchema'=>['type'=>'object','properties'=>['entry_visa'=>['type'=>'object'],'operational_services'=>['type'=>'object'],'road_transfers'=>['type'=>'object'],'tier_inclusions'=>['type'=>'object']]]],
    ['name'=>'mad4b_ops_list_tour_context_services','description'=>'Resolve itinerary-qualified road transfers and optional checkbox services.','method'=>'GET','endpoint'=>"$ns/ops/tour-context-services",'inputSchema'=>['type'=>'object','required'=>['tour_id'],'properties'=>['tour_id'=>['type'=>'integer']]]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
