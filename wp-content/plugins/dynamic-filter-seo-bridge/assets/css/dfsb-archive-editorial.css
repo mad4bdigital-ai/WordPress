@@ -48,8 +48,10 @@
 
 /* Opt-in selected-term cards; inherit the active site's global tokens on a readable light surface. */
 .dfsb-archive-editorial .dfsb-editorial-cards,
-.dfsb-archive-editorial .dfsb-term-set { display: grid; gap: 12px; min-width: 0; width: 100%; }
-.dfsb-archive-editorial .dfsb-term-set { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
+.dfsb-archive-editorial .dfsb-term-set { display: grid; gap: 10px; align-items: start; min-width: 0; width: 100%; }
+.dfsb-archive-editorial .dfsb-term-set { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.dfsb-archive-editorial.dfsb-editorial-native-layout > .e-grid { align-items: start; gap: 10px; }
+.dfsb-archive-editorial.dfsb-editorial-native-layout > .e-grid:not(:has(> .elementor-widget-jet-listing-dynamic-field:not([hidden]) ~ .elementor-widget-jet-listing-dynamic-field:not([hidden]))) { grid-template-columns: minmax(0, 1fr) !important; }
 .dfsb-archive-editorial .dfsb-term-detail,
 .dfsb-archive-editorial .etg-filter-term-section {
   min-width: 0;
@@ -65,7 +67,7 @@
 .dfsb-archive-editorial .etg-filter-term-section { padding: 14px 16px; }
 .dfsb-archive-editorial .dfsb-term-detail :is(summary, h3),
 .dfsb-archive-editorial .etg-filter-term-section h2 {
-  padding: 12px 14px;
+  padding: 9px 12px;
   margin: 0;
   color: var(--e-global-color-primary, #102d40);
   font-weight: 600;
@@ -81,22 +83,22 @@
 }
 .dfsb-archive-editorial .dfsb-term-detail > p,
 .dfsb-archive-editorial .dfsb-term-detail__body {
-  padding: 0 14px 14px;
+  padding: 0 12px 10px;
   margin: 0;
   color: var(--e-global-color-text, #334a5d);
 }
-.dfsb-archive-editorial .dfsb-term-detail__body > p { margin: 0 0 10px; }
+.dfsb-archive-editorial .dfsb-term-detail__body > p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; }
 .dfsb-archive-editorial .dfsb-term-detail__body > p:last-child { margin-bottom: 0; }
 .dfsb-archive-editorial .dfsb-term-detail__meta {
   display: grid;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--dfsb-editorial-border, #edf0f3);
 }
 .dfsb-archive-editorial .dfsb-term-detail__meta-item {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .dfsb-archive-editorial .dfsb-term-detail__meta-label {
@@ -108,15 +110,15 @@
   color: var(--e-global-color-primary, #102d40);
 }
 .dfsb-archive-editorial .dfsb-term-detail__meta-value {
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12.5px;
+  line-height: 1.48;
   color: var(--e-global-color-text, #334a5d);
 }
 .dfsb-archive-editorial .dfsb-term-detail__meta-list {
   margin: 0;
-  padding-inline-start: 18px;
+  padding-inline-start: 16px;
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 @media (max-width: 767px) { .dfsb-archive-editorial .dfsb-term-set { grid-template-columns: minmax(0, 1fr); } }
 
@@ -206,3 +208,5 @@
     line-height: 1.55;
     opacity: .9;
 }
+
+.dfsb-archive-editorial .dfsb-term-detail__meta-value p { margin: 0; }
