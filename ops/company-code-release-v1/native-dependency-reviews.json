@@ -4149,6 +4149,13 @@
       "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
+  "e69672ec4d76ea2df9ff13eb136c8008ca015b307ef6d6b7353611fc8b50aee0": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_optional_services_policy) in PR #1352 with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "e6d70c9ca796f10e40b9663f07fa986224bceff28423254fd865dda63d58cda3": {
     "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-adaptive-cache-parity-v1.php (mad4b_adaptive_cache_parity_v1::flush_lsc) with dependency classes ['configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
