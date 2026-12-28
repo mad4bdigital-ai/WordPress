@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.1
+ * Version: 1.2.2
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -38,11 +38,12 @@ add_action('wp_head', static function (): void {
  .elementor-element:has(> [data-settings*='"sticky":"bottom"']) {
    z-index:auto!important;
  }
- /* Native CSS fallback for Elementor single-tour sticky-bottom CTA docks
-    so they stay docked to the bottom viewport above page content controls
-    (z-index:9990 stays below open mobile menus, search overlays, and dialogs). */
+ /* Scope fixed docking strictly to Elementor's active sticky state so the
+    bar floats cleanly at the viewport bottom while above its anchor, and
+    returns naturally to its original in-flow position once scrolled there.
+    (z-index:9990 stays above page controls and below open menus/dialogs.) */
  body.single-tours-and-activities
- [data-settings*='"sticky":"bottom"']:not(.elementor-sticky__spacer) {
+ [data-settings*='"sticky":"bottom"'].elementor-sticky--active:not(.elementor-sticky__spacer) {
    position:fixed!important;
    left:0!important;
    right:0!important;
