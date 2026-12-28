@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.33.0
+ * Version: 1.34.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.33.0';
+        public const VERSION = '1.34.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -55,8 +55,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $content_dir = defined('WP_CONTENT_DIR') ? rtrim((string) WP_CONTENT_DIR, '/') : '';
             $uploads = function_exists('wp_get_upload_dir') ? wp_get_upload_dir() : null;
             if ($content_dir !== '' && is_array($uploads) && !empty($uploads['baseurl'])) {
-                $rel_d = '/uploads/2025/11/home-mix-mad4b-1600.webp';
-                $rel_m = '/uploads/2025/11/home-mix-mad4b-900.webp';
+                $rel_d = is_file($content_dir . '/uploads/2025/11/home-mix-mad4b-1600.avif')
+                    ? '/uploads/2025/11/home-mix-mad4b-1600.avif'
+                    : '/uploads/2025/11/home-mix-mad4b-1600.webp';
+                $rel_m = is_file($content_dir . '/uploads/2025/11/home-mix-mad4b-900.avif')
+                    ? '/uploads/2025/11/home-mix-mad4b-900.avif'
+                    : '/uploads/2025/11/home-mix-mad4b-900.webp';
                 $has_d = is_file($content_dir . $rel_d);
                 $has_m = is_file($content_dir . $rel_m);
                 if ($has_d || $has_m) {
@@ -956,7 +960,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                             $has_hero_lcp = ($hero_urls['desktop'] !== '' || $hero_urls['mobile'] !== '');
                             $prio = ($pos === 1 && !$has_hero_lcp) ? ' fetchpriority="high"' : '';
                             if ($item['mob'] !== $item['desk']) {
-                                if (!isset($seen_preloads[$item['mob']])) {
+                                if (!$has_hero_lcp && !isset($seen_preloads[$item['mob']])) {
                                     $seen_preloads[$item['mob']] = true;
                                     $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['mob']) . '" media="(max-width: 767px)" data-mad4b-atf-listing="' . $pos . '" />';
                                 }
@@ -964,7 +968,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                                     $seen_preloads[$item['desk']] = true;
                                     $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['desk']) . '" media="(min-width: 768px)" data-mad4b-atf-listing="' . $pos . '" />';
                                 }
-                            } elseif (!isset($seen_preloads[$item['mob']])) {
+                            } elseif (!$has_hero_lcp && !isset($seen_preloads[$item['mob']])) {
                                 $seen_preloads[$item['mob']] = true;
                                 $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['mob']) . '" data-mad4b-atf-listing="' . $pos . '" />';
                             }
@@ -1770,7 +1774,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $base_dir = isset($uploads["basedir"]) ? rtrim((string) $uploads["basedir"], "/") : "";
             if ($base_url === "" || $base_dir === "") return $html;
             $cache = [];
-            return preg_replace_callback("/(<(?:img\b[^>]*\bsrc|link\b[^>]*\bas=[\"\']image[\"\'][^>]*\bhref)=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
+            $html = preg_replace_callback("/(<(?:img\b[^>]*\bsrc|link\b[^>]*\bas=[\"\']image[\"\'][^>]*\bhref)=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
                 $u = $m[2];
                 if (strpos($u, $base_url) !== 0) return $m[0];
                 if (!array_key_exists($u, $cache)) {
@@ -1799,6 +1803,102 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 }
                 return $cache[$u] !== "" ? ($m[1] . $cache[$u] . $m[3]) : $m[0];
             }, $html) ?? $html;
+            return self::sync_static_lcp_background_elements($html);
+        }
+
+        /**
+         * Ensures any hero container whose inline background-image shares the same upload stem
+         * as the responsive data-mad4b-static-lcp preload uses the EXACT preloaded URLs via
+         * media queries, preventing double-downloads and missing fetchpriority=high on LCP.
+         */
+        private static function sync_static_lcp_background_elements(string $html): string {
+            if ($html === '' || strpos($html, 'data-mad4b-static-lcp="1"') === false || stripos($html, 'background-image') === false) {
+                return $html;
+            }
+            $he = stripos($html, '</head>');
+            if ($he === false) {
+                return $html;
+            }
+            $hd = substr($html, 0, $he);
+            $mob = '';
+            $desk = '';
+            $single = '';
+            if (preg_match_all('/<link\b[^>]*\bdata-mad4b-static-lcp="1"[^>]*>/i', $hd, $lm)) {
+                foreach ($lm[0] as $tag) {
+                    if (!preg_match('/\bhref=["\']([^"\']+)["\']/i', $tag, $hm)) {
+                        continue;
+                    }
+                    $href = html_entity_decode($hm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    if (stripos($tag, 'max-width') !== false) {
+                        $mob = $href;
+                    } elseif (stripos($tag, 'min-width') !== false) {
+                        $desk = $href;
+                    } else {
+                        $single = $href;
+                    }
+                }
+            }
+            if ($mob === '' && $desk === '' && $single !== '') {
+                $mob = $single;
+                $desk = $single;
+            }
+            if ($mob === '' && $desk === '') {
+                return $html;
+            }
+            if ($mob === '') { $mob = $desk; }
+            if ($desk === '') { $desk = $mob; }
+            $ref_path = (string) parse_url($mob, PHP_URL_PATH);
+            $stem = preg_replace('/(?:-mad4b-\d+)?\.(?:avif|webp|jpe?g|png)$/i', '', $ref_path);
+            if (!is_string($stem) || $stem === '' || strpos($stem, '/wp-content/uploads/') === false) {
+                return $html;
+            }
+            $matched_selectors = [];
+            $html_out = preg_replace_callback(
+                '/<(section|div|header)\b([^>]*\bbackground-image\s*:\s*url\([^)]+\)[^>]*)>/i',
+                static function (array $m) use ($stem, &$matched_selectors): string {
+                    $tag = $m[1];
+                    $attrs = $m[2];
+                    if (!preg_match('/\bclass=["\']([^"\']*\belementor-element-([a-f0-9]+)\b[^"\']*)["\']/i', $attrs, $cm)) {
+                        return $m[0];
+                    }
+                    if (!preg_match('/\bstyle=(["\'])(.*?)\1/is', $attrs, $sm)) {
+                        return $m[0];
+                    }
+                    $style_val = $sm[2];
+                    if (!preg_match('/background-image\s*:\s*url\((?:&quot;|["\']?)([^"\')&]+)(?:&quot;|["\']?)\)\s*(?:!important)?\s*;?/i', $style_val, $bm)) {
+                        return $m[0];
+                    }
+                    $bg_url = html_entity_decode($bm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $bg_path = (string) parse_url($bg_url, PHP_URL_PATH);
+                    $bg_stem = preg_replace('/(?:-mad4b-\d+)?\.(?:avif|webp|jpe?g|png)$/i', '', $bg_path);
+                    if ($bg_stem !== $stem) {
+                        return $m[0];
+                    }
+                    $sel = '.elementor-element-' . $cm[2];
+                    $matched_selectors[$sel] = true;
+                    $new_style = trim((string) preg_replace('/background-image\s*:\s*url\([^)]+\)\s*(?:!important)?\s*;?/i', '', $style_val));
+                    $new_attrs = str_replace($sm[0], 'style=' . $sm[1] . $new_style . $sm[1], $attrs);
+                    return '<' . $tag . $new_attrs . '>';
+                },
+                $html
+            );
+            if (!is_string($html_out) || empty($matched_selectors)) {
+                return $html;
+            }
+            $sels = implode(',', array_keys($matched_selectors));
+            $css = ($mob === $desk)
+                ? $sels . '{background-image:url("' . esc_url($mob) . '") !important;background-size:cover;background-position:center;}'
+                : '@media(max-width:767px){' . $sels . '{background-image:url("' . esc_url($mob) . '") !important;background-size:cover;background-position:center;}}'
+                  . '@media(min-width:768px){' . $sels . '{background-image:url("' . esc_url($desk) . '") !important;background-size:cover;background-position:center;}}';
+            $style_tag = '<style id="mad4b-lcp-responsive-v1" data-no-optimize="1">' . $css . '</style>' . "\n";
+            if (stripos($html_out, 'id="mad4b-lcp-responsive-v1"') !== false) {
+                return $html_out;
+            }
+            $new_he = stripos($html_out, '</head>');
+            if ($new_he === false) {
+                return $html_out;
+            }
+            return substr($html_out, 0, $new_he) . $style_tag . substr($html_out, $new_he);
         }
         private static function split_css_selectors(string $selector): array {
             $parts = [];
