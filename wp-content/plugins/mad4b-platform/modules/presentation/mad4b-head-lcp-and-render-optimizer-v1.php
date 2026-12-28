@@ -100,7 +100,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
         /** @return string[] */
         public static function defer_handles(): array {
-            $defaults = ['wpml-legacy-dropdown-0'];
+            $defaults = ['wpml-legacy-dropdown-0', 'wpml-browser-redirect'];
             $opt = function_exists('get_option') ? get_option(self::DEFER_OPTION, []) : [];
             if (!is_array($opt) || empty($opt)) {
                 return $defaults;
