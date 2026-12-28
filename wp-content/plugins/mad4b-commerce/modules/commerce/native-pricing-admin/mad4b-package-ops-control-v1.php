@@ -490,6 +490,81 @@ final class MAD4B_Package_Ops_Control_V1 {
   return ['persisted'=>$persist_term_meta,'updated_at'=>$now,'global_defaults'=>['room_to_pp_double_factor'=>0.5,'single_vs_double_ratio'=>$g_sd,'triple_vs_double_ratio'=>$g_td],'by_property_type'=>array_values($summary),'simulation'=>$sim];
  }
 
+ public static function simulate_per_person_to_room_factor(int $property_type_term_id = 0, float $pp_price = 0.0, string $input_occupancy = 'double', bool $persist_term_meta = false): array {
+  $fwd = self::simulate_room_to_per_person_factor($property_type_term_id, 0.0, $persist_term_meta);
+  $occ = in_array($input_occupancy, ['single','double','triple'], true) ? $input_occupancy : 'double';
+  $now = gmdate('c');
+  $by_type = [];
+  $chosen = null;
+  foreach ((array)($fwd['by_property_type'] ?? []) as $row) {
+   $tid = (int)($row['term_id'] ?? 0);
+   $sd = max(0.0001, (float)($row['single_vs_double_ratio'] ?? 1.7));
+   $td = max(0.0001, (float)($row['triple_vs_double_ratio'] ?? 1.0));
+   $inv_room = round(1.0 / max(0.0001, (float)($row['room_to_pp_double_factor'] ?? 0.5)), 4);
+   $ds = round(1.0 / $sd, 4);
+   $dt = round(1.0 / $td, 4);
+   if ($persist_term_meta && $tid > 0) {
+    update_term_meta($tid, 'mad4b_pp_double_to_room_factor', $inv_room);
+    update_term_meta($tid, 'mad4b_occ_double_vs_single_ratio', $ds);
+    update_term_meta($tid, 'mad4b_occ_double_vs_triple_ratio', $dt);
+   }
+   $item = [
+    'term_id' => $tid,
+    'name' => $row['name'] ?? '',
+    'slug' => $row['slug'] ?? '',
+    'sample_count' => (int)($row['sample_count'] ?? 0),
+    'pp_double_to_room_factor' => $inv_room,
+    'single_vs_double_ratio' => $sd,
+    'triple_vs_double_ratio' => $td,
+    'double_vs_single_ratio' => $ds,
+    'double_vs_triple_ratio' => $dt,
+   ];
+   $by_type[] = $item;
+   if ($property_type_term_id > 0 && $tid === $property_type_term_id) $chosen = $item;
+  }
+  $gd = (array)($fwd['global_defaults'] ?? []);
+  if (!$chosen) {
+   $gsd = max(0.0001, (float)($gd['single_vs_double_ratio'] ?? 1.7));
+   $gtd = max(0.0001, (float)($gd['triple_vs_double_ratio'] ?? 1.0));
+   $chosen = [
+    'term_id' => 0,
+    'name' => 'global_fallback',
+    'pp_double_to_room_factor' => 2.0,
+    'single_vs_double_ratio' => $gsd,
+    'triple_vs_double_ratio' => $gtd,
+    'double_vs_single_ratio' => round(1.0 / $gsd, 4),
+    'double_vs_triple_ratio' => round(1.0 / $gtd, 4),
+   ];
+  }
+  $sim = null;
+  if ($pp_price > 0) {
+   if ($occ === 'single') {
+    $pp_double = $pp_price / $chosen['single_vs_double_ratio'];
+   } elseif ($occ === 'triple') {
+    $pp_double = $pp_price / $chosen['triple_vs_double_ratio'];
+   } else {
+    $pp_double = $pp_price;
+   }
+   $pp_double_r = round($pp_double, 2);
+   $pp_single_r = round($pp_double * $chosen['single_vs_double_ratio'], 2);
+   $pp_triple_r = round($pp_double * $chosen['triple_vs_double_ratio'], 2);
+   $sim = [
+    'simulation_only' => true,
+    'direction' => 'per_person_to_room',
+    'input_occupancy' => $occ,
+    'input_pp_price' => $pp_price,
+    'basis_used' => $chosen['name'],
+    'estimated_room_double_2pax' => round($pp_double * $chosen['pp_double_to_room_factor'], 2),
+    'estimated_room_single_1pax' => $pp_single_r,
+    'estimated_room_triple_3pax' => round($pp_triple_r * 3.0, 2),
+    'normalized_pp_double' => $pp_double_r,
+    'normalized_pp_single' => $pp_single_r,
+    'normalized_pp_triple' => $pp_triple_r,
+   ];
+  }
+  return ['persisted'=>$persist_term_meta,'updated_at'=>$now,'by_property_type'=>$by_type,'simulation'=>$sim];
+ }
+
  public static function component_has_direct_price(int $post_id, string $pt): bool {
   $pf = self::component_price_cost_profile($post_id, $pt);
   return !empty($pf['has_any_amount']);
