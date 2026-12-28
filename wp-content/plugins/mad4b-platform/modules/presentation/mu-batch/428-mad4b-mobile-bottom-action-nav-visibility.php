@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Mobile Bottom Actions Navigation Visibility
- * Version: 1.2.5
+ * Version: 1.2.6
  * Description: Give the real Elementor mobile menu priority over fixed lower
  * booking/inquiry actions, release layout containment and parent stacking-context
  * caps so single-tour sticky-bottom mobile CTA docks stay fixed above content
@@ -155,19 +155,18 @@ add_action('wp_head', static function () {
     if (!is_singular('tours-and-activities')) {
         return;
     }
+    $scopes = [
+        'body.single-tours-and-activities .elementor-element-bf8a70e .etg-tour-price',
+        'body.single-tours-and-activities .elementor-element-482f13f .etg-tour-price',
+        'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price',
+        'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price',
+    ];
+    $sel = static fn(string $suffix = '') => implode(',', array_map(static fn($x) => $x . $suffix, $scopes));
     echo '<style id="mad4b-mobile-dock-price-parity-css" data-no-optimize="1">'
-        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price,'
-        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price{'
-        . 'color:#ffffff!important;font-weight:700!important;font-size:14px!important;line-height:1.25!important;opacity:1!important;unicode-bidi:isolate;}'
-        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-prefix,'
-        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-prefix{'
-        . 'color:#edf5fc!important;font-weight:400!important;}'
-        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-number,'
-        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-number{'
-        . 'color:#ffffff!important;font-weight:700!important;}'
-        . 'body.single-tours-and-activities [data-settings*="\"sticky\":\"bottom\""]:not(.elementor-sticky__spacer) .etg-tour-price .etg-price-code,'
-        . 'body.single-tours-and-activities .mad4b-tour-mobile-action-dock .etg-tour-price .etg-price-code{'
-        . 'color:#e2c18d!important;font-weight:600!important;}'
+        . $sel() . '{color:#ffffff!important;font-weight:700!important;font-size:14px!important;line-height:1.25!important;opacity:1!important;unicode-bidi:isolate;}'
+        . $sel(' .etg-price-prefix') . '{color:#edf5fc!important;font-weight:400!important;}'
+        . $sel(' .etg-price-number') . '{color:#ffffff!important;font-weight:700!important;}'
+        . $sel(' .etg-price-code') . '{color:#e2c18d!important;font-weight:600!important;}'
         . '</style>' . "\n";
 }, 9);
 
@@ -184,7 +183,7 @@ add_action('wp_footer', static function () {
     var lang = (document.documentElement.lang || 'en').slice(0,2).toLowerCase();
     var prefixText = FROM_LABELS[lang] || FROM_LABELS.en;
     document.querySelectorAll('.etg-tour-price[data-price-source="simple"]:not([data-mad4b-price-normalized])').forEach(function(el){
-      var inDock = el.closest('.mad4b-tour-mobile-action-dock') ||
+      var inDock = el.closest('.elementor-element-bf8a70e, .elementor-element-482f13f, .mad4b-tour-mobile-action-dock') ||
         (el.closest('[data-settings]') && (el.closest('[data-settings]').getAttribute('data-settings') || '').indexOf('"sticky":"bottom"') !== -1);
       if (!inDock) return;
       var raw = (el.textContent || '').trim().replace(/\s+/g, ' ');
