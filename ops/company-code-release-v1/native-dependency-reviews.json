@@ -4823,5 +4823,40 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "65533dc67f4f87dbbda8becfa8cde7e5b7c04307d5a37507584d844f0696c7e5": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers sequential content pipeline gate and web_search trigger queue in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "676b65c2975b393fa3eefb7ca24a717e939661044b311d23a3b6179e00165e3d": {
+    "reason": "enqueue_web_search_verification_task persists generalized web_search verification tasks using plugin option configuration.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "daf68e371be7017d363da47a97b7a5f9e63ec3e275ecbd9a97fb4bb10f6faaae": {
+    "reason": "scan_and_trigger_web_search_tasks scans ambiguous or missing-media entities and triggers verification queue tasks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "8a2a6098f372a581d5fc0267f955cbc1fc9ef6ddc29866f55e069269379904b3": {
+    "reason": "mad4b_shared_social_rail::on_demand_footer defers social rail rendering in the footer based on parity configuration.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "5e4b8055dc70fce3a4d76d655f57f8685c7a4712ee3730636180458c7afb3407": {
+    "reason": "mad4b_scp_perf_parity_audit::evaluate reads 10-check parity audit flags (ARD 200 and social rail defer).",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
   }
 }
