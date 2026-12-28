@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -1687,7 +1687,7 @@ final class MAD4B_Package_Ops_Control_V1 {
       $ttitle = html_entity_decode(get_the_title($tid), ENT_QUOTES, 'UTF-8');
       $ttypes = wp_get_object_terms($tid, 'transportation-types', ['fields' => 'slugs']);
       $is_fl = is_array($ttypes) && in_array('domestic-flight', $ttypes, true);
-      $mode_lbl = $is_fl ? 'Domestic Flight' : (is_array($ttypes) && in_array('talgo', $ttypes, true) ? 'Talgo Train' : (is_array($ttypes) && in_array('vip', $ttypes, true) ? 'VIP Train' : 'Sleeping Train'));
+      $mode_lbl = $is_fl ? 'Domestic Flight · No Overnight Alt' : (is_array($ttypes) && in_array('talgo', $ttypes, true) ? 'Talgo Train' : (is_array($ttypes) && in_array('vip', $ttypes, true) ? 'VIP Train' : 'Sleeping Train'));
       $op = trim((string)get_post_meta($tid, 'trans_train_operator', true));
       $dep = trim((string)get_post_meta($tid, 'trans_departure_time', true));
       $arr = trim((string)get_post_meta($tid, 'trans_arrival_time', true));
@@ -1992,11 +1992,34 @@ final class MAD4B_Package_Ops_Control_V1 {
     $rtitle = (string)($ro['title'] ?? 'Private Transfer');
     $rchk = ($ridx === 0) ? ' checked="checked"' : '';
     $rsel = ($ridx === 0) ? ' is-selected' : '';
+    $rmedia = '';
+    $rroute = '';
+    if ($rtid > 0) {
+     $rgal_ids = [];
+     $rthumb = (int)get_post_thumbnail_id($rtid);
+     if ($rthumb > 0) $rgal_ids[] = $rthumb;
+     $rg_raw = get_post_meta($rtid, 'trans_grid_gallery', true);
+     if (is_string($rg_raw) && $rg_raw !== '') {
+      foreach (explode(',', $rg_raw) as $gid) { $gid = (int)trim($gid); if ($gid > 0 && !in_array($gid, $rgal_ids, true)) $rgal_ids[] = $gid; }
+     }
+     if (!empty($rgal_ids)) {
+      $rimgs = '';
+      foreach (array_slice($rgal_ids, 0, 3) as $gid) {
+       $url = wp_get_attachment_image_url($gid, 'medium');
+       if ($url) $rimgs .= '<img class="mad4b-stage-thumb" src="' . esc_url($url) . '" alt="' . esc_attr($rtitle) . '" loading="lazy" />';
+      }
+      if ($rimgs !== '') $rmedia = '<div class="mad4b-stage-gallery-strip">' . $rimgs . '</div>';
+     }
+     $orig = (string)get_post_meta($rtid, '_mad4b_pdf_route_origin_slug_v1', true);
+     if ($orig !== '') $rroute = '<span class="mad4b-stage-spec-pill">' . esc_html(ucwords(str_replace('-', ' ', $orig))) . '</span>';
+    }
     $rcards .= '<div class="mad4b-hotel-acc-card mad4b-stage-card' . $rsel . '" data-stage-key="' . esc_attr($rkey) . '" data-transport-id="' . $rtid . '">'
      . '<label class="mad4b-stage-head"><span class="mad4b-stage-title">' . esc_html($rtitle) . '</span>'
      . '<input type="radio" class="mad4b-stage-radio" name="' . esc_attr($rname) . '" value="' . $rtid . '"' . $rchk . ' /></label>'
-     . '<div class="mad4b-hotel-acc-bar"><div class="mad4b-hotel-acc-meta"><span class="mad4b-hotel-delta-badge is-missing">Itinerary Qualified</span><span class="mad4b-hotel-star-tag">' . esc_html(ucwords(str_replace('-',' ',(string)($ro['type']??'road-transfer')))) . '</span></div></div></div>';
+     . $rmedia
+     . '<div class="mad4b-hotel-acc-bar"><div class="mad4b-hotel-acc-meta"><span class="mad4b-hotel-delta-badge is-missing">Itinerary Qualified</span><span class="mad4b-hotel-star-tag">' . esc_html(ucwords(str_replace('-',' ',(string)($ro['type']??'road-transfer')))) . '</span><span class="mad4b-stage-spec-pill">On confirmation</span>' . $rroute . '</div></div></div>';
    }
+   if ($road_html === '') { $road_html .= '<div class="mad4b-timeline-subhead" style="margin:12px 0 6px;padding:5px 10px;border-left:3px solid #ea580c;background:#fff7ed;color:#9a3412;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:0 6px 6px 0">Transportation Stages &middot; Road Transfers (Point-to-Point)</div>'; }
    $road_html .= '<div class="mad4b-stage-group is-road_transfer" data-stage-key="' . esc_attr($rkey) . '" data-lodging-kind="road_transfer">'
     . '<div class="mad4b-stage-group-head"><span class="mad4b-stage-group-title">' . esc_html((string)($rs['label']??'Road Transfer')) . '</span>'
     . '<div class="mad4b-stage-group-right"><span class="mad4b-stage-count">' . count($ropts) . ' opt</span><span class="mad4b-stage-group-kind is-road_transfer">' . esc_html((string)($rs['badge']??'Road Transfer')) . '</span></div></div>'
