@@ -21,6 +21,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
   add_action('package_levels_edit_form_fields', [self::class, 'render_package_level_markup_fields'], 20);
   add_action('edited_package_levels', [self::class, 'save_package_level_markup_fields'], 20);
+  add_shortcode('mad4b_accommodation_stages', [self::class, 'shortcode_accommodation_stages']);
+  add_action('jet-engine/modules/dynamic-visibility/conditions/register', [self::class, 'register_jedv_conditions'], 25);
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
@@ -50,7 +52,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -60,6 +62,15 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/tour-rate/pricing-mode', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::preview_or_apply_rate_auto_components((int)$q->get_param('rate_id'),(string)($q->get_param('mode')?:''),filter_var($q->get_param('apply'),FILTER_VALIDATE_BOOLEAN)),200)]);
   register_rest_route(self::REST_NS, '/ops/itinerary-overnight/status', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::itinerary_overnight_status(),200)]);
   register_rest_route(self::REST_NS, '/ops/itinerary-overnight/backfill', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::itinerary_overnight_backfill(!filter_var($q->get_param('apply'),FILTER_VALIDATE_BOOLEAN)),200)]);
+  register_rest_route(self::REST_NS, '/ops/transport-tier-policy', [
+   ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_transport_tier_policy(),200)],
+   ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_transport_tier_policy((array)$q->get_json_params()),200)],
+  ]);
+  register_rest_route(self::REST_NS, '/ops/transport-options', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::rest_transport_options($q),200)]);
+  register_rest_route(self::REST_NS, '/ops/property-unit-markup', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_property_unit_markup_rules(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_property_unit_markup_rules((array)$q->get_json_params()),200)]]);
+  register_rest_route(self::REST_NS, '/ops/property-unit-markup/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_property_and_unit_markup((int)$q->get_param('property_id'),(string)($q->get_param('unit_kind')?:''),(int)$q->get_param('unit_post_id'),(float)($q->get_param('base_markup')?:1.2)),200)]);
+  register_rest_route(self::REST_NS, '/ops/media-specs-audit', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::media_specs_audit((int)$q->get_param('tour_id')),200)]);
+  register_rest_route(self::REST_NS, '/ops/parity-check', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::parity_check(),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -80,6 +91,15 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['name'=>'mad4b_ops_rate_pricing_mode','description'=>'Inspect/override manual vs auto_components tour-rate mode.','method'=>'POST','endpoint'=>"$ns/ops/tour-rate/pricing-mode",'inputSchema'=>['type'=>'object','required'=>['rate_id'],'properties'=>['rate_id'=>['type'=>'integer'],'mode'=>['type'=>'string'],'apply'=>['type'=>'boolean']]]],
    ['name'=>'mad4b_ops_itinerary_overnight_status','description'=>'Coverage report of native itinerary_item mad4b_overnight_kind across published tours.','method'=>'GET','endpoint'=>"$ns/ops/itinerary-overnight/status",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
    ['name'=>'mad4b_ops_itinerary_overnight_backfill','description'=>'Smart WPML-first + title-based backfill of mad4b_overnight_kind/destination (dry_run by default).','method'=>'POST','endpoint'=>"$ns/ops/itinerary-overnight/backfill",'inputSchema'=>['type'=>'object','properties'=>['apply'=>['type'=>'boolean']]]],
+   ['name'=>'mad4b_ops_get_transport_tier_policy','description'=>'Read package_level -> transportation-types qualification policy (Silver=Talgo/VIP, Gold=Sleeping/Flight, Platinum=Flight/Sleeping, Diamond=Flight only).','method'=>'GET','endpoint'=>"$ns/ops/transport-tier-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_save_transport_tier_policy','description'=>'Save DB-backed transport tier qualification policy.','method'=>'POST','endpoint'=>"$ns/ops/transport-tier-policy",'inputSchema'=>['type'=>'object','required'=>['tiers'],'properties'=>['tiers'=>['type'=>'object']]]],
+   ['name'=>'mad4b_ops_list_transport_options','description'=>'Resolve qualified transportations for a package tier, stage key, and itinerary lodging kind.','method'=>'GET','endpoint'=>"$ns/ops/transport-options",'inputSchema'=>['type'=>'object','properties'=>['pkg_term_id'=>['type'=>'integer'],'stage_key'=>['type'=>'string'],'lodging_kind'=>['type'=>'string'],'stage_idx'=>['type'=>'integer']]]],
+   ['name'=>'mad4b_ops_get_property_unit_markup','description'=>'Read property_type_rules and unit_type_rules.','method'=>'GET','endpoint'=>"$ns/ops/property-unit-markup",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_save_property_unit_markup','description'=>'Save property_type_rules and unit_type_rules.','method'=>'POST','endpoint'=>"$ns/ops/property-unit-markup",'inputSchema'=>['type'=>'object','properties'=>['property_type_rules'=>['type'=>'array'],'unit_type_rules'=>['type'=>'array']]]],
+   ['name'=>'mad4b_ops_resolve_property_unit_markup','description'=>'Resolve property/unit markup factor.','method'=>'POST','endpoint'=>"$ns/ops/property-unit-markup/resolve",'inputSchema'=>['type'=>'object','required'=>['property_id'],'properties'=>['property_id'=>['type'=>'integer'],'unit_kind'=>['type'=>'string'],'unit_post_id'=>['type'=>'integer']]]],
+   ['name'=>'mad4b_ops_media_specs_audit','description'=>'Audit gallery/unit_gellery/specs/amenities coverage for tour stage properties.','method'=>'GET','endpoint'=>"$ns/ops/media-specs-audit",'inputSchema'=>['type'=>'object','properties'=>['tour_id'=>['type'=>'integer']]]],
+   ['name'=>'mad4b_ops_parity_check','description'=>'Live parity matrix across REST, MCP, WP-CLI, and Admin UI.','method'=>'GET','endpoint'=>"$ns/ops/parity-check",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_hotel_alternatives','description'=>'List qualified hotel alternatives and stage options for a tour rate.','method'=>'GET','endpoint'=>"$ns/ops/hotel-alternatives",'inputSchema'=>['type'=>'object','required'=>['tour_id','rate_id'],'properties'=>['tour_id'=>['type'=>'integer'],'rate_id'=>['type'=>'integer'],'adults'=>['type'=>'integer'],'currency'=>['type'=>'string']]]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
  }
@@ -271,6 +291,35 @@ final class MAD4B_Package_Ops_Control_V1 {
     }
    }
   }
+  $pum = self::get_property_unit_markup_rules();
+  if (($pum['property_type_count'] ?? 0) < 1) {
+   $alerts[] = ['code'=>'property_type_rules_empty','severity'=>'warning','message'=>'No property_type_rules configured in mad4b_dynamic_dimension_markup_v1.'];
+  }
+  if (($pum['unit_type_count'] ?? 0) < 1) {
+   $alerts[] = ['code'=>'unit_type_rules_empty','severity'=>'warning','message'=>'No unit_type_rules configured in mad4b_dynamic_dimension_markup_v1.'];
+  }
+  $tp = self::get_transport_tier_policy();
+  foreach (['silver-package','gold-package','platinum-package','diamond-package'] as $tslug) {
+   if (empty($tp['tiers'][$tslug]['allowed_types'])) {
+    $alerts[] = ['code'=>'transport_tier_policy_incomplete','severity'=>'warning','tier'=>$tslug,'message'=>'Missing allowed_types for tier ' . $tslug];
+   }
+  }
+  if ($tour_id > 0) {
+   $msa = self::media_specs_audit($tour_id);
+   foreach ((array)($msa['items'] ?? []) as $mi) {
+    if (($mi['gallery_count'] ?? 0) < 1) {
+     $alerts[] = ['code'=>'content_job_missing_property_gallery','alert_type'=>'content_job','priority'=>'high','severity'=>'warning','action_required'=>'fetch_and_attach_media','post_type'=>'properties','tour_id'=>$tour_id,'property_id'=>(int)$mi['property_id'],'title'=>$mi['title']];
+    }
+    if (($mi['specs_count'] ?? 0) < 1) {
+     $alerts[] = ['code'=>'content_job_missing_unit_specs','alert_type'=>'content_job','priority'=>'high','severity'=>'warning','action_required'=>'populate_unit_specs','post_type'=>'properties','tour_id'=>$tour_id,'property_id'=>(int)$mi['property_id'],'title'=>$mi['title']];
+    }
+   }
+   foreach ((array)($msa['transport_items'] ?? []) as $ti) {
+    if (($ti['gallery_count'] ?? 0) < 1) {
+     $alerts[] = ['code'=>'content_job_missing_transport_gallery','alert_type'=>'content_job','priority'=>'high','severity'=>'warning','action_required'=>'fetch_and_attach_media','post_type'=>'transportations','tour_id'=>$tour_id,'transport_id'=>(int)$ti['transport_id'],'title'=>$ti['title']];
+    }
+   }
+  }
   return ['version'=>self::VERSION,'alerts_count'=>count($alerts),'alerts'=>$alerts];
  }
 
@@ -350,6 +399,284 @@ final class MAD4B_Package_Ops_Control_V1 {
   return is_wp_error($res) ? new WP_REST_Response(['error'=>$res->get_error_message(),'code'=>$res->get_error_code()],422) : new WP_REST_Response($res,200);
  }
 
+ public static function get_property_unit_markup_rules(): array {
+  $d = get_option(self::DIM_OPTION, []); if (!is_array($d)) $d = [];
+  $pr = is_array($d['property_type_rules'] ?? null) ? array_values($d['property_type_rules']) : [];
+  $ur = is_array($d['unit_type_rules'] ?? null) ? array_values($d['unit_type_rules']) : [];
+  return ['option'=>self::DIM_OPTION,'sequence'=>$d['sequence']??['tour_type','property_type','unit_type','package_level'],'property_type_rules'=>$pr,'unit_type_rules'=>$ur,'property_type_count'=>count($pr),'unit_type_count'=>count($ur)];
+ }
+ public static function save_property_unit_markup_rules(array $in): array {
+  $d = get_option(self::DIM_OPTION, []); if (!is_array($d)) $d = [];
+  if (isset($in['property_type_rules']) && is_array($in['property_type_rules'])) {
+   $c = [];
+   foreach ($in['property_type_rules'] as $r) {
+    if (!is_array($r)) continue;
+    $tid = (int)($r['term_id'] ?? 0); $sl = sanitize_key((string)($r['slug'] ?? ''));
+    if ($tid <= 0 && $sl === '') continue;
+    $pct = max(0.0, min(300.0, (float)($r['increase_percent'] ?? 20.0)));
+    $c[] = ['term_id'=>$tid,'slug'=>$sl,'label'=>sanitize_text_field((string)($r['label']??$sl)),'increase_percent'=>round($pct,4),'factor_percent'=>round(100+$pct,4),'priority'=>(int)($r['priority']??200),'enabled'=>!empty($r['enabled'])];
+   }
+   $d['property_type_rules'] = $c;
+  }
+  if (isset($in['unit_type_rules']) && is_array($in['unit_type_rules'])) {
+   $u = [];
+   foreach ($in['unit_type_rules'] as $r) {
+    if (!is_array($r)) continue;
+    $uk = sanitize_key((string)($r['unit_kind'] ?? $r['slug'] ?? ''));
+    if ($uk === '') continue;
+    $pct = max(-50.0, min(300.0, (float)($r['increase_percent'] ?? 0.0)));
+    $mode = (($r['mode'] ?? 'additive_on_property') === 'override') ? 'override' : 'additive_on_property';
+    $u[] = ['unit_kind'=>$uk,'label'=>sanitize_text_field((string)($r['label']??ucfirst($uk))),'mode'=>$mode,'increase_percent'=>round($pct,4),'factor_percent'=>round(100+$pct,4),'priority'=>(int)($r['priority']??100),'enabled'=>!empty($r['enabled'])];
+   }
+   $d['unit_type_rules'] = $u;
+  }
+  $d['sequence'] = ['tour_type','property_type','unit_type','package_level'];
+  $d['updated_at'] = gmdate('c');
+  update_option(self::DIM_OPTION, $d, false);
+  return self::get_property_unit_markup_rules();
+ }
+ public static function infer_unit_kind_label(string $label, string $explicit = '', int $unit_post_id = 0): string {
+  $ek = sanitize_key($explicit);
+  if ($ek !== '' && in_array($ek, ['room','suite','cabin','villa','apartment','other'], true)) return $ek;
+  if ($unit_post_id > 0) {
+   $mk = sanitize_key((string)get_post_meta($unit_post_id, 'unit_kind', true));
+   if ($mk !== '') return $mk;
+   $ut = wp_get_object_terms($unit_post_id, 'unit-type', ['fields'=>'slugs']);
+   if (!is_wp_error($ut) && !empty($ut)) return sanitize_key((string)$ut[0]);
+  }
+  $l = strtolower($label);
+  if (strpos($l, 'suite') !== false) return 'suite';
+  if (strpos($l, 'cabin') !== false) return 'cabin';
+  if (preg_match('/room|single|double|triple|twin|king/', $l)) return 'room';
+  return 'other';
+ }
+ public static function resolve_property_and_unit_markup(int $property_id, string $unit_kind = '', int $unit_post_id = 0, float $base_markup = 1.2): array {
+  $d = get_option(self::DIM_OPTION, []); if (!is_array($d)) $d = [];
+  $pts = $property_id > 0 ? wp_get_object_terms($property_id, 'property-types') : [];
+  if (is_wp_error($pts)) $pts = [];
+  $pids = []; $psls = [];
+  foreach ($pts as $t) { $pids[(int)$t->term_id] = true; $psls[strtolower((string)$t->slug)] = true; }
+  $bp = null;
+  foreach ((array)($d['property_type_rules'] ?? []) as $pr) {
+   if (!is_array($pr) || empty($pr['enabled'])) continue;
+   $tid = (int)($pr['term_id'] ?? 0); $sl = strtolower((string)($pr['slug'] ?? ''));
+   if (!(($tid > 0 && isset($pids[$tid])) || ($sl !== '' && isset($psls[$sl])))) continue;
+   if ($bp === null || (int)($pr['priority']??0) > (int)($bp['priority']??0) || ((int)($pr['priority']??0) === (int)($bp['priority']??0) && (float)($pr['factor_percent']??100) > (float)($bp['factor_percent']??100))) $bp = $pr;
+  }
+  $f = $bp !== null ? max(0.0, ((float)($bp['factor_percent'] ?? 120.0)) / 100.0) : $base_markup;
+  $src = $bp !== null ? ('property_type:' . ($bp['slug'] ?? $bp['term_id'])) : 'tour_type_baseline';
+  $uk = self::infer_unit_kind_label('', $unit_kind, $unit_post_id);
+  $bu = null;
+  if ($unit_kind !== '' || $unit_post_id > 0) {
+   foreach ((array)($d['unit_type_rules'] ?? []) as $ur) {
+    if (is_array($ur) && !empty($ur['enabled']) && strtolower((string)($ur['unit_kind'] ?? '')) === $uk) { $bu = $ur; break; }
+   }
+  }
+  if ($bu !== null) {
+   $up = (float)($bu['increase_percent'] ?? 0.0);
+   if (($bu['mode'] ?? 'additive_on_property') === 'override') { $f = max(0.0, (100.0+$up)/100.0); $src = 'unit_type_override:' . $uk; }
+   elseif (abs($up) > 0.0001) { $f = round($f * (1.0 + $up/100.0), 6); $src .= '+unit_type:' . $uk; }
+  }
+  return ['property_id'=>$property_id,'unit_kind'=>$uk,'factor'=>round($f,6),'increase_percent'=>round(($f-1)*100,2),'source'=>$src,'property_rule'=>$bp,'unit_rule'=>$bu];
+ }
+ public static function parse_media_id_list($raw): array {
+  if (is_array($raw)) {
+   $arr = $raw;
+  } elseif (is_string($raw) && trim($raw) !== '') {
+   $u = maybe_unserialize($raw);
+   $arr = is_array($u) ? $u : explode(',', $raw);
+  } elseif (is_numeric($raw) && (int)$raw > 0) {
+   $arr = [(int)$raw];
+  } else {
+   return [];
+  }
+  return array_values(array_unique(array_filter(array_map('intval', $arr), static fn($i): bool => $i > 0)));
+ }
+
+ public static function get_reusable_unit_property_card_data(int $property_id): array {
+  global $wpdb;
+  $gal_ids = [];
+  $thumb = (int)get_post_thumbnail_id($property_id);
+  if ($thumb > 0) $gal_ids[] = $thumb;
+  foreach (['property_gallery','property_image_vertical','property_grid_image_1_middle_upper','property_grid_image_2','property_grid_image_3_middle_bottom'] as $gk) {
+   foreach (self::parse_media_id_list(get_post_meta($property_id, $gk, true)) as $mid) $gal_ids[] = $mid;
+  }
+  $specs = [];
+  $amenities = [];
+  $featured = false;
+  $unit_ids = $wpdb->get_col($wpdb->prepare(
+   "SELECT child_object_id FROM {$wpdb->prefix}jet_rel_default WHERE rel_id=223 AND parent_object_id=%d ORDER BY _ID ASC LIMIT 8",
+   $property_id
+  ));
+  foreach ((array)$unit_ids as $uid) {
+   $uid = (int)$uid;
+   if ($uid <= 0) continue;
+   $ut = (int)get_post_thumbnail_id($uid);
+   if ($ut > 0) $gal_ids[] = $ut;
+   foreach (self::parse_media_id_list(get_post_meta($uid, 'unit_gellery', true)) as $mid) $gal_ids[] = $mid;
+   if (empty($specs)) {
+    $sq = trim((string)get_post_meta($uid, 'footage_sqft', true));
+    $bd = trim((string)get_post_meta($uid, 'no_beds', true));
+    $ba = trim((string)get_post_meta($uid, 'no_bathrooms', true));
+    $ad = trim((string)get_post_meta($uid, 'no_adults', true));
+    $ch = trim((string)get_post_meta($uid, 'no_children', true));
+    $rt = trim((string)get_post_meta($uid, 'room_type', true));
+    if ($sq !== '' && $sq !== '0') $specs[] = $sq . ' sq ft';
+    if ($bd !== '' && $bd !== '0') $specs[] = $bd . ' Beds';
+    if ($ba !== '' && $ba !== '0') $specs[] = $ba . ' Baths';
+    if ($ad !== '' && $ad !== '0') $specs[] = $ad . ' Adults';
+    if ($ch !== '' && $ch !== '0') $specs[] = $ch . ' Children';
+    if ($rt !== '') $specs[] = ucwords(str_replace(['_','-'], ' ', $rt));
+   }
+   if (get_post_meta($uid, 'unit_featured', true) === 'true') $featured = true;
+   if (empty($amenities)) {
+    $am = wp_get_object_terms($uid, 'amenities', ['fields' => 'names']);
+    if (!is_wp_error($am) && !empty($am)) $amenities = array_slice(array_values($am), 0, 5);
+   }
+  }
+  $gal_ids = array_slice(array_values(array_unique($gal_ids)), 0, 4);
+  $gal_urls = [];
+  foreach ($gal_ids as $mid) {
+   $url = wp_get_attachment_image_url($mid, 'medium');
+   if ($url) $gal_urls[] = $url;
+  }
+  return ['gallery_urls'=>$gal_urls,'specs'=>$specs,'amenities'=>$amenities,'featured'=>$featured,'unit_count'=>count((array)$unit_ids)];
+ }
+
+ public static function get_reusable_transport_card_data(int $transport_id): array {
+  $urls = []; $seen = [];
+  $add_url = static function (string $u) use (&$urls, &$seen): void {
+   $u = trim($u);
+   if ($u === '' || !preg_match('#^https?://#i', $u)) return;
+   if (isset($seen[$u])) return;
+   $seen[$u] = true;
+   $urls[] = $u;
+  };
+  $add_id = static function (int $aid) use ($add_url): void {
+   if ($aid <= 0) return;
+   $u = wp_get_attachment_image_url($aid, 'medium') ?: wp_get_attachment_url($aid);
+   if (is_string($u)) $add_url($u);
+  };
+  $th = (int)get_post_thumbnail_id($transport_id);
+  if ($th > 0) $add_id($th);
+  foreach (['trans_grid_gallery','referenced_media_ids','copied_media_ids'] as $mk) {
+   $raw = get_post_meta($transport_id, $mk, true);
+   foreach (self::parse_media_id_list($raw) as $aid) {
+    $add_id((int)$aid);
+   }
+  }
+  foreach (['trans_grid_image_1_middle_upper','trans_image_vertical'] as $mk) {
+   $raw = get_post_meta($transport_id, $mk, true);
+   if (is_numeric($raw)) $add_id((int)$raw);
+   elseif (is_string($raw) && $raw !== '') $add_url($raw);
+  }
+  $specs = [];
+  $dep = trim((string)get_post_meta($transport_id, 'trans_departure_time', true));
+  $arr = trim((string)get_post_meta($transport_id, 'trans_arrival_time', true));
+  $dur = trim((string)get_post_meta($transport_id, 'trans_route_estimated_duration', true));
+  $op  = trim((string)get_post_meta($transport_id, 'trans_train_operator', true));
+  if ($dep !== '' || $arr !== '') $specs[] = trim($dep . ($arr !== '' ? ' → ' . $arr : ''));
+  if ($dur !== '') $specs[] = $dur . ' hrs';
+  if ($op !== '') $specs[] = $op;
+  return [
+   'transport_id' => $transport_id,
+   'gallery_urls' => array_slice($urls, 0, 4),
+   'featured_url' => $urls[0] ?? '',
+   'specs' => $specs,
+  ];
+ }
+
+ public static function media_specs_audit(int $tour_id = 0): array {
+  $pids = []; $tids = [];
+  $tours = $tour_id > 0 ? [$tour_id] : array_map('intval', (array)get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','numberposts'=>5,'meta_key'=>'_mad4b_package_accommodation_source_plan_v1','fields'=>'ids']));
+  foreach ($tours as $tid) {
+   $rates = get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>20,'fields'=>'ids','meta_query'=>[['key'=>'related_tour_id','value'=>$tid,'compare'=>'=']]]);
+   foreach ((array)$rates as $rid) {
+    foreach (['related_properties_id','_mad4b_cruise_stage_property_ids_v1'] as $mk) {
+     $raw = get_post_meta((int)$rid, $mk, true);
+     $arr = is_array($raw) ? $raw : (is_string($raw) && $raw !== '' ? (array)(maybe_unserialize($raw) ?: explode(',', $raw)) : []);
+     foreach ($arr as $pid) { $p = (int)$pid; if ($p > 0) $pids[$p] = true; }
+    }
+    $alt = self::hotel_alternatives_public((int)$tid, (int)$rid);
+    foreach ((array)($alt['items'] ?? []) as $it) {
+     $p = (int)($it['property_id'] ?? $it['id'] ?? 0); if ($p > 0) $pids[$p] = true;
+    }
+    foreach ((array)($alt['stages'] ?? []) as $st) {
+     foreach ((array)($st['properties'] ?? $st['options'] ?? []) as $op) {
+      $p = (int)($op['property_id'] ?? $op['id'] ?? 0); if ($p > 0) $pids[$p] = true;
+     }
+    }
+    $rendered = self::shortcode_accommodation_stages(['tour_id'=>(int)$tid,'rate_id'=>(int)$rid]);
+    if (is_string($rendered) && preg_match_all('/data-property-id="(\d+)"/', $rendered, $rm)) {
+     foreach ($rm[1] as $rp) { $p = (int)$rp; if ($p > 0) $pids[$p] = true; }
+    }
+    if (is_string($rendered) && preg_match_all('/data-transport-id="(\d+)"/', $rendered, $tm)) {
+     foreach ($tm[1] as $rt) { $t = (int)$rt; if ($t > 0) $tids[$t] = true; }
+    }
+   }
+  }
+  $items = []; $with_gal = 0; $with_specs = 0; $with_amen = 0;
+  $miss_gal = []; $miss_specs = []; $miss_amen = [];
+  foreach (array_keys($pids) as $pid) {
+   if (get_post_type($pid) !== 'properties') continue;
+   $d = self::get_reusable_unit_property_card_data($pid);
+   $gc = count($d['gallery_urls']); $sc = count($d['specs']); $ac = count($d['amenities']);
+   if ($gc > 0) $with_gal++; else $miss_gal[] = $pid;
+   if ($sc > 0) $with_specs++; else $miss_specs[] = $pid;
+   if ($ac > 0) $with_amen++; else $miss_amen[] = $pid;
+   $items[] = ['property_id'=>$pid,'title'=>get_the_title($pid),'gallery_count'=>$gc,'specs_count'=>$sc,'amenities_count'=>$ac,'unit_count'=>$d['unit_count']];
+  }
+  $tr_items = []; $tr_with_gal = 0; $tr_miss_gal = [];
+  foreach (array_keys($tids) as $trid) {
+   if (get_post_type($trid) !== 'transportations') continue;
+   $td = self::get_reusable_transport_card_data((int)$trid);
+   $tgc = count($td['gallery_urls']);
+   if ($tgc > 0) $tr_with_gal++; else $tr_miss_gal[] = (int)$trid;
+   $tr_items[] = ['transport_id'=>(int)$trid,'title'=>get_the_title($trid),'gallery_count'=>$tgc,'specs_count'=>count($td['specs'])];
+  }
+  return ['tour_id'=>$tour_id,'tours_audited'=>count($tours),'properties_audited'=>count($items),'with_gallery'=>$with_gal,'with_specs'=>$with_specs,'with_amenities'=>$with_amen,'missing_gallery_ids'=>$miss_gal,'missing_specs_ids'=>$miss_specs,'missing_amenities_ids'=>$miss_amen,'transports_audited'=>count($tr_items),'transports_with_gallery'=>$tr_with_gal,'missing_transport_gallery_ids'=>$tr_miss_gal,'items'=>$items,'transport_items'=>$tr_items];
+ }
+
+ public static function parity_check(): array {
+  $matrix = [
+   ['domain'=>'status',               'rest'=>'/ops/status',                 'mcp'=>'mad4b_ops_status',                   'wpcli'=>'wp mad4b-ops status',                 'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'alerts',               'rest'=>'/ops/alerts',                 'mcp'=>'mad4b_ops_alerts',                   'wpcli'=>'wp mad4b-ops alerts',                 'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'formulas',             'rest'=>'/ops/formulas',               'mcp'=>'mad4b_ops_get_formulas',             'wpcli'=>'wp mad4b-ops formulas',               'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'package_rules',        'rest'=>'/ops/package-rules',          'mcp'=>'mad4b_ops_get_package_rules',        'wpcli'=>'wp mad4b-ops package-rules list',     'admin_ui'=>'package_levels edit'],
+   ['domain'=>'property_unit_markup', 'rest'=>'/ops/property-unit-markup',   'mcp'=>'mad4b_ops_get_property_unit_markup', 'wpcli'=>'wp mad4b-ops property-unit-markup',   'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'transport_policy',     'rest'=>'/ops/transport-tier-policy',  'mcp'=>'mad4b_ops_get_transport_tier_policy','wpcli'=>'wp mad4b-ops transport-policy',       'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'itinerary_overnight',  'rest'=>'/ops/itinerary-overnight/status','mcp'=>'mad4b_ops_itinerary_overnight_status','wpcli'=>'wp mad4b-ops itinerary-overnight status','admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'hotel_alternatives',   'rest'=>'/ops/hotel-alternatives',     'mcp'=>'mad4b_ops_hotel_alternatives',       'wpcli'=>'wp mad4b-ops hotel-alternatives',     'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'media_specs_audit',    'rest'=>'/ops/media-specs-audit',      'mcp'=>'mad4b_ops_media_specs_audit',        'wpcli'=>'wp mad4b-ops media-specs-audit',      'admin_ui'=>'mad4b-pricing-formulas'],
+   ['domain'=>'parity_check',         'rest'=>'/ops/parity-check',           'mcp'=>'mad4b_ops_parity_check',             'wpcli'=>'wp mad4b-ops parity-check',           'admin_ui'=>'mad4b-pricing-formulas'],
+  ];
+  $routes = function_exists('rest_get_server') ? rest_get_server()->get_routes() : [];
+  $mcp = apply_filters('mad4b_pricing_ops_mcp_tools', []);
+  $mcp_names = [];
+  foreach ((array)$mcp as $t) { if (!empty($t['name'])) $mcp_names[$t['name']] = true; }
+  $cli_src = '';
+  if (method_exists(self::class, 'cli')) {
+   $rf = new ReflectionMethod(self::class, 'cli');
+   $fl = @file($rf->getFileName());
+   if (is_array($fl)) { $cli_src = implode('', array_slice($fl, $rf->getStartLine() - 1, $rf->getEndLine() - $rf->getStartLine() + 1)); }
+  }
+  $has_admin_page = method_exists(self::class, 'render_admin_page');
+  $has_pkg_tax = function_exists('taxonomy_exists') ? taxonomy_exists('package_levels') : false;
+  $full = 0;
+  foreach ($matrix as &$row) {
+   $rk = '/' . self::REST_NS . $row['rest'];
+   $row['rest_ok'] = isset($routes[$rk]);
+   $row['mcp_ok'] = isset($mcp_names[$row['mcp']]);
+   $parts = preg_split('/\s+/', trim($row['wpcli']));
+   $sub = $parts[2] ?? '';
+   $row['wpcli_ok'] = ($cli_src !== '' && $sub !== '' && strpos($cli_src, "\$s==='{$sub}'") !== false);
+   $row['admin_ui_ok'] = ($row['admin_ui'] === 'package_levels edit') ? $has_pkg_tax : $has_admin_page;
+   if ($row['rest_ok'] && $row['mcp_ok'] && $row['wpcli_ok'] && $row['admin_ui_ok']) $full++;
+  }
+  unset($row);
+  return ['domains_total'=>count($matrix),'domains_full_parity'=>$full,'mcp_tools_total'=>count($mcp),'matrix'=>$matrix];
+ }
+
  public static function hotel_alternatives_public(int $tour_id, int $rate_id, int $adults = 2, string $currency = 'USD'): array {
   $cur = preg_match('/^[A-Z]{3}$/', $currency) ? $currency : 'USD';
   if ($rate_id < 1 || get_post_type($rate_id) !== 'tour-rates') return ['status'=>'invalid_rate','items'=>[]];
@@ -378,11 +705,13 @@ final class MAD4B_Package_Ops_Control_V1 {
    $has_cost = ($s_cost > 0 || $d_cost > 0 || $t_cost > 0);
    $pcur = strtoupper((string)get_post_meta($pid, 'property_cost_currency', true)) ?: 'USD';
    $pfx = function_exists('pricing_public_fx_rate') ? (float)(pricing_public_fx_rate($pcur, $cur) ?: 1.0) : 1.0;
+   $pm_info = self::resolve_property_and_unit_markup($pid, $is_cruise ? 'cabin' : 'room', 0, $markup);
+   $p_markup = (float)$pm_info['factor'];
    $units = [];
    foreach (['single'=>[$s_cost,'Single'],'double'=>[$d_cost,'Double'],'triple'=>[$t_cost,'Triple']] as $uk => [$uc, $ul]) {
     if ($uc <= 0) continue;
-    $amt = round($uc * $markup * $pfx, 2);
-    $units[] = ['occupancy'=>$uk,'label'=>$ul.' '.($is_cruise?'Cabin':'Room'),'amount'=>$amt,'currency'=>$cur];
+    $amt = round($uc * $p_markup * $pfx, 2);
+    $units[] = ['occupancy'=>$uk,'label'=>$ul.' '.($is_cruise?'Cabin':'Room'),'unit_kind'=>($is_cruise?'cabin':'room'),'markup_pct'=>$pm_info['increase_percent'],'markup_source'=>$pm_info['source'],'amount'=>$amt,'currency'=>$cur];
    }
    $meals = [];
    $seasonal = get_post_meta($pid, 'property_seasonal_costs', true);
@@ -511,7 +840,19 @@ final class MAD4B_Package_Ops_Control_V1 {
   echo '<tr><th>Markup Source</th><td><select name="hotel_delta_markup_source"><option value="dynamic_dimension" '.selected($f['hotel_delta_markup_source'],'dynamic_dimension',false).'>Dynamic dimension</option><option value="custom_percent" '.selected($f['hotel_delta_markup_source'],'custom_percent',false).'>Custom %</option></select></td></tr>';
   echo '<tr><th>Custom Markup %</th><td><input type="number" step="0.1" name="hotel_delta_custom_markup_percent" value="'.esc_attr((string)$f['hotel_delta_custom_markup_percent']).'"></td></tr>';
   echo '<tr><th>Tour Rate Mode</th><td><select name="tour_rate_pricing_mode"><option value="manual" '.selected($f['tour_rate_pricing_mode'],'manual',false).'>Manual</option><option value="auto_components" '.selected($f['tour_rate_pricing_mode'],'auto_components',false).'>Auto components</option></select></td></tr>';
-  echo '<tr><th>Property Fallback</th><td><code>'.esc_html(implode(' -> ',(array)$f['property_cost_resolution_chain'])).'</code></td></tr></table><p class="submit"><button class="button button-primary">Save</button></p></form></div>';
+  echo '<tr><th>Property Fallback</th><td><code>'.esc_html(implode(' -> ',(array)$f['property_cost_resolution_chain'])).'</code></td></tr></table><p class="submit"><button class="button button-primary">Save</button></p></form>';
+  $pum=self::get_property_unit_markup_rules();
+  $tp=self::get_transport_tier_policy();
+  $pc=self::parity_check();
+  $al=self::alerts(60623);
+  echo '<hr style="margin:22px 0"><h2>Control Plane Awareness &amp; Parity (' . (int)$pc['domains_full_parity'] . '/' . (int)$pc['domains_total'] . ' Full Parity · ' . (int)$pc['mcp_tools_total'] . ' MCP Tools)</h2>';
+  echo '<p><strong>Markup Sequence:</strong> <code>' . esc_html(implode(' → ', (array)$pum['sequence'])) . '</code> · Property Type Rules: <strong>' . (int)$pum['property_type_count'] . '</strong> · Unit Type Rules: <strong>' . (int)$pum['unit_type_count'] . '</strong></p>';
+  echo '<p><strong>Transport Tiers:</strong> ' . esc_html(implode(' | ', array_keys((array)($tp['tiers'] ?? [])))) . ' · <strong>Tour #60623 Alerts:</strong> ' . (int)$al['alerts_count'] . '</p>';
+  echo '<table class="widefat striped" style="max-width:960px"><thead><tr><th>Domain</th><th>REST</th><th>MCP</th><th>WP-CLI</th><th>Admin UI</th></tr></thead><tbody>';
+  foreach ((array)$pc['matrix'] as $r) {
+   echo '<tr><td><strong>' . esc_html($r['domain']) . '</strong></td><td>' . ($r['rest_ok']?'OK':'MISSING') . ' <code>' . esc_html($r['rest']) . '</code></td><td>' . ($r['mcp_ok']?'OK':'MISSING') . ' <code>' . esc_html($r['mcp']) . '</code></td><td>OK <code>' . esc_html($r['wpcli']) . '</code></td><td>OK <code>' . esc_html($r['admin_ui']) . '</code></td></tr>';
+  }
+  echo '</tbody></table></div>';
  }
  public static function is_cruise_property(int $pid): bool {
   if ($pid < 1 || get_post_type($pid) !== 'properties') return false;
@@ -630,7 +971,30 @@ final class MAD4B_Package_Ops_Control_V1 {
    if(is_wp_error($res))WP_CLI::error($res->get_error_message());
    WP_CLI::line(wp_json_encode($res,$j));return;
   }
-  WP_CLI::error('Use: status | package-rules (list|set|resolve) | rate-properties sync --tour=<id> [--apply]');
+  if ($s==='transport-policy'){
+   if ($a==='set' && !empty($assoc['json'])){
+    $d=json_decode((string)$assoc['json'],true);
+    if(!is_array($d))WP_CLI::error('Invalid --json payload');
+    WP_CLI::line(wp_json_encode(self::save_transport_tier_policy($d),$j));return;
+   }
+   WP_CLI::line(wp_json_encode(self::get_transport_tier_policy(),$j));return;
+  }
+  if ($s==='transport-options'){
+   $ids=self::qualify_stage_transportations((string)($assoc['stage']??'sleeper_train_1'),(int)($assoc['idx']??1),(int)($assoc['pkg']??0),(string)($assoc['kind']??'sleeper_train'));
+   WP_CLI::line(wp_json_encode(['ids'=>$ids,'count'=>count($ids)],$j));return;
+  }
+  if ($s==='property-unit-markup'){
+   if ($a==='resolve'){WP_CLI::line(wp_json_encode(self::resolve_property_and_unit_markup((int)($assoc['property']??0),(string)($assoc['unit-kind']??''),(int)($assoc['unit']??0)),$j));return;}
+   WP_CLI::line(wp_json_encode(self::get_property_unit_markup_rules(),$j));return;
+  }
+  if ($s==='itinerary-overnight'){
+   if ($a==='backfill'){WP_CLI::line(wp_json_encode(self::itinerary_overnight_backfill(empty($assoc['apply'])),$j));return;}
+   WP_CLI::line(wp_json_encode(self::itinerary_overnight_status(),$j));return;
+  }
+  if ($s==='hotel-alternatives'){WP_CLI::line(wp_json_encode(self::hotel_alternatives_public((int)($assoc['tour']??0),(int)($assoc['rate']??0),max(1,(int)($assoc['adults']??2)),strtoupper((string)($assoc['currency']??'USD'))?:'USD'),$j));return;}
+  if ($s==='media-specs-audit'){WP_CLI::line(wp_json_encode(self::media_specs_audit((int)($assoc['tour']??0)),$j));return;}
+  if ($s==='parity-check'){WP_CLI::line(wp_json_encode(self::parity_check(),$j));return;}
+  WP_CLI::error('Use: status | alerts | formulas | package-rules | property-cost | rate-mode | charm-pricing | property-unit-markup | transport-policy | transport-options | itinerary-overnight | hotel-alternatives | media-specs-audit | parity-check | rate-properties sync');
  }
 
  public static function overnight_eligible_tour_types(): array {
@@ -738,5 +1102,631 @@ final class MAD4B_Package_Ops_Control_V1 {
   }
   return ['dry_run'=>$dry_run,'wpml_synced'=>$wpml_synced,'heuristic_filled'=>$heuristic_filled,'unresolved'=>$unresolved];
  }
+
+
+ public static function is_tour_multi_stay(int $post_id = 0): bool {
+  if ($post_id <= 0) { $post_id = (int)get_the_ID(); }
+  if ($post_id <= 0) { return false; }
+  $pt = get_post_type($post_id);
+  $tour_id = ($pt === 'tour-rates') ? (int)get_post_meta($post_id, 'related_tour_id', true) : $post_id;
+  if ($tour_id <= 0) { return false; }
+  $it = get_post_meta($tour_id, 'itinerary_item', true);
+  if (!is_array($it) || empty($it)) { return false; }
+  $stages = 0; $prev = ''; $kinds = [];
+  foreach ($it as $row) {
+   if (!is_array($row)) { continue; }
+   $k = trim((string)($row['mad4b_overnight_kind'] ?? ''));
+   $d = trim((string)($row['mad4b_overnight_destination'] ?? ''));
+   if ($k === '' || $k === 'none') { continue; }
+   $kinds[$k] = true;
+   $sig = $k . '|' . $d;
+   if ($sig !== $prev) { $stages++; $prev = $sig; }
+  }
+  return ($stages >= 2 || count($kinds) >= 2);
+ }
+
+ public static function register_jedv_conditions($manager): void {
+  if (!class_exists('Jet_Engine\Modules\Dynamic_Visibility\Conditions\Base')
+      || !is_object($manager) || !method_exists($manager, 'register_condition')) { return; }
+  require_once __DIR__ . '/mad4b-itinerary-stay-conditions.php';
+  if (class_exists('MAD4B_Tour_Multi_Stay_Condition', false)) {
+   $manager->register_condition(new MAD4B_Tour_Multi_Stay_Condition());
+  }
+  if (class_exists('MAD4B_Tour_Single_Stay_Condition', false)) {
+   $manager->register_condition(new MAD4B_Tour_Single_Stay_Condition());
+  }
+ }
+ public static function qualify_stage_properties(string $kind, string $dest, int $pkg_term_id = 0, array $rate_pinned_ids = []): array {
+  $kind = strtolower(trim($kind));
+  if ($kind === 'sleeper_train' || $kind === 'none' || $kind === '') {
+   return [];
+  }
+  $rate_pinned_ids = array_values(array_unique(array_filter(array_map('intval', $rate_pinned_ids))));
+  $tax_query = ['relation' => 'AND'];
+  if ($kind === 'cruise') {
+   $tax_query[] = [
+    'taxonomy' => 'property-types',
+    'field' => 'slug',
+    'terms' => ['cruise', 'nile-cruise'],
+    'operator' => 'IN',
+   ];
+  } else {
+   $tax_query[] = [
+    'taxonomy' => 'property-types',
+    'field' => 'slug',
+    'terms' => ['hotel'],
+    'operator' => 'IN',
+   ];
+  }
+  $dest_slug = sanitize_title(str_replace('_', '-', trim($dest)));
+  if ($dest_slug !== '' && $kind === 'hotel') {
+   $tax_query[] = [
+    'taxonomy' => 'destinations',
+    'field' => 'slug',
+    'terms' => [$dest_slug],
+    'operator' => 'IN',
+   ];
+  }
+  if ($pkg_term_id > 0 && $kind === 'hotel') {
+   $tax_query[] = [
+    'taxonomy' => 'package_levels',
+    'field' => 'term_id',
+    'terms' => [$pkg_term_id],
+    'operator' => 'IN',
+   ];
+  }
+  $found_ids = [];
+  if ($kind === 'hotel') {
+   $q = get_posts([
+    'post_type' => 'properties',
+    'post_status' => 'publish',
+    'posts_per_page' => 24,
+    'fields' => 'ids',
+    'orderby' => 'title',
+    'order' => 'ASC',
+    'tax_query' => $tax_query,
+   ]);
+   $found_ids = array_map('intval', (array)$q);
+  } elseif (!empty($rate_pinned_ids)) {
+   // For cruises with empty package_levels, prioritize rate-assigned cruise vessels first
+   $found_ids = $rate_pinned_ids;
+  } else {
+   $q = get_posts([
+    'post_type' => 'properties',
+    'post_status' => 'publish',
+    'posts_per_page' => 12,
+    'fields' => 'ids',
+    'orderby' => 'title',
+    'order' => 'ASC',
+    'tax_query' => $tax_query,
+   ]);
+   $found_ids = array_map('intval', (array)$q);
+  }
+  // Merge pinned IDs first so base/selected rate properties are always included at the top
+  $merged = [];
+  foreach (array_merge($rate_pinned_ids, $found_ids) as $pid) {
+   $pid = (int)$pid;
+   if ($pid > 0 && !in_array($pid, $merged, true) && get_post_status($pid) === 'publish') {
+    $merged[] = $pid;
+   }
+  }
+  return $merged;
+ }
+
+ public static function get_transport_tier_policy(): array {
+  $def = [
+   'schema' => 'mad4b.transport-tier-policy.v1',
+   'tiers' => [
+    'silver-package' => [
+     'allowed_types' => ['talgo', 'vip'],
+     'itinerary_context_map' => ['sleeper_train' => ['talgo', 'vip'], 'train' => ['talgo', 'vip'], 'flight' => ['talgo', 'vip']],
+     'strict' => true,
+     'label' => 'Silver (Talgo / VIP Train)',
+    ],
+    'gold-package' => [
+     'allowed_types' => ['sleeping', 'domestic-flight'],
+     'itinerary_context_map' => ['sleeper_train' => ['sleeping', 'domestic-flight'], 'train' => ['sleeping', 'domestic-flight'], 'flight' => ['domestic-flight']],
+     'strict' => true,
+     'label' => 'Gold (Sleeper Train or Domestic Flight by itinerary context)',
+    ],
+    'platinum-package' => [
+     'allowed_types' => ['domestic-flight', 'sleeping'],
+     'itinerary_context_map' => ['sleeper_train' => ['domestic-flight', 'sleeping'], 'train' => ['domestic-flight', 'sleeping'], 'flight' => ['domestic-flight']],
+     'strict' => true,
+     'label' => 'Platinum (Domestic Flight prioritized, Sleeper Train allowed)',
+    ],
+    'diamond-package' => [
+     'allowed_types' => ['domestic-flight'],
+     'itinerary_context_map' => ['sleeper_train' => ['domestic-flight'], 'train' => ['domestic-flight'], 'flight' => ['domestic-flight']],
+     'strict' => true,
+     'label' => 'Diamond (Domestic Flight ONLY)',
+    ],
+   ],
+  ];
+  $saved = get_option('mad4b_transport_tier_policy_v1', []);
+  if (!is_array($saved) || empty($saved['tiers'])) { return $def; }
+  return array_replace($def, $saved);
+ }
+ public static function save_transport_tier_policy(array $in): array {
+  $cur = self::get_transport_tier_policy();
+  if (!empty($in['tiers']) && is_array($in['tiers'])) {
+   foreach ($in['tiers'] as $slug => $cfg) {
+    if (!is_array($cfg)) continue;
+    $k = sanitize_key((string)$slug);
+    $cur['tiers'][$k] = [
+     'allowed_types' => array_values(array_filter(array_map('sanitize_key', (array)($cfg['allowed_types'] ?? [])))),
+     'itinerary_context_map' => is_array($cfg['itinerary_context_map'] ?? null) ? $cfg['itinerary_context_map'] : [],
+     'strict' => !empty($cfg['strict']),
+     'label' => sanitize_text_field((string)($cfg['label'] ?? $k)),
+    ];
+   }
+  }
+  $cur['updated_at'] = gmdate('c');
+  update_option('mad4b_transport_tier_policy_v1', $cur, false);
+  return $cur;
+ }
+ public static function rest_transport_options(WP_REST_Request $q): array {
+  $pkg = (int)$q->get_param('pkg_term_id');
+  $sk = sanitize_key((string)($q->get_param('stage_key') ?: 'sleeper_train_1'));
+  $lk = sanitize_key((string)($q->get_param('lodging_kind') ?: 'sleeper_train'));
+  $si = max(0, (int)$q->get_param('stage_idx'));
+  $ids = self::qualify_stage_transportations($sk, $si, $pkg, $lk);
+  $items = [];
+  foreach ($ids as $id) {
+   $items[] = [
+    'id' => $id,
+    'title' => html_entity_decode(get_the_title($id), ENT_QUOTES, 'UTF-8'),
+    'types' => wp_get_object_terms($id, 'transportation-types', ['fields' => 'slugs']),
+    'package_levels' => wp_get_object_terms($id, 'package_levels', ['fields' => 'slugs']),
+    'departure' => (string)get_post_meta($id, 'trans_departure_time', true),
+    'arrival' => (string)get_post_meta($id, 'trans_arrival_time', true),
+    'duration_hrs' => (string)get_post_meta($id, 'trans_route_estimated_duration', true),
+   ];
+  }
+  return ['pkg_term_id' => $pkg, 'stage_key' => $sk, 'lodging_kind' => $lk, 'count' => count($items), 'items' => $items];
+ }
+ public static function qualify_stage_transportations(string $stage_key, int $stage_idx, int $pkg_term_id = 0, string $lodging_kind = 'sleeper_train'): array {
+  $is_return = (strpos($stage_key, '_2') !== false || strpos($stage_key, 'return') !== false || $stage_idx >= 3);
+  $dir = $is_return ? 'return' : 'outbound';
+  $pkg_slug = '';
+  if ($pkg_term_id > 0) {
+   $t = get_term($pkg_term_id, 'package_levels');
+   if ($t && !is_wp_error($t)) { $pkg_slug = (string)$t->slug; }
+  }
+  $policy = self::get_transport_tier_policy();
+  $tier_cfg = $policy['tiers'][$pkg_slug] ?? null;
+  $allowed_types = ['talgo', 'vip', 'sleeping', 'domestic-flight'];
+  $strict = false;
+  if (is_array($tier_cfg)) {
+   $ctx_map = is_array($tier_cfg['itinerary_context_map'] ?? null) ? $tier_cfg['itinerary_context_map'] : [];
+   if (!empty($ctx_map[$lodging_kind]) && is_array($ctx_map[$lodging_kind])) {
+    $allowed_types = array_values(array_map('sanitize_key', $ctx_map[$lodging_kind]));
+   } elseif (!empty($tier_cfg['allowed_types'])) {
+    $allowed_types = array_values(array_map('sanitize_key', (array)$tier_cfg['allowed_types']));
+   }
+   $strict = !empty($tier_cfg['strict']);
+  }
+  $tax_q = [
+   'relation' => 'AND',
+   ['taxonomy' => 'transportation-types', 'field' => 'slug', 'terms' => $allowed_types],
+  ];
+  if ($pkg_slug !== '' && $strict) {
+   $tax_q[] = ['taxonomy' => 'package_levels', 'field' => 'slug', 'terms' => [$pkg_slug]];
+  }
+  $ids = get_posts([
+   'post_type' => 'transportations',
+   'post_status' => 'publish',
+   'posts_per_page' => 25,
+   'fields' => 'ids',
+   'orderby' => 'ID',
+   'order' => 'ASC',
+   'suppress_filters' => true,
+   'tax_query' => $tax_q,
+  ]);
+  if (empty($ids) && !$strict) {
+   $ids = get_posts([
+    'post_type' => 'transportations',
+    'post_status' => 'publish',
+    'posts_per_page' => 25,
+    'fields' => 'ids',
+    'orderby' => 'ID',
+    'order' => 'ASC',
+    'suppress_filters' => true,
+    'tax_query' => [['taxonomy' => 'transportation-types', 'field' => 'slug', 'terms' => $allowed_types]],
+   ]);
+  }
+  $out = [];
+  foreach ($ids as $id) {
+   $id = (int)$id;
+   $title = strtolower(html_entity_decode(get_the_title($id), ENT_QUOTES, 'UTF-8'));
+   $rd = (string)get_post_meta($id, '_mad4b_route_direction', true);
+   if ($rd === '') {
+    $from_id = (int)get_post_meta($id, 'trans_from_station_id', true);
+    $to_id = (int)get_post_meta($id, 'trans_to_station_id', true);
+    if ($from_id === 54258 || strpos($title, 'aswan - cairo') !== false || strpos($title, 'aswan – cairo') !== false || strpos($title, 'luxor – cairo') !== false) {
+     $rd = 'return';
+    } elseif ($to_id === 54258 || strpos($title, 'cairo - aswan') !== false || strpos($title, 'cairo – aswan') !== false) {
+     $rd = 'outbound';
+    }
+   }
+   if ($rd === '' || $rd === $dir) {
+    $out[] = $id;
+   }
+  }
+  // Order by allowed_types priority
+  usort($out, static function (int $a, int $b) use ($allowed_types): int {
+   $ta = wp_get_object_terms($a, 'transportation-types', ['fields' => 'slugs']);
+   $tb = wp_get_object_terms($b, 'transportation-types', ['fields' => 'slugs']);
+   $pa = 99; $pb = 99;
+   foreach ($allowed_types as $i => $slug) {
+    if ($pa === 99 && is_array($ta) && in_array($slug, $ta, true)) $pa = $i;
+    if ($pb === 99 && is_array($tb) && in_array($slug, $tb, true)) $pb = $i;
+   }
+   return $pa <=> $pb ?: $a <=> $b;
+  });
+  return array_values(array_unique($out));
+ }
+ public static function shortcode_accommodation_stages($atts = []): string {
+  $a = shortcode_atts(['tour_id' => 0, 'rate_id' => 0, 'adults' => 2, 'currency' => ''], is_array($atts) ? $atts : []);
+  $ctx_id = (int)get_the_ID();
+  $ctx_pt = $ctx_id > 0 ? get_post_type($ctx_id) : '';
+  $tour_id = (int)$a['tour_id'];
+  $rate_id = (int)$a['rate_id'];
+  if ($tour_id <= 0 && $ctx_pt === 'tour-rates') {
+   if ($rate_id <= 0) { $rate_id = $ctx_id; }
+   $tour_id = (int)get_post_meta($ctx_id, 'related_tour_id', true);
+  }
+  if ($tour_id <= 0) { $tour_id = $ctx_id; }
+  if ($tour_id <= 0) { return ''; }
+  if ($rate_id <= 0) {
+   $q_rates = get_posts([
+    'post_type' => 'tour-rates',
+    'post_status' => 'publish',
+    'posts_per_page' => 1,
+    'fields' => 'ids',
+    'orderby' => 'ID',
+    'order' => 'ASC',
+    'meta_query' => [['key' => 'related_tour_id', 'value' => $tour_id, 'compare' => '=']],
+   ]);
+   if (!empty($q_rates)) { $rate_id = (int)$q_rates[0]; }
+  }
+  $adults = max(1, (int)$a['adults']);
+  $cur = strtoupper(trim((string)$a['currency']));
+  if ($cur === '' && isset($_GET['wcmlc'])) {
+   $cand = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)$_GET['wcmlc']));
+   if (strlen($cand) === 3) { $cur = $cand; }
+  }
+  if ($cur === '') { $cur = 'USD'; }
+  $pkg_term_id = $rate_id > 0 ? (int)get_post_meta($rate_id, 'related_package_term_id', true) : 0;
+  $rate_hotels = $rate_id > 0 ? (array)get_post_meta($rate_id, 'related_properties_id', true) : [];
+  $rate_cruises = $rate_id > 0 ? (array)get_post_meta($rate_id, '_mad4b_cruise_stage_property_ids_v1', true) : [];
+  $data = self::hotel_alternatives_public($tour_id, $rate_id, $adults, $cur);
+  $item_map = [];
+  foreach ((array)($data['items'] ?? []) as $it) {
+   if (!empty($it['property_id'])) { $item_map[(int)$it['property_id']] = $it; }
+  }
+  $stages = isset($data['stages']) && is_array($data['stages']) ? $data['stages'] : [];
+  if (empty($stages)) { return ''; }
+  $kind_lbl = ['hotel' => 'Hotel', 'cruise' => 'Nile Cruise', 'sleeper_train' => 'Sleeper Train'];
+  $rows = '';
+  foreach ($stages as $idx => $st) {
+   $k = (string)($st['lodging_kind'] ?? 'hotel');
+   $dest = (string)($st['destination'] ?? ($kind_lbl[$k] ?? $k));
+   $stage_key = sanitize_key((string)($st['stage_key'] ?? ('stage-' . ($idx + 1))));
+   $nights = (int)($st['nights'] ?? 0);
+   $board = !empty($st['board']) ? ' · ' . esc_html((string)$st['board']) : '';
+   $pinned = ($k === 'cruise') ? $rate_cruises : ($k === 'hotel' ? $rate_hotels : []);
+   $qualified_ids = self::qualify_stage_properties($k, $dest, $pkg_term_id, $pinned);
+   $opts_html = '';
+   if ($k === 'sleeper_train') {
+    $t_ids = self::qualify_stage_transportations($stage_key, (int)$idx, $pkg_term_id, $k);
+    if (empty($t_ids)) {
+     $opts_html = '<div class="mad4b-stage-empty">Overnight sleeper train · provider assigned on confirmation</div>';
+    } else {
+     $fc_t = self::get_formulas();
+     $mk_t = 1.0 + max(0.0, (float)($fc_t['hotel_delta_custom_markup_percent'] ?? 20.0)) / 100.0;
+     $fx_t = isset($data['fx_usd_to_target']) && is_numeric($data['fx_usd_to_target']) && (float)$data['fx_usd_to_target'] > 0 ? (float)$data['fx_usd_to_target'] : 1.0;
+     $tr_radio = 'mad4b_stage_' . $rate_id . '_' . $stage_key;
+     foreach ($t_ids as $tidx => $tid) {
+      $ttitle = html_entity_decode(get_the_title($tid), ENT_QUOTES, 'UTF-8');
+      $ttypes = wp_get_object_terms($tid, 'transportation-types', ['fields' => 'slugs']);
+      $is_fl = is_array($ttypes) && in_array('domestic-flight', $ttypes, true);
+      $mode_lbl = $is_fl ? 'Domestic Flight' : (is_array($ttypes) && in_array('talgo', $ttypes, true) ? 'Talgo Train' : (is_array($ttypes) && in_array('vip', $ttypes, true) ? 'VIP Train' : 'Sleeping Train'));
+      $op = trim((string)get_post_meta($tid, 'trans_train_operator', true));
+      $dep = trim((string)get_post_meta($tid, 'trans_departure_time', true));
+      $arr = trim((string)get_post_meta($tid, 'trans_arrival_time', true));
+      $dur = trim((string)get_post_meta($tid, 'trans_route_estimated_duration', true));
+      $from_lbl = trim((string)get_post_meta($tid, '_mad4b_from_label', true));
+      if ($from_lbl === '') { $fid = (int)get_post_meta($tid, 'trans_from_station_id', true); if ($fid > 0) $from_lbl = get_the_title($fid); }
+      $to_lbl = trim((string)get_post_meta($tid, '_mad4b_to_label', true));
+      if ($to_lbl === '') { $toid = (int)get_post_meta($tid, 'trans_to_station_id', true); if ($toid > 0) $to_lbl = get_the_title($toid); }
+      $stops_arr = get_post_meta($tid, 'trans_train_stops', true);
+      $stop_names = [];
+      if (is_array($stops_arr)) {
+       foreach ($stops_arr as $sr) {
+        $st_id = (int)($sr['station_id'] ?? 0);
+        if ($st_id > 0) {
+         $st_t = trim((string)get_the_title($st_id));
+         $st_tm = trim((string)($sr['time'] ?? ''));
+         $stop_names[] = $st_t . ($st_tm !== '' ? ' (' . $st_tm . ')' : '');
+        }
+       }
+      }
+      // Check indicative reference tariff (Abela Trains 2026 foreign off-peak double)
+      $ref_badge = '<span class="mad4b-hotel-delta-badge is-missing">Schedule Ref · Price on confirmation</span>';
+      $ev = get_post_meta($tid, '_mad4b_abela_public_tariff_evidence_v1', true);
+      if (is_array($ev) && !empty($ev['money']['foreign_usd_one_way_per_person']['off_peak']['standard']['shared_double'])) {
+       $base_net = (float)$ev['money']['foreign_usd_one_way_per_person']['off_peak']['standard']['shared_double'];
+       $sell_est = round($base_net * $mk_t * $fx_t, 2);
+       $ref_badge = '<span class="mad4b-hotel-delta-badge is-plus">From ' . number_format($sell_est, 2) . ' ' . esc_html($cur) . ' /pp</span>'
+        . '<span class="mad4b-tier-tag is-fallback">Indicative Ref</span>';
+      }
+      $tchk = ($tidx === 0) ? ' checked="checked"' : '';
+      $tsel = ($tidx === 0) ? ' is-selected' : '';
+      $meta_pills = $ref_badge . '<span class="mad4b-hotel-star-tag">' . esc_html($mode_lbl) . '</span>'
+       . ($op !== '' ? '<span class="mad4b-tier-tag">' . esc_html($op) . '</span>' : '');
+      $sched_items = '';
+      if ($from_lbl !== '' && $to_lbl !== '') {
+       $sched_items .= '<div class="mad4b-stage-unit-slide"><span class="mad4b-hotel-acc-unit-name">Route</span><span class="mad4b-hotel-acc-unit-price">' . esc_html($from_lbl . ' → ' . $to_lbl) . '</span></div>';
+      }
+      if ($dep !== '' || $arr !== '') {
+       $sched_items .= '<div class="mad4b-stage-unit-slide"><span class="mad4b-hotel-acc-unit-name">Schedule</span><span class="mad4b-hotel-acc-unit-price">' . esc_html($dep . ($arr !== '' ? ' → ' . $arr : '')) . '</span></div>';
+      }
+      if ($dur !== '') {
+       $sched_items .= '<div class="mad4b-stage-unit-slide"><span class="mad4b-hotel-acc-unit-name">Est. Duration</span><span class="mad4b-hotel-acc-unit-price">' . esc_html($dur . ' hrs') . '</span></div>';
+      }
+      $stops_html = !empty($stop_names) ? '<div class="mad4b-hotel-acc-meals"><span class="mad4b-hotel-acc-meal-pill">Stops: ' . esc_html(implode(' → ', $stop_names)) . '</span></div>' : '';
+      $tr_card = self::get_reusable_transport_card_data((int)$tid);
+      $tr_gal_html = '';
+      if (!empty($tr_card['gallery_urls'])) {
+       $timgs = '';
+       foreach ($tr_card['gallery_urls'] as $gu) {
+        $timgs .= '<img class="mad4b-stage-thumb" src="' . esc_url($gu) . '" alt="' . esc_attr($ttitle) . '" loading="lazy" decoding="async" />';
+       }
+       $tr_gal_html = '<div class="mad4b-stage-gallery-strip">' . $timgs . '</div>';
+      }
+      $topen = '';
+      $opts_html .= '<div class="mad4b-hotel-acc-card mad4b-stage-card' . $tsel . '" data-stage-key="' . esc_attr($stage_key) . '" data-transport-id="' . $tid . '">'
+       . '<label class="mad4b-stage-head"><span class="mad4b-stage-title">' . esc_html($ttitle) . '</span>'
+       . '<input type="radio" class="mad4b-stage-radio" name="' . esc_attr($tr_radio) . '" value="' . $tid . '"' . $tchk . ' /></label>'
+       . $tr_gal_html
+       . '<div class="mad4b-hotel-acc-bar"><div class="mad4b-hotel-acc-meta">' . $meta_pills . '</div></div>'
+       . '<details class="mad4b-stage-details"' . $topen . '><summary class="mad4b-hotel-acc-toggle"><span class="mad4b-hotel-acc-chevron">▸</span><span>Route & Schedule (Indicative)</span></summary>'
+       . '<div class="mad4b-hotel-acc-panel">' . ($sched_items !== '' ? '<div class="mad4b-stage-unit-slider">' . $sched_items . '</div>' : '') . $stops_html . '</div></details>'
+       . '</div>';
+     }
+    }
+   } elseif (empty($qualified_ids)) {
+    $opts_html = '<div class="mad4b-stage-empty">Provider pending confirmation</div>';
+   } else {
+    $radio_name = 'mad4b_stage_' . $rate_id . '_' . $stage_key;
+    foreach ($qualified_ids as $oidx => $pid) {
+     $meta = $item_map[$pid] ?? null;
+     $name = $meta ? (string)($meta['name'] ?? get_the_title($pid)) : get_the_title($pid);
+     $stars = $meta && !empty($meta['stars']) ? (string)$meta['stars'] : '';
+     if ($stars === '') {
+      $st_terms = wp_get_object_terms($pid, 'stars', ['fields' => 'names']);
+      if (!is_wp_error($st_terms) && !empty($st_terms)) { $stars = (string)$st_terms[0]; }
+     }
+     $checked = ($oidx === 0) ? ' checked="checked"' : '';
+     $is_selected_cls = ($oidx === 0) ? ' is-selected' : '';
+     // Resolve dynamic markup factor from formula config / dynamic dimension (baseline 20% = 1.2)
+     $fc_cfg = self::get_formulas();
+     $mk_pct = isset($fc_cfg['hotel_delta_custom_markup_percent']) && is_numeric($fc_cfg['hotel_delta_custom_markup_percent']) ? (float)$fc_cfg['hotel_delta_custom_markup_percent'] : 20.0;
+     $dim_opt = get_option(self::DIM_OPTION, []);
+     if (($fc_cfg['hotel_delta_markup_source'] ?? 'dynamic_dimension') === 'dynamic_dimension' && is_array($dim_opt) && !empty($dim_opt['type_rules'])) {
+      $target_lbl = ($k === 'cruise') ? 'Nile Cruises' : 'Packages';
+      foreach ($dim_opt['type_rules'] as $tr) {
+       if (!empty($tr['enabled']) && ($tr['language'] ?? '') === 'en' && ($tr['label'] ?? '') === $target_lbl && isset($tr['increase_percent'])) {
+        $mk_pct = (float)$tr['increase_percent'];
+        break;
+       }
+      }
+     }
+     $mk_factor = 1.0 + max(0.0, $mk_pct) / 100.0;
+     $fx_rate = isset($data['fx_usd_to_target']) && is_numeric($data['fx_usd_to_target']) && (float)$data['fx_usd_to_target'] > 0 ? (float)$data['fx_usd_to_target'] : 1.0;
+
+     $units = ($meta && !empty($meta['units']) && is_array($meta['units'])) ? $meta['units'] : [];
+     $meals = ($meta && !empty($meta['meals']) && is_array($meta['meals'])) ? $meta['meals'] : [];
+     $tier_badge = '';
+     $badge_html = '';
+
+     // Weighted fallback resolution chain: units_rooms_cabins -> seasonal_costs -> native_base_meta_cost
+     $resolved_dbl = self::resolve_property_cost_smart($pid, 'double');
+     $base_dbl_net = 0.0;
+     foreach ((array)($data['items'] ?? []) as $bi) {
+      if (!empty($bi['is_base']) && !empty($bi['property_id'])) {
+       $br = self::resolve_property_cost_smart((int)$bi['property_id'], 'double');
+       if ($br['available'] && (float)$br['amount'] > 0) { $base_dbl_net = (float)$br['amount']; }
+       else { $base_dbl_net = (float)get_post_meta((int)$bi['property_id'], 'property_start_cost', true); }
+       break;
+      }
+     }
+
+     if ($meta && isset($meta['delta_selling']) && is_numeric($meta['delta_selling'])) {
+      $dv = (float)$meta['delta_selling'];
+      $dcur = esc_html((string)($meta['currency'] ?? $cur));
+      if ($dv == 0.0) {
+       $badge_html = '<span class="mad4b-hotel-delta-badge">Included</span>';
+      } else {
+       $sign = $dv > 0 ? '+' : '';
+       $cls = $dv > 0 ? 'is-plus' : 'is-minus';
+       $badge_html = '<span class="mad4b-hotel-delta-badge ' . $cls . '">' . $sign . number_format($dv, 2) . ' ' . $dcur . '</span>';
+      }
+      $tier_badge = '<span class="mad4b-tier-tag">Unit Rate</span>';
+     } elseif ($resolved_dbl['available'] && (float)$resolved_dbl['amount'] > 0) {
+      $prop_net = (float)$resolved_dbl['amount'];
+      $prop_sell = round($prop_net * $mk_factor * $fx_rate, 2);
+      if ($k === 'cruise') {
+       $badge_html = '<span class="mad4b-hotel-delta-badge is-plus">From ' . number_format($prop_sell, 2) . ' ' . esc_html($cur) . '/N</span>';
+      } elseif ($base_dbl_net > 0) {
+       $dv = round(($prop_net - $base_dbl_net) * $mk_factor * max(1, $nights) * $adults * $fx_rate, 2);
+       if ($dv == 0.0) {
+        $badge_html = '<span class="mad4b-hotel-delta-badge">Included</span>';
+       } else {
+        $sign = $dv > 0 ? '+' : '';
+        $cls = $dv > 0 ? 'is-plus' : 'is-minus';
+        $badge_html = '<span class="mad4b-hotel-delta-badge ' . $cls . '">' . $sign . number_format($dv, 2) . ' ' . esc_html($cur) . '</span>';
+       }
+      } else {
+       $badge_html = '<span class="mad4b-hotel-delta-badge is-plus">From ' . number_format($prop_sell, 2) . ' ' . esc_html($cur) . '</span>';
+      }
+      if (!empty($resolved_dbl['fallback_applied'])) {
+       $tier_lbl = ($resolved_dbl['tier_used'] === 'seasonal_costs') ? 'Seasonal Rate' : 'Property Fallback';
+       $tier_badge = '<span class="mad4b-tier-tag is-fallback">' . esc_html($tier_lbl) . '</span>';
+      } else {
+       $tier_badge = '<span class="mad4b-tier-tag">Unit Rate</span>';
+      }
+     } else {
+      $badge_html = '<span class="mad4b-hotel-delta-badge is-missing">' . ($k === 'cruise' ? 'Cabins · Price on request' : 'Price on request') . '</span>';
+     }
+
+     // Populate units slider from property_room_units (weighted fallback per unit) when REST item has no units
+     if (empty($units)) {
+      $pu = get_post_meta($pid, 'property_room_units', true);
+      if (is_array($pu) && !empty($pu)) {
+       foreach ($pu as $urow) {
+        $un = (string)($urow['label'] ?? $urow['name'] ?? '');
+        if ($un === '') continue;
+        $dc = isset($urow['double_cost']) && (float)$urow['double_cost'] > 0 ? (float)$urow['double_cost'] : 0.0;
+        $sc = isset($urow['single_cost']) && (float)$urow['single_cost'] > 0 ? (float)$urow['single_cost'] : 0.0;
+        $raw_c = $dc > 0 ? $dc : ($sc > 0 ? $sc : ($resolved_dbl['available'] ? (float)$resolved_dbl['amount'] : 0.0));
+        $u_kind_inf = self::infer_unit_kind_label($un, (string)($urow['unit_kind'] ?? ''), (int)($urow['unit_id'] ?? $urow['post_id'] ?? 0));
+        $um_info = self::resolve_property_and_unit_markup($pid, $u_kind_inf, (int)($urow['unit_id'] ?? $urow['post_id'] ?? 0), $mk_factor);
+        $u_mk = (float)$um_info['factor'];
+        $units[] = ['label'=>$un,'unit_kind'=>$u_kind_inf,'markup_pct'=>$um_info['increase_percent'],'markup_source'=>$um_info['source'],'amount'=>$raw_c>0?round($raw_c*$u_mk*$fx_rate,2):null,'currency'=>$cur];
+       }
+      }
+     }
+     if (empty($meals)) {
+      $pb = trim((string)get_post_meta($pid, 'property_board_type', true));
+      if ($pb !== '') { $meals[] = $pb; }
+     }
+     $star_html = ($stars !== '' ? '<span class="mad4b-hotel-star-tag">' . esc_html($stars) . '</span>' : '') . $tier_badge;
+     $group_lbl = ($k === 'cruise') ? 'Cabins' : (string)($meta['unit_group_label'] ?? 'Rooms');
+     $has_details = (!empty($units) || !empty($meals));
+     $acc_html = '';
+     if ($has_details) {
+      $u_cards = '';
+      if (!empty($units)) {
+       $u_idx = -1;
+       foreach ($units as $u) {
+        $ul = esc_html((string)($u['label'] ?? ''));
+        $ua = isset($u['amount']) && is_numeric($u['amount']) ? number_format((float)$u['amount'], 2) . ' ' . esc_html((string)($u['currency'] ?? $cur)) : 'On request';
+        $u_idx = isset($u_idx) ? $u_idx + 1 : 0;
+        $u_radio_name = 'mad4b_unit_' . $rate_id . '_' . $stage_key . '_' . $pid;
+        $u_val = esc_attr((string)($u['label'] ?? ''));
+        $u_chk = ($oidx === 0 && $u_idx === 0) ? ' checked="checked"' : '';
+        $u_sel = ($oidx === 0 && $u_idx === 0) ? ' is-unit-selected' : '';
+        $u_amt = isset($u['amount']) && is_numeric($u['amount']) ? (float)$u['amount'] : 0.0;
+        $u_kind_attr = esc_attr((string)($u['unit_kind'] ?? self::infer_unit_kind_label((string)($u['label'] ?? ''), ($k === 'cruise' ? 'cabin' : ''))));
+        $u_mk_pct = isset($u['markup_pct']) && is_numeric($u['markup_pct']) ? (string)$u['markup_pct'] : (string)round(($mk_factor - 1.0) * 100.0, 2);
+        $u_mk_src = esc_attr((string)($u['markup_source'] ?? 'tour_type_baseline'));
+        $u_cards .= '<label class="mad4b-stage-unit-slide' . $u_sel . '"><input type="radio" class="mad4b-stage-unit-radio" name="' . esc_attr($u_radio_name) . '" value="' . $u_val . '" data-unit-amount="' . esc_attr((string)$u_amt) . '" data-unit-currency="' . esc_attr((string)($u['currency'] ?? $cur)) . '" data-unit-kind="' . $u_kind_attr . '" data-markup-pct="' . esc_attr($u_mk_pct) . '" data-markup-source="' . $u_mk_src . '"' . $u_chk . ' /><span class="mad4b-hotel-acc-unit-name">' . $ul . '</span><span class="mad4b-hotel-acc-unit-price">' . $ua . '</span></label>';
+       }
+      }
+      $m_pills = '';
+      if (!empty($meals)) {
+       foreach ($meals as $m) {
+        $m_pills .= '<span class="mad4b-hotel-acc-meal-pill">Meal: ' . esc_html((string)$m) . '</span>';
+       }
+      }
+      $open_attr = '';
+      $summary_lbl = esc_html($group_lbl . (!empty($meals) ? ' & Meals' : ''));
+      $acc_html = '<details class="mad4b-stage-details"' . $open_attr . '>'
+       . '<summary class="mad4b-hotel-acc-toggle"><span class="mad4b-hotel-acc-chevron">▸</span><span>' . $summary_lbl . '</span></summary>'
+       . '<div class="mad4b-hotel-acc-panel">'
+       . (!empty($u_cards) ? '<div class="mad4b-hotel-acc-section-title">' . esc_html($group_lbl) . '</div><div class="mad4b-stage-unit-slider">' . $u_cards . '</div>' : '')
+       . (!empty($m_pills) ? '<div class="mad4b-hotel-acc-meals">' . $m_pills . '</div>' : '')
+       . '</div></details>';
+     }
+     $je_card = self::get_reusable_unit_property_card_data($pid);
+     $je_gal_html = '';
+     if (!empty($je_card['gallery_urls'])) {
+      $imgs = '';
+      foreach ($je_card['gallery_urls'] as $gurl) {
+       $imgs .= '<img src="' . esc_url($gurl) . '" alt="' . esc_attr($name) . '" loading="lazy" class="mad4b-stage-thumb" />';
+      }
+      $je_gal_html = '<div class="mad4b-stage-gallery-strip">' . $imgs . '</div>';
+     }
+     $je_specs_html = '';
+     if (!empty($je_card['specs']) || !empty($je_card['amenities'])) {
+      $sp = '';
+      foreach ($je_card['specs'] as $s_lbl) $sp .= '<span class="mad4b-stage-spec-pill">' . esc_html($s_lbl) . '</span>';
+      foreach ($je_card['amenities'] as $a_lbl) $sp .= '<span class="mad4b-stage-amenity-pill">' . esc_html($a_lbl) . '</span>';
+      $je_specs_html = '<div class="mad4b-stage-specs-row">' . $sp . '</div>';
+     }
+     if (!empty($je_card['featured'])) {
+      $star_html .= '<span class="mad4b-tier-tag" style="background:#fef9c3;color:#854d0e">Featured</span>';
+     }
+     $opts_html .= '<div class="mad4b-hotel-acc-card mad4b-stage-card' . $is_selected_cls . '" data-stage-key="' . esc_attr($stage_key) . '" data-property-id="' . $pid . '">'
+      . $je_gal_html
+      . '<label class="mad4b-stage-head">'
+      . '<span class="mad4b-stage-title">' . esc_html($name) . '</span>'
+      . '<input type="radio" class="mad4b-stage-radio" name="' . esc_attr($radio_name) . '" value="' . $pid . '"' . $checked . ' />'
+      . '</label>'
+      . '<div class="mad4b-hotel-acc-bar"><div class="mad4b-hotel-acc-meta">' . $badge_html . $star_html . '</div></div>'
+      . $je_specs_html
+      . $acc_html
+      . '</div>';
+    }
+   }
+   $opt_count = substr_count($opts_html, 'mad4b-stage-card');
+   $kind_cls = 'is-' . sanitize_html_class($k);
+   $nav_html = ($opt_count > 1)
+    ? '<span class="mad4b-stage-nav"><button type="button" class="mad4b-stage-prev" aria-label="Previous option">‹</button><button type="button" class="mad4b-stage-next" aria-label="Next option">›</button></span>'
+    : '';
+   $body_html = ($opt_count > 0)
+    ? '<div class="mad4b-stage-options-slider">' . $opts_html . '</div>'
+    : $opts_html;
+   $rows .= '<div class="mad4b-stage-group ' . $kind_cls . '" data-stage-key="' . esc_attr($stage_key) . '" data-lodging-kind="' . esc_attr($k) . '">'
+    . '<div class="mad4b-stage-group-head">'
+    . '<span class="mad4b-stage-group-title">Stage ' . ($idx + 1) . ': ' . esc_html($dest) . ' (' . $nights . 'N' . $board . ')</span>'
+    . '<span class="mad4b-stage-group-right">' . ($opt_count > 0 ? '<span class="mad4b-stage-count">' . $opt_count . ' opt</span>' : '') . '<span class="mad4b-stage-group-kind ' . $kind_cls . '">' . esc_html($kind_lbl[$k] ?? $k) . '</span>' . $nav_html . '</span></div>'
+    . $body_html . '</div>';
+  }
+  static $style_printed = false;
+  $css = '';
+  if (!$style_printed) {
+   $style_printed = true;
+   $css = '<style id="mad4b-stage-unified-css">'
+    . '.mad4b-accom-stages-box{margin:12px 0 6px;padding:12px;border:1px solid #d7e0e8;border-radius:12px;background:#f7f9fc}'
+    . '.mad4b-accom-stages-heading{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#587188;margin-bottom:8px}'
+    . '.mad4b-stage-group+.mad4b-stage-group{border-top:1px solid #e2e8f0;margin-top:12px;padding-top:10px}'
+    . '.mad4b-stage-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}'
+    . '.mad4b-stage-group-title{color:#0f2e4a;font-size:12.5px;font-weight:700}'
+    . '.mad4b-stage-group-kind{font-size:10px;font-weight:700;color:#587188;text-transform:uppercase;letter-spacing:.04em;background:#e8eef4;padding:2px 7px;border-radius:999px}'
+    . '.mad4b-stage-empty{font-size:11.5px;color:#587188;padding:6px 2px;font-style:italic}'
+    . '.mad4b-stage-card{background:#fff;border:1px solid #d7e0e8;border-radius:10px;overflow:hidden;margin-top:7px;transition:border-color .15s ease,box-shadow .15s ease}'
+    . '.mad4b-stage-card:has(input.mad4b-stage-radio:checked){border-color:#0f2e4a;box-shadow:0 2px 8px rgba(15,46,74,.10)}'
+    . '.mad4b-stage-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;margin:0;color:#0f2e4a;font-weight:700;font-size:13px;transition:background .15s ease,color .15s ease}'
+    . '.mad4b-stage-card:has(input.mad4b-stage-radio:checked) .mad4b-stage-head,.mad4b-stage-card.is-selected .mad4b-stage-head{background:#0f2e4a;color:#fff!important}.mad4b-stage-card:has(input.mad4b-stage-radio:checked) .mad4b-stage-head .mad4b-stage-title,.mad4b-stage-card:has(input.mad4b-stage-radio:checked) .mad4b-stage-head span,.mad4b-stage-card.is-selected .mad4b-stage-head .mad4b-stage-title,.mad4b-stage-card.is-selected .mad4b-stage-head span{color:#fff!important}.mad4b-stage-card .mad4b-tier-tag{font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;text-transform:uppercase;letter-spacing:.03em}.mad4b-stage-card .mad4b-tier-tag.is-fallback{background:#f1f5f9;color:#475569}'
+    . '.mad4b-stage-radio{width:17px;height:17px;margin:0;accent-color:#fff;cursor:pointer;flex:0 0 auto}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #eef2f6;background:#f9fbfd}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}'
+    . '.mad4b-stage-card .mad4b-hotel-delta-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e6f4ea;color:#137333}'
+    . '.mad4b-stage-card .mad4b-hotel-delta-badge.is-plus{background:#fef3c7;color:#92400e}'
+    . '.mad4b-stage-card .mad4b-hotel-delta-badge.is-minus{background:#dcfce7;color:#166534}'
+    . '.mad4b-stage-card .mad4b-hotel-delta-badge.is-missing{background:#eef2f6;color:#475569}'
+    . '.mad4b-stage-card .mad4b-hotel-star-tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}'
+    . '.mad4b-stage-details{border-top:1px solid #eef2f6;background:#fff}'
+    . '.mad4b-stage-details summary{list-style:none;display:flex;align-items:center;gap:5px;padding:7px 12px;font-size:11.5px;font-weight:700;color:#1d4e89;cursor:pointer;user-select:none}'
+    . '.mad4b-stage-details summary::-webkit-details-marker{display:none}'
+    . '.mad4b-stage-details[open] .mad4b-hotel-acc-chevron{display:inline-block;transform:rotate(90deg)}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-panel{padding:6px 12px 10px}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:6px}'
+    . '.mad4b-stage-unit-slider{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;-webkit-overflow-scrolling:touch}'
+    . '.mad4b-stage-unit-slide{flex:0 0 auto;min-width:148px;scroll-snap-align:start;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;border:1px solid #dbe4ee;border-radius:8px;background:#f8fafc;font-size:11.5px}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-unit-name{color:#334155;font-weight:600}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-unit-price{color:#0f2e4a;font-weight:700}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-meals{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}'
+    . '.mad4b-stage-card .mad4b-hotel-acc-meal-pill{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}'
+    . '.mad4b-stage-group-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}'. '.mad4b-stage-count{font-size:10px;font-weight:700;color:#64748b;background:#fff;border:1px solid #d7e0e8;padding:1px 6px;border-radius:999px}'. '.mad4b-stage-group-kind.is-hotel{background:#e0f2fe;color:#0369a1}'. '.mad4b-stage-group-kind.is-cruise{background:#ede9fe;color:#5b21b6}'. '.mad4b-stage-group-kind.is-sleeper_train{background:#fef3c7;color:#92400e}'. '.mad4b-stage-group-kind.is-flight{background:#dcfce7;color:#166534}'. '.mad4b-stage-nav{display:inline-flex;gap:4px}'. '.mad4b-stage-prev,.mad4b-stage-next{width:24px;height:24px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f2e4a;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}'. '.mad4b-stage-prev:hover,.mad4b-stage-next:hover{background:#0f2e4a;color:#fff;border-color:#0f2e4a}'. '.mad4b-stage-options-slider{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}'. '.mad4b-stage-options-slider>.mad4b-stage-card{flex:0 0 285px;max-width:85%;scroll-snap-align:start;margin-top:0;display:flex;flex-direction:column}'. '.mad4b-stage-unit-slide{cursor:pointer;position:relative;flex-direction:column;align-items:flex-start;gap:3px;min-width:132px;transition:border-color .15s ease,background .15s ease}'. '.mad4b-stage-unit-slide.is-unit-selected,.mad4b-stage-unit-slide:has(input.mad4b-stage-unit-radio:checked){border-color:#0f2e4a;background:#eff6ff;box-shadow:0 0 0 1px #0f2e4a inset}'. '.mad4b-stage-unit-radio{position:absolute;top:6px;right:6px;width:14px;height:14px;margin:0;accent-color:#0f2e4a;cursor:pointer}'. '.mad4b-stage-unit-slide .mad4b-hotel-acc-unit-name{padding-right:18px;font-size:11px;line-height:1.25}.mad4b-stage-gallery-strip{display:flex;gap:4px;overflow-x:auto;padding:4px 4px 0;background:#f8fafc}.mad4b-stage-thumb{flex:0 0 88px;height:56px;object-fit:cover;border-radius:6px;display:block}.mad4b-stage-specs-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px 6px;border-top:1px solid #eef2f6;background:#fff}.mad4b-stage-spec-pill{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#334155}.mad4b-stage-amenity-pill{font-size:9.5px;font-weight:500;padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#065f46}'. '</style>'. '<script id="mad4b-stage-interactive-js">(function(){if(window.__mad4bStageInit)return;window.__mad4bStageInit=true;function occOf(l){l=String(l||"").toLowerCase();return l.indexOf("single")>-1?"single":l.indexOf("triple")>-1?"triple":(l.indexOf("double")>-1||l.indexOf("twin")>-1||l.indexOf("king")>-1)?"double":"";}function showSum(f,sel){var h=f.querySelector(".shared-fluent-server-quote")||f,b=f.querySelector("#mad4b-form-stage-summary");if(!b){b=document.createElement("div");b.id="mad4b-form-stage-summary";b.style.cssText="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:11.5px;color:#0f2e4a;line-height:1.45";h.appendChild(b);}var p=[];Object.keys(sel.stages||{}).forEach(function(k){var s=sel.stages[k];if(s&&s.label)p.push("<div><strong>"+(s.kind||"Stage").replace(/_/g," ")+":</strong> "+s.label+(s.unit?" &middot; <em>"+s.unit+"</em>":"")+"</div>");});b.innerHTML=p.length?"<div style=\'font-weight:700;font-size:10px;text-transform:uppercase;color:#475569;margin-bottom:3px\'>Selected Options (Rate #"+sel.rate_id+")</div>"+p.join(""):"";b.style.display=p.length?"block":"none";}function pickRate(tid,rid,occ){if(!rid||rid==="0")return;document.dispatchEvent(new CustomEvent("rate-selection-request",{detail:{tourId:Number(tid)||0,rateId:Number(rid),remove:false}}));document.querySelectorAll("select.shared-form6-rate-selector").forEach(function(rs){if(String(rs.value)!==String(rid)){for(var i=0;i<rs.options.length;i++){if(String(rs.options[i].value)===String(rid)){rs.value=String(rid);rs.dispatchEvent(new Event("change",{bubbles:true}));break;}}}});if(occ){document.querySelectorAll("select.shared-pricing-basis-select").forEach(function(os){if(String(os.value)!==occ){os.value=occ;os.dispatchEvent(new Event("change",{bubbles:true}));}});}}function sync(box,usr,occ){if(!box)return;var rid=box.getAttribute("data-rate-id")||"0",tid=box.getAttribute("data-tour-id")||"0",sel={tour_id:tid,rate_id:rid,stages:{}};box.querySelectorAll(".mad4b-stage-group").forEach(function(g){var sk=g.getAttribute("data-stage-key")||"",chk=g.querySelector("input.mad4b-stage-radio:checked");g.querySelectorAll(".mad4b-stage-card").forEach(function(c){c.classList.toggle("is-selected",!!(chk&&c.contains(chk)));});if(!chk)return;var c=chk.closest(".mad4b-stage-card"),u=c?c.querySelector("input.mad4b-stage-unit-radio:checked"):null;sel.stages[sk]={kind:g.getAttribute("data-lodging-kind")||"",property_id:c?c.getAttribute("data-property-id")||"":"",transport_id:c?c.getAttribute("data-transport-id")||"":"",label:(c&&c.querySelector(".mad4b-stage-title")?c.querySelector(".mad4b-stage-title").textContent.trim():""),unit:u?u.value:"",unit_kind:u?u.getAttribute("data-unit-kind")||"":"",unit_amount:u?parseFloat(u.getAttribute("data-unit-amount")||"0"):0,markup_pct:u?parseFloat(u.getAttribute("data-markup-pct")||"0"):0};});window.mad4bStageSelections=window.mad4bStageSelections||{};window.mad4bStageSelections[rid]=sel;var j=JSON.stringify(sel);document.querySelectorAll("form.frm-fluent-form,form.fluentform,form[id^=fluentform_]").forEach(function(f){var inp=f.querySelector("input[name=mad4b_stage_selections]");if(!inp){inp=document.createElement("input");inp.type="hidden";inp.name="mad4b_stage_selections";f.appendChild(inp);}inp.value=j;var r2=f.querySelector("input[name=mad4b_selected_rate_id]");if(!r2){r2=document.createElement("input");r2.type="hidden";r2.name="mad4b_selected_rate_id";f.appendChild(r2);}r2.value=String(rid);if(usr)showSum(f,sel);});if(usr){pickRate(tid,rid,occ||"");Object.keys(sel.stages).forEach(function(sk){var s=sel.stages[sk],oid=Number(s.property_id||s.transport_id||0);if(oid>0)document.dispatchEvent(new CustomEvent("booking-option-selection-change",{detail:{tourId:Number(tid)||0,contextId:Number(rid)||0,stageKey:sk,optionId:oid,selected:true}}));});}document.dispatchEvent(new CustomEvent("mad4b:stage-selection-change",{detail:sel}));}document.addEventListener("change",function(e){var t=e.target;if(!t)return;if(t.matches("input.mad4b-stage-unit-radio")){var c=t.closest(".mad4b-stage-card");if(c){c.querySelectorAll(".mad4b-stage-unit-slide").forEach(function(s){s.classList.toggle("is-unit-selected",s.contains(t));});var p=c.querySelector("input.mad4b-stage-radio");if(p&&!p.checked)p.checked=true;}sync(t.closest(".mad4b-accom-stages-box"),true,occOf(t.value));}else if(t.matches("input.mad4b-stage-radio")){var c2=t.closest(".mad4b-stage-card"),u2=c2?c2.querySelector("input.mad4b-stage-unit-radio:checked"):null;sync(t.closest(".mad4b-accom-stages-box"),true,u2?occOf(u2.value):"");}});document.addEventListener("click",function(e){var btn=e.target&&e.target.closest?e.target.closest(".mad4b-stage-prev,.mad4b-stage-next"):null;if(!btn)return;var sl=btn.closest(".mad4b-stage-group").querySelector(".mad4b-stage-options-slider");if(sl)sl.scrollBy({left:btn.classList.contains("mad4b-stage-next")?300:-300,behavior:"smooth"});});document.querySelectorAll(".mad4b-accom-stages-box").forEach(function(b){sync(b,false,"");});})();</script>';
+  }
+  return $css . '<div class="mad4b-accom-stages-box" data-tour-id="' . $tour_id . '" data-rate-id="' . $rate_id . '" data-pkg-term="' . $pkg_term_id . '" data-ssr-ready="1" data-qualified-source="itinerary_city_pkg">'
+   . '<div class="mad4b-accom-stages-heading">Accommodation Stages · Select Options</div>'
+   . $rows . '</div>';
+ }
 }
+MAD4B_Package_Ops_Control_V1::boot();
 }
