@@ -4739,5 +4739,40 @@
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
+  },
+  "dd10396477c359eb912dcf9eb9ae1e313b3e819a4faeb82966a64a3030f697bb": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and tracks retail web offer direct_price/cost guard updates in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "69c42c530ceb53a9ed77d8e740833af57e523a7d62842dff1ecec38e911586c6": {
+    "reason": "sync_public_web_offer_direct_price stores retail web offer references as direct_price metadata rather than cost metadata.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "7abc0afc2572128ad54167567492d22464087f70ac09b0cfa59250c1a57ac9d0": {
+    "reason": "flush_visit_queue persists the adaptive media optimizer v2.0.0 visit queue and schedules prioritized cron runs.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "befe4e282d2059f30fde53ac22753c55142e2393bb2c7a907a6abc0b8b28320e": {
+    "reason": "run_priority_batch reads adaptive media optimizer v2.0.0 configuration options to process prioritized AVIF/WebP batches.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "0df206cab451ac276a7a6c83c8b3d29f1a8fd74b7e5bb5626dd8872dacc28ab8": {
+    "reason": "mad4b_scp_perf_parity_audit::evaluate reads AVIF-first performance parity audit configuration flags.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
   }
 }
