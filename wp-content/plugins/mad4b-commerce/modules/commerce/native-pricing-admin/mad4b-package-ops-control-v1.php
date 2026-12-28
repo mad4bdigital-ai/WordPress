@@ -807,6 +807,100 @@ final class MAD4B_Package_Ops_Control_V1 {
   return $out;
  }
 
+ public static function evaluate_sequential_content_pipeline_gate(int $post_id, string $pt): array {
+  $pol = get_option('mad4b_optional_services_policy_v1', []);
+  $gate = is_array($pol['activation_gate'] ?? null) ? $pol['activation_gate'] : [];
+  $enforce_avail = !empty($gate['enforce_availability_status']);
+  $unset_pub_ok = array_key_exists('is_public_unset_treat_as_allowed', $gate) ? (bool)$gate['is_public_unset_treat_as_allowed'] : true;
+  $suppress_dest = !empty($gate['suppress_alerts_outside_active_destinations']);
+
+  $avail_keys = [
+   'units' => 'unit_available',
+   'transportations' => 'trans_available',
+   'properties' => 'prop_available',
+   'tours-and-activities' => 'tour_available',
+  ];
+  $pub_keys = [
+   'units' => 'unit_is_public',
+   'transportations' => 'trans_is_puplic',
+   'properties' => 'prop_puplic',
+   'tours-and-activities' => 'tour_public_status',
+  ];
+  $dest_pts = ['tours-and-activities','properties','transportations'];
+  $is_pub_post = (get_post_status($post_id) === 'publish');
+
+  // Stage 1: is_available -> grants green light for ContentJob
+  $ak = $avail_keys[$pt] ?? '';
+  $avail_val = $ak !== '' ? self::normalize_bool_flag(get_post_meta($post_id, $ak, true)) : true;
+  $stage1_ok = ($avail_val === true) || ($avail_val === null && !$enforce_avail);
+  if (!$is_pub_post) $stage1_ok = false;
+
+  // Stage 2: is_public -> grants public frontend visibility
+  $pk = $pub_keys[$pt] ?? '';
+  $pub_val = $pk !== '' ? self::normalize_bool_flag(get_post_meta($post_id, $pk, true)) : true;
+  $stage2_ok = $stage1_ok && (($pub_val === true) || ($pub_val === null && $unset_pub_ok));
+
+  // Stage 3: active destination (parent-level CPTs only)
+  $needs_dest = in_array($pt, $dest_pts, true);
+  $has_dest = !$needs_dest || has_term('', 'destinations', $post_id);
+  $stage3_ok = $stage2_ok && (!$suppress_dest || $has_dest);
+
+  // Stage 4: display media readiness (only actionable once stages 1-3 pass)
+  $has_thumb = (int)get_post_meta($post_id, '_thumbnail_id', true) > 0;
+  $gal_map = ['properties'=>'property_gallery','units'=>'unit_gellery','tours-and-activities'=>'tour_gallery','transportations'=>'trans_gallery'];
+  $gk = $gal_map[$pt] ?? '';
+  $has_gal = ($gk === '') || !empty(get_post_meta($post_id, $gk, true));
+  $stage4_ok = $stage3_ok && $has_thumb && $has_gal;
+
+  $blocked_stage = '';
+  if (!$is_pub_post) $blocked_stage = 'post_status_not_publish';
+  elseif (!$stage1_ok) $blocked_stage = 'is_available';
+  elseif (!$stage2_ok) $blocked_stage = 'is_public';
+  elseif (!$stage3_ok) $blocked_stage = 'active_destination';
+  elseif (!$stage4_ok) $blocked_stage = 'display_media_ready';
+
+  return [
+   'post_id' => $post_id,
+   'post_type' => $pt,
+   'content_job_green_light' => $stage1_ok,
+   'public_display_allowed' => $stage2_ok,
+   'destination_eligible' => $stage3_ok,
+   'display_media_ready' => $stage4_ok,
+   'blocked_stage' => $blocked_stage,
+   'stages' => [
+    '1_is_available' => $stage1_ok,
+    '2_is_public' => $stage2_ok,
+    '3_active_destination' => $stage3_ok,
+    '4_display_media_ready' => $stage4_ok,
+   ],
+  ];
+ }
+
+ public static function sequential_pipeline_summary(array $post_types = []): array {
+  global $wpdb;
+  if (empty($post_types)) {
+   $post_types = ['tours-and-activities','properties','units','transportations'];
+  }
+  $out = [];
+  foreach ($post_types as $pt) {
+   $ids = array_map('intval', (array)$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type=%s AND post_status IN ('publish','draft')", $pt)));
+   $c = ['total'=>count($ids),'stage1_cj_green'=>0,'stage2_public_ok'=>0,'stage3_dest_ok'=>0,'stage4_media_ok'=>0,'blocked'=>[]];
+   foreach ($ids as $id) {
+    $g = self::evaluate_sequential_content_pipeline_gate($id, $pt);
+    if ($g['content_job_green_light']) $c['stage1_cj_green']++;
+    if ($g['public_display_allowed']) $c['stage2_public_ok']++;
+    if ($g['destination_eligible']) $c['stage3_dest_ok']++;
+    if ($g['display_media_ready']) $c['stage4_media_ok']++;
+    if ($g['blocked_stage'] !== '') {
+     $bs = $g['blocked_stage'];
+     $c['blocked'][$bs] = ($c['blocked'][$bs] ?? 0) + 1;
+    }
+   }
+   $out[$pt] = $c;
+  }
+  return $out;
+ }
+
  public static function component_has_direct_price(int $post_id, string $pt): bool {
   $pf = self::component_price_cost_profile($post_id, $pt);
   return !empty($pf['has_any_amount']);
