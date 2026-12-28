@@ -4802,5 +4802,26 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "9776c0041d3a88a08c908df2ec1113728b9a9fcd505f3ea5ed07a02cbc8fa7db": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers content enrichment queue discovery and noise-suppression activation gate in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "c7da94abd3332d2d39539e4f0bfb0e7baf8a6a36b5d678f63c6f499b3ee6d92d": {
+    "reason": "discover_and_enrich_content_queue generalizes dynamic content enrichment discovery across post types with ContentJob handshake.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "f71b86dc5d287971b19670899f92d471bd74305c7816879aa9b044e82d4c994e": {
+    "reason": "discover_and_enrich_units manages the self-discovering priority unit media and metadata enrichment queue.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }
