@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.31.2
+ * Version: 1.33.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.31.2';
+        public const VERSION = '1.33.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -144,11 +144,11 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // CLS guard: never defer layout/sticky/header/tab/navigation scripts that compute element heights
-            if (stripos($tag, 'mad4b-navigation-lazy-listings') === false && preg_match('/(sticky|jsticky|jet-blocks|jet-tabs|jet-search|navigation)/i', $h . ' ' . $tag)) {
+            if (stripos($tag, 'mad4b-navigation-lazy-listings') === false && stripos($tag, 'mad4b-navigation-signed-lazy-listings') === false && stripos($h, 'wpml-language-switcher-block-keyboard-navigation') === false && preg_match('/(sticky|jsticky|jet-blocks|jet-tabs|jet-search|navigation)/i', $h . ' ' . $tag)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|items-number-switcher|font-awesome-4-shim|jet-engine-calendar|jet-engine-data-stores|jet-engine-macy|uael-isotope|uael-fancybox|uael-justified|mediaelement-core|mediaelement-migrate|listing-option-selection)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|items-number-switcher|font-awesome-4-shim|jet-engine-calendar|jet-engine-data-stores|jet-engine-macy|uael-isotope|uael-fancybox|uael-justified|mediaelement-core|mediaelement-migrate|listing-option-selection|astra-live-search|mad4b-city-visible-image|mad4b-adaptive-media|imagesloaded|uael-element-resize|jet-audio|wpml-language-switcher-block-keyboard-navigation|jet-maps-listings-user-geolocation|jet-maps-listings-location-distance|jet-maps-listings-map-sync|mad4b-navigation-signed-lazy-listings)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
@@ -952,7 +952,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
                         // Responsive <link rel="preload"> aligned with exact mobile/tablet/desktop visible columns
                         if ($pos <= $n_mob) {
-                            $prio = ($pos === 1) ? ' fetchpriority="high"' : '';
+                            $hero_urls = self::resolve_hero_lcp_urls();
+                            $has_hero_lcp = ($hero_urls['desktop'] !== '' || $hero_urls['mobile'] !== '');
+                            $prio = ($pos === 1 && !$has_hero_lcp) ? ' fetchpriority="high"' : '';
                             if ($item['mob'] !== $item['desk']) {
                                 if (!isset($seen_preloads[$item['mob']])) {
                                     $seen_preloads[$item['mob']] = true;
@@ -1643,7 +1645,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
             // Dynamic LCP discovery: ensure #1 ATF listing card preload always gets fetchpriority="high"
             // (matches sites where mobile LCP is the first destination/tour card, e.g. Top Cities).
-            if (strpos($html, 'data-mad4b-atf-listing="1"') !== false) {
+            if (strpos($html, 'data-mad4b-atf-listing="1"') !== false && strpos($html, 'data-mad4b-static-lcp="1"') === false) {
                 $html = (string) preg_replace_callback(
                     '/<link\b[^>]*\bdata-mad4b-atf-listing="1"[^>]*>/i',
                     static function (array $m): string {

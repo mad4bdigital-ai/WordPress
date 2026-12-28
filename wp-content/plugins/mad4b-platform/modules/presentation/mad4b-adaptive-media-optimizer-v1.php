@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Adaptive Media Optimizer
  * Description: AVIF-first adaptive image optimizer with three dynamic modes: (1) immediate upload conversion (wp_generate_attachment_metadata), (2) non-blocking visit-triggered priority queue, and (3) self-healing prioritized WP-Cron batch worker. Falls back to WebP in uploads-webpc/ when AVIF is unavailable or not smaller. Zero hardcoded site IDs.
- * Version: 2.0.0
+ * Version: 2.1.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Adaptive_Media_Optimizer_V1', false)) {
     final class MAD4B_Adaptive_Media_Optimizer_V1 {
-        public const VERSION          = '2.0.0';
+        public const VERSION          = '2.1.0';
         public const POLICY_OPTION    = 'mad4b_media_opt_policy_v1';
         public const OBSERVED_OPTION  = 'mad4b_media_observed_dimensions_v1';
         public const QUEUE_OPTION     = 'mad4b_avif_priority_queue_v1';
@@ -371,7 +371,7 @@ if (!class_exists('MAD4B_Adaptive_Media_Optimizer_V1', false)) {
                 }
                 update_option(self::QUEUE_OPTION, $q, false);
                 if (!wp_next_scheduled(self::QUEUE_TICK_HOOK)) {
-                    wp_schedule_single_event(time() + 15, self::QUEUE_TICK_HOOK);
+                    wp_schedule_single_event(time() + 180, self::QUEUE_TICK_HOOK);
                 }
             }
             self::$pending_visit_queue = [];
@@ -387,14 +387,25 @@ if (!class_exists('MAD4B_Adaptive_Media_Optimizer_V1', false)) {
             if (empty($p['enabled']) || self::avif_engine() === 'none') {
                 return ['ok' => false, 'reason' => 'disabled_or_no_avif_engine', 'converted' => 0];
             }
+            $is_cli = (PHP_SAPI === 'cli');
+            if (!$is_cli && function_exists('sys_getloadavg')) {
+                $load = @sys_getloadavg();
+                if (is_array($load) && isset($load[0]) && (float) $load[0] > 16.0) {
+                    return ['ok' => true, 'reason' => 'high_load_deferred', 'load' => round((float) $load[0], 2), 'converted' => 0];
+                }
+            }
             if (get_transient(self::LOCK_TRANSIENT)) {
                 return ['ok' => true, 'reason' => 'locked', 'converted' => 0];
             }
-            set_transient(self::LOCK_TRANSIENT, time(), 300);
+            set_transient(self::LOCK_TRANSIENT, time(), 180);
 
             $start = microtime(true);
             $max_items = $limit > 0 ? $limit : (int) $p['cron_batch_size'];
             $max_secs  = (int) $p['cron_max_seconds'];
+            if (!$is_cli) {
+                $max_items = min($max_items, 2);
+                $max_secs  = min($max_secs, 5);
+            }
             $rules     = self::discover_registered_rules();
             $ud        = wp_upload_dir();
             $basedir   = rtrim((string) ($ud['basedir'] ?? ''), '/');
