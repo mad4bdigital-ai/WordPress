@@ -4774,5 +4774,19 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
     ]
+  },
+  "0f311d92a5558055ecf907d2e22d06b17b745683785cee1448d835fd22f50b7a": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and covers generalized unverified direct price source handling in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "242aff68a7f2507bdd3d3b5c6a51fe5acb2620b245977415506f41664688f28c": {
+    "reason": "simulate_room_to_per_person_factor computes read-only room-to-per-person simulation factors across property types with optional term meta persistence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }
