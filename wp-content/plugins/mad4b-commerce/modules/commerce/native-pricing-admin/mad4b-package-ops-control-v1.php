@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -291,7 +291,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    'transportations' => ['trans_cost_amount','trans_cost_base'],
   ];
   $price_map = [
-   'properties' => ['property_price','start_price'],
+   'properties' => ['prop_start_price','property_price','start_price'],
    'units' => ['unit_start_price','unit_price'],
    'transportations' => ['trans_start_price','trans_price'],
   ];
@@ -312,10 +312,54 @@ final class MAD4B_Package_Ops_Control_V1 {
     if ($bv !== '' && is_numeric($bv) && (float)$bv > 0) $cost_hits[] = '_mad4b_transport_rate_id.base_amount';
    }
   }
+  $price_source_class = '';
+  if ($pt === 'properties') {
+   $ref = get_post_meta($post_id, '_mad4b_resort_public_offer_reference_v1', true);
+   if (is_array($ref) && (($ref['role'] ?? '') === 'retail_web_offer_reference_only') && is_numeric($ref['amount_usd'] ?? null) && (float)$ref['amount_usd'] > 0) {
+    $price_source_class = 'retail_web_offer_reference_only';
+    if (!in_array('_mad4b_resort_public_offer_reference_v1.amount_usd', $price_hits, true)) {
+     $price_hits[] = '_mad4b_resort_public_offer_reference_v1.amount_usd';
+    }
+   }
+  }
+  if ($price_source_class === '') {
+   $ds = (string)get_post_meta($post_id, '_mad4b_direct_price_source_v1', true);
+   if ($ds !== '') $price_source_class = $ds;
+  }
   $hc = !empty($cost_hits);
   $hp = !empty($price_hits);
   $mode = ($hc && $hp) ? 'direct_cost_and_price' : ($hc ? 'direct_cost_only' : ($hp ? 'direct_price_only' : 'price_on_request'));
-  return ['has_direct_cost'=>$hc,'has_direct_price'=>$hp,'has_any_amount'=>($hc||$hp),'pricing_presence_mode'=>$mode,'cost_fields_present'=>$cost_hits,'price_fields_present'=>$price_hits];
+  return ['has_direct_cost'=>$hc,'has_direct_price'=>$hp,'has_any_amount'=>($hc||$hp),'pricing_presence_mode'=>$mode,'price_source_class'=>$price_source_class,'cost_fields_present'=>$cost_hits,'price_fields_present'=>$price_hits];
+ }
+
+ public static function sync_public_web_offer_direct_price(int $post_id, bool $apply = false): array {
+  $ref = get_post_meta($post_id, '_mad4b_resort_public_offer_reference_v1', true);
+  if (!is_array($ref) || (($ref['role'] ?? '') !== 'retail_web_offer_reference_only')) {
+   return ['post_id'=>$post_id,'status'=>'skipped_no_retail_web_offer'];
+  }
+  $amt = $ref['amount_usd'] ?? null;
+  if (!is_numeric($amt) || (float)$amt <= 0) {
+   return ['post_id'=>$post_id,'status'=>'skipped_invalid_amount'];
+  }
+  $amt_f = (float)$amt;
+  $existing_price = get_post_meta($post_id, 'prop_start_price', true);
+  $existing_cost = get_post_meta($post_id, 'property_double_cost', true);
+  $changed = false;
+  if ($apply && ($existing_price === '' || $existing_price === false || $existing_price === null)) {
+   update_post_meta($post_id, 'prop_start_price', $amt_f);
+   update_post_meta($post_id, '_mad4b_direct_price_source_v1', 'retail_web_offer_reference_only');
+   $changed = true;
+  } elseif ($apply && (string)get_post_meta($post_id, '_mad4b_direct_price_source_v1', true) === '') {
+   update_post_meta($post_id, '_mad4b_direct_price_source_v1', 'retail_web_offer_reference_only');
+  }
+  return [
+   'post_id'=>$post_id,
+   'amount_usd'=>$amt_f,
+   'role'=>'retail_web_offer_reference_only',
+   'target_field'=>'prop_start_price',
+   'cost_untouched'=>($existing_cost === '' || $existing_cost === false || $existing_cost === null),
+   'changed'=>$changed,
+  ];
  }
 
  public static function component_has_direct_price(int $post_id, string $pt): bool {
