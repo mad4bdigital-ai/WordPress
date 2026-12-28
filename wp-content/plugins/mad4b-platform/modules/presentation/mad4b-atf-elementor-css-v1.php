@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.3.2
+ * Version: 1.3.3
  */
 defined('ABSPATH') || exit;
 
@@ -189,6 +189,102 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
             return $ordered;
         }
 
+        /**
+         * Lossless, scope-aware deduplicator for concatenated Elementor ATF CSS.
+         * Drops exact duplicate selector{declarations} rules only within the
+         * same @media/@supports/@container scope, preserving @keyframes/@font-face.
+         */
+        public static function deduplicate_same_scope_css(string $css): string {
+            if ($css === '' || strpos($css, '{') === false) {
+                return $css;
+            }
+            $css = (string) preg_replace('!/\*.*?\*/!s', '', $css);
+            $len = strlen($css);
+            $stack = [];
+            $seen = [];
+            $out = '';
+            $buf = '';
+            $in_quote = '';
+            $skip_depth = 0;
+            for ($i = 0; $i < $len; $i++) {
+                $ch = $css[$i];
+                if ($in_quote !== '') {
+                    $buf .= $ch;
+                    if ($ch === $in_quote && ($i === 0 || $css[$i - 1] !== '\\')) {
+                        $in_quote = '';
+                    }
+                    continue;
+                }
+                if ($ch === '"' || $ch === "'") {
+                    $in_quote = $ch;
+                    $buf .= $ch;
+                    continue;
+                }
+                if ($ch === '{') {
+                    $hdr = trim((string) preg_replace('/\s+/', ' ', $buf));
+                    $buf = '';
+                    $is_at = ($hdr !== '' && $hdr[0] === '@');
+                    if ($skip_depth > 0 || ($is_at && preg_match('/^@(?:keyframes|-webkit-keyframes|font-face)/i', $hdr))) {
+                        $skip_depth++;
+                        $out .= $hdr . '{';
+                        $stack[] = ['hdr' => $hdr, 'at' => true, 'skip' => true];
+                        continue;
+                    }
+                    if ($is_at) {
+                        $out .= $hdr . '{';
+                        $stack[] = ['hdr' => $hdr, 'at' => true, 'skip' => false];
+                    } else {
+                        $stack[] = ['hdr' => $hdr, 'at' => false, 'skip' => false];
+                    }
+                } elseif ($ch === '}') {
+                    $body = trim((string) preg_replace('/\s+/', ' ', $buf));
+                    $buf = '';
+                    $top = array_pop($stack);
+                    if ($top === null) {
+                        continue;
+                    }
+                    if ($top['skip']) {
+                        $skip_depth = max(0, $skip_depth - 1);
+                        $out .= $body . '}';
+                        continue;
+                    }
+                    if ($top['at']) {
+                        $out .= '}';
+                        continue;
+                    }
+                    $scope_parts = [];
+                    foreach ($stack as $frame) {
+                        if ($frame['at']) {
+                            $scope_parts[] = $frame['hdr'];
+                        }
+                    }
+                    $hdr = $top['hdr'];
+                    if ($body === '' || $hdr === '') {
+                        continue;
+                    }
+                    $key = implode('|', $scope_parts) . '||' . $hdr . '||' . $body;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $out .= $hdr . '{' . $body . '}';
+                } else {
+                    $buf .= $ch;
+                }
+            }
+            $out = (string) preg_replace('/\s*([{};:,])\s*/', '$1', $out);
+            $out = str_replace(';}', '}', trim($out));
+            // Drop empty @media/@supports wrappers left after deduplicating children.
+            $prev = '';
+            $g = 0;
+            while ($out !== $prev && $g < 4) {
+                $prev = $out;
+                $out = (string) preg_replace('/@[a-z-]+[^{]*\{\}/i', '', $out);
+                $g++;
+            }
+            return $out;
+        }
+
         public static function print_atf_head_css(): void {
             if (class_exists('MAD4B_Home_ATF_Elementor_CSS_V1', false)) {
                 return;
@@ -256,7 +352,8 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
             }
 
             $ids_attr = implode(',', self::$inlined_ids);
-            echo '<style id="mad4b-atf-elementor-css-v1" data-no-optimize="1" data-source="dynamic" data-post-ids="' . esc_attr($ids_attr) . '">' . implode("\n", $buf) . "</style>\n";
+            $combined_css = self::deduplicate_same_scope_css(implode("\n", $buf));
+            echo '<style id="mad4b-atf-elementor-css-v1" data-no-optimize="1" data-source="dynamic" data-post-ids="' . esc_attr($ids_attr) . '">' . $combined_css . "</style>\n";
 
             // Native non-LiteSpeed (VPS Nginx) mobile homepage CSS-ready proof:
             // When LSCWP buffer hooks do not run, certify directly after emitting >=4KB verified ATF CSS.
