@@ -27,7 +27,7 @@
     return node;
   };
   function setup(field) {
-    if (field.dataset.mad4bPassportAjaxReady === 'v1.3' ||
+    if (field.dataset.mad4bPassportAjaxReady === 'v1.4' ||
         field.options.length !== 196 || !field.options[1]?.dataset.passportIso ||
         !field.closest('form.fluent_form_6')) return;
     const wrapper=field.parentElement;
@@ -75,7 +75,9 @@
     dropdown.append(search,results,status,actions);
     box.append(trigger,dropdown);
     field.insertAdjacentElement('afterend',box);
-    field.dataset.mad4bPassportAjaxReady='v1.3';
+    field.dataset.mad4bPassportAjaxReady='v1.4';
+    box.hidden=false;
+    wrapper.dataset.mad4bPassportMode='modern';
     field.classList.add('mad4b-passport-native-hidden');
     field.setAttribute('aria-hidden','true');
     field.tabIndex=-1;
@@ -260,6 +262,7 @@
     fallback.addEventListener('click',()=>{
       close();field.classList.remove('mad4b-passport-native-hidden');
       field.removeAttribute('aria-hidden');field.tabIndex=0;
+      wrapper.dataset.mad4bPassportMode='fallback';
       box.hidden=true;field.focus();
     });
     clear.addEventListener('click',()=>pick(''));

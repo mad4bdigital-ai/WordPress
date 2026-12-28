@@ -373,6 +373,80 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'drift'            => $parity_drift,
 			'modules'          => $parity_modules,
 		);
+
+		// 14. Mobile Sticky-Bottom CTA Dock Integrity (prevents contain:layout trap & z-index overlap).
+		$dock_dirs = array_filter(
+			array(
+				$platform_dir !== '' ? $platform_dir . '/mu-batch' : '',
+				$platform_dir,
+				$mu_dir . '/portable-modules',
+				$mu_dir,
+			),
+			static fn( $d ) => $d !== '' && is_dir( $d )
+		);
+		$dock_file          = '';
+		$dock_contain_style = false;
+		$dock_parent_auto   = false;
+		$dock_safe_area     = false;
+		$dock_z_index       = 0;
+		foreach ( $dock_dirs as $d ) {
+			$candidate = $d . '/428-mad4b-mobile-bottom-action-nav-visibility.php';
+			if ( is_file( $candidate ) ) {
+				$dock_file = $candidate;
+				$dock_src  = (string) @file_get_contents( $candidate );
+				$dock_contain_style = ( strpos( $dock_src, 'contain:style!important' ) !== false );
+				$dock_parent_auto   = ( strpos( $dock_src, 'z-index:auto!important' ) !== false );
+				$dock_safe_area     = ( strpos( $dock_src, 'safe-area-inset-bottom' ) !== false );
+				if ( preg_match_all( '/z-index\s*:\s*(\d+)\s*!important/i', $dock_src, $zm ) ) {
+					foreach ( $zm[1] as $zv ) {
+						$zi = (int) $zv;
+						if ( $zi > $dock_z_index ) {
+							$dock_z_index = $zi;
+						}
+					}
+				}
+				break;
+			}
+		}
+		$dock_applicable = ( $dock_file !== '' );
+		$dock_ok = ! $dock_applicable || ( $dock_contain_style && $dock_parent_auto && $dock_safe_area && $dock_z_index >= 9990 );
+		$checks['mobile_sticky_dock_integrity'] = array(
+			'ok'                 => $dock_ok,
+			'applicable'         => $dock_applicable,
+			'source'             => $dock_file !== '' ? basename( dirname( $dock_file ) ) . '/' . basename( $dock_file ) : '',
+			'contain_style'      => $dock_contain_style,
+			'parent_zindex_auto' => $dock_parent_auto,
+			'safe_area_padding'  => $dock_safe_area,
+			'dock_z_index'       => $dock_z_index,
+			'min_z_index'        => 9990,
+		);
+
+		// 15. Passport Country Single-Control Parity (prevents legacy select + modern picker showing simultaneously).
+		$wp_content_dir = defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR : '';
+		$pp_php = $platform_dir !== '' ? $platform_dir . '/327-mad4b-fluent-passport-locale.php' : '';
+		$pp_css = $wp_content_dir !== '' ? $wp_content_dir . '/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-passport-country-ajax-v1.css' : '';
+		$pp_js  = $wp_content_dir !== '' ? $wp_content_dir . '/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-passport-country-ajax-v1.js' : '';
+		$pp_applicable = ( $pp_php !== '' && is_file( $pp_php ) && $pp_css !== '' && is_file( $pp_css ) && $pp_js !== '' && is_file( $pp_js ) );
+		$pp_hidden_css = false;
+		$pp_no_opt     = false;
+		$pp_exclusive  = false;
+		if ( $pp_applicable ) {
+			$pp_css_src = (string) @file_get_contents( $pp_css );
+			$pp_php_src = (string) @file_get_contents( $pp_php );
+			$pp_js_src  = (string) @file_get_contents( $pp_js );
+			$pp_hidden_css = ( strpos( $pp_css_src, '.mad4b-passport-native-hidden' ) !== false && strpos( $pp_css_src, 'left:-9999px!important' ) !== false );
+			$pp_no_opt     = ( strpos( $pp_php_src, 'mad4b-passport-single-control-css' ) !== false && strpos( $pp_php_src, 'data-no-optimize="1"' ) !== false );
+			$pp_exclusive  = ( strpos( $pp_js_src, 'mad4bPassportMode' ) !== false );
+		}
+		$pp_ok = ! $pp_applicable || ( $pp_hidden_css && $pp_no_opt && $pp_exclusive );
+		$checks['passport_single_control_parity'] = array(
+			'ok'                             => $pp_ok,
+			'applicable'                     => $pp_applicable,
+			'native_hidden_strong_css'       => $pp_hidden_css,
+			'no_optimize_inline_guard'       => $pp_no_opt,
+			'modern_mode_mutually_exclusive' => $pp_exclusive,
+		);
+
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
 			if ( empty( $c['ok'] ) ) {
@@ -390,6 +464,27 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		);
 	}
 
+	public static function run_scheduled_audit(): array {
+		$report = self::evaluate();
+		$prev   = function_exists( 'get_option' ) ? get_option( 'mad4b_scp_last_perf_parity_audit', array() ) : array();
+		$prev_alerts = is_array( $prev ) && isset( $prev['alerts'] ) && is_array( $prev['alerts'] ) ? $prev['alerts'] : array();
+		if ( function_exists( 'update_option' ) ) {
+			update_option( 'mad4b_scp_last_perf_parity_audit', $report, false );
+		}
+		if ( empty( $report['ok'] ) && $report['alerts'] !== $prev_alerts ) {
+			@error_log( '[MAD4B SCP perf-parity alert] ' . wp_json_encode( array( 'site' => $report['site'], 'alerts' => $report['alerts'] ) ) );
+		}
+		return $report;
+	}
+
+	public static function ensure_cron(): void {
+		if ( function_exists( 'wp_next_scheduled' ) && function_exists( 'wp_schedule_event' ) ) {
+			if ( ! wp_next_scheduled( 'mad4b_scp_perf_parity_audit_cron' ) ) {
+				wp_schedule_event( time() + 300, 'daily', 'mad4b_scp_perf_parity_audit_cron' );
+			}
+		}
+	}
+
 	public static function register_rest(): void {
 		register_rest_route(
 			self::NS,
@@ -398,6 +493,15 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 				'methods'             => 'GET',
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'callback'            => static fn() => rest_ensure_response( self::evaluate() ),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/perf-parity/last',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'callback'            => static fn() => rest_ensure_response( get_option( 'mad4b_scp_last_perf_parity_audit', array( 'status' => 'never_run' ) ) ),
 			)
 		);
 	}
@@ -455,6 +559,8 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 	public static function boot(): void {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
+		add_action( 'init', array( __CLASS__, 'ensure_cron' ), 25 );
+		add_action( 'mad4b_scp_perf_parity_audit_cron', array( __CLASS__, 'run_scheduled_audit' ) );
 		self::register_cli();
 	}
 }
