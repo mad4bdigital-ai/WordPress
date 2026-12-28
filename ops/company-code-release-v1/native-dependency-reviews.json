@@ -3391,6 +3391,13 @@
       "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
+  "ba46217c579dde2c218f5ee8d8ca302f821ffe702cd978e09575fe0b4eab2dc3": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/presentation/unified-date-presentation-v1.php (mad4b_ud_dest_counts_v1) with dependency classes ['translation']. Reads wpml_current_language and conditionally joins icl_translations when table exists for cached per-destination tour counts.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
   "bae4ddbfc02e7538eb00da6e5a9626db42fde5d17450acc6bbbe1452f297e8d7": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/mad4b-company-policy-intelligence-v2.php (mad4b_company_policy_intelligence_v2::on_hotel_selected) with dependency classes [configuration]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
