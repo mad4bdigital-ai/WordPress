@@ -42213,8 +42213,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -42233,8 +42232,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -42253,8 +42251,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -42274,8 +42271,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
