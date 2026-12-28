@@ -1782,12 +1782,17 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                         $cache[$u] = $u . ".avif";
                     } elseif ($avif_alt !== $disk && is_file($avif_alt)) {
                         $cache[$u] = preg_replace("/\.(?:jpe?g|png|webp)$/i", ".avif", $u);
-                    } elseif ($ext !== "webp" && is_file($disk . ".webp")) {
-                        $cache[$u] = $u . ".webp";
-                    } elseif ($ext !== "webp" && $webp_alt !== $disk && is_file($webp_alt)) {
-                        $cache[$u] = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $u);
                     } else {
-                        $cache[$u] = "";
+                        if (class_exists('MAD4B_Adaptive_Media_Optimizer_V1', false) && method_exists('MAD4B_Adaptive_Media_Optimizer_V1', 'enqueue_avif_candidate')) {
+                            MAD4B_Adaptive_Media_Optimizer_V1::enqueue_avif_candidate($disk, stripos($m[1], '<link') === 0 ? 1 : 3);
+                        }
+                        if ($ext !== "webp" && is_file($disk . ".webp")) {
+                            $cache[$u] = $u . ".webp";
+                        } elseif ($ext !== "webp" && $webp_alt !== $disk && is_file($webp_alt)) {
+                            $cache[$u] = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $u);
+                        } else {
+                            $cache[$u] = "";
+                        }
                     }
                 }
                 return $cache[$u] !== "" ? ($m[1] . $cache[$u] . $m[3]) : $m[0];
@@ -1964,6 +1969,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                             $best_path = $avif;
                             $best_size = $asz;
                         }
+                    } elseif (class_exists('MAD4B_Adaptive_Media_Optimizer_V1', false) && method_exists('MAD4B_Adaptive_Media_Optimizer_V1', 'enqueue_avif_candidate')) {
+                        MAD4B_Adaptive_Media_Optimizer_V1::enqueue_avif_candidate($path, 2);
                     }
                 }
                 // Candidate 2: responsive 480-768px WP thumbnail sibling (prefer .avif then .webp then same ext)
