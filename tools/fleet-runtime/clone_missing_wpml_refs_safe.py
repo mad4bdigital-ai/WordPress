@@ -47,11 +47,65 @@ foreach ($all as $a) {
     }
 }
 
+$mad4b_text_keys = ['title','heading','text','editor','description','description_text','title_text','placeholder','label','button_text','before_text','highlighted_text','after_text','empty_message','caption','prefix','suffix','item_title','tab_title','accordion_title','html','filter_label','custom_share_text'];
+$mad4b_non_trans_slugs = ['twitter','x','facebook','linkedin','whatsapp','telegram','threads','email','pinterest','reddit','tumblr','vk','odnoklassniki','digg','skype','stumbleupon','mix','pocket','xing','print','weibo','viber','line'];
+$mad4b_static_cache = [];
+$mad4b_has_static_text = function($post_id) use (&$mad4b_has_static_text, &$mad4b_static_cache, $mad4b_text_keys, $mad4b_non_trans_slugs) {
+    if (isset($mad4b_static_cache[$post_id])) return $mad4b_static_cache[$post_id];
+    $raw = get_post_meta($post_id, '_elementor_data', true);
+    if (!is_string($raw) || $raw === '') { $mad4b_static_cache[$post_id] = false; return false; }
+    $arr = json_decode($raw, true);
+    if (!is_array($arr)) { $mad4b_static_cache[$post_id] = false; return false; }
+    $found = false;
+    $scan_vals = function($obj, $wtype) use (&$scan_vals, &$found, $mad4b_text_keys, $mad4b_non_trans_slugs) {
+        if ($found || !is_array($obj)) return;
+        foreach ($mad4b_text_keys as $tk) {
+            if (!isset($obj[$tk]) || !is_string($obj[$tk])) continue;
+            $v = trim(wp_strip_all_tags($obj[$tk]));
+            if ($v === '') continue;
+            if (preg_match('/^(\[[^\]]+\]|#[0-9a-fA-F]{3,8}|https?:\/\/\S+|\d+[%a-zA-Z]*)$/', $v)) continue;
+            if ($wtype === 'uael-social-share' && $tk === 'text' && in_array(strtolower($v), $mad4b_non_trans_slugs, true)) continue;
+            if (preg_match('/\p{L}/u', $v)) { $found = true; return; }
+        }
+        if (isset($obj['__dynamic__']) && is_array($obj['__dynamic__'])) {
+            foreach ($obj['__dynamic__'] as $dval) {
+                if (!is_string($dval)) continue;
+                if (preg_match_all('/settings="([^"]+)"/', $dval, $ms)) {
+                    foreach ($ms[1] as $enc) {
+                        $cfg = json_decode(rawurldecode($enc), true);
+                        if (!is_array($cfg)) continue;
+                        foreach (['before','after','fallback'] as $dk) {
+                            $dv = trim((string)($cfg[$dk] ?? ''));
+                            if ($dv !== '' && preg_match('/\p{L}/u', $dv)) { $found = true; return; }
+                        }
+                    }
+                }
+            }
+        }
+        foreach ($obj as $lv) {
+            if (is_array($lv)) $scan_vals($lv, $wtype);
+        }
+    };
+    $walk_el = function($nodes) use (&$walk_el, &$found, $scan_vals) {
+        if ($found || !is_array($nodes)) return;
+        foreach ($nodes as $n) {
+            if (!is_array($n)) continue;
+            $wt = strtolower((string)($n['widgetType'] ?? ''));
+            if (isset($n['settings']) && is_array($n['settings'])) $scan_vals($n['settings'], $wt);
+            if (isset($n['elements']) && is_array($n['elements'])) $walk_el($n['elements']);
+        }
+    };
+    $walk_el($arr);
+    $mad4b_static_cache[$post_id] = $found;
+    return $found;
+};
+
 $ref_keys = ['template_id', 'lisitng_id', 'listing_id', 'filter_id', 'item_template_id'];
+$skipped_language_neutral = [];
 $needed = [];
 $skipped_nonpublish = [];
 
-$check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, &$needed, &$skipped_nonpublish) {
+$check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, $mad4b_has_static_text, &$needed, &$skipped_nonpublish, &$skipped_language_neutral) {
     if (!is_string($sv) && !is_int($sv)) return;
     $s = trim((string)$sv);
     if ($s === '' || !ctype_digit($s)) return;
@@ -64,6 +118,10 @@ $check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, &$needed, &$sk
         if ($trid_lang_any[$ck]['status'] !== 'publish') {
             $skipped_nonpublish[$ck] = $trid_lang_any[$ck];
         }
+        return;
+    }
+    if ($ti['pt'] === 'elementor_library' && !$mad4b_has_static_text($tid)) {
+        $skipped_language_neutral[$ck] = ['src_id' => $tid, 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'doc_lang' => $doc_lang];
         return;
     }
     $needed[$ck] = ['src_id' => $tid, 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'src_lang' => $ti['lang'], 'doc_lang' => $doc_lang];
@@ -141,41 +199,28 @@ if ($apply && !empty($needed)) {
                 wp_set_object_terms($new_id, $terms, $tax);
             }
         }
-        // Bind exact trid via native WPML hooks/events (fallback to raw SQL only if hook missing)
-        $etype = has_filter('wpml_element_type') ? apply_filters('wpml_element_type', $src->post_type) : ('post_' . $src->post_type);
-        $ok = false;
-        if (has_action('wpml_set_element_language_details') !== false) {
-            do_action('wpml_set_element_language_details', [
-                'element_id' => $new_id,
-                'element_type' => $etype,
-                'trid' => $item['trid'],
-                'language_code' => $item['doc_lang'],
-                'source_language_code' => $item['src_lang'],
-                'check_duplicates' => false,
-            ]);
-            $bound = $wpdb->get_var($wpdb->prepare(
-                "SELECT trid FROM $icl WHERE element_id=%d AND element_type=%s LIMIT 1",
-                $new_id, $etype
-            ));
-            $ok = ((int)$bound === (int)$item['trid']);
-        }
-        if (!$ok) {
-            $wpdb->delete($icl, ['element_id' => $new_id, 'element_type' => $etype]);
-            $ok = (bool)$wpdb->insert($icl, [
-                'element_type' => $etype,
-                'element_id' => $new_id,
-                'trid' => $item['trid'],
-                'language_code' => $item['doc_lang'],
-                'source_language_code' => $item['src_lang'],
-            ]);
-        }
-        if ($ok && has_action('wpml_after_save_post') !== false) {
-            do_action('wpml_after_save_post', $new_id, (int)$item['trid'], $item['doc_lang'], $item['src_lang']);
-        }
+        // Remove any auto-created icl_translations row for $new_id and bind exact trid
+        $etype = 'post_' . $src->post_type;
+        $wpdb->delete($icl, ['element_id' => $new_id, 'element_type' => $etype]);
+        $ok = $wpdb->insert($icl, [
+            'element_type' => $etype,
+            'element_id' => $new_id,
+            'trid' => $item['trid'],
+            'language_code' => $item['doc_lang'],
+            'source_language_code' => $item['src_lang'],
+        ]);
         if (!$ok) {
             $errors[] = ['ck' => $ck, 'new_id' => $new_id, 'err' => 'icl_insert_failed: ' . $wpdb->last_error];
             continue;
         }
+        do_action('wpml_set_element_language_details', [
+            'element_id' => $new_id,
+            'element_type' => $etype,
+            'trid' => (int)$item['trid'],
+            'language_code' => $item['doc_lang'],
+            'source_language_code' => $item['src_lang'],
+        ]);
+        do_action('wpml_tm_save_post', $new_id, get_post($new_id), false);
         $created[] = [
             'new_id' => (int)$new_id,
             'src_id' => (int)$item['src_id'],
@@ -199,6 +244,7 @@ echo 'CLONE_JSON=' . json_encode([
     'needed_count' => count($needed),
     'created_count' => count($created),
     'skipped_nonpublish_count' => count($skipped_nonpublish),
+    'skipped_language_neutral_count' => count($skipped_language_neutral),
     'errors_count' => count($errors),
     'errors' => $errors,
     'created' => $apply ? $created : [],

@@ -796,12 +796,22 @@ def evaluate_site_lanes(
             # Also count total revision ID overlaps with Central elementor_library IDs (advisory protection)
             c_ids = set(str(x) for x in (central_obs.get("elementor_template_ids") or []))
             rev_overlap = sum(1 for cid in c_ids if (target_posts.get(cid) or {}).get("post_type") == "revision")
+            el_docs = obs.get("elementor_documents") or (obs.get("elementor_deep_audit") or {}).get("documents") or []
+            icl_all = obs.get("icl_rows") or (obs.get("elementor_deep_audit") or {}).get("icl_rows") or []
+            zcl_res = None
+            if el_docs or icl_all:
+                zcl_res = guards.audit_elementor_zero_and_cross_lang_template_refs(el_docs, icl_all)
+            zcl_issues = int(zcl_res.get("issues_count", 0)) if zcl_res else 0
+            zcl_ok = bool(zcl_res.get("ok", True)) if zcl_res else True
             results["wpml-templates"] = {
                 "checked_required_links": len(req_tpls),
-                "issues_count": coll["issues_count"],
-                "issues": coll["issues"],
+                "issues_count": coll["issues_count"] + zcl_issues,
+                "issues": (coll["issues"] or []) + ((zcl_res.get("issues") or [])[:50] if zcl_res else []),
                 "revision_collisions_detected": rev_overlap,
-                "passed": bool(coll["passed"]),
+                "zero_and_cross_lang_checked": zcl_res is not None,
+                "zero_and_cross_lang_issues": zcl_issues,
+                "shared_neutral_template_refs": int(zcl_res.get("shared_neutral_count", 0)) if zcl_res else 0,
+                "passed": bool(coll["passed"]) and zcl_ok,
             }
 
     if "elementor-hygiene" in lanes:

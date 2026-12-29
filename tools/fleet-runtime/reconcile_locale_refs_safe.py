@@ -49,16 +49,27 @@ foreach ($all as $a) {
 }
 
 $ref_keys = ['template_id', 'lisitng_id', 'listing_id', 'filter_id', 'item_template_id'];
+$corrupted_icl_null = $wpdb->get_results("SELECT translation_id, trid, element_type, language_code FROM {$icl} WHERE element_id IS NULL OR element_id <= 0", ARRAY_A);
+$zero_or_invalid_refs = [];
 $planned = [];
 $backup = [];
 $changed_posts = 0;
 $rewritten_refs = 0;
 
-$rewrite_scalar = function (&$val, $post_id, $doc_lang, $eid, $rk, &$pc) use ($info, $trid_lang_to_id, &$planned) {
+$rewrite_scalar = function (&$val, $post_id, $doc_lang, $eid, $rk, &$pc) use ($info, $trid_lang_to_id, &$planned, &$zero_or_invalid_refs) {
     if (!is_string($val) && !is_int($val)) return;
     $sval = trim((string)$val);
-    if ($sval === '' || !ctype_digit($sval)) return;
+    if ($sval === '' || !ctype_digit($sval)) {
+        if ($rk === 'template_id') {
+            $zero_or_invalid_refs[] = ['post_id' => (int)$post_id, 'doc_lang' => $doc_lang, 'element_id' => $eid, 'key' => $rk, 'value' => $val];
+        }
+        return;
+    }
     $tid = (int)$sval;
+    if ($tid <= 0) {
+        $zero_or_invalid_refs[] = ['post_id' => (int)$post_id, 'doc_lang' => $doc_lang, 'element_id' => $eid, 'key' => $rk, 'value' => $val];
+        return;
+    }
     if (!isset($info[$tid])) return;
     $ti = $info[$tid];
     if ($ti['lang'] === $doc_lang) return;
@@ -130,6 +141,7 @@ foreach ($rows as $r) {
                 update_post_meta((int)$r->ID, '_elementor_data', wp_slash($new_json));
                 delete_post_meta((int)$r->ID, '_elementor_css');
                 delete_post_meta((int)$r->ID, '_elementor_element_cache');
+                do_action('wpml_tm_save_post', (int)$r->ID, get_post((int)$r->ID), false);
             }
         }
     }
@@ -148,6 +160,10 @@ echo 'RECON_JSON=' . json_encode([
     'apply' => $apply,
     'changed_posts' => $changed_posts,
     'rewritten_refs' => $rewritten_refs,
+    'corrupted_icl_null_count' => count($corrupted_icl_null),
+    'corrupted_icl_null' => array_slice($corrupted_icl_null, 0, 20),
+    'zero_or_invalid_refs_count' => count($zero_or_invalid_refs),
+    'zero_or_invalid_refs' => array_slice($zero_or_invalid_refs, 0, 20),
     'sample' => array_slice($planned, 0, 10),
     'backup_posts' => $apply ? array_keys($backup) : [],
 ], JSON_UNESCAPED_UNICODE) . "\n";

@@ -2619,3 +2619,62 @@ class TestControlPlaneAwarenessGuards(unittest.TestCase):
         self.assertEqual(res["alerts"][0]["code"], "elementor_theme_builder_wpml_missing")
         self.assertEqual(res["alerts"][0]["severity"], "high")
         self.assertEqual(res["jobs"][0]["kind"], "content_job")
+
+
+class TestSmartTargetTemplateMatcher(unittest.TestCase):
+    def test_priority_explicit_then_trid_then_id_slug_title_similarity(self):
+        from reconciliation_post_apply_guards import (
+            build_smart_central_to_target_map,
+            resolve_target_template_match,
+        )
+        c_rows = [
+            {"ID": 100, "trid": 10, "post_type": "elementor_library", "language_code": "en", "post_name": "hero-en", "post_title": "Hero EN", "el_type": "section", "el_data": "[]"},
+            {"ID": 101, "trid": 10, "post_type": "elementor_library", "language_code": "ar", "post_name": "hero-ar", "post_title": "Hero AR", "el_type": "section", "el_data": "[]"},
+            {"ID": 200, "trid": 20, "post_type": "elementor_library", "language_code": "en", "post_name": "faq-box", "post_title": "FAQ Box", "el_type": "section", "el_data": "[]"},
+            {"ID": 300, "trid": 30, "post_type": "elementor_library", "language_code": "en", "post_name": "diff-slug", "post_title": "Rate Accordion", "el_type": "section", "el_data": "[]"},
+            {"ID": 400, "trid": 40, "post_type": "elementor_library", "language_code": "en", "post_name": "new-slug", "post_title": "New Title", "el_type": "section", "el_data": '[{"id":"a1","elType":"section","elements":[{"id":"w1","elType":"widget","widgetType":"heading"}]}]'},
+            {"ID": 500, "trid": 50, "post_type": "elementor_library", "language_code": "en", "post_name": "brand-new", "post_title": "Brand New", "el_type": "section", "el_data": '[{"id":"z9","elType":"widget","widgetType":"button"}]'},
+        ]
+        t_rows = [
+            {"ID": 900, "trid": 99, "post_type": "elementor_library", "language_code": "en", "post_name": "old-hero", "post_title": "Old Hero", "el_type": "section", "el_data": "[]"},
+            {"ID": 901, "trid": 99, "post_type": "elementor_library", "language_code": "ar", "post_name": "old-hero-ar", "post_title": "Old Hero AR", "el_type": "section", "el_data": "[]"},
+            {"ID": 200, "trid": 22, "post_type": "elementor_library", "language_code": "en", "post_name": "faq-box-renamed", "post_title": "FAQ Old", "el_type": "section", "el_data": "[]"},
+            {"ID": 305, "trid": 33, "post_type": "elementor_library", "language_code": "en", "post_name": "other-slug", "post_title": "Rate Accordion", "el_type": "section", "el_data": "[]"},
+            {"ID": 405, "trid": 44, "post_type": "elementor_library", "language_code": "en", "post_name": "legacy-slug", "post_title": "Legacy Title", "el_type": "section", "el_data": '[{"id":"a1","elType":"section","elements":[{"id":"w1","elType":"widget","widgetType":"heading"}]}]'},
+        ]
+        plan = build_smart_central_to_target_map(c_rows, t_rows, explicit_id_map={100: 900})
+        by_cid = {d["central_id"]: d for d in plan["decisions"]}
+        self.assertEqual(by_cid[100]["matched_target_id"], 900)
+        self.assertEqual(by_cid[100]["match_reason"], "explicit_map")
+        self.assertEqual(by_cid[101]["matched_target_id"], 901)
+        self.assertEqual(by_cid[101]["match_reason"], "trid_sibling")
+        self.assertEqual(by_cid[200]["matched_target_id"], 200)
+        self.assertEqual(by_cid[200]["match_reason"], "exact_id_verified")
+        self.assertEqual(by_cid[300]["matched_target_id"], 305)
+        self.assertEqual(by_cid[300]["match_reason"], "title_and_type")
+        self.assertEqual(by_cid[400]["matched_target_id"], 405)
+        self.assertEqual(by_cid[400]["match_reason"], "structural_content_similarity")
+        self.assertEqual(by_cid[500]["action"], "create_new")
+        self.assertEqual(plan["c_to_t_id"][101], 901)
+
+    def test_ambiguous_slug_and_similarity_fail_closed(self):
+        from reconciliation_post_apply_guards import resolve_target_template_match
+        c_slug = {"ID": 10, "trid": 1, "post_type": "elementor_library", "language_code": "en", "post_name": "dup-tpl", "post_title": "Dup", "el_type": "section", "el_data": "[]"}
+        t_dups = [
+            {"ID": 11, "trid": 2, "post_type": "elementor_library", "language_code": "en", "post_name": "dup-tpl", "post_title": "Dup 1"},
+            {"ID": 12, "trid": 3, "post_type": "elementor_library", "language_code": "en", "post_name": "dup-tpl", "post_title": "Dup 2"},
+        ]
+        res = resolve_target_template_match(c_slug, t_dups)
+        self.assertEqual(res["action"], "hold_ambiguous")
+        self.assertEqual(res["candidate_ids"], [11, 12])
+
+        same_el = '[{"id":"x1","elType":"section","elements":[{"id":"w1","elType":"widget","widgetType":"heading"}]}]'
+        c_sim = {"ID": 20, "trid": 4, "post_type": "elementor_library", "language_code": "en", "post_name": "unique-c", "post_title": "Unique C", "el_type": "section", "el_data": same_el}
+        t_sim = [
+            {"ID": 21, "trid": 5, "post_type": "elementor_library", "language_code": "en", "post_name": "t-one", "post_title": "T One", "el_type": "section", "el_data": same_el},
+            {"ID": 22, "trid": 6, "post_type": "elementor_library", "language_code": "en", "post_name": "t-two", "post_title": "T Two", "el_type": "section", "el_data": same_el},
+        ]
+        res2 = resolve_target_template_match(c_sim, t_sim)
+        self.assertEqual(res2["action"], "hold_ambiguous")
+        self.assertEqual(res2["match_reason"], "structural_content_similarity_ambiguous")
+

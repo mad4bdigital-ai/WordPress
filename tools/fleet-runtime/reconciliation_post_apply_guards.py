@@ -5754,3 +5754,1149 @@ def audit_elementor_theme_builder_wpml_parity(
         "alerts": alerts,
         "jobs": jobs,
     }
+
+
+def _normalize_int_id_list(values: Any) -> list[int]:
+    if not isinstance(values, (list, tuple, set)):
+        return []
+    out: set[int] = set()
+    for raw in values:
+        try:
+            iv = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if iv > 0:
+            out.add(iv)
+    return sorted(out)
+
+
+
+def resolve_company_active_destinations(
+    destination_activation: dict[str, Any] | None,
+    service_activation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Normalize a company's active destination scope across continent/country/governorate."""
+    dest = destination_activation if isinstance(destination_activation, dict) else {}
+    svc = service_activation if isinstance(service_activation, dict) else {}
+    continents = _normalize_int_id_list(dest.get("active_continents"))
+    countries = _normalize_int_id_list(dest.get("active_countries"))
+    governorates = _normalize_int_id_list(dest.get("active_governorates"))
+    operating_countries = _normalize_int_id_list(svc.get("operating_country_ids"))
+    active_term_ids = sorted(set(continents) | set(countries) | set(governorates))
+    issues: list[dict[str, Any]] = []
+    if not countries:
+        issues.append({"code": "ACTIVE_COUNTRIES_MISSING"})
+    if operating_countries and countries and operating_countries != countries:
+        issues.append({
+            "code": "OPERATING_COUNTRY_IDS_DRIFT",
+            "active_countries": countries,
+            "operating_country_ids": operating_countries,
+        })
+    elif countries and not operating_countries:
+        issues.append({
+            "code": "OPERATING_COUNTRY_IDS_MISSING",
+            "active_countries": countries,
+        })
+    return {
+        "ok": len(issues) == 0,
+        "active_continents": continents,
+        "active_countries": countries,
+        "active_governorates": governorates,
+        "operating_country_ids": operating_countries,
+        "active_term_ids": active_term_ids,
+        "issues": issues,
+    }
+
+
+
+def resolve_company_service_policy(
+    service_activation: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Resolve effective service channel modes and detect missing/conflicting policy keys."""
+    svc = service_activation if isinstance(service_activation, dict) else {}
+    active_raw = svc.get("active_services")
+    active_set = {str(x).strip() for x in (active_raw if isinstance(active_raw, list) else []) if str(x).strip()}
+    legacy_map = svc.get("service_channel_modes") if isinstance(svc.get("service_channel_modes"), dict) else {}
+
+    service_ids = list(CANONICAL_SERVICES)
+    for k in sorted(active_set):
+        if k not in service_ids:
+            service_ids.append(k)
+    for k in sorted(str(x) for x in legacy_map.keys()):
+        if k not in service_ids:
+            service_ids.append(k)
+
+    services: dict[str, dict[str, Any]] = {}
+    issues: list[dict[str, Any]] = []
+
+    for sid in service_ids:
+        direct_key = f"{sid}_channel_mode"
+        direct_raw = svc.get(direct_key)
+        direct_mode = str(direct_raw).strip() if isinstance(direct_raw, str) and str(direct_raw).strip() else None
+        legacy_raw = legacy_map.get(sid)
+        legacy_mode = str(legacy_raw).strip() if isinstance(legacy_raw, str) and str(legacy_raw).strip() else None
+
+        if direct_mode is not None and legacy_mode is not None and direct_mode != legacy_mode:
+            issues.append({
+                "code": "SERVICE_MODE_CONFLICT",
+                "service": sid,
+                "direct_mode": direct_mode,
+                "legacy_mode": legacy_mode,
+            })
+
+        if direct_mode is not None:
+            mode = direct_mode
+            source = direct_key
+        elif legacy_mode is not None:
+            mode = legacy_mode
+            source = "service_channel_modes"
+        elif sid == "tours":
+            mode = "standalone_and_tour"
+            source = "default_tours"
+            issues.append({"code": "EXPLICIT_CHANNEL_MODE_MISSING", "service": sid, "expected_key": direct_key})
+        elif sid in active_set:
+            mode = "standalone_and_tour"
+            source = "active_services"
+            issues.append({"code": "EXPLICIT_CHANNEL_MODE_MISSING", "service": sid, "expected_key": direct_key})
+        else:
+            mode = "disabled"
+            source = "default_inactive"
+            if sid in ("properties", "transportations", "visas"):
+                issues.append({"code": "EXPLICIT_CHANNEL_MODE_MISSING", "service": sid, "expected_key": direct_key})
+
+        valid = mode in SERVICE_CHANNEL_MODES
+        if not valid:
+            issues.append({"code": "INVALID_SERVICE_CHANNEL_MODE", "service": sid, "mode": mode})
+        channels = list(SERVICE_CHANNELS_MAP[mode]) if valid else []
+        services[sid] = {
+            "id": sid,
+            "mode": mode if valid else None,
+            "source": source,
+            "valid": valid,
+            "channels": channels,
+            "active_standalone": sid in active_set,
+            "content_transfer_eligible": valid and mode in ("standalone_and_tour", "tour_only"),
+            "requires_standalone_surface": valid and mode == "standalone_and_tour",
+        }
+
+    # Check discovery surface consistency against effective modes
+    surfaces = [str(x) for x in (svc.get("discovery_surfaces") or [])] if isinstance(svc.get("discovery_surfaces"), list) else []
+    prop_targets = svc.get("discovery_property_targets") if isinstance(svc.get("discovery_property_targets"), list) else []
+    trans_targets = svc.get("discovery_transportation_targets") if isinstance(svc.get("discovery_transportation_targets"), list) else []
+    prop_mode = (services.get("properties") or {}).get("mode")
+    trans_mode = (services.get("transportations") or {}).get("mode")
+
+    if prop_mode == "tour_only" and ("property" in surfaces or len(prop_targets) > 0):
+        issues.append({
+            "code": "DISCOVERY_SURFACE_DRIFT_TOUR_ONLY",
+            "service": "properties",
+            "surface_present": "property" in surfaces,
+            "targets_count": len(prop_targets),
+        })
+    if trans_mode == "tour_only" and ("transportation" in surfaces or len(trans_targets) > 0):
+        issues.append({
+            "code": "DISCOVERY_SURFACE_DRIFT_TOUR_ONLY",
+            "service": "transportations",
+            "surface_present": "transportation" in surfaces,
+            "targets_count": len(trans_targets),
+        })
+
+    return {
+        "ok": len(issues) == 0,
+        "services": services,
+        "active_services": sorted(active_set),
+        "discovery_surfaces": surfaces,
+        "issues": issues,
+    }
+
+
+
+def classify_post_reconciliation_eligibility(
+    post: dict[str, Any],
+    destination_policy: dict[str, Any],
+    service_policy: dict[str, Any],
+    post_type_service_map: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Decide if a post MUST be transferred/reconciled based on active destinations,
+    active services, AND offer mode (standalone vs tour_component).
+
+    Key invariant: a post whose service is `tour_only` (tour component) MUST NOT be
+    skipped when it is linked to an active destination or referenced by an active tour.
+    """
+    mapping = dict(DEFAULT_POST_TYPE_SERVICE_MAP)
+    if post_type_service_map:
+        mapping.update(post_type_service_map)
+
+    post_id = int(post.get("id") or 0)
+    post_type = str(post.get("post_type") or "")
+    service = str(post.get("service") or mapping.get(post_type) or "shared")
+    active_dests = set(_normalize_int_id_list(destination_policy.get("active_term_ids")))
+    post_dests = _normalize_int_id_list(post.get("destination_term_ids"))
+    matched_dests = sorted(active_dests.intersection(post_dests))
+    ref_by_active_tour = bool(post.get("referenced_by_active_tour"))
+    require_dest_for_service = bool(post.get("require_destination_match", True))
+
+    if service == "shared":
+        return {
+            "id": post_id,
+            "post_type": post_type,
+            "service": "shared",
+            "service_mode": "shared",
+            "offer_mode": "shared",
+            "eligible": True,
+            "reason": "ELIGIBLE_SHARED_CONTENT",
+            "matched_destination_ids": matched_dests,
+        }
+
+    svc_entry = (service_policy.get("services") or {}).get(service) or {}
+    svc_mode = svc_entry.get("mode") or "disabled"
+    if not svc_entry.get("content_transfer_eligible", False):
+        return {
+            "id": post_id,
+            "post_type": post_type,
+            "service": service,
+            "service_mode": svc_mode,
+            "offer_mode": "disabled",
+            "eligible": False,
+            "reason": "SKIP_SERVICE_DISABLED",
+            "matched_destination_ids": matched_dests,
+        }
+
+    offer_mode = "standalone" if svc_mode == "standalone_and_tour" else "tour_component"
+
+    if matched_dests:
+        reason = (
+            "ELIGIBLE_ACTIVE_DESTINATION_STANDALONE"
+            if offer_mode == "standalone"
+            else "ELIGIBLE_ACTIVE_DESTINATION_TOUR_COMPONENT"
+        )
+        return {
+            "id": post_id,
+            "post_type": post_type,
+            "service": service,
+            "service_mode": svc_mode,
+            "offer_mode": offer_mode,
+            "eligible": True,
+            "reason": reason,
+            "matched_destination_ids": matched_dests,
+        }
+
+    if ref_by_active_tour:
+        return {
+            "id": post_id,
+            "post_type": post_type,
+            "service": service,
+            "service_mode": svc_mode,
+            "offer_mode": "tour_component",
+            "eligible": True,
+            "reason": "ELIGIBLE_REFERENCED_TOUR_COMPONENT",
+            "matched_destination_ids": [],
+        }
+
+    if not post_dests and require_dest_for_service:
+        return {
+            "id": post_id,
+            "post_type": post_type,
+            "service": service,
+            "service_mode": svc_mode,
+            "offer_mode": offer_mode,
+            "eligible": False,
+            "reason": "SKIP_DESTINATION_EVIDENCE_MISSING",
+            "matched_destination_ids": [],
+        }
+
+    return {
+        "id": post_id,
+        "post_type": post_type,
+        "service": service,
+        "service_mode": svc_mode,
+        "offer_mode": offer_mode,
+        "eligible": False,
+        "reason": "SKIP_DESTINATION_INACTIVE",
+        "matched_destination_ids": [],
+    }
+
+
+
+def audit_create_or_update_policy_enforcement(
+    *,
+    operation: str,
+    destination_activation: dict[str, Any] | None,
+    service_activation: dict[str, Any] | None,
+    posts: list[dict[str, Any]],
+    applied_post_ids: list[int] | set[int] | None = None,
+    wpml_bound_post_ids: list[int] | set[int] | None = None,
+    wrong_language_tax_links: dict[int, int] | None = None,
+) -> dict[str, Any]:
+    """Verify policy and option enforcement on first-time CREATE or UPDATE execution."""
+    op = str(operation or "").strip().lower()
+    if op not in ("create", "update"):
+        raise ValueError("OPERATION_MUST_BE_CREATE_OR_UPDATE")
+
+    dest_pol = resolve_company_active_destinations(destination_activation, service_activation)
+    svc_pol = resolve_company_service_policy(service_activation)
+    applied_set = {int(x) for x in (applied_post_ids or [])}
+    bound_set = {int(x) for x in (wpml_bound_post_ids or [])}
+    wrong_tax_map = {int(k): int(v) for k, v in (wrong_language_tax_links or {}).items()}
+
+    decisions = [classify_post_reconciliation_eligibility(p, dest_pol, svc_pol) for p in (posts or [])]
+    eligible = [d for d in decisions if d["eligible"]]
+    skipped = [d for d in decisions if not d["eligible"]]
+
+    skip_reasons: dict[str, int] = {}
+    for d in skipped:
+        r = d["reason"]
+        skip_reasons[r] = skip_reasons.get(r, 0) + 1
+
+    enforcement_issues: list[dict[str, Any]] = []
+    if applied_post_ids is not None:
+        for d in eligible:
+            pid = d["id"]
+            if pid not in applied_set:
+                enforcement_issues.append({
+                    "code": "ELIGIBLE_POST_SKIPPED_ON_" + op.upper(),
+                    "id": pid,
+                    "post_type": d["post_type"],
+                    "service": d["service"],
+                    "offer_mode": d["offer_mode"],
+                    "reason": d["reason"],
+                })
+    if wpml_bound_post_ids is not None:
+        for d in eligible:
+            pid = d["id"]
+            if pid in applied_set and pid not in bound_set:
+                enforcement_issues.append({
+                    "code": "WPML_BINDING_MISSING_ON_" + op.upper(),
+                    "id": pid,
+                    "post_type": d["post_type"],
+                })
+    if wrong_language_tax_links is not None:
+        for d in eligible:
+            pid = d["id"]
+            wt = wrong_tax_map.get(pid, 0)
+            if wt > 0:
+                enforcement_issues.append({
+                    "code": "WRONG_LANG_TAX_LINK_ON_" + op.upper(),
+                    "id": pid,
+                    "post_type": d["post_type"],
+                    "count": wt,
+                })
+
+    all_ok = dest_pol["ok"] and svc_pol["ok"] and len(enforcement_issues) == 0
+    return {
+        "ok": all_ok,
+        "operation": op,
+        "eligible_count": len(eligible),
+        "skipped_count": len(skipped),
+        "skip_reasons": skip_reasons,
+        "destination_policy": dest_pol,
+        "service_policy": svc_pol,
+        "enforcement_issues_count": len(enforcement_issues),
+        "enforcement_issues": enforcement_issues[:200],
+    }
+
+
+
+def audit_static_page_translation_template_parity(
+    pages: list[dict[str, Any]],
+    templates_by_id: dict[int, dict[str, Any]],
+    *,
+    source_language: str = "en",
+) -> dict[str, Any]:
+    """Verify static pages (especially homepage & translations) are properly bound
+    in WPML and reference same-language published Elementor templates after
+    CREATE/UPDATE reconciliation.
+    """
+    by_trid_lang: dict[tuple[int, str], int] = {}
+    for tid_raw, info in (templates_by_id or {}).items():
+        if not isinstance(info, dict):
+            continue
+        tid = int(tid_raw)
+        trid = int(info.get("trid") or 0)
+        lang = str(info.get("language_code") or "").strip()
+        status = str(info.get("status") or "")
+        if trid > 0 and lang and status == "publish":
+            by_trid_lang[(trid, lang)] = tid
+
+    issues: list[dict[str, Any]] = []
+    rebind_plan: list[dict[str, Any]] = []
+    checked_refs = 0
+
+    for page in pages or []:
+        if not isinstance(page, dict):
+            continue
+        pid = int(page.get("id") or 0)
+        plang = str(page.get("language_code") or "").strip()
+        psrc = page.get("source_language_code")
+        if not plang:
+            issues.append({"code": "STATIC_PAGE_WPML_UNBOUND", "page_id": pid})
+            continue
+        if plang != source_language and psrc != source_language:
+            issues.append({
+                "code": "STATIC_PAGE_BAD_SOURCE_LANGUAGE",
+                "page_id": pid,
+                "language_code": plang,
+                "source_language_code": psrc,
+                "expected_source_language": source_language,
+            })
+
+        raw_ed = str(page.get("elementor_data") or "")
+        for m in _SHORTCODE_TEMPLATE_RE.finditer(raw_ed):
+            checked_refs += 1
+            tid = int(m.group(1))
+            tinfo = templates_by_id.get(tid)
+            if not isinstance(tinfo, dict) or str(tinfo.get("status") or "") != "publish":
+                issues.append({
+                    "code": "STATIC_PAGE_TEMPLATE_MISSING_OR_UNPUBLISHED",
+                    "page_id": pid,
+                    "language_code": plang,
+                    "template_id": tid,
+                })
+                continue
+            tlang = str(tinfo.get("language_code") or "").strip()
+            ttrid = int(tinfo.get("trid") or 0)
+            if tlang != plang:
+                replacement = by_trid_lang.get((ttrid, plang)) if ttrid > 0 else None
+                issues.append({
+                    "code": "STATIC_PAGE_TEMPLATE_LANGUAGE_MISMATCH",
+                    "page_id": pid,
+                    "language_code": plang,
+                    "template_id": tid,
+                    "template_language": tlang,
+                    "template_trid": ttrid,
+                    "replacement_template_id": replacement,
+                })
+                if replacement:
+                    rebind_plan.append({
+                        "page_id": pid,
+                        "language_code": plang,
+                        "from_template_id": tid,
+                        "to_template_id": replacement,
+                        "trid": ttrid,
+                    })
+
+    return {
+        "ok": len(issues) == 0,
+        "pages_checked": len(pages or []),
+        "refs_checked": checked_refs,
+        "issues_count": len(issues),
+        "issues": issues[:200],
+        "rebind_plan": rebind_plan[:200],
+    }
+
+
+
+def audit_filter_taxonomy_translation_completeness(
+    terms: list[dict[str, Any]],
+    active_languages: list[str],
+    *,
+    source_language: str = "en",
+    ignore_name_prefixes: tuple[str, ...] = ("QA ONLY",),
+) -> dict[str, Any]:
+    """Detect filter taxonomy terms missing translations in any active WPML language
+    (which causes English labels to leak onto translated homepages/filters).
+    """
+    langs = [str(l).strip() for l in (active_languages or []) if str(l).strip()]
+    families: dict[tuple[str, int], dict[str, dict[str, Any]]] = {}
+    for row in terms or []:
+        if not isinstance(row, dict):
+            continue
+        tax = str(row.get("taxonomy") or "").strip()
+        trid = int(row.get("trid") or 0)
+        lang = str(row.get("language_code") or "").strip()
+        if not tax or trid <= 0 or not lang:
+            continue
+        families.setdefault((tax, trid), {})[lang] = row
+
+    gaps: list[dict[str, Any]] = []
+    for (tax, trid), by_lang in sorted(families.items()):
+        src = by_lang.get(source_language)
+        if not src:
+            continue
+        src_name = str(src.get("name") or "").strip()
+        if any(src_name.startswith(p) for p in ignore_name_prefixes):
+            continue
+        missing_langs = [l for l in langs if l not in by_lang]
+        if missing_langs:
+            gaps.append({
+                "code": "FILTER_TERM_TRANSLATION_MISSING",
+                "taxonomy": tax,
+                "trid": trid,
+                "source_term_taxonomy_id": int(src.get("term_taxonomy_id") or 0),
+                "source_name": src_name,
+                "missing_languages": missing_langs,
+            })
+
+    return {
+        "ok": len(gaps) == 0,
+        "families_checked": len(families),
+        "gaps_count": len(gaps),
+        "gaps": gaps[:200],
+    }
+
+
+
+def audit_jet_ajax_search_and_hero_visibility(
+    documents: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Detect broken jet-ajax-search configs and Hero CSS clipping across Elementor docs:
+      - Legacy `_jet` taxonomy sources (`location_jet`, `tour-types_jet`)
+      - Missing/disabled `mad4b_travel_date_enabled` on Hero search widgets
+      - `overflow: hidden` in custom_css on containers wrapping a search widget
+    """
+    issues: list[dict[str, Any]] = []
+
+    def _contains_search(node: dict[str, Any]) -> bool:
+        if node.get("widgetType") == "jet-ajax-search":
+            return True
+        for child in (node.get("elements") or []):
+            if isinstance(child, dict) and _contains_search(child):
+                return True
+        return False
+
+    def _walk(doc_id: int, doc_title: str, nodes: list[Any]) -> None:
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            nid = str(node.get("id") or "")
+            settings = node.get("settings") if isinstance(node.get("settings"), dict) else {}
+            wtype = node.get("widgetType")
+
+            if wtype == "jet-ajax-search":
+                src = settings.get("search_in_taxonomy_source")
+                if isinstance(src, list):
+                    legacy = [str(s) for s in src if str(s) in LEGACY_JET_TAXONOMY_SOURCE_MAP]
+                    if legacy:
+                        issues.append({
+                            "code": "LEGACY_JET_TAXONOMY_SOURCE",
+                            "doc_id": doc_id,
+                            "doc_title": doc_title,
+                            "widget_id": nid,
+                            "legacy_sources": legacy,
+                            "suggested_sources": [LEGACY_JET_TAXONOMY_SOURCE_MAP.get(str(s), str(s)) for s in src],
+                        })
+                if "hero" in doc_title.lower() and settings.get("mad4b_travel_date_enabled") != "yes":
+                    issues.append({
+                        "code": "HERO_TRAVEL_DATE_DISABLED",
+                        "doc_id": doc_id,
+                        "doc_title": doc_title,
+                        "widget_id": nid,
+                        "actual_value": settings.get("mad4b_travel_date_enabled"),
+                    })
+
+            if node.get("elType") in ("container", "section"):
+                css = str(settings.get("custom_css") or "")
+                if re.search(r"overflow\s*:\s*hidden", css, re.IGNORECASE) and _contains_search(node):
+                    issues.append({
+                        "code": "HERO_CONTAINER_OVERFLOW_HIDDEN_WITH_SEARCH",
+                        "doc_id": doc_id,
+                        "doc_title": doc_title,
+                        "container_id": nid,
+                    })
+
+            children = node.get("elements")
+            if isinstance(children, list):
+                _walk(doc_id, doc_title, children)
+
+    for doc in documents or []:
+        if not isinstance(doc, dict):
+            continue
+        doc_id = int(doc.get("id") or 0)
+        doc_title = str(doc.get("title") or "")
+        raw_nodes = doc.get("elements")
+        if isinstance(raw_nodes, str):
+            try:
+                raw_nodes = json.loads(raw_nodes)
+            except Exception:
+                issues.append({"code": "INVALID_ELEMENTOR_JSON", "doc_id": doc_id, "doc_title": doc_title})
+                continue
+        if isinstance(raw_nodes, list):
+            _walk(doc_id, doc_title, raw_nodes)
+
+    return {
+        "ok": len(issues) == 0,
+        "documents_checked": len(documents or []),
+        "issues_count": len(issues),
+        "issues": issues[:200],
+    }
+
+
+
+def _strip_html_tags(text: str) -> str:
+    return re.sub(r"<[^>]+>", " ", text or "").strip()
+
+
+
+def _has_static_translatable_text(elements: Any) -> bool:
+    """Return True if Elementor elements contain static human-readable text requiring translation."""
+    if isinstance(elements, str):
+        try:
+            elements = json.loads(elements)
+        except Exception:
+            return False
+    if not isinstance(elements, list):
+        return False
+    for node in _iter_nodes(elements):
+        wtype = str(node.get("widgetType") or "").strip().lower()
+        settings = node.get("settings") if isinstance(node.get("settings"), dict) else {}
+        for key in _STATIC_TEXT_SETTING_KEYS:
+            if key not in settings:
+                continue
+            raw_val = settings.get(key)
+            if not isinstance(raw_val, str):
+                continue
+            val = _strip_html_tags(raw_val).strip()
+            if not val:
+                continue
+            if re.fullmatch(r"(\[[^\]]+\]|#[0-9a-fA-F]{3,8}|https?://\S+|\d+[%a-zA-Z]*)", val):
+                continue
+            if wtype == "uael-social-share" and key == "text" and val.lower() in _NON_TRANSLATABLE_SLUGS:
+                continue
+            if any(ch.isalpha() for ch in val):
+                return True
+        for list_val in settings.values():
+            if not isinstance(list_val, list):
+                continue
+            for item in list_val:
+                if not isinstance(item, dict):
+                    continue
+                for key in _STATIC_TEXT_SETTING_KEYS:
+                    if key not in item:
+                        continue
+                    raw_val = item.get(key)
+                    if not isinstance(raw_val, str):
+                        continue
+                    val = _strip_html_tags(raw_val).strip()
+                    if not val:
+                        continue
+                    if re.fullmatch(r"(\[[^\]]+\]|#[0-9a-fA-F]{3,8}|https?://\S+|\d+[%a-zA-Z]*)", val):
+                        continue
+                    if wtype == "uael-social-share" and key == "text" and val.lower() in _NON_TRANSLATABLE_SLUGS:
+                        continue
+                    if any(ch.isalpha() for ch in val):
+                        return True
+                dyn = item.get("__dynamic__")
+                if isinstance(dyn, dict):
+                    for dval in dyn.values():
+                        if not isinstance(dval, str):
+                            continue
+                        for m in re.findall(r'settings="([^"]+)"', dval):
+                            try:
+                                cfg = json.loads(urllib.parse.unquote(m))
+                            except Exception:
+                                continue
+                            if isinstance(cfg, dict):
+                                for dk in ("before", "after", "fallback"):
+                                    dv = str(cfg.get(dk) or "").strip()
+                                    if dv and any(ch.isalpha() for ch in dv):
+                                        return True
+    return False
+
+
+
+def audit_elementor_zero_and_cross_lang_template_refs(
+    documents: list[dict[str, Any]],
+    icl_rows: list[dict[str, Any]],
+    *,
+    ref_keys: tuple[str, ...] = ("template_id", "item_template_id", "listing_id", "lisitng_id", "popup_id", "filter_id"),
+    classify_language_neutral: bool = True,
+) -> dict[str, Any]:
+    """Detect zero/invalid widget template refs, actionable cross-language template_id drift, and corrupted icl_translations rows.
+
+    Classifies cross-language references into:
+      - `SHARED_LANGUAGE_NEUTRAL_TEMPLATE_REF` (info/waived): target template is present in `documents` and has zero static
+        human-readable text (e.g. `jet-listing-grid`, `shortcode`, `uael-social-share` network slugs), so no translation copy is needed.
+      - `CROSS_LANGUAGE_TEMPLATE_REF` (issue): target template contains static translatable text (or its elements are absent from
+        `documents`), with `resolution_action` set to `REBIND_EXISTING_TRANSLATION` or `CREATE_TRANSLATION_SIBLING`.
+    """
+    issues: list[dict[str, Any]] = []
+    shared_neutral_refs: list[dict[str, Any]] = []
+    by_element_id: dict[int, dict[str, Any]] = {}
+    by_trid_lang: dict[tuple[str, str], int] = {}
+    doc_has_static_text: dict[int, bool] = {}
+
+    for row in icl_rows or []:
+        if not isinstance(row, dict):
+            continue
+        raw_eid = row.get("element_id")
+        trid = str(row.get("trid") or "").strip()
+        lang = str(row.get("language_code") or "").strip().lower()
+        etype = str(row.get("element_type") or "").strip()
+        if raw_eid is None or str(raw_eid).strip() == "":
+            issues.append({
+                "code": "CORRUPTED_ICL_NULL_ELEMENT_ID",
+                "translation_id": row.get("translation_id"),
+                "element_type": etype,
+                "trid": trid,
+                "language_code": lang,
+            })
+            continue
+        try:
+            eid = int(raw_eid)
+        except (TypeError, ValueError):
+            issues.append({
+                "code": "CORRUPTED_ICL_NULL_ELEMENT_ID",
+                "translation_id": row.get("translation_id"),
+                "element_type": etype,
+                "trid": trid,
+                "language_code": lang,
+                "raw_element_id": raw_eid,
+            })
+            continue
+        if eid > 0:
+            by_element_id[eid] = {"trid": trid, "language_code": lang, "element_type": etype}
+            if trid and lang:
+                by_trid_lang[(trid, lang)] = eid
+
+    parsed_docs: list[tuple[int, str, list[Any]]] = []
+    for doc in documents or []:
+        if not isinstance(doc, dict):
+            continue
+        doc_id = int(doc.get("id") or 0)
+        doc_lang = str(doc.get("language_code") or "").strip().lower()
+        if not doc_lang and doc_id in by_element_id:
+            doc_lang = by_element_id[doc_id]["language_code"]
+        raw_nodes = doc.get("elements")
+        if isinstance(raw_nodes, str):
+            try:
+                raw_nodes = json.loads(raw_nodes)
+            except Exception:
+                issues.append({"code": "INVALID_ELEMENTOR_JSON", "doc_id": doc_id})
+                continue
+        if not isinstance(raw_nodes, list):
+            continue
+        if doc_id > 0:
+            doc_has_static_text[doc_id] = _has_static_translatable_text(raw_nodes)
+        parsed_docs.append((doc_id, doc_lang, raw_nodes))
+
+    for doc_id, doc_lang, raw_nodes in parsed_docs:
+        for node in _iter_nodes(raw_nodes):
+            wid = str(node.get("id") or "")
+            wtype = str(node.get("widgetType") or "")
+            settings = node.get("settings") if isinstance(node.get("settings"), dict) else {}
+            for key in ref_keys:
+                if key not in settings:
+                    continue
+                val = settings.get(key)
+                if val is None or (isinstance(val, str) and val.strip() == ""):
+                    if key == "template_id" and wtype == "template":
+                        issues.append({
+                            "code": "ZERO_OR_INVALID_TEMPLATE_REF",
+                            "doc_id": doc_id,
+                            "doc_lang": doc_lang,
+                            "widget_id": wid,
+                            "key": key,
+                            "actual_value": val,
+                        })
+                    continue
+                try:
+                    ref_id = int(val)
+                except (TypeError, ValueError):
+                    continue
+                if ref_id <= 0:
+                    issues.append({
+                        "code": "ZERO_OR_INVALID_TEMPLATE_REF",
+                        "doc_id": doc_id,
+                        "doc_lang": doc_lang,
+                        "widget_id": wid,
+                        "key": key,
+                        "actual_value": val,
+                    })
+                    continue
+                if doc_lang and ref_id in by_element_id:
+                    target = by_element_id[ref_id]
+                    tlang = target["language_code"]
+                    if tlang and tlang != doc_lang:
+                        suggested = by_trid_lang.get((target["trid"], doc_lang)) if target["trid"] else None
+                        has_static = doc_has_static_text.get(ref_id)
+                        if classify_language_neutral and has_static is False:
+                            shared_neutral_refs.append({
+                                "code": "SHARED_LANGUAGE_NEUTRAL_TEMPLATE_REF",
+                                "doc_id": doc_id,
+                                "doc_lang": doc_lang,
+                                "widget_id": wid,
+                                "key": key,
+                                "ref_id": ref_id,
+                                "target_lang": tlang,
+                                "trid": target["trid"],
+                                "has_static_text": False,
+                                "requires_translation": False,
+                            })
+                            continue
+                        issues.append({
+                            "code": "CROSS_LANGUAGE_TEMPLATE_REF",
+                            "doc_id": doc_id,
+                            "doc_lang": doc_lang,
+                            "widget_id": wid,
+                            "key": key,
+                            "ref_id": ref_id,
+                            "target_lang": tlang,
+                            "trid": target["trid"],
+                            "has_static_text": has_static,
+                            "suggested_target_id": suggested,
+                            "resolution_action": "REBIND_EXISTING_TRANSLATION" if suggested else "CREATE_TRANSLATION_SIBLING",
+                        })
+
+    return {
+        "ok": len(issues) == 0,
+        "documents_checked": len(documents or []),
+        "icl_rows_checked": len(icl_rows or []),
+        "issues_count": len(issues),
+        "issues": issues[:200],
+        "shared_neutral_count": len(shared_neutral_refs),
+        "shared_neutral_refs": shared_neutral_refs[:200],
+    }
+
+
+
+def classify_wpml_template_control_plane_alerts(
+    audit_result: dict[str, Any],
+    site_key: str,
+    *,
+    default_lang: str = "en",
+) -> list[dict[str, Any]]:
+    """Convert `audit_elementor_zero_and_cross_lang_template_refs` output into structured MAD4B Control Plane alerts.
+
+    Separates:
+      - Configuration Jobs / Critical blockers (`ZERO_OR_INVALID_TEMPLATE_REF`, `CORRUPTED_ICL_NULL_ELEMENT_ID` on content/templates, `UNMAPPED_CENTRAL_REFERENCE`)
+      - Content Jobs / Actionable localization (`CROSS_LANGUAGE_TEMPLATE_REF` with static text -> rebind or create from local default lang)
+      - Non-blocking informational records (`SHARED_LANGUAGE_NEUTRAL_TEMPLATE_REF`, `package_fluent-forms` NULL slots, orphan `post_attachment` rows)
+    """
+    alerts: list[dict[str, Any]] = []
+    for item in (audit_result.get("issues") or []):
+        code = str(item.get("code") or "")
+        if code == "ZERO_OR_INVALID_TEMPLATE_REF":
+            alerts.append({
+                "site_key": site_key,
+                "severity": "critical",
+                "job_class": "configuration",
+                "code": code,
+                "remediation": "FAIL_CLOSED_RESTORE_OR_REBIND",
+                "detail": item,
+            })
+        elif code == "CORRUPTED_ICL_NULL_ELEMENT_ID":
+            etype = str(item.get("element_type") or "")
+            if etype == "package_fluent-forms":
+                alerts.append({
+                    "site_key": site_key,
+                    "severity": "warning",
+                    "job_class": "configuration",
+                    "code": "WPML_FLUENT_FORMS_PENDING_PACKAGE",
+                    "remediation": "REVIEW_FLUENT_FORMS_TRANSLATION_JOB_DO_NOT_DELETE",
+                    "detail": item,
+                })
+            elif etype == "post_attachment":
+                alerts.append({
+                    "site_key": site_key,
+                    "severity": "info",
+                    "job_class": "configuration",
+                    "code": "WPML_ORPHAN_ATTACHMENT_NULL_ROW",
+                    "remediation": "SAFE_PRUNE_WITH_BACKUP_IF_NO_SIBLINGS",
+                    "detail": item,
+                })
+            else:
+                alerts.append({
+                    "site_key": site_key,
+                    "severity": "critical",
+                    "job_class": "configuration",
+                    "code": code,
+                    "remediation": "REPAIR_OR_DELETE_NULL_ICL_ROW_BEFORE_SYNC",
+                    "detail": item,
+                })
+        elif code == "CROSS_LANGUAGE_TEMPLATE_REF":
+            action = item.get("resolution_action") or (
+                "REBIND_EXISTING_TRANSLATION" if item.get("suggested_target_id") else "CREATE_TRANSLATION_SIBLING_FROM_DEFAULT"
+            )
+            alerts.append({
+                "site_key": site_key,
+                "severity": "warning",
+                "job_class": "content",
+                "code": code,
+                "default_lang": default_lang,
+                "remediation": action,
+                "detail": item,
+            })
+        elif code == "UNMAPPED_CENTRAL_REFERENCE":
+            alerts.append({
+                "site_key": site_key,
+                "severity": "critical",
+                "job_class": "configuration",
+                "code": code,
+                "remediation": "ABORT_WRITE_AND_MAP_CENTRAL_IDENTITY",
+                "detail": item,
+            })
+    for neut in (audit_result.get("shared_neutral_refs") or []):
+        alerts.append({
+            "site_key": site_key,
+            "severity": "info",
+            "job_class": "content",
+            "code": "SHARED_LANGUAGE_NEUTRAL_TEMPLATE_REF",
+            "remediation": "NO_ACTION_SHARED_UTILITY_TEMPLATE",
+            "detail": neut,
+        })
+    return alerts
+
+
+
+def extract_elementor_structural_signature(el_data: Any, template_type: str = "") -> Dict[str, Any]:
+    """Extract normalized structural tokens from Elementor JSON for partial content matching."""
+    parsed: Any = []
+    if isinstance(el_data, (list, dict)):
+        parsed = el_data
+    elif isinstance(el_data, str) and el_data.strip():
+        try:
+            parsed = json.loads(el_data)
+        except Exception:
+            parsed = []
+
+    tokens = set()
+    widget_types = set()
+    element_ids = set()
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, list):
+            for item in node:
+                _walk(item)
+            return
+        if not isinstance(node, dict):
+            return
+        el_type = str(node.get("elType") or "").strip().lower()
+        w_type = str(node.get("widgetType") or "").strip().lower()
+        el_id = str(node.get("id") or "").strip().lower()
+        if el_type:
+            tokens.add(f"el:{el_type}")
+        if w_type:
+            widget_types.add(w_type)
+            tokens.add(f"w:{w_type}")
+        if el_id:
+            element_ids.add(el_id)
+            tokens.add(f"id:{el_id}")
+        settings = node.get("settings")
+        if isinstance(settings, dict):
+            for k in ("_element_id", "css_classes", "layout_id", "query_id"):
+                val = str(settings.get(k) or "").strip().lower()
+                if val:
+                    tokens.add(f"{k}:{val}")
+        elements = node.get("elements")
+        if isinstance(elements, list):
+            _walk(elements)
+
+    _walk(parsed)
+    norm_tpl_type = str(template_type or "").strip().lower()
+    if norm_tpl_type:
+        tokens.add(f"tpl:{norm_tpl_type}")
+
+    return {
+        "tokens": tokens,
+        "widget_types": widget_types,
+        "element_ids": element_ids,
+        "template_type": norm_tpl_type,
+    }
+
+
+
+def _jaccard_similarity(a: set, b: set) -> float:
+    if not a and not b:
+        return 0.0
+    union = a | b
+    if not union:
+        return 0.0
+    return round(len(a & b) / len(union), 4)
+
+
+
+def resolve_target_template_match(
+    central_row: Dict[str, Any],
+    target_candidates: List[Dict[str, Any]],
+    *,
+    explicit_id_map: Optional[Dict[int, int]] = None,
+    trid_sibling_map: Optional[Dict[Tuple[int, str], int]] = None,
+    sim_threshold: float = 0.75,
+    ambig_threshold: float = 0.65,
+    min_margin: float = 0.15,
+) -> Dict[str, Any]:
+    """Deterministically resolve an existing target template to update in place instead of duplicating.
+
+    Priority order:
+      1. explicit_map
+      2. trid_sibling
+      3. exact_id_verified (same ID + post_type + language_code)
+      4. slug_and_type (unique post_name + post_type + language_code)
+      5. title_and_type (unique normalized post_title + post_type + language_code)
+      6. structural_content_similarity (unique Elementor fingerprint winner >= sim_threshold)
+    Ambiguous ties fail closed (action='hold_ambiguous'). No match returns action='create_new'.
+    """
+    c_id = int(central_row.get("ID") or central_row.get("id") or 0)
+    c_type = str(central_row.get("post_type") or "elementor_library").strip().lower()
+    c_lang = str(central_row.get("language_code") or central_row.get("lang") or "en").strip().lower()
+    c_slug = str(central_row.get("post_name") or "").strip().lower()
+    c_title = re.sub(r"\s+", " ", str(central_row.get("post_title") or "").strip().lower())
+    c_trid = int(central_row.get("trid") or 0)
+    c_el_type = str(central_row.get("el_type") or central_row.get("_elementor_template_type") or "").strip().lower()
+
+    by_id = {
+        int(r.get("ID") or r.get("id") or 0): r
+        for r in target_candidates
+        if int(r.get("ID") or r.get("id") or 0) > 0
+    }
+
+    def _result(action: str, reason: str, target_id: Optional[int] = None, confidence: float = 1.0, candidates: Optional[List[int]] = None) -> Dict[str, Any]:
+        return {
+            "central_id": c_id,
+            "lang": c_lang,
+            "post_type": c_type,
+            "action": action,
+            "match_reason": reason,
+            "matched_target_id": target_id,
+            "confidence": confidence,
+            "candidate_ids": candidates or ([] if target_id is None else [target_id]),
+        }
+
+    # 1. Explicit ID map
+    if explicit_id_map and c_id in explicit_id_map:
+        tid = int(explicit_id_map[c_id])
+        if tid > 0:
+            return _result("update_in_place", "explicit_map", tid, 1.0)
+
+    # 2. WPML TRID sibling relationship
+    if trid_sibling_map and c_trid > 0 and (c_trid, c_lang) in trid_sibling_map:
+        tid = int(trid_sibling_map[(c_trid, c_lang)])
+        if tid > 0:
+            return _result("update_in_place", "trid_sibling", tid, 0.99)
+
+    same_type_lang = [
+        r for r in target_candidates
+        if str(r.get("post_type") or "elementor_library").strip().lower() == c_type
+        and str(r.get("language_code") or r.get("lang") or "en").strip().lower() == c_lang
+        and int(r.get("ID") or r.get("id") or 0) > 0
+    ]
+
+    # 3. Exact ID verified on target (must match post_type + language_code)
+    exact_row = by_id.get(c_id)
+    if exact_row is not None:
+        t_type = str(exact_row.get("post_type") or "elementor_library").strip().lower()
+        t_lang = str(exact_row.get("language_code") or exact_row.get("lang") or "en").strip().lower()
+        if t_type == c_type and t_lang == c_lang:
+            return _result("update_in_place", "exact_id_verified", c_id, 0.98)
+
+    # 4. Exact slug + post_type + language_code
+    if c_slug:
+        slug_hits = [
+            int(r.get("ID") or r.get("id"))
+            for r in same_type_lang
+            if str(r.get("post_name") or "").strip().lower() == c_slug
+        ]
+        if len(slug_hits) == 1:
+            return _result("update_in_place", "slug_and_type", slug_hits[0], 0.95)
+        if len(slug_hits) > 1:
+            return _result("hold_ambiguous", "slug_and_type_ambiguous", None, 0.5, sorted(slug_hits))
+
+    # 5. Exact normalized title + post_type + language_code
+    if c_title:
+        title_hits = [
+            int(r.get("ID") or r.get("id"))
+            for r in same_type_lang
+            if re.sub(r"\s+", " ", str(r.get("post_title") or "").strip().lower()) == c_title
+        ]
+        if len(title_hits) == 1:
+            return _result("update_in_place", "title_and_type", title_hits[0], 0.88)
+        if len(title_hits) > 1:
+            return _result("hold_ambiguous", "title_and_type_ambiguous", None, 0.45, sorted(title_hits))
+
+    # 6. Structural / partial Elementor content fingerprint similarity
+    c_sig = extract_elementor_structural_signature(central_row.get("el_data"), c_el_type)
+    if len(c_sig["tokens"]) >= 2:
+        scored: List[Tuple[float, int]] = []
+        for r in same_type_lang:
+            t_el_type = str(r.get("el_type") or r.get("_elementor_template_type") or "").strip().lower()
+            if c_el_type and t_el_type and c_el_type != t_el_type:
+                continue
+            t_sig = extract_elementor_structural_signature(r.get("el_data"), t_el_type)
+            if not t_sig["tokens"]:
+                continue
+            sim = _jaccard_similarity(c_sig["tokens"], t_sig["tokens"])
+            if sim >= ambig_threshold:
+                scored.append((sim, int(r.get("ID") or r.get("id"))))
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        if scored:
+            top_sim, top_id = scored[0]
+            runner_sim = scored[1][0] if len(scored) > 1 else 0.0
+            if top_sim >= sim_threshold and (len(scored) == 1 or (top_sim - runner_sim) >= min_margin):
+                return _result("update_in_place", "structural_content_similarity", top_id, top_sim, [s[1] for s in scored])
+            return _result("hold_ambiguous", "structural_content_similarity_ambiguous", None, top_sim, [s[1] for s in scored])
+
+    return _result("create_new", "no_match", None, 0.0, [])
+
+
+
+def build_smart_central_to_target_map(
+    central_rows: List[Dict[str, Any]],
+    target_rows: List[Dict[str, Any]],
+    *,
+    explicit_id_map: Optional[Dict[int, int]] = None,
+) -> Dict[str, Any]:
+    """Two-pass smart resolver mapping Central templates to existing target templates without duplication."""
+    t_by_trid: Dict[int, Dict[str, int]] = {}
+    t_id_to_trid: Dict[int, int] = {}
+    for r in target_rows:
+        tid = int(r.get("ID") or r.get("id") or 0)
+        ttrid = int(r.get("trid") or 0)
+        tlang = str(r.get("language_code") or r.get("lang") or "en").strip().lower()
+        if tid > 0 and ttrid > 0:
+            t_by_trid.setdefault(ttrid, {})[tlang] = tid
+            t_id_to_trid[tid] = ttrid
+
+    c_to_t_id: Dict[int, int] = {}
+    trid_sibling_map: Dict[Tuple[int, str], int] = {}
+    decisions_by_cid: Dict[int, Dict[str, Any]] = {}
+
+    # Seed explicit map and propagate target TRIDs
+    for c_raw, t_raw in (explicit_id_map or {}).items():
+        cid, tid = int(c_raw), int(t_raw)
+        if cid > 0 and tid > 0:
+            c_to_t_id[cid] = tid
+
+    # Pass 1: direct matching (explicit / exact ID / slug / title / structural similarity)
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        ctrid = int(c_row.get("trid") or 0)
+        dec = resolve_target_template_match(
+            c_row,
+            target_rows,
+            explicit_id_map=c_to_t_id,
+            trid_sibling_map=trid_sibling_map,
+        )
+        decisions_by_cid[cid] = dec
+        if dec["action"] == "update_in_place" and dec["matched_target_id"]:
+            tid = int(dec["matched_target_id"])
+            c_to_t_id[cid] = tid
+            ttrid = t_id_to_trid.get(tid, 0)
+            if ctrid > 0 and ttrid > 0:
+                for sib_lang, sib_tid in t_by_trid.get(ttrid, {}).items():
+                    trid_sibling_map.setdefault((ctrid, sib_lang), sib_tid)
+
+    # Pass 2: propagate newly discovered TRID sibling links to unresolved Central rows
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        prev = decisions_by_cid.get(cid)
+        if prev and prev["action"] == "update_in_place":
+            continue
+        dec2 = resolve_target_template_match(
+            c_row,
+            target_rows,
+            explicit_id_map=c_to_t_id,
+            trid_sibling_map=trid_sibling_map,
+        )
+        if dec2["action"] == "update_in_place" and dec2["matched_target_id"]:
+            decisions_by_cid[cid] = dec2
+            c_to_t_id[cid] = int(dec2["matched_target_id"])
+
+    decisions = list(decisions_by_cid.values())
+    return {
+        "c_to_t_id": c_to_t_id,
+        "decisions": decisions,
+        "matched_update": [d for d in decisions if d["action"] == "update_in_place"],
+        "ambiguous": [d for d in decisions if d["action"] == "hold_ambiguous"],
+        "create_new": [d for d in decisions if d["action"] == "create_new"],
+    }
+
