@@ -2521,3 +2521,24 @@ class TestWpmlTaxTermmetaAndAbilitiesGuards(unittest.TestCase):
         self.assertIn("counter_missing_filter_callback", by_tpl["are_46980_en"])
         self.assertIn("counter_missing_post_object", by_tpl["are_46980_en"])
         self.assertIn("counter_query_id_mismatch:259!=255", by_tpl["are_46980_en"])
+
+    def test_nested_template_duplicate_element_ids(self):
+        bad = guards.audit_nested_template_duplicate_element_ids(
+            47563,
+            {"fdd76fc", "511c907", "a3d9e38", "dcae8b6", "b9c2361", "b4a71b4"},
+            {
+                40063: {"fdd76fc", "511c907", "dcae8b6", "b4a71b4", "64dbc37"},
+                47583: {"cb97681", "c8eae91"},
+            },
+        )
+        self.assertFalse(bad["ok"])
+        self.assertEqual(bad["collision_count"], 1)
+        self.assertEqual(bad["collisions"][0]["child_template_id"], 40063)
+        self.assertEqual(bad["collisions"][0]["overlap_count"], 4)
+        ok = guards.audit_nested_template_duplicate_element_ids(
+            47563,
+            {"fdd76fc", "511c907", "dcae8b6", "b4a71b4"},
+            {40063: {"tiwrap9a", "64dbc37"}, 47583: {"cb97681", "c8eae91"}},
+        )
+        self.assertTrue(ok["ok"])
+        self.assertEqual(ok["collision_count"], 0)

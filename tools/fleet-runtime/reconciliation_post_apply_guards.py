@@ -5497,3 +5497,35 @@ def audit_jet_listing_term_card_parity(
         "drift_count": len(drifts),
         "drifts": drifts,
     }
+
+
+def audit_nested_template_duplicate_element_ids(
+    outer_template_id: int,
+    outer_element_ids: set[str],
+    embedded_templates: dict[int, set[str]],
+    ignored_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """Detect outer Elementor templates embedding child templates with overlapping element IDs.
+
+    Prevents duplicate section wrappers, stacked headings, and CSS/layout overlap
+    (e.g. Business Reviews Section embedding full legacy TrustIndex section with shared
+    dcae8b6/b4a71b4/511c907 IDs).
+    """
+    ignored = set(ignored_ids or ())
+    outer_ids = {eid for eid in outer_element_ids if eid and eid not in ignored}
+    collisions: list[dict[str, Any]] = []
+    for child_id, child_ids in sorted(embedded_templates.items()):
+        overlap = sorted(outer_ids.intersection(cid for cid in child_ids if cid and cid not in ignored))
+        if overlap:
+            collisions.append({
+                "outer_template_id": int(outer_template_id),
+                "child_template_id": int(child_id),
+                "overlapping_element_ids": overlap,
+                "overlap_count": len(overlap),
+            })
+    return {
+        "ok": len(collisions) == 0,
+        "outer_template_id": int(outer_template_id),
+        "collision_count": len(collisions),
+        "collisions": collisions,
+    }
