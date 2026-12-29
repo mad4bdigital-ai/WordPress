@@ -908,7 +908,7 @@ class TestPerfLayersGuards(unittest.TestCase):
 
 
     def test_taxonomy_hierarchy_catches_all_siblings_matching_wrong_parent_vs_central(self):
-        from reconciliation_post_apply_guards import audit_and_plan_taxonomy_hierarchy_wpml_parity
+        from reconciliation_post_apply_guards import audit_and_plan_central_taxonomy_parent_trid_parity
 
         source = [
             {"term_id": 498, "trid": 211498, "language": "en", "slug": "africa-containent", "name": "Africa", "parent": 0},
@@ -931,15 +931,15 @@ class TestPerfLayersGuards(unittest.TestCase):
                 {"term_id": hurg, "trid": 58532, "language": lang, "slug": f"hurghada-{lang}", "name": "Hurghada", "parent": egypt},
                 {"term_id": marsa, "trid": 104788, "language": lang, "slug": f"marsa-alam-{lang}", "name": "Marsa Alam", "parent": egypt},
             ])
-        res = audit_and_plan_taxonomy_hierarchy_wpml_parity(
-            "destinations", source, target,
-            target_languages=("en", "ar", "it"),
+        res = audit_and_plan_central_taxonomy_parent_trid_parity(
+            source, target,
+            taxonomy="destinations",
             target_term_ids=[124, 319],
         )
         self.assertFalse(res["ok"])
-        self.assertEqual(res["cross_lang_parents"], [])
-        self.assertEqual(len(res["parent_repair_actions"]), 6)
-        repaired_map = {a["term_id"]: a["expected_parent"] for a in res["parent_repair_actions"]}
+        self.assertEqual(res["missing_parent_siblings"], [])
+        self.assertEqual(len(res["repair_actions"]), 6)
+        repaired_map = {a["term_id"]: a["expected_parent"] for a in res["repair_actions"]}
         self.assertEqual(repaired_map, {124: 320, 128: 668, 905: 667, 319: 320, 904: 668, 906: 667})
 
 

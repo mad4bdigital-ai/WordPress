@@ -7824,3 +7824,101 @@ def audit_and_plan_fluentform_widget_id_parity(
         "unresolved_refs": unresolved_refs,
         "alerts": alerts,
     }
+
+
+def audit_and_plan_central_taxonomy_parent_trid_parity(
+    source_terms: list[dict[str, Any]],
+    target_terms: list[dict[str, Any]],
+    *,
+    taxonomy: str = "destinations",
+    source_lang: str = "en",
+    target_term_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Compare target taxonomy parent links directly against Central source parent TRID.
+
+    Unlike internal WPML-only checks, this catches cases where ALL translated
+    siblings on a target share the same wrong parent (e.g. pointing to Egypt
+    instead of Red Sea on Central). Automatically expands scope across all
+    WPML siblings sharing the same trid.
+    """
+    src_by_id: dict[int, dict[str, Any]] = {int(r["term_id"]): r for r in source_terms if int(r.get("term_id") or 0) > 0}
+    src_parent_trid_by_trid: dict[int, int] = {}
+    src_parent_trid_by_slug: dict[str, int] = {}
+    for r in source_terms:
+        trid = int(r.get("trid") or 0)
+        pid = int(r.get("parent") or 0)
+        p_trid = int(src_by_id[pid]["trid"]) if pid in src_by_id and int(src_by_id[pid].get("trid") or 0) > 0 else 0
+        lang = str(r.get("language") or "")
+        if trid > 0 and (trid not in src_parent_trid_by_trid or lang == source_lang):
+            src_parent_trid_by_trid[trid] = p_trid
+        slug = str(r.get("slug") or "")
+        if slug and lang == source_lang:
+            src_parent_trid_by_slug[slug] = p_trid
+
+    tgt_by_trid_lang: dict[tuple[int, str], dict[str, Any]] = {}
+    for r in target_terms:
+        trid = int(r.get("trid") or 0)
+        lang = str(r.get("language") or "")
+        if trid > 0 and lang:
+            tgt_by_trid_lang[(trid, lang)] = r
+
+    scope_trids: set[int] = set()
+    if target_term_ids is not None:
+        id_set = {int(x) for x in target_term_ids}
+        for r in target_terms:
+            if int(r.get("term_id") or 0) in id_set and int(r.get("trid") or 0) > 0:
+                scope_trids.add(int(r["trid"]))
+
+    repair_actions: list[dict[str, Any]] = []
+    missing_parent_siblings: list[dict[str, Any]] = []
+    for r in target_terms:
+        trid = int(r.get("trid") or 0)
+        lang = str(r.get("language") or "")
+        if scope_trids and trid not in scope_trids:
+            continue
+        expected_p_trid = src_parent_trid_by_trid.get(trid)
+        if expected_p_trid is None:
+            expected_p_trid = src_parent_trid_by_slug.get(str(r.get("slug") or ""))
+        if expected_p_trid is None:
+            continue
+        if expected_p_trid == 0:
+            expected_parent_id = 0
+        else:
+            p_sib = tgt_by_trid_lang.get((expected_p_trid, lang))
+            if not p_sib:
+                missing_parent_siblings.append({
+                    "term_id": int(r["term_id"]),
+                    "trid": trid,
+                    "language": lang,
+                    "expected_parent_trid": expected_p_trid,
+                })
+                continue
+            expected_parent_id = int(p_sib["term_id"])
+        cur_parent = int(r.get("parent") or 0)
+        if cur_parent != expected_parent_id:
+            repair_actions.append({
+                "action": "update_term_parent_to_match_central",
+                "taxonomy": taxonomy,
+                "term_id": int(r["term_id"]),
+                "trid": trid,
+                "language": lang,
+                "slug": r.get("slug"),
+                "current_parent": cur_parent,
+                "expected_parent": expected_parent_id,
+                "expected_parent_trid": expected_p_trid,
+            })
+
+    alerts: list[dict[str, Any]] = []
+    if repair_actions:
+        alerts.append({"code": "central_taxonomy_parent_trid_drift", "severity": "high", "count": len(repair_actions)})
+    if missing_parent_siblings:
+        alerts.append({"code": "central_taxonomy_missing_parent_sibling", "severity": "high", "count": len(missing_parent_siblings)})
+
+    return {
+        "ok": not (repair_actions or missing_parent_siblings),
+        "taxonomy": taxonomy,
+        "expanded_scope_trids": sorted(scope_trids),
+        "repair_actions": repair_actions,
+        "missing_parent_siblings": missing_parent_siblings,
+        "alerts": alerts,
+    }
