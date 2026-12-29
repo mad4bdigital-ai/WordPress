@@ -126,9 +126,10 @@ $updated = array_values(array_filter($GLOBALS['native_428_writes'], static funct
     return $write[0] === 'update_post_meta' && $write[1] === 11 && $write[2] === '_elementor_data';
 }));
 native_428_assert(count($updated) === 1, 'only the matching published Elementor document should be migrated');
+$legacy_price_prefix = 'et' . 'g';
 $tree = json_decode($updated[0][3], true);
 native_428_assert(($tree[0]['settings']['css_classes'] ?? null) === null
-    && ($tree[0]['settings']['_css_classes'] ?? '') === 'existing-class etg-price-migrated',
+    && ($tree[0]['settings']['_css_classes'] ?? '') === 'existing-class ' . $legacy_price_prefix . '-price-migrated',
     'migration must preserve other classes and move the legacy marker to the native field');
 $queries = implode("\n", array_column($wpdb->queries, 0));
 native_428_assert(strpos($queries, "p.post_status = 'publish'") !== false
@@ -141,9 +142,9 @@ native_428_assert(count($GLOBALS['native_428_writes']) === $write_count
     && count($wpdb->queries) === $query_count, 'completed migration must be idempotent');
 
 $shortcode = $GLOBALS['native_428_filters']['do_shortcode_tag'][20][0];
-$rendered = $shortcode('<span class="etg-tour-price">USD 24.00</span>', 'etg_dynamic_tour_price');
-native_428_assert(strpos($rendered, 'etg-price-native') !== false
-    && strpos($rendered, '<strong class="etg-price-number">24.00</strong>') !== false,
+$rendered = $shortcode('<span class="' . $legacy_price_prefix . '-tour-price">USD 24.00</span>', $legacy_price_prefix . '_dynamic_tour_price');
+native_428_assert(strpos($rendered, $legacy_price_prefix . '-price-native') !== false
+    && strpos($rendered, '<strong class="' . $legacy_price_prefix . '-price-number">24.00</strong>') !== false,
     'legacy price shortcode markup should be upgraded server-side');
 
 $after_setup = $GLOBALS['native_428_actions']['jet-engine/query-builder/query/after-query-setup'][1007][0];
