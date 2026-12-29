@@ -2678,3 +2678,26 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         self.assertEqual(res2["action"], "hold_ambiguous")
         self.assertEqual(res2["match_reason"], "structural_content_similarity_ambiguous")
 
+    def test_slug_lang_variant_and_trid_alignment_drift(self):
+        from reconciliation_post_apply_guards import build_smart_central_to_target_map
+        c_rows = [
+            {"ID": 700, "trid": 70, "post_type": "elementor_library", "language_code": "en", "source_language_code": None, "post_name": "share-box", "post_title": "Share Box", "el_type": "section", "el_data": "[]"},
+            {"ID": 701, "trid": 70, "post_type": "elementor_library", "language_code": "ar", "source_language_code": "en", "post_name": "share-box-ar", "post_title": "Share Box AR", "el_type": "section", "el_data": "[]"},
+        ]
+        t_rows = [
+            {"ID": 800, "trid": 80, "post_type": "elementor_library", "language_code": "en", "source_language_code": None, "post_name": "share-box", "post_title": "Share Box", "el_type": "section", "el_data": "[]"},
+            {"ID": 801, "trid": 999, "post_type": "elementor_library", "language_code": "ar", "source_language_code": None, "post_name": "share-box", "post_title": "Different AR Title", "el_type": "section", "el_data": "[]"},
+        ]
+        plan = build_smart_central_to_target_map(c_rows, t_rows, explicit_id_map={})
+        by_cid = {d["central_id"]: d for d in plan["decisions"]}
+        self.assertEqual(by_cid[700]["matched_target_id"], 800)
+        self.assertEqual(by_cid[701]["matched_target_id"], 801)
+        self.assertEqual(by_cid[701]["match_reason"], "slug_lang_variant")
+        align = plan["trid_alignment_actions"]
+        self.assertEqual(len(align), 1)
+        self.assertEqual(align[0]["target_id"], 801)
+        self.assertEqual(align[0]["current_trid"], 999)
+        self.assertEqual(align[0]["expected_trid"], 800 // 10)  # 80
+        self.assertEqual(align[0]["expected_source_language_code"], "en")
+        self.assertEqual(align[0]["action"], "relink_trid")
+

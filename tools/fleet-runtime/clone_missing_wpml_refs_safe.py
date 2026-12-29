@@ -105,7 +105,7 @@ $skipped_language_neutral = [];
 $needed = [];
 $skipped_nonpublish = [];
 
-$check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, $mad4b_has_static_text, &$needed, &$skipped_nonpublish, &$skipped_language_neutral) {
+$check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, $mad4b_has_static_text, $by_type_lang_slug, $by_type_lang_title, &$needed, &$relink_existing, &$ambiguous_existing, &$skipped_nonpublish, &$skipped_language_neutral) {
     if (!is_string($sv) && !is_int($sv)) return;
     $s = trim((string)$sv);
     if ($s === '' || !ctype_digit($s)) return;
@@ -123,6 +123,34 @@ $check_val = function($sv, $doc_lang) use ($info, $trid_lang_any, $mad4b_has_sta
     if ($ti['pt'] === 'elementor_library' && !$mad4b_has_static_text($tid)) {
         $skipped_language_neutral[$ck] = ['src_id' => $tid, 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'doc_lang' => $doc_lang];
         return;
+    }
+    $src_p = get_post($tid);
+    if ($src_p) {
+        $dl = strtolower(trim((string)$doc_lang));
+        $base_slug = strtolower(trim((string)$src_p->post_name));
+        $cand_slugs = array_unique(array_filter([$base_slug . '-' . $dl, $base_slug]));
+        $slug_hits = [];
+        foreach ($cand_slugs as $cs) {
+            foreach (($by_type_lang_slug[$ti['pt'] . ':' . $dl . ':' . $cs] ?? []) as $h) {
+                $slug_hits[$h['id']] = $h;
+            }
+        }
+        $norm_title = strtolower(trim(preg_replace('/\s+/', ' ', (string)$src_p->post_title)));
+        $title_hits = [];
+        if (empty($slug_hits) && $norm_title !== '') {
+            foreach (($by_type_lang_title[$ti['pt'] . ':' . $dl . ':' . $norm_title] ?? []) as $h) {
+                $title_hits[$h['id']] = $h;
+            }
+        }
+        $hits = !empty($slug_hits) ? array_values($slug_hits) : array_values($title_hits);
+        if (count($hits) === 1) {
+            $relink_existing[$ck] = ['src_id' => $tid, 'target_id' => $hits[0]['id'], 'old_trid' => $hits[0]['trid'], 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'src_lang' => $ti['lang'], 'doc_lang' => $doc_lang, 'match_reason' => !empty($slug_hits) ? 'slug_match' : 'title_match'];
+            return;
+        }
+        if (count($hits) > 1) {
+            $ambiguous_existing[$ck] = ['src_id' => $tid, 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'doc_lang' => $doc_lang, 'candidate_ids' => array_map(fn($x) => $x['id'], $hits)];
+            return;
+        }
     }
     $needed[$ck] = ['src_id' => $tid, 'pt' => $ti['pt'], 'trid' => (int)$ti['trid'], 'src_lang' => $ti['lang'], 'doc_lang' => $doc_lang];
 };
@@ -244,6 +272,10 @@ echo 'CLONE_JSON=' . json_encode([
     'needed_count' => count($needed),
     'created_count' => count($created),
     'skipped_nonpublish_count' => count($skipped_nonpublish),
+    'relink_existing_count' => count($relink_existing),
+    'ambiguous_existing_count' => count($ambiguous_existing),
+    'relink_existing' => array_values($relink_existing),
+    'ambiguous_existing' => array_values($ambiguous_existing),
     'skipped_language_neutral_count' => count($skipped_language_neutral),
     'errors_count' => count($errors),
     'errors' => $errors,

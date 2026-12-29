@@ -41,7 +41,7 @@ $trids = $wpdb->get_col("
 $trid_list = implode(',', array_map('intval', $trids));
 $rows = $wpdb->get_results("
     SELECT p.ID, p.post_title, p.post_name, p.post_type, p.post_status,
-           t.language_code, t.trid,
+           t.language_code, t.trid, t.source_language_code,
            pm.meta_value AS el_data,
            pm_type.meta_value AS el_type
     FROM {$wpdb->posts} p
@@ -126,7 +126,7 @@ $rows = [];
 if (!empty($trids)) {{
     $trid_list = implode(',', array_map('intval', $trids));
     $rows = $wpdb->get_results("
-        SELECT p.ID, p.post_title, p.post_name, p.post_type, t.language_code, t.trid,
+        SELECT p.ID, p.post_title, p.post_name, p.post_type, t.language_code, t.trid, t.source_language_code,
                pm.meta_value AS el_data, pm_type.meta_value AS el_type
         FROM {{$wpdb->posts}} p
         INNER JOIN {{$wpdb->prefix}}icl_translations t
@@ -135,7 +135,7 @@ if (!empty($trids)) {{
           ON pm.post_id = p.ID AND pm.meta_key = '_elementor_data'
         LEFT JOIN {{$wpdb->postmeta}} pm_type
           ON pm_type.post_id = p.ID AND pm_type.meta_key = '_elementor_template_type'
-        WHERE t.trid IN ({{$trid_list}}) AND p.post_status = 'publish'
+        WHERE p.post_type IN ('elementor_library', 'jet-engine') AND p.post_status = 'publish'
     ", ARRAY_A);
 }}
 echo "__JSON_START__" . json_encode($rows, JSON_UNESCAPED_UNICODE) . "__JSON_END__";
@@ -320,6 +320,7 @@ echo "__JSON_START__" . json_encode($out, JSON_UNESCAPED_UNICODE) . "__JSON_END_
         "all_verified": all_ok,
         "smart_match_summary": smart_match_summary,
         "ambiguous_matches": smart_plan["ambiguous"],
+        "trid_alignment_actions": smart_plan.get("trid_alignment_actions", []),
         "items": details,
     }
     if not all_ok:

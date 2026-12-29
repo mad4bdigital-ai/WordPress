@@ -34,8 +34,10 @@ $rows = $wpdb->get_results("
 // Cache published post info + trid + lang
 $info = [];
 $trid_lang_to_id = [];
+$detached_slug_idx = [];
+$detached_translation_candidates = [];
 $all = $wpdb->get_results("
-    SELECT p.ID, p.post_type, p.post_status, tr.trid, tr.language_code AS lang
+    SELECT p.ID, p.post_type, p.post_name, p.post_status, tr.trid, tr.language_code AS lang
     FROM {$wpdb->posts} p
     INNER JOIN {$icl} tr ON tr.element_id = p.ID AND tr.element_type = CONCAT('post_', p.post_type)
     WHERE p.post_status = 'publish'
@@ -45,6 +47,7 @@ foreach ($all as $a) {
     $info[$id] = ['post_type' => $a->post_type, 'trid' => (string)$a->trid, 'lang' => (string)$a->lang];
     if ($a->trid && $a->lang) {
         $trid_lang_to_id[$a->post_type . ':' . $a->trid . ':' . $a->lang] = $id;
+        if (!empty($a->post_name)) { $detached_slug_idx[$a->post_type . ':' . strtolower($a->lang) . ':' . strtolower($a->post_name)][] = $id; }
     }
 }
 
@@ -56,7 +59,7 @@ $backup = [];
 $changed_posts = 0;
 $rewritten_refs = 0;
 
-$rewrite_scalar = function (&$val, $post_id, $doc_lang, $eid, $rk, &$pc) use ($info, $trid_lang_to_id, &$planned, &$zero_or_invalid_refs) {
+$rewrite_scalar = function (&$val, $post_id, $doc_lang, $eid, $rk, &$pc) use ($info, $trid_lang_to_id, $detached_slug_idx, &$detached_translation_candidates, &$planned, &$zero_or_invalid_refs) {
     if (!is_string($val) && !is_int($val)) return;
     $sval = trim((string)$val);
     if ($sval === '' || !ctype_digit($sval)) {
@@ -74,7 +77,18 @@ $rewrite_scalar = function (&$val, $post_id, $doc_lang, $eid, $rk, &$pc) use ($i
     $ti = $info[$tid];
     if ($ti['lang'] === $doc_lang) return;
     $cand_key = $ti['post_type'] . ':' . $ti['trid'] . ':' . $doc_lang;
-    if (!isset($trid_lang_to_id[$cand_key])) return;
+    if (!isset($trid_lang_to_id[$cand_key])) {
+        $sp = get_post($tid);
+        if ($sp && !empty($sp->post_name)) {
+            $dl = strtolower($doc_lang);
+            $bs = strtolower($sp->post_name);
+            $dhits = array_values(array_unique(array_merge($detached_slug_idx[$ti['post_type'].':'.$dl.':'.$bs.'-'.$dl] ?? [], $detached_slug_idx[$ti['post_type'].':'.$dl.':'.$bs] ?? [])));
+            if (count($dhits) === 1 && $dhits[0] !== $tid) {
+                $detached_translation_candidates[$tid.':'.$doc_lang] = ['src_id'=>$tid, 'candidate_id'=>$dhits[0], 'lang'=>$doc_lang, 'post_type'=>$ti['post_type'], 'match_reason'=>'detached_slug_match'];
+            }
+        }
+        return;
+    }
     $cand_id = $trid_lang_to_id[$cand_key];
     if ($cand_id === $tid) return;
     $planned[] = [
@@ -160,6 +174,8 @@ echo 'RECON_JSON=' . json_encode([
     'apply' => $apply,
     'changed_posts' => $changed_posts,
     'rewritten_refs' => $rewritten_refs,
+    'detached_translation_candidates_count' => count($detached_translation_candidates),
+    'detached_translation_candidates' => array_values($detached_translation_candidates),
     'corrupted_icl_null_count' => count($corrupted_icl_null),
     'corrupted_icl_null' => array_slice($corrupted_icl_null, 0, 20),
     'zero_or_invalid_refs_count' => count($zero_or_invalid_refs),

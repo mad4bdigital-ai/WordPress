@@ -6779,7 +6779,7 @@ def resolve_target_template_match(
         if t_type == c_type and t_lang == c_lang:
             return _result("update_in_place", "exact_id_verified", c_id, 0.98)
 
-    # 4. Exact slug + post_type + language_code
+    # 4. Exact slug (or language-suffixed slug variant) + post_type + language_code
     if c_slug:
         slug_hits = [
             int(r.get("ID") or r.get("id"))
@@ -6790,6 +6790,17 @@ def resolve_target_template_match(
             return _result("update_in_place", "slug_and_type", slug_hits[0], 0.95)
         if len(slug_hits) > 1:
             return _result("hold_ambiguous", "slug_and_type_ambiguous", None, 0.5, sorted(slug_hits))
+        base_slug = re.sub(rf"-{re.escape(c_lang)}(?:-\d+)?$", "", c_slug)
+        lang_variants = {f"{base_slug}-{c_lang}", f"{c_slug}-{c_lang}", base_slug}
+        var_hits = [
+            int(r.get("ID") or r.get("id"))
+            for r in same_type_lang
+            if str(r.get("post_name") or "").strip().lower() in lang_variants
+        ]
+        if len(var_hits) == 1:
+            return _result("update_in_place", "slug_lang_variant", var_hits[0], 0.92)
+        if len(var_hits) > 1:
+            return _result("hold_ambiguous", "slug_lang_variant_ambiguous", None, 0.48, sorted(var_hits))
 
     # 5. Exact normalized title + post_type + language_code
     if c_title:
@@ -6900,3 +6911,118 @@ def build_smart_central_to_target_map(
         "create_new": [d for d in decisions if d["action"] == "create_new"],
     }
 
+def build_smart_central_to_target_map(
+    central_rows: List[Dict[str, Any]],
+    target_rows: List[Dict[str, Any]],
+    *,
+    explicit_id_map: Optional[Dict[int, int]] = None,
+) -> Dict[str, Any]:
+    """Two-pass smart resolver mapping Central templates to existing target templates without duplication."""
+    t_by_trid: Dict[int, Dict[str, int]] = {}
+    t_id_to_trid: Dict[int, int] = {}
+    for r in target_rows:
+        tid = int(r.get("ID") or r.get("id") or 0)
+        ttrid = int(r.get("trid") or 0)
+        tlang = str(r.get("language_code") or r.get("lang") or "en").strip().lower()
+        if tid > 0 and ttrid > 0:
+            t_by_trid.setdefault(ttrid, {})[tlang] = tid
+            t_id_to_trid[tid] = ttrid
+
+    c_to_t_id: Dict[int, int] = {}
+    trid_sibling_map: Dict[Tuple[int, str], int] = {}
+    decisions_by_cid: Dict[int, Dict[str, Any]] = {}
+
+    # Seed explicit map and propagate target TRIDs
+    for c_raw, t_raw in (explicit_id_map or {}).items():
+        cid, tid = int(c_raw), int(t_raw)
+        if cid > 0 and tid > 0:
+            c_to_t_id[cid] = tid
+
+    # Pass 1: direct matching (explicit / exact ID / slug / title / structural similarity)
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        ctrid = int(c_row.get("trid") or 0)
+        dec = resolve_target_template_match(
+            c_row,
+            target_rows,
+            explicit_id_map=c_to_t_id,
+            trid_sibling_map=trid_sibling_map,
+        )
+        decisions_by_cid[cid] = dec
+        if dec["action"] == "update_in_place" and dec["matched_target_id"]:
+            tid = int(dec["matched_target_id"])
+            c_to_t_id[cid] = tid
+            ttrid = t_id_to_trid.get(tid, 0)
+            if ctrid > 0 and ttrid > 0:
+                for sib_lang, sib_tid in t_by_trid.get(ttrid, {}).items():
+                    trid_sibling_map.setdefault((ctrid, sib_lang), sib_tid)
+
+    # Pass 2: propagate newly discovered TRID sibling links to unresolved Central rows
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        prev = decisions_by_cid.get(cid)
+        if prev and prev["action"] == "update_in_place":
+            continue
+        dec2 = resolve_target_template_match(
+            c_row,
+            target_rows,
+            explicit_id_map=c_to_t_id,
+            trid_sibling_map=trid_sibling_map,
+        )
+        if dec2["action"] == "update_in_place" and dec2["matched_target_id"]:
+            decisions_by_cid[cid] = dec2
+            c_to_t_id[cid] = int(dec2["matched_target_id"])
+
+    # Pass 3: Detect TRID alignment drift and source_language_code drift across matched siblings
+    t_row_by_id = {int(r.get("ID") or r.get("id") or 0): r for r in target_rows if int(r.get("ID") or r.get("id") or 0) > 0}
+    anchor_t_trid_by_ctrid: Dict[int, int] = {}
+    anchor_lang_by_ctrid: Dict[int, str] = {}
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        ctrid = int(c_row.get("trid") or 0)
+        clang = str(c_row.get("language_code") or c_row.get("lang") or "en").strip().lower()
+        csrc_lang = str(c_row.get("source_language_code") or "").strip().lower()
+        if ctrid > 0 and cid in c_to_t_id:
+            ttrid = t_id_to_trid.get(c_to_t_id[cid], 0)
+            if ttrid > 0 and (not csrc_lang or clang == "en" or ctrid not in anchor_t_trid_by_ctrid):
+                anchor_t_trid_by_ctrid[ctrid] = ttrid
+                anchor_lang_by_ctrid[ctrid] = clang
+
+    trid_alignment_actions: List[Dict[str, Any]] = []
+    for c_row in central_rows:
+        cid = int(c_row.get("ID") or c_row.get("id") or 0)
+        ctrid = int(c_row.get("trid") or 0)
+        clang = str(c_row.get("language_code") or c_row.get("lang") or "en").strip().lower()
+        if cid not in c_to_t_id or ctrid <= 0 or ctrid not in anchor_t_trid_by_ctrid:
+            continue
+        tid = c_to_t_id[cid]
+        t_row = t_row_by_id.get(tid, {})
+        expected_trid = anchor_t_trid_by_ctrid[ctrid]
+        current_trid = int(t_row.get("trid") or t_id_to_trid.get(tid, 0) or 0)
+        anchor_lang = anchor_lang_by_ctrid.get(ctrid, "en")
+        expected_src_lang = None if clang == anchor_lang else anchor_lang
+        current_src_lang = (str(t_row.get("source_language_code") or "").strip().lower() or None)
+        trid_mismatch = current_trid != expected_trid
+        src_lang_mismatch = (expected_src_lang is not None and current_src_lang != expected_src_lang)
+        if trid_mismatch or src_lang_mismatch:
+            trid_alignment_actions.append({
+                "central_id": cid,
+                "target_id": tid,
+                "lang": clang,
+                "post_type": str(c_row.get("post_type") or t_row.get("post_type") or "elementor_library"),
+                "current_trid": current_trid,
+                "expected_trid": expected_trid,
+                "current_source_language_code": current_src_lang,
+                "expected_source_language_code": expected_src_lang,
+                "action": "relink_trid" if trid_mismatch else "repair_source_language_code",
+            })
+
+    decisions = list(decisions_by_cid.values())
+    return {
+        "c_to_t_id": c_to_t_id,
+        "decisions": decisions,
+        "matched_update": [d for d in decisions if d["action"] == "update_in_place"],
+        "ambiguous": [d for d in decisions if d["action"] == "hold_ambiguous"],
+        "create_new": [d for d in decisions if d["action"] == "create_new"],
+        "trid_alignment_actions": trid_alignment_actions,
+    }
