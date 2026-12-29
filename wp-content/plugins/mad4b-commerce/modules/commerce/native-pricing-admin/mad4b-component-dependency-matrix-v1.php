@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Self-Discovering Component Dependency Matrix & Alert Auto-Refresh
  * Description: Generalized, DB-configurable dependency matrix across Tours, Properties, Units, Transportations, Rates, and Taxonomies. Auto-triggers downstream rate/field reconciliation and auto-refreshes stale Content Readiness alerts.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
@@ -18,9 +18,9 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
     public static function default_edges(): array {
         return [
             [
-                'id' => 'property_units_to_property_rates',
+                'id' => 'units_to_property_rates',
                 'enabled' => true,
-                'source_type' => 'property-units',
+                'source_type' => 'units',
                 'target_type' => 'property-rates',
                 'action' => 'variant_auto_reconcile',
                 'description' => 'When a hotel/cruise room unit is created or updated, refresh parent property rate metadata and readiness alerts.',
@@ -66,6 +66,46 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
                 'description' => 'When a tour is published/updated, reconcile linked tour-rates fields and readiness status.',
             ],
             [
+                'id' => 'mad4b_rate_plan_to_readiness_matrix',
+                'enabled' => true,
+                'source_type' => 'mad4b_rate_plan',
+                'target_type' => 'tour-rates',
+                'action' => 'alert_refresh_only',
+                'description' => 'Private pricing rate plans (4,417): auto-refresh readiness alerts on save.',
+            ],
+            [
+                'id' => 'operational_services_to_tours',
+                'enabled' => true,
+                'source_type' => 'operational-services',
+                'target_type' => 'tours-and-activities',
+                'action' => 'alert_refresh_only',
+                'description' => 'JetEngine Rel #397 (tours-and-activities <-> operational-services).',
+            ],
+            [
+                'id' => 'stations_to_transportations',
+                'enabled' => true,
+                'source_type' => 'stations',
+                'target_type' => 'transportations',
+                'action' => 'alert_refresh_only',
+                'description' => 'Meta FK: trans_from_station_id, trans_to_station_id, trans_train_stops_station_id.',
+            ],
+            [
+                'id' => 'train_line_to_transportations',
+                'enabled' => true,
+                'source_type' => 'train_line',
+                'target_type' => 'transportations',
+                'action' => 'alert_refresh_only',
+                'description' => 'Meta FK: transportations.trans_train_line_id.',
+            ],
+            [
+                'id' => 'shared_vehicle_lines_to_transport',
+                'enabled' => true,
+                'source_type' => 'shared-vehicle-lines',
+                'target_type' => 'transport-rates',
+                'action' => 'alert_refresh_only',
+                'description' => 'Meta FK: _mad4b_shared_vehicle_line_id (transportations & transport-rates).',
+            ],
+            [
                 'id' => 'tour_rates_self_reconcile',
                 'enabled' => true,
                 'source_type' => 'tour-rates',
@@ -96,6 +136,23 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
         return $merged;
     }
 
+    public static function discover_relation_edges(): array {
+        $core = ['tours-and-activities','tour-rates','properties','units','property-rates','transportations','transport-rates','operational-services','stations','train_line','shared-vehicle-lines'];
+        $map = array_flip($core);
+        $out = [];
+        if (function_exists('jet_engine') && isset(jet_engine()->relations)) {
+            foreach ((array)jet_engine()->relations->get_active_relations() as $rid => $r) {
+                $a = $r->get_args();
+                $p = str_replace('posts::', '', (string)($a['parent_object'] ?? ''));
+                $ch = str_replace('posts::', '', (string)($a['child_object'] ?? ''));
+                if (isset($map[$p]) || isset($map[$ch])) {
+                    $out[] = ['relation_id' => (int)$rid, 'name' => (string)($a['name'] ?? ''), 'parent' => $p, 'child' => $ch];
+                }
+            }
+        }
+        return $out;
+    }
+
     public static function boot(): void {
         add_action('save_post', [self::class, 'on_post_saved'], 95, 3);
         add_action('transition_post_status', [self::class, 'on_status_transition'], 95, 3);
@@ -110,10 +167,15 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             'tours-and-activities',
             'tour-rates',
             'properties',
-            'property-units',
+            'units',
             'property-rates',
             'transportations',
             'transport-rates',
+            'mad4b_rate_plan',
+            'operational-services',
+            'stations',
+            'train_line',
+            'shared-vehicle-lines',
         ];
         $nodes = [];
         foreach ($core_cpts as $cpt) {
@@ -134,6 +196,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             'auto_refresh_alerts' => (bool)$cfg['auto_refresh_alerts'],
             'nodes' => $nodes,
             'edges' => $cfg['edges'],
+            'discovered_jet_relations' => self::discover_relation_edges(),
             'last_reconcile' => get_option(self::STATE_OPT, []),
         ];
     }
