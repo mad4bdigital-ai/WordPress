@@ -19,6 +19,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_tour_rate_stages_parity_mismatch',
         'integrity_tour_category_mixed_stage_mismatch',
         'integrity_tour_package_missing_stage_service_modes',
+        'integrity_occupancy_priority_policy_missing',
     ];
 
     private static array $issued = [];
@@ -66,6 +67,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_rate_stages_parity_mismatches' => 0,
             'tour_category_mixed_stage_mismatches' => 0,
             'tour_packages_missing_stage_service_modes' => 0,
+            'occupancy_policy_valid' => 0,
         ];
 
         // 1. EN published Nile Cruises (property-types term_id = 2150)
@@ -257,6 +259,22 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 sprintf('Package tours missing _mad4b_stage_service_modes_v1: %d of %d', count($missing_modes), count($pkg_ids)),
                 count($missing_modes),
                 $missing_modes
+            );
+        }
+
+        // 6. Verify DB-driven weighted occupancy priority policy (tie_breaker=double, triple requires lower price)
+        $occ_policy = get_option('mad4b_occupancy_priority_policy_v1', null);
+        $occ_valid = is_array($occ_policy)
+            && ($occ_policy['tie_breaker'] ?? '') === 'double'
+            && !empty($occ_policy['shared_triple_requires_lower_price']);
+        $summary['occupancy_policy_valid'] = $occ_valid ? 1 : 0;
+        if (!$occ_valid) {
+            $issues[] = self::make_issue(
+                'integrity_occupancy_priority_policy_missing',
+                'medium',
+                'Weighted occupancy priority policy missing or invalid (expected tie_breaker=double, shared_triple_requires_lower_price=true)',
+                1,
+                []
             );
         }
 

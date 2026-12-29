@@ -78,6 +78,43 @@
  // The original Elementor price rows are the primary price-tier control
  // while expanded. Do not create another tier choice or calculate money here.
  const tierNames=['single','double','triple'];
+const MAD4B_OCC_POLICY={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
+function readTierBasePrices(){
+ const out={};
+ for(const t of tierNames){
+  const el=document.querySelector('.mad4b-native-tier-choice.tour-occupancy-'+t+' [data-mad4b-base-amount],.mad4b-native-tier-choice[data-mad4b-tier="'+t+'"] [data-mad4b-base-amount]');
+  const amt=el?parseFloat(String(el.getAttribute('data-mad4b-base-amount')||'').replace(/[^0-9.]/g,'')):NaN;
+  if(Number.isFinite(amt)&&amt>0)out[t]=amt;
+ }
+ return out;
+}
+function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
+ const p=prices||readTierBasePrices();
+ const w=MAD4B_OCC_POLICY.weights;
+ const b=MAD4B_OCC_POLICY.bonuses;
+ const tp=Number(p.triple||0), dp=Number(p.double||0);
+ const scored=candidates.map(t=>{
+  let score=w[t]||0;
+  const reasons=['base:'+score];
+  if(t==='triple'&&tp>0&&dp>0){
+   if(tp<dp){score+=b.triple_lower_than_double;reasons.push('triple_cheaper:+'+b.triple_lower_than_double);}
+   else if(tp>dp){score+=b.triple_higher_than_double;reasons.push('triple_pricier:'+b.triple_higher_than_double);}
+   else{reasons.push('equal_price_tie_to_double');}
+  }else if(t==='triple'){
+   reasons.push('no_price_advantage_tie_to_double');
+  }
+  if(unitTiers&&unitTiers.size>0&&unitTiers.has(t)){score+=b.unit_backed_bonus;reasons.push('unit_backed:+'+b.unit_backed_bonus);}
+  if(t==='single'&&epVal==='single'&&remCount===1){score+=b.explicit_single_pref_boost;reasons.push('explicit_single:+'+b.explicit_single_pref_boost);}
+  return {tier:t,score,price:(Number(p[t]||0)||null),reasons};
+ });
+ scored.sort((x,y)=>{
+  if(y.score!==x.score)return y.score-x.score;
+  // Tie-breaker: double ALWAYS beats triple and single when weights are equal
+  const ord={double:0,triple:1,single:2};
+  return (ord[x.tier]??9)-(ord[y.tier]??9);
+ });
+ return scored;
+}
  const rateCardSelector='#tour_rates_accordion, #tour_rates';
  const tierRows=()=>[...document.querySelectorAll(
    tierNames.map(tier=>rateCardSelector.split(', ').map(region=>
@@ -277,16 +314,9 @@
      if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lbl))_unitTiers.add('double');
      if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lbl))_unitTiers.add('single');
     });
-    const _basePref=(_totPax<=1)
-      ?['single','double','triple']
-      :((_epVal==='single'&&_totPax>=3&&(_totPax-_cpN*2)===1)
-        ?['double','triple','single']
-        :((_totPax>=3&&(_cpN===0||(_totPax-_cpN*2)===1))
-          ?['triple','double','single']
-          :['triple','double','single']));
-    // Prefer tiers that are BOTH available on the rate AND backed by linked property units first
-    const _unitBacked=_unitTiers.size>0?_basePref.filter(t=>available.includes(t)&&_unitTiers.has(t)):[];
-    const prefOrder=_unitBacked.length?_unitBacked.concat(_basePref.filter(t=>!_unitBacked.includes(t))):_basePref;
+    const _remPax=Math.max(0,_adN-(_cpN*2));
+    const _rankedA=rankOccupancyByPolicy(available.length?available:['double','triple','single'],_unitTiers,_epVal,_remPax,readTierBasePrices());
+    const prefOrder=_rankedA.map(r=>r.tier);
     let best='', bestAmt=Infinity;
     try{
      const saved=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'null');
@@ -1822,34 +1852,45 @@
       if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lb))_uTiers.add('double');
       if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lb))_uTiers.add('single');
      });
+     const _tierPrices=readTierBasePrices();
+     const _candTiers=(_uTiers.size>0?[..._uTiers]:['double','triple','single']);
+     const _rankedMix=rankOccupancyByPolicy(_candTiers,_uTiers,ep,rem,_tierPrices);
+     const _topTier=(_rankedMix[0]&&_rankedMix[0].tier)||'double';
+     const _tripleBeatsDouble=(Number(_tierPrices.triple||0)>0&&Number(_tierPrices.double||0)>0&&Number(_tierPrices.triple)<Number(_tierPrices.double));
      const hasTier=(t)=>_uTiers.size===0||_uTiers.has(t);
      const hasLoneExtra=(rem===1);
      epWrap.hidden=!hasLoneExtra;
      let dbl=cp, trp=0, sgl=0, sharedWithCouple=false, sharedSolo=false;
      if(rem===1){
       if(ep==='single'){sgl=1;}
-      else if(cp>0&&hasTier('triple')){dbl=cp-1;trp=1;sharedWithCouple=true;}
-      else if(hasTier('triple')){trp+=1;sharedSolo=true;}
+      else if(cp>0&&hasTier('triple')&&_tripleBeatsDouble){dbl=cp-1;trp=1;sharedWithCouple=true;}
+      else if(_topTier==='triple'&&hasTier('triple')){trp+=1;sharedSolo=true;}
       else if(hasTier('double')){dbl+=1;sharedSolo=true;}
+      else if(hasTier('triple')){trp+=1;sharedSolo=true;}
       else{sgl=1;}
      }else if(rem===2){
       dbl+=1;
      }else if(rem===3){
-      trp=1;
+      if(hasTier('triple')&&(_tripleBeatsDouble||!hasTier('double'))){trp=1;}
+      else{dbl+=1;trp=0;sgl=1;}
      }else if(rem===4){
       dbl+=2;
      }else if(rem>=5){
       const rMod=rem%3;
-      if(rMod===0){trp=rem/3;}
-      else if(rMod===2){trp=Math.floor(rem/3);dbl+=1;}
-      else{trp=Math.floor(rem/3)-1;dbl+=2;}
+      if(_tripleBeatsDouble){
+       if(rMod===0){trp=rem/3;}
+       else if(rMod===2){trp=Math.floor(rem/3);dbl+=1;}
+       else{trp=Math.floor(rem/3)-1;dbl+=2;}
+      }else{
+       dbl+=Math.floor(rem/2);
+       if(rem%2===1){sgl=1;}
+      }
      }
-     const pref=(ad<=1)
-       ?((ep==='single')?'single':(hasTier('triple')?'triple':(hasTier('double')?'double':'single')))
-       :(trp>0&&dbl===0)
-         ?'triple'
-         :(cp>0?'double':(trp>dbl?'triple':'double'));
-     const mix={adults:ad,couples:cp,remaining_adults:rem,extra_adult_pref:ep,shared_with_couple:sharedWithCouple,shared_solo:sharedSolo,double_rooms:dbl,triple_rooms:trp,single_rooms:sgl,preferred_occupancy:pref,priority_chain:['shared_triple','shared_double','single'],unit_backed_tiers:[..._uTiers],allocation_basis:_uTiers.size>0?'property_units':'rate_tiers'};
+     const pref=(rem===1&&ep==='single')
+       ?'single'
+       :_topTier;
+     const _dynChain=_rankedMix.map(r=>(r.tier==='triple'?'shared_triple':(r.tier==='double'?'shared_double':'single')));
+     const mix={adults:ad,couples:cp,remaining_adults:rem,extra_adult_pref:ep,shared_with_couple:sharedWithCouple,shared_solo:sharedSolo,double_rooms:dbl,triple_rooms:trp,single_rooms:sgl,preferred_occupancy:pref,priority_chain:_dynChain,policy_schema:MAD4B_OCC_POLICY.schema,tie_breaker:'double',triple_beats_double:_tripleBeatsDouble,tier_prices:_tierPrices,policy_weights:_rankedMix,unit_backed_tiers:[..._uTiers],allocation_basis:_uTiers.size>0?'property_units':'rate_tiers'};
      setHidden('mad4b_couples_count',cp);
      setHidden('mad4b_extra_adult_pref',ep);
      setHidden('mad4b_room_mix_json',JSON.stringify(mix));
