@@ -28,6 +28,83 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
 
     public static function boot(): void {
         add_filter('mad4b/content_readiness/external_issues', [self::class, 'external_issues'], 46, 2);
+        add_action('wp_head', [self::class, 'emit_frontend_policies'], 5);
+        add_action('rest_api_init', [self::class, 'register_ops_rest_routes']);
+        add_action('wp_dashboard_setup', [self::class, 'register_ops_dashboard_widget']);
+    }
+
+    public static function emit_frontend_policies(): void {
+        if (is_admin()) return;
+        $occ = get_option('mad4b_occupancy_priority_policy_v1', null);
+        $fleet = get_option('mad4b_fleet_sizing_policy_v1', null);
+        if (!is_array($occ) && !is_array($fleet)) return;
+        echo "<script>";
+        if (is_array($occ)) {
+            echo "window.MAD4B_OCC_POLICY_FROM_DB=" . wp_json_encode($occ) . ";";
+        }
+        if (is_array($fleet)) {
+            echo "window.MAD4B_FLEET_POLICY_FROM_DB=" . wp_json_encode($fleet) . ";";
+        }
+        echo "</script>\n";
+    }
+
+    public static function ops_readiness_digest(): array {
+        $scan = self::scan();
+        $queues = [];
+        foreach ($scan['issues'] as $iss) {
+            $code = (string)($iss['code'] ?? '');
+            $ev = (array)($iss['source_evidence'] ?? []);
+            $queues[$code] = [
+                'severity' => (string)($iss['severity'] ?? 'medium'),
+                'label' => (string)($iss['label'] ?? $code),
+                'count' => (int)($ev['count'] ?? 0),
+                'sample_ids' => (array)($ev['sample_ids'] ?? []),
+            ];
+        }
+        return [
+            'contract' => 'mad4b.ops-readiness-digest.v1',
+            'generated_at' => gmdate('c'),
+            'summary' => $scan['summary'],
+            'policies' => [
+                'occupancy' => get_option('mad4b_occupancy_priority_policy_v1', null),
+                'fleet' => get_option('mad4b_fleet_sizing_policy_v1', null),
+            ],
+            'actionable_queues' => $queues,
+        ];
+    }
+
+    public static function register_ops_rest_routes(): void {
+        register_rest_route('mad4b-pricing/v1', '/ops-readiness-summary', [
+            'methods' => 'GET',
+            'permission_callback' => static function (): bool {
+                return current_user_can('manage_options') || current_user_can('edit_others_posts');
+            },
+            'callback' => static function () {
+                return rest_ensure_response(self::ops_readiness_digest());
+            },
+        ]);
+    }
+
+    public static function register_ops_dashboard_widget(): void {
+        if (!current_user_can('manage_options') && !current_user_can('edit_others_posts')) return;
+        wp_add_dashboard_widget(
+            'mad4b_ops_readiness_widget',
+            'MAD4B Ops Readiness (Packages, Occupancy & Fleet)',
+            [self::class, 'render_ops_dashboard_widget']
+        );
+    }
+
+    public static function render_ops_dashboard_widget(): void {
+        $d = self::ops_readiness_digest();
+        $s = $d['summary'];
+        $occ_tie = esc_html((string)($d['policies']['occupancy']['tie_breaker'] ?? 'missing'));
+        echo '<div style="font-size:12.5px;line-height:1.6">';
+        echo '<p><strong>Packages (tours-and-activities):</strong> ' . (int)$s['tours_with_stage_service_modes'] . '/' . (int)$s['tours_package_total'] . ' mapped | Category mismatches: <strong>' . (int)$s['tour_category_mixed_stage_mismatches'] . '</strong></p>';
+        echo '<p><strong>Occupancy Policy:</strong> Valid=' . ((int)$s['occupancy_policy_valid'] ? 'YES' : 'NO') . ' | Tie-breaker: <code>' . $occ_tie . '</code> | Triple requires lower price</p>';
+        echo '<p><strong>Fleet Policy:</strong> Valid=' . ((int)$s['fleet_policy_valid'] ? 'YES' : 'NO') . ' | Preflight incomplete: <strong>' . (int)$s['transport_preflight_incomplete'] . '</strong> | Missing seats: <strong>' . (int)$s['transport_missing_seat_capacity'] . '</strong></p>';
+        echo '<p><strong>Data Queues:</strong> Cruises missing package_levels: <strong>' . (int)$s['cruise_missing_package_levels'] . '</strong> | Tour Rates EN not ready: <strong>' . (int)$s['tour_rates_en_not_ready'] . '</strong></p>';
+        echo '<p style="margin-top:8px;color:#475569">REST API: <code>/wp-json/mad4b-pricing/v1/ops-readiness-summary</code></p>';
+        echo '</div>';
     }
 
     private static function make_issue(string $code, string $severity, string $label, int $count, array $sample_ids, array $extra = []): array {
