@@ -9,6 +9,16 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_Composite_Product_Configurator_Loader_V1 {
     public static function boot(): void {
+        if (!class_exists('MAD4B_Composite_Product_Configurator_Engine_V1', false)) {
+            require_once __DIR__ . '/mad4b-composite-product-configurator-engine-v1.php';
+        }
+        if (class_exists('MAD4B_Composite_Product_Configurator_Engine_V1', false)) {
+            static $engine_booted = false;
+            if (!$engine_booted) {
+                $engine_booted = true;
+                MAD4B_Composite_Product_Configurator_Engine_V1::boot();
+            }
+        }
         add_action('elementor/widgets/register', [__CLASS__, 'register_widget'], 20);
         add_action('init', [__CLASS__, 'register_shortcode']);
     }
@@ -65,7 +75,7 @@ final class MAD4B_Composite_Product_Configurator_Loader_V1 {
     }
 
     public static function render_configured(array $settings, int $fallback_tour = 0, int $fallback_rate = 0): string {
-        if (!class_exists('MAD4B_Stage_Timeline_Addon_V1')) return '';
+        if (!class_exists('MAD4B_Composite_Product_Configurator_Engine_V1')) return '';
         $tour_id = absint($settings['tour_id'] ?? 0);
         $rate_id = absint($settings['rate_id'] ?? 0);
         if ($rate_id <= 0 && $fallback_rate > 0) $rate_id = $fallback_rate;
@@ -146,7 +156,7 @@ final class MAD4B_Composite_Product_Configurator_Loader_V1 {
         $assets = self::get_assets_once();
 
         try {
-            $inner = MAD4B_Stage_Timeline_Addon_V1::render_interactive_html($tour_id, $rate_id, $render_opts);
+            $inner = MAD4B_Composite_Product_Configurator_Engine_V1::render_interactive_html($tour_id, $rate_id, $render_opts);
         } finally {
             foreach ($added_filters as [$hook, $cb]) {
                 remove_filter($hook, $cb, 50);
@@ -172,10 +182,10 @@ final class MAD4B_Composite_Product_Configurator_Loader_V1 {
             return '';
         }
         $printed = true;
-        if (!class_exists('MAD4B_Stage_Timeline_Addon_V1') || !method_exists('MAD4B_Stage_Timeline_Addon_V1', 'get_inline_assets')) {
+        if (!class_exists('MAD4B_Composite_Product_Configurator_Engine_V1') || !method_exists('MAD4B_Composite_Product_Configurator_Engine_V1', 'get_inline_assets')) {
             return '';
         }
-        $raw = (string)MAD4B_Stage_Timeline_Addon_V1::get_inline_assets();
+        $raw = (string)MAD4B_Composite_Product_Configurator_Engine_V1::get_inline_assets();
         // Wrap inline JS listener registration with a window guard so AJAX re-renders never double-bind.
         $raw = str_replace(
             '<script id="mad4b-tl-v5-js">',
