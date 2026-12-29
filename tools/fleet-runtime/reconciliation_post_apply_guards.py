@@ -7967,3 +7967,184 @@ def audit_reconciliation_family_contract_gaps(
         "missing_wpml_expansion": sorted(missing_wpml_expansion),
         "missing_invalidation": sorted(missing_invalidation),
     }
+
+
+EPHEMERAL_TRANSFER_META_KEYS = (
+    "_edit_lock",
+    "_edit_last",
+    "_elementor_css",
+    "_elementor_element_cache",
+    "_wp_old_slug",
+    "_wp_old_date",
+)
+
+
+def plan_missing_dependency_insert_and_relink(
+    dependency_kind: str,
+    missing_source_id: str | int,
+    central_registry: dict[str, dict[str, Any]],
+    target_registry: dict[str, dict[str, Any]],
+    consumers: list[dict[str, Any]],
+    *,
+    target_consumer_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Default Graph flow: insert missing dependency from Central, then re-link all WPML consumers.
+
+    - If the dependency exists on target (by normalized title/slug/trid), plan `relink_existing`.
+    - Else if it exists on Central, plan `insert_from_central_then_relink`.
+    - Else (missing even on Central, e.g. Fluent Form #9), fail closed as `missing_in_central_source`
+      rather than silently substituting an unrelated item.
+    """
+    src_key = str(missing_source_id)
+    expanded = expand_scope_to_wpml_siblings(consumers, target_consumer_ids, id_key="post_id")
+    scoped_consumers = expanded["rows"]
+
+    src_item = central_registry.get(src_key)
+    if not src_item:
+        return {
+            "ok": False,
+            "status": "missing_in_central_source",
+            "dependency_kind": dependency_kind,
+            "missing_source_id": src_key,
+            "expanded_consumer_ids": expanded["expanded_ids"],
+            "expanded_consumer_trids": expanded["expanded_trids"],
+            "plan": [],
+            "alerts": [{
+                "code": f"{dependency_kind}_missing_in_central_source",
+                "severity": "high",
+                "missing_source_id": src_key,
+            }],
+        }
+
+    src_norm = _normalize_form_title(str(src_item.get("title") or src_item.get("slug") or ""))
+    matched_target_id: str | None = None
+    for tid, titem in target_registry.items():
+        t_norm = _normalize_form_title(str(titem.get("title") or titem.get("slug") or ""))
+        if src_norm and t_norm == src_norm:
+            matched_target_id = str(tid)
+            break
+
+    plan: list[dict[str, Any]] = []
+    if matched_target_id:
+        status = "relink_existing"
+        for c in scoped_consumers:
+            plan.append({
+                "action": "relink_dependency",
+                "dependency_kind": dependency_kind,
+                "consumer_post_id": int(c["post_id"]),
+                "consumer_trid": int(c.get("trid") or 0),
+                "from_id": src_key,
+                "to_id": matched_target_id,
+            })
+    else:
+        status = "insert_from_central_then_relink"
+        plan.append({
+            "action": "insert_from_central",
+            "dependency_kind": dependency_kind,
+            "source_id": src_key,
+            "title": src_item.get("title"),
+            "slug": src_item.get("slug"),
+        })
+        for c in scoped_consumers:
+            plan.append({
+                "action": "relink_dependency_after_insert",
+                "dependency_kind": dependency_kind,
+                "consumer_post_id": int(c["post_id"]),
+                "consumer_trid": int(c.get("trid") or 0),
+                "from_id": src_key,
+                "to_id": f"$inserted:{dependency_kind}:{src_key}",
+            })
+
+    invalidation = build_post_apply_invalidation_plan(
+        elementor_post_ids=expanded["expanded_ids"],
+        clear_elementor_css=True,
+        purge_litespeed=True,
+    )
+    return {
+        "ok": True,
+        "status": status,
+        "dependency_kind": dependency_kind,
+        "missing_source_id": src_key,
+        "matched_target_id": matched_target_id,
+        "expanded_consumer_ids": expanded["expanded_ids"],
+        "expanded_consumer_trids": expanded["expanded_trids"],
+        "plan": plan,
+        "invalidation_plan": invalidation,
+        "alerts": [],
+    }
+
+
+def audit_and_plan_transferred_entity_meta_parity(
+    source_entities: list[dict[str, Any]],
+    target_entities: list[dict[str, Any]],
+    *,
+    entity_type: str = "generic",
+    ignore_meta_keys: tuple[str, ...] = EPHEMERAL_TRANSFER_META_KEYS,
+    target_entity_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Compare all non-ephemeral meta/settings fields of transferred entities across WPML siblings.
+
+    Each entity row expects: {post_id, trid, language, meta: {key: value}}.
+    Automatically expands scope to all WPML siblings sharing the same trid and attaches
+    a standardized post-apply invalidation plan.
+    """
+    ignore = set(ignore_meta_keys)
+    src_by_trid: dict[int, dict[str, Any]] = {}
+    for row in source_entities:
+        trid = int(row.get("trid") or 0)
+        if trid > 0 and (trid not in src_by_trid or row.get("language") == "en"):
+            src_by_trid[trid] = row
+
+    expanded = expand_scope_to_wpml_siblings(target_entities, target_entity_ids, id_key="post_id")
+    repair_actions: list[dict[str, Any]] = []
+    affected_ids: list[int] = []
+    for row in expanded["rows"]:
+        trid = int(row.get("trid") or 0)
+        src = src_by_trid.get(trid)
+        if not src:
+            continue
+        src_meta = src.get("meta") or {}
+        tgt_meta = row.get("meta") or {}
+        updates: dict[str, Any] = {}
+        previous: dict[str, Any] = {}
+        for k, sv in src_meta.items():
+            if k in ignore:
+                continue
+            tv = tgt_meta.get(k)
+            if k not in tgt_meta or str(tv) != str(sv):
+                updates[k] = sv
+                previous[k] = tv
+        if updates:
+            pid = int(row["post_id"])
+            affected_ids.append(pid)
+            repair_actions.append({
+                "action": "sync_entity_meta_from_central",
+                "entity_type": entity_type,
+                "post_id": pid,
+                "trid": trid,
+                "language": row.get("language"),
+                "updates": updates,
+                "previous": previous,
+            })
+
+    invalidation = build_post_apply_invalidation_plan(
+        elementor_post_ids=affected_ids if entity_type in ("elementor_library", "post", "page") else (),
+        clear_elementor_css=bool(affected_ids and entity_type in ("elementor_library", "post", "page")),
+        purge_litespeed=bool(affected_ids),
+    )
+    alerts = [{
+        "code": "transferred_entity_meta_drift",
+        "entity_type": entity_type,
+        "severity": "high",
+        "count": len(repair_actions),
+    }] if repair_actions else []
+
+    return {
+        "ok": not repair_actions,
+        "entity_type": entity_type,
+        "expanded_scope_trids": expanded["expanded_trids"],
+        "expanded_scope_entity_ids": expanded["expanded_ids"],
+        "repair_actions": repair_actions,
+        "invalidation_plan": invalidation,
+        "alerts": alerts,
+    }

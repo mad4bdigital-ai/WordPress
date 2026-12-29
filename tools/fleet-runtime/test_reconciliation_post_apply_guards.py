@@ -999,6 +999,66 @@ class TestPerfLayersGuards(unittest.TestCase):
         self.assertEqual(res["missing_invalidation"], ["audit_taxonomy_wpml_linkage"])
 
 
+
+    def test_plan_missing_dependency_insert_and_relink_all_three_modes(self):
+        from reconciliation_post_apply_guards import plan_missing_dependency_insert_and_relink
+
+        consumers = [
+            {"post_id": 57303, "trid": 1103321, "language": "en"},
+            {"post_id": 57304, "trid": 1103321, "language": "ar"},
+        ]
+        # 1) Missing even on Central -> fail closed
+        r_miss = plan_missing_dependency_insert_and_relink(
+            "fluent_form", 9, {}, {"7": {"title": "Other"}}, consumers, target_consumer_ids=[57303]
+        )
+        self.assertFalse(r_miss["ok"])
+        self.assertEqual(r_miss["status"], "missing_in_central_source")
+        self.assertEqual(r_miss["expanded_consumer_ids"], [57303, 57304])
+
+        # 2) Exists on Central, missing on target -> insert then relink all WPML siblings
+        r_ins = plan_missing_dependency_insert_and_relink(
+            "fluent_form", 9, {"9": {"title": "Help Center Form"}}, {"7": {"title": "Other"}},
+            consumers, target_consumer_ids=[57303],
+        )
+        self.assertTrue(r_ins["ok"])
+        self.assertEqual(r_ins["status"], "insert_from_central_then_relink")
+        self.assertEqual(r_ins["plan"][0]["action"], "insert_from_central")
+        self.assertEqual(len(r_ins["plan"]), 3)
+
+        # 3) Exists on target by title -> relink existing across all WPML siblings
+        r_rel = plan_missing_dependency_insert_and_relink(
+            "fluent_form", 8,
+            {"8": {"title": "Tour Order Form (#8) no destination images"}},
+            {"7": {"title": "Tour Order Form #8 no destination images"}},
+            consumers, target_consumer_ids=[57303],
+        )
+        self.assertTrue(r_rel["ok"])
+        self.assertEqual(r_rel["status"], "relink_existing")
+        self.assertEqual(r_rel["matched_target_id"], "7")
+        self.assertTrue(r_rel["invalidation_plan"]["has_invalidation_steps"])
+
+    def test_audit_and_plan_transferred_entity_meta_parity_expands_siblings(self):
+        from reconciliation_post_apply_guards import audit_and_plan_transferred_entity_meta_parity
+
+        source = [{
+            "post_id": 16204, "trid": 103767, "language": "en",
+            "meta": {"_group_by_parent": "1", "_custom_query_var": "_tax_query::destinations", "_edit_lock": "999"},
+        }]
+        target = [
+            {"post_id": 16204, "trid": 103767, "language": "en", "meta": {"_group_by_parent": "1"}},
+            {"post_id": 41892, "trid": 103767, "language": "ar", "meta": {}},
+        ]
+        res = audit_and_plan_transferred_entity_meta_parity(
+            source, target, entity_type="jet-smart-filters", target_entity_ids=[16204]
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["expanded_scope_entity_ids"], [16204, 41892])
+        self.assertEqual(len(res["repair_actions"]), 2)
+        self.assertNotIn("_edit_lock", res["repair_actions"][0]["updates"])
+        self.assertEqual(res["repair_actions"][0]["updates"]["_custom_query_var"], "_tax_query::destinations")
+        self.assertTrue(res["invalidation_plan"]["has_invalidation_steps"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
