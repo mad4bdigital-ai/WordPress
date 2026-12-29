@@ -2942,3 +2942,55 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         repairs = {(a["term_id"], a["expected_parent"]) for a in full["parent_repair_actions"]}
         self.assertIn((658, 907), repairs)
         self.assertIn((905, 658), repairs)
+
+    def test_theme_builder_guard_dependency_and_scope_awareness(self):
+        from reconciliation_post_apply_guards import audit_elementor_theme_builder_wpml_parity
+
+        tpls = [
+            # Empty CPT (e.g. transportation=0) must be skipped without false high alert
+            {
+                "template_id": 40308,
+                "template_type": "archive",
+                "trid": "418208",
+                "translated_langs": ["en", "ar"],
+                "conditions": ["include/archive/transportations_archive"],
+                "cpt_publish_count": 0,
+                "css_exists": False,
+            },
+            # Page-scoped condition only existing in en/es: ar/de/fr/it not false-flagged, es draft caught
+            {
+                "template_id": 46655,
+                "template_type": "single-page",
+                "trid": "639150",
+                "translated_langs": ["en", "es"],
+                "conditions": ["include/singular/page/46891"],
+                "condition_target_langs": ["en", "es"],
+                "translation_statuses": {"en": "publish", "es": "draft"},
+                "css_exists": True,
+            },
+            # Active archive missing sub-template dependency & css
+            {
+                "template_id": 46184,
+                "template_type": "archive",
+                "trid": "638523",
+                "translated_langs": ["en", "fr", "de", "es", "ar", "it"],
+                "conditions": ["include/archive/help-center_archive"],
+                "cpt_publish_count": 72,
+                "embedded_templates": {"25031": ["en"], "14557": ["en", "fr", "de", "es", "ar", "it"]},
+                "has_tax_query": True,
+                "css_exists": False,
+            },
+        ]
+        res = audit_elementor_theme_builder_wpml_parity(tpls, ["es", "de", "fr", "ar", "it"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["skipped_empty_cpt"], [40308])
+        self.assertEqual(res["missing_translations"], [])
+        self.assertEqual(len(res["draft_translations"]), 1)
+        self.assertEqual(res["draft_translations"][0]["bad_statuses"], {"es": "draft"})
+        self.assertEqual(len(res["dependency_gaps"]), 1)
+        self.assertEqual(res["dependency_gaps"][0]["embedded_template_id"], "25031")
+        self.assertEqual(res["css_missing_ids"], [46184])
+        codes = {a["code"] for a in res["alerts"]}
+        self.assertIn("elementor_theme_builder_translation_unpublished", codes)
+        self.assertIn("elementor_theme_builder_embedded_dep_missing", codes)
+        self.assertIn("elementor_theme_builder_css_missing", codes)

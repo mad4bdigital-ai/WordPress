@@ -5713,23 +5713,80 @@ def audit_elementor_theme_builder_wpml_parity(
     templates: list[dict[str, Any]],
     required_langs: list[str],
 ) -> dict[str, Any]:
-    """Audit published Elementor Theme Builder templates for missing WPML translations and condition scope."""
+    """Audit Elementor Theme Builder templates with dependency, status, CPT-volume, and condition-scope awareness.
+
+    Empty `_elementor_conditions` on WPML-translated child templates is intentionally NOT flagged
+    (Elementor Pro + WPML routes conditions from the source template via `trid`).
+    """
     missing_translations: list[dict[str, Any]] = []
+    draft_translations: list[dict[str, Any]] = []
+    dependency_gaps: list[dict[str, Any]] = []
+    css_missing_ids: list[Any] = []
+    skipped_empty_cpt: list[Any] = []
     high_impact_types = {"header", "footer", "single", "single-page", "single-post", "archive", "error-404"}
+
     for tpl in templates:
+        tpl_id = tpl.get("template_id")
         tpl_type = str(tpl.get("template_type") or "")
         trid = str(tpl.get("trid") or "")
         translated_langs = {str(x) for x in (tpl.get("translated_langs") or [])}
         conditions = tpl.get("conditions") or []
-        missing = [lg for lg in required_langs if lg not in translated_langs]
+        cpt_count = tpl.get("cpt_publish_count")
+        is_empty_cpt = isinstance(cpt_count, int) and cpt_count == 0
+
+        # Resolve effective required languages for post-ID-scoped conditions (e.g. include/singular/page/<id>).
+        target_langs_raw = tpl.get("condition_target_langs")
+        if isinstance(target_langs_raw, (list, tuple, set)):
+            allowed = {str(x) for x in target_langs_raw}
+            eff_langs = [lg for lg in required_langs if lg in allowed]
+        else:
+            eff_langs = list(required_langs)
+
+        # Detect draft/unpublished translations without falsely treating them as complete.
+        statuses = tpl.get("translation_statuses") or {}
+        if isinstance(statuses, dict):
+            bad_status = {
+                str(lg): str(st)
+                for lg, st in statuses.items()
+                if str(st).lower() not in {"publish", ""}
+            }
+            if bad_status:
+                draft_translations.append({
+                    "template_id": tpl_id,
+                    "template_type": tpl_type,
+                    "bad_statuses": bad_status,
+                })
+
+        if tpl.get("css_exists") is False and not is_empty_cpt:
+            css_missing_ids.append(tpl_id)
+
+        # Inspect embedded sub-template dependencies (e.g. template_id inside _elementor_data).
+        embedded = tpl.get("embedded_templates") or {}
+        if isinstance(embedded, dict) and not is_empty_cpt:
+            for sub_id, sub_langs in embedded.items():
+                sub_set = {str(x) for x in (sub_langs or [])}
+                sub_miss = [lg for lg in eff_langs if lg not in sub_set]
+                if sub_miss:
+                    dependency_gaps.append({
+                        "parent_template_id": tpl_id,
+                        "embedded_template_id": sub_id,
+                        "missing_langs": sub_miss,
+                    })
+
+        if is_empty_cpt:
+            skipped_empty_cpt.append(tpl_id)
+            continue
+
+        missing = [lg for lg in eff_langs if lg not in translated_langs]
         if missing or not trid:
             severity = "high" if (tpl_type in high_impact_types and conditions) else "medium"
             missing_translations.append({
-                "template_id": tpl.get("template_id"),
+                "template_id": tpl_id,
                 "template_type": tpl_type,
                 "trid": trid or "NONE",
                 "missing_langs": missing,
                 "has_conditions": bool(conditions),
+                "has_tax_query": bool(tpl.get("has_tax_query")),
                 "severity": severity,
             })
 
@@ -5747,10 +5804,38 @@ def audit_elementor_theme_builder_wpml_parity(
             "action": "clone_and_translate_theme_builder_templates",
             "count": len(missing_translations),
         })
+    if draft_translations:
+        alerts.append({
+            "code": "elementor_theme_builder_translation_unpublished",
+            "severity": "medium",
+            "count": len(draft_translations),
+        })
+    if dependency_gaps:
+        alerts.append({
+            "code": "elementor_theme_builder_embedded_dep_missing",
+            "severity": "high",
+            "count": len(dependency_gaps),
+        })
+        jobs.append({
+            "kind": "content_job",
+            "action": "clone_embedded_subtemplates_before_parent",
+            "count": len(dependency_gaps),
+        })
+    if css_missing_ids:
+        alerts.append({
+            "code": "elementor_theme_builder_css_missing",
+            "severity": "low",
+            "count": len(css_missing_ids),
+        })
 
+    ok = not (missing_translations or draft_translations or dependency_gaps)
     return {
-        "ok": not missing_translations,
+        "ok": ok,
         "missing_translations": missing_translations,
+        "draft_translations": draft_translations,
+        "dependency_gaps": dependency_gaps,
+        "css_missing_ids": css_missing_ids,
+        "skipped_empty_cpt": skipped_empty_cpt,
         "alerts": alerts,
         "jobs": jobs,
     }
