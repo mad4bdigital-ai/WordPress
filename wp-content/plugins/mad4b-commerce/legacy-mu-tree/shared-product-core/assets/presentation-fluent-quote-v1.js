@@ -79,7 +79,23 @@
  // while expanded. Do not create another tier choice or calculate money here.
  const tierNames=['single','double','triple'];
 const MAD4B_OCC_POLICY_DEFAULT={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
-const MAD4B_OCC_POLICY=(function(){const db=window.MAD4B_OCC_POLICY_FROM_DB;if(!db||typeof db!=='object')return MAD4B_OCC_POLICY_DEFAULT;return {schema:db.schema||MAD4B_OCC_POLICY_DEFAULT.schema,tie_breaker:db.tie_breaker||'double',shared_triple_requires_lower_price:(db.shared_triple_requires_lower_price!==false),weights:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.weights,db.weights||{}),bonuses:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.bonuses,db.bonuses||{})};})();
+const MAD4B_OCC_POLICY=(function ensureMad4bFfNativeCss(){
+ if(typeof document==='undefined'||document.getElementById('mad4b-ff-quote-native-css'))return;
+ const st=document.createElement('style');
+ st.id='mad4b-ff-quote-native-css';
+ st.textContent=[
+  '.mad4b-ff-occ-hint{margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.4;color:#6e4f16;background:rgba(181,140,66,.12);border:1px solid rgba(181,140,66,.45)}',
+  '.mad4b-ff-stay-summary{margin:10px 0 4px;padding:10px 12px;border:1px solid #d7e0e8;border-radius:10px;background:#f7f9fc}',
+  '.mad4b-ff-quote-panel{padding:12px;margin-block:12px;border:1px solid var(--e-global-color-secondary,#ddd);border-radius:10px}',
+  '.mad4b-ff-rate-row{margin-block:12px}',
+  '.mad4b-ff-rate-caption{display:block;font-weight:600;margin-bottom:5px}',
+  '.mad4b-ff-rate-select{display:block;width:100%;max-width:100%;min-height:44px}',
+  '.mad4b-ff-quote-output{display:block;margin-block:10px;font-weight:600}',
+  '.mad4b-extra-adult-pref-wrap{margin-top:6px;margin-bottom:6px}'
+ ].join('\n');
+ (document.head||document.documentElement).appendChild(st);
+})();
+(function(){const db=window.MAD4B_OCC_POLICY_FROM_DB;if(!db||typeof db!=='object')return MAD4B_OCC_POLICY_DEFAULT;return {schema:db.schema||MAD4B_OCC_POLICY_DEFAULT.schema,tie_breaker:db.tie_breaker||'double',shared_triple_requires_lower_price:(db.shared_triple_requires_lower_price!==false),weights:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.weights,db.weights||{}),bonuses:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.bonuses,db.bonuses||{})};})();
 function readTierBasePrices(){
  const out={};
  for(const t of tierNames){
@@ -193,7 +209,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   hint.setAttribute('role','status');
   hint.setAttribute('aria-live','polite');
   hint.textContent=tierHintText(key);
-  hint.style.cssText='margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.4;color:#6e4f16;background:rgba(181,140,66,.12);border:1px solid rgba(181,140,66,.45);';
+  hint.classList.add('mad4b-ff-occ-hint');
   row.insertAdjacentElement('afterend',hint);
   setTimeout(()=>{if(hint.isConnected)hint.remove();},6000);
   if(key==='pickDate'&&form){
@@ -1056,7 +1072,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
        if(!sbox){
         sbox=document.createElement('div');
         sbox.className='mad4b-accom-stages-box';
-        sbox.style.cssText='margin:10px 0 4px;padding:10px 12px;border:1px solid #d7e0e8;border-radius:10px;background:#f7f9fc';
+        sbox.classList.add('mad4b-ff-stay-summary');
         tplStagesHost.appendChild(sbox);
        }
        sbox.dataset.rateId=String(rateId);
@@ -1701,22 +1717,22 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   form.querySelectorAll('input[name="shared_tour_selection_v2"],input[name="shared_transport_preferences_v1"],input[name="mad4b_route_rate_id"],input[name="mad4b_route_occupancy"]').forEach(x=>x.remove());
   bound.add(form);forms.add(form);
   const panel=document.createElement('div');panel.className='shared-fluent-server-quote shared-price-first-preview';
-  panel.style.cssText='padding:12px;margin-block:12px;border:1px solid var(--e-global-color-secondary,#ddd);border-radius:10px';
+  panel.classList.add('mad4b-ff-quote-panel');
   const title=document.createElement('strong');title.className='shared-price-title';
   title.textContent=t('estimate');
   // Accessible form-local Rate control uses the same selection broker as the
   // Elementor cards. It is never a pricing authority and does not auto-select.
   const rateRow=document.createElement('label');
   rateRow.className='shared-form6-rate-chooser';
-  rateRow.style.cssText='margin-block:12px';
+  rateRow.classList.add('ff-el-group','mad4b-ff-rate-row');
   const rateLabel={en:'Choose tour rate',ar:'اختر سعر الرحلة',
    fr:'Choisir le tarif',de:'Tarif auswählen',es:'Elegir tarifa',it:'Scegli tariffa'};
   const rateCaption=document.createElement('span');
   rateCaption.textContent=rateLabel[language]||rateLabel.en;
-  rateCaption.style.cssText='display:block;font-weight:600;margin-bottom:5px';
+  rateCaption.classList.add('ff-el-input--label','mad4b-ff-rate-caption');
   const rateSelect=document.createElement('select');
   rateSelect.className='shared-form6-rate-selector';
-  rateSelect.style.cssText='display:block;width:100%;max-width:100%;min-height:44px';
+  rateSelect.classList.add('ff-el-form-control','mad4b-ff-rate-select');
   const choose=document.createElement('option');
   choose.value='';choose.textContent=cfg.rateSelectionPrompt||'Choose a rate';
   rateSelect.append(choose);
@@ -2009,7 +2025,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   const stayWrap=document.createElement('div');stayWrap.className='shared-stay-options';
   stayPicker.append(stayChoiceWrap,stayWrap);
   const output=document.createElement('output');output.setAttribute('aria-live','polite');
-  output.style.cssText='display:block;margin-block:10px;font-weight:600';
+  output.classList.add('mad4b-ff-quote-output');
   const note=document.createElement('small');note.className='shared-price-note';
   note.textContent=t('noPayment');
   const paymentRate=document.createElement('input');
