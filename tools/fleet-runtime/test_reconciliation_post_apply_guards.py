@@ -2701,3 +2701,16 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         self.assertEqual(align[0]["expected_source_language_code"], "en")
         self.assertEqual(align[0]["action"], "relink_trid")
 
+
+    def test_jet_listing_tax_query_wpml_term_parity(self):
+        from reconciliation_post_apply_guards import audit_jet_listing_tax_query_wpml_term_parity
+
+        rows = [
+            {"template_id": 56058, "widget_id": "f7aad8", "language": "it", "taxonomy": "tour-types", "current_term_ids": ["1358", "2660"], "expected_wpml_term_ids": ["570", "627"]},
+            {"template_id": 68841, "widget_id": "f7aad8", "language": "fr", "taxonomy": "tour-types", "current_term_ids": ["199", "624"], "expected_wpml_term_ids": ["199", "624"]},
+        ]
+        res = audit_jet_listing_tax_query_wpml_term_parity(rows)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["drifted"]), 1)
+        self.assertEqual(res["drifted"][0]["language"], "it")
+        self.assertEqual(res["jobs"][0]["action"], "remap_jet_listing_tax_query_terms")

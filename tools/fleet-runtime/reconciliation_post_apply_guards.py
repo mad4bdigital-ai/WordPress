@@ -7026,3 +7026,35 @@ def build_smart_central_to_target_map(
         "create_new": [d for d in decisions if d["action"] == "create_new"],
         "trid_alignment_actions": trid_alignment_actions,
     }
+
+
+def audit_jet_listing_tax_query_wpml_term_parity(
+    widgets: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Detect stale or unmapped tax_query_terms IDs on translated JetEngine listing grids."""
+    drifted: list[dict[str, Any]] = []
+    for w in widgets:
+        current = [str(x).strip() for x in (w.get("current_term_ids") or []) if str(x).strip()]
+        expected = [str(x).strip() for x in (w.get("expected_wpml_term_ids") or []) if str(x).strip()]
+        if expected and set(current) != set(expected):
+            drifted.append({
+                "template_id": w.get("template_id"),
+                "widget_id": w.get("widget_id"),
+                "language": w.get("language"),
+                "taxonomy": w.get("taxonomy"),
+                "current_term_ids": current,
+                "expected_wpml_term_ids": expected,
+            })
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if drifted:
+        alerts.append({"code": "jet_listing_tax_query_term_drift", "severity": "high", "count": len(drifted)})
+        jobs.append({"kind": "configuration_job", "action": "remap_jet_listing_tax_query_terms", "count": len(drifted)})
+
+    return {
+        "ok": not drifted,
+        "drifted": drifted,
+        "alerts": alerts,
+        "jobs": jobs,
+    }
