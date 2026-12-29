@@ -5707,3 +5707,50 @@ def audit_query_taxonomy_translation_coverage(
         "alerts": alerts,
         "jobs": jobs,
     }
+
+
+def audit_elementor_theme_builder_wpml_parity(
+    templates: list[dict[str, Any]],
+    required_langs: list[str],
+) -> dict[str, Any]:
+    """Audit published Elementor Theme Builder templates for missing WPML translations and condition scope."""
+    missing_translations: list[dict[str, Any]] = []
+    high_impact_types = {"header", "footer", "single", "single-page", "single-post", "archive", "error-404"}
+    for tpl in templates:
+        tpl_type = str(tpl.get("template_type") or "")
+        trid = str(tpl.get("trid") or "")
+        translated_langs = {str(x) for x in (tpl.get("translated_langs") or [])}
+        conditions = tpl.get("conditions") or []
+        missing = [lg for lg in required_langs if lg not in translated_langs]
+        if missing or not trid:
+            severity = "high" if (tpl_type in high_impact_types and conditions) else "medium"
+            missing_translations.append({
+                "template_id": tpl.get("template_id"),
+                "template_type": tpl_type,
+                "trid": trid or "NONE",
+                "missing_langs": missing,
+                "has_conditions": bool(conditions),
+                "severity": severity,
+            })
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if missing_translations:
+        has_high = any(item["severity"] == "high" for item in missing_translations)
+        alerts.append({
+            "code": "elementor_theme_builder_wpml_missing",
+            "severity": "high" if has_high else "medium",
+            "count": len(missing_translations),
+        })
+        jobs.append({
+            "kind": "content_job",
+            "action": "clone_and_translate_theme_builder_templates",
+            "count": len(missing_translations),
+        })
+
+    return {
+        "ok": not missing_translations,
+        "missing_translations": missing_translations,
+        "alerts": alerts,
+        "jobs": jobs,
+    }

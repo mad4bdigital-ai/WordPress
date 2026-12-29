@@ -2604,3 +2604,18 @@ class TestControlPlaneAwarenessGuards(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(len(res["gaps"]), 2)
         self.assertEqual(res["jobs"][0]["kind"], "content_job")
+
+    def test_elementor_theme_builder_wpml_parity(self):
+        from reconciliation_post_apply_guards import audit_elementor_theme_builder_wpml_parity
+
+        tpls = [
+            {"template_id": 46179, "template_type": "footer", "trid": "638518", "translated_langs": ["es"], "conditions": ["include/general"]},
+            {"template_id": 44249, "template_type": "single-page", "trid": "637865", "translated_langs": ["es", "de", "fr", "it"], "conditions": ["include/singular/tours-and-activities"]},
+            {"template_id": 100, "template_type": "header", "trid": "999", "translated_langs": ["es", "de", "fr", "ar", "it"], "conditions": ["include/general"]},
+        ]
+        res = audit_elementor_theme_builder_wpml_parity(tpls, ["es", "de", "fr", "ar", "it"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["missing_translations"]), 2)
+        self.assertEqual(res["alerts"][0]["code"], "elementor_theme_builder_wpml_missing")
+        self.assertEqual(res["alerts"][0]["severity"], "high")
+        self.assertEqual(res["jobs"][0]["kind"], "content_job")
