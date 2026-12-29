@@ -23,6 +23,8 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_transport_preflight_incomplete',
         'integrity_tour_rate_package_level_missing',
         'integrity_tour_rate_mode_mixed',
+        'integrity_tour_rate_package_price_tie',
+        'integrity_cruise_property_units_missing',
     ];
 
     private static array $issued = [];
@@ -83,6 +85,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 'occupancy' => get_option('mad4b_occupancy_priority_policy_v1', null),
                 'fleet' => get_option('mad4b_fleet_sizing_policy_v1', null),
                 'rate_mode' => get_option('mad4b_rate_mode_policy_v1', null),
+                'package_tier_parity' => get_option('mad4b_package_tier_parity_policy_v1', null),
             ],
             'actionable_queues' => $queues,
         ];
@@ -705,6 +708,108 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 sprintf('Published tours mixing essential and advanced_schedule rates simultaneously: %d', count($mixed_mode_tours)),
                 count($mixed_mode_tours),
                 $mixed_mode_tours
+            );
+        }
+
+        // P7: Universal package_levels price-tie detection (not cruise-only) — uses season taxonomy + program + price + has_properties
+        $parity_pol = get_option('mad4b_package_tier_parity_policy_v1', []);
+        $tier_ranks = (is_array($parity_pol) && !empty($parity_pol['tier_rank']) && is_array($parity_pol['tier_rank']))
+            ? $parity_pol['tier_rank']
+            : ['silver-package' => 10, 'gold-package' => 20, 'platinum-package' => 30, 'diamond-package' => 40];
+        $tr_all = $wpdb->get_results("
+            SELECT p.ID,
+                   pm_t.meta_value AS tour_id,
+                   COALESCE(pm_p.meta_value, '') AS prog_id,
+                   COALESCE(pm_pk.meta_value, '') AS pkg_meta,
+                   COALESCE(pm_sgl.meta_value, '0') AS sgl,
+                   COALESCE(pm_dbl.meta_value, '0') AS dbl,
+                   COALESCE(pm_trp.meta_value, '0') AS trp,
+                   COALESCE(pm_hp.meta_value, '0') AS has_props
+            FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm_t ON pm_t.post_id = p.ID AND pm_t.meta_key = 'related_tour_id'
+            LEFT JOIN {$wpdb->postmeta} pm_p ON pm_p.post_id = p.ID AND pm_p.meta_key = 'related_program_term_id'
+            LEFT JOIN {$wpdb->postmeta} pm_pk ON pm_pk.post_id = p.ID AND pm_pk.meta_key = 'related_package_term_id'
+            LEFT JOIN {$wpdb->postmeta} pm_sgl ON pm_sgl.post_id = p.ID AND pm_sgl.meta_key = 'single_price'
+            LEFT JOIN {$wpdb->postmeta} pm_dbl ON pm_dbl.post_id = p.ID AND pm_dbl.meta_key = 'double_price'
+            LEFT JOIN {$wpdb->postmeta} pm_trp ON pm_trp.post_id = p.ID AND pm_trp.meta_key = 'triple_price'
+            LEFT JOIN {$wpdb->postmeta} pm_hp ON pm_hp.post_id = p.ID AND pm_hp.meta_key = 'has_properties'
+            WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+            ORDER BY CAST(pm_t.meta_value AS UNSIGNED), p.ID
+        ", ARRAY_A);
+        $tie_groups = [];
+        foreach ((array) $tr_all as $r) {
+            $rid = (int) $r['ID'];
+            $s_terms = wp_get_object_terms($rid, 'season', ['fields' => 'slugs']);
+            $season_key = (!is_wp_error($s_terms) && !empty($s_terms)) ? implode(',', $s_terms) : 'none';
+            $p_terms = wp_get_object_terms($rid, 'package_levels', ['fields' => 'slugs']);
+            $pkg_slug = (!is_wp_error($p_terms) && !empty($p_terms)) ? (string) $p_terms[0] : '';
+            if ($pkg_slug === '' && $r['pkg_meta'] !== '') {
+                $tk = get_term((int) $r['pkg_meta'], 'package_levels');
+                if ($tk && !is_wp_error($tk)) { $pkg_slug = (string) $tk->slug; }
+            }
+            if ($pkg_slug === '') { continue; }
+            $rk = (int) ($tier_ranks[$pkg_slug] ?? 99);
+            $gkey = $r['tour_id'] . '|' . $season_key . '|' . $r['prog_id'] . '|' . $r['sgl'] . '|' . $r['dbl'] . '|' . $r['trp'] . '|' . $r['has_props'];
+            $tie_groups[$gkey][] = ['id' => $rid, 'tour_id' => (int) $r['tour_id'], 'pkg' => $pkg_slug, 'rank' => $rk];
+        }
+        $suppressed_higher_tier_ids = [];
+        foreach ($tie_groups as $items) {
+            $unique_pkgs = array_unique(array_column($items, 'pkg'));
+            if (count($unique_pkgs) < 2) { continue; }
+            usort($items, static fn($a, $b) => $a['rank'] <=> $b['rank']);
+            $min_rank = $items[0]['rank'];
+            foreach ($items as $it) {
+                if ($it['rank'] > $min_rank) {
+                    $suppressed_higher_tier_ids[] = (int) $it['id'];
+                }
+            }
+        }
+        $suppressed_higher_tier_ids = array_values(array_unique($suppressed_higher_tier_ids));
+        $summary['package_tier_price_tie_suppressed_ids'] = count($suppressed_higher_tier_ids);
+        if ($suppressed_higher_tier_ids) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_package_price_tie',
+                'high',
+                sprintf('Published Tour Rates where higher package_levels tier matches lower tier price with no property/service diff (enrichment task required): %d', count($suppressed_higher_tier_ids)),
+                count($suppressed_higher_tier_ids),
+                $suppressed_higher_tier_ids
+            );
+        }
+
+        // P8: Web-research & enrichment task queue for published cruise_tour posts missing cabin `units`
+        $cruise_tour_ids = array_map('intval', (array) $wpdb->get_col("
+            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+            WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
+            ORDER BY p.ID ASC
+        "));
+        $cruises_missing_units = [];
+        foreach ($cruise_tour_ids as $cid) {
+            $prop_id = class_exists('MAD4B_Nile_Board_Property_Inheritance_V1', false)
+                ? (int) MAD4B_Nile_Board_Property_Inheritance_V1::property($cid)
+                : absint(get_post_meta($cid, 'related_property_id', true));
+            if ($prop_id <= 0) {
+                $cruises_missing_units[] = $cid;
+                continue;
+            }
+            $u_cnt = (int) $wpdb->get_var($wpdb->prepare("
+                SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_property_id'
+                WHERE p.post_type = 'units' AND p.post_status = 'publish'
+                  AND (p.post_parent = %d OR pm.meta_value = %d)
+            ", $prop_id, $prop_id));
+            if ($u_cnt === 0) {
+                $cruises_missing_units[] = $cid;
+            }
+        }
+        $summary['cruises_missing_cabin_units_enrichment'] = count($cruises_missing_units);
+        if ($cruises_missing_units) {
+            $issues[] = self::make_issue(
+                'integrity_cruise_property_units_missing',
+                'medium',
+                sprintf('Published cruise_tour posts missing linked vessel property cabin units (queued for web research & enrichment): %d', count($cruises_missing_units)),
+                count($cruises_missing_units),
+                $cruises_missing_units
             );
         }
 
