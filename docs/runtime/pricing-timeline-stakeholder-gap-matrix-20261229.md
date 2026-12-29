@@ -105,3 +105,12 @@
 - **`50/52` approved live** (`mad4b_rate_price_kind_v1=selling`, `trans_review_status=approved`, `avilabile_status=1`) — exact normalized title matches with verified positive `transport_rate_cost_amount` (`EGP`).
 - **`2/52` linked only (no fabrication):** `#81744` (`TR-CAI-ARR-AIRPORT-HOTEL`) → `#81742`, `#81745` (`TR-CAI-DEP-HOTEL-AIRPORT`) → `#81743` kept at `trans_review_status=pending_review` due to missing supplier cost.
 - **Audit snapshot (`run-audit=200`):** `transportations` (`61` EN): `approved_selling_rate=52`, `cost_plus_markup=0`, `missing_price_on_request=9`. (Note: classifier counted the 2 linked-only pending rates `#81744`/`#81745` inside `approved_selling_rate`; tightening that check to require `trans_review_status=approved` + positive cost is noted as optional follow-up hardening.)
+
+### Autonomous Enrichment Jobs & Transport Classifier Hardening (2026-12-29)
+- **Classifier Hardening (`mad4b-component-rollup-mode-v1.php` V10, backup `.bak.20261229_v10_enrichment_jobs`):**
+  - `transport-rates` now strictly require `trans_review_status === 'approved'` and `transport_rate_cost_amount > 0`.
+  - Live `run-audit=200` snapshot corrected: `transportations` (`61` EN): **`approved_selling_rate=50`**, `cost_plus_markup=0`, **`missing_price_on_request=11`**, **`with_review_only_cost_rates=2`** (`#81742`/`#81744`, `#81743`/`#81745`).
+- **Control Plane Research & Enrichment Queue (`alerts & jobs`) LIVE:**
+  - Endpoints: `GET /wp-json/mad4b-commerce/v1/pricing-mode/enrichment-jobs`, `POST /wp-json/mad4b-commerce/v1/pricing-mode/trigger-enrichment-jobs`.
+  - Option `mad4b_scp_enrichment_jobs_v1`: **`57` jobs queued** (`GAP-PRC-001: 5`, `GAP-DATA-001: 26`, `GAP-WPML-002: 26`) using `source_role: retail_web_offer_reference_only` (`auto_approve_allowed: false`, matching Sharm El Sheikh pattern).
+  - Linked alert **`ENRICHMENT_JOBS_QUEUED`** published inside `mad4b_pricing_source_alerts_v1` (`alerts_count: 4`).

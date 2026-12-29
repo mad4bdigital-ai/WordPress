@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T02:28:00Z",
+  "generated_at": "2026-12-29T02:38:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -65,11 +65,11 @@
     },
     "transportations_en": {
       "total": 61,
-      "approved_selling_rate": 52,
+      "approved_selling_rate": 50,
       "cost_plus_markup": 0,
       "direct_selling_price": 0,
-      "missing_price_on_request": 9,
-      "with_review_only_cost_rates": 0,
+      "missing_price_on_request": 11,
+      "with_review_only_cost_rates": 2,
       "wpml_gap_posts": 0,
       "wpml_missing_clones_total": 0
     },
@@ -114,7 +114,20 @@
     "cp3_alerts_count": 3,
     "cp3_preview_http": 200,
     "cp3_non_en_leaks": 0,
-    "wpml_transportations_orphan_unlinked_publish": 0
+    "wpml_transportations_orphan_unlinked_publish": 0,
+    "enrichment_jobs": {
+      "option": "mad4b_scp_enrichment_jobs_v1",
+      "total_jobs": 57,
+      "by_gap": {
+        "GAP-PRC-001": 5,
+        "GAP-DATA-001": 26,
+        "GAP-WPML-002": 26
+      },
+      "alert_code": "ENRICHMENT_JOBS_QUEUED",
+      "alerts_count": 4,
+      "source_role": "retail_web_offer_reference_only",
+      "auto_approve_allowed": false
+    }
   },
   "gaps": [
     {
@@ -159,8 +172,8 @@
         "ops",
         "investor"
       ],
-      "status": "open",
-      "metric": "44 tour-rates in hybrid_transitional (expanded after #36197 self-heal reconciled 30 linked rates)"
+      "status": "queued_web_offer_research",
+      "metric": "5 trusted_web_offer_research jobs queued (#36005, #45202, #54470, #54554, #54555) with retail_web_offer_reference_only (auto_approve_allowed=false)"
     },
     {
       "id": "GAP-DATA-001",
@@ -170,8 +183,8 @@
         "owner",
         "traveler"
       ],
-      "status": "scoped_active_catalog",
-      "metric": "26 active EN properties (vs 609 total): 18 missing cost, 26 missing amenities, 3 missing cruise_runs"
+      "status": "queued_enrichment_jobs",
+      "metric": "26 property_catalog_enrichment jobs queued for active EN properties (cost_or_web_offer, amenities, mad4b_property_cruise_runs_v1)"
     },
     {
       "id": "GAP-WPML-001",
@@ -192,8 +205,8 @@
         "traveler",
         "ops"
       ],
-      "status": "open",
-      "metric": "properties en:609 vs es:1"
+      "status": "queued_translation_jobs",
+      "metric": "26 wpml_translation_queue jobs queued for active EN properties missing ar/es/fr/de/it"
     },
     {
       "id": "GAP-REV-001",
