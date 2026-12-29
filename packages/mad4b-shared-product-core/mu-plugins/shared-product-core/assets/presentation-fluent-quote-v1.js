@@ -1330,7 +1330,14 @@
  document.addEventListener('shared-presentation-selection-changed',()=>{for(const form of forms)if(form.isConnected)schedule(form);});
  // JetTabs visibility and JetEngine's lazy Rate grid determine which tier
  // surface is available. Only refresh existing form controllers.
- const refreshTierSurfaces=()=>{for(const form of forms)if(form.isConnected)schedule(form);};
+ const refreshTierSurfaces=()=>{
+  if(typeof watchRateRegions==='function')watchRateRegions();
+  for(const form of forms)if(form.isConnected)schedule(form);
+ };
+ const scheduleTierRefresh=()=>{
+  refreshTierSurfaces();
+  setTimeout(refreshTierSurfaces,140);
+ };
  document.addEventListener('click',event=>{
    if(event.target.closest?.('#tour_rates_accordion .jet-toggle__control,'+
       '#tour_rates .jet-toggle__control'))
@@ -1338,7 +1345,13 @@
  });
  ['jet-filter-content-rendered','jet-engine/listing-grid/after-lazy-load',
   'shared-presentation-rehydration-requested'].forEach(type=>
-   document.addEventListener(type,refreshTierSurfaces));
+   document.addEventListener(type,scheduleTierRefresh));
+ if(window.jQuery){
+  window.jQuery(document).on(
+   'jet-filter-content-rendered.mad4bPFQ jet-engine/listing-grid/after-lazy-load.mad4bPFQ',
+   scheduleTierRefresh
+  );
+ }
  // Market, passport and selected-country preferences are server owned.
  // On a persisted change, invalidate the stable quote signature and re-quote.
  // Never infer market pricing or converted amounts from the browser.

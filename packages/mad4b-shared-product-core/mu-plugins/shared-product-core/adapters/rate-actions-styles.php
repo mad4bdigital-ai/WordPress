@@ -27,7 +27,7 @@ add_action('wp_head',static function(){
 :where(#tour_rates,#tour_rates_accordion) .rate-select-actions{padding-inline:.375rem}
 :where(#tour_rates_accordion) .rate-select-actions{padding-inline:0;margin-block:.75rem .375rem;justify-content:flex-start}
 @media (hover:hover) and (pointer:fine){
-:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:0;visibility:hidden;transform:translateY(.25rem);pointer-events:none}
+:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:1;visibility:visible;transform:none;pointer-events:auto}
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:focus-within .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates_accordion) .jet-toggle:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,

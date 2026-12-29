@@ -1582,15 +1582,20 @@
   connectNativeJetSearch();
   nativeAjaxPrefilter();
   rateAjaxReadback();
-  document.addEventListener('jet-filter-content-rendered',()=>{
+  const onJsfContentRendered=()=>{
     if(cfg.context!=='single')return;
     const widget=document.querySelector('.mad4b-ud-rate-filter-ready,.mad4b-native-rates');
     quarantineLegacyRateDatepicker(widget);
+    if(!ajaxPending&&!stagedRateIntent&&valid()){
+      markFormDatePending(false);
+    }
     setTimeout(()=>{
       reconcileRatePresentationCount();
       clearInvalidRateSelection();
     },100);
-  });
+  };
+  document.addEventListener('jet-filter-content-rendered',onJsfContentRendered);
+  if(window.jQuery)window.jQuery(document).on('jet-filter-content-rendered.mad4bUD',onJsfContentRendered);
   if(restoreCurrencyHandoff())return;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
