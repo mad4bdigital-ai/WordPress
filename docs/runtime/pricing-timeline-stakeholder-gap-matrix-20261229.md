@@ -58,3 +58,13 @@
 | Component Rollup Mode V8 | `mad4b-component-rollup-mode-v1.php` | Live (`component_rollup` default, `hybrid_transitional` state, `save_post`/`updated_post_meta` self-healing event loop, CPT-aware precedence `property-rates`/`transport-rates` > `cost_plus_markup` > `direct`, daily WP-Cron + alerts) · backups `.bak.20261229_audit_sources` .. `.bak.20261229_v8_rate_cpt_precedence` |
 | Control Plane Awareness | `mad4b-entity-policy-registry-v1.php` | Live (`pricing_rollup_governance` inside `unified_governance`) · backup `.bak.20261229_pricing_governance` |
 | Admin Bar Visibility | `mad4b-tour-cost-sheet-sync-v1.php` | Live (`Property Sources` & `Transport Sources` nodes inside `Pricing Ops OK`) · backup `.bak.20261229_prop_trans_sources_bar` |
+
+## 3. Live Quick-Wins Update (2026-12-29)
+
+- **`GAP-UX-001` (Staging Preview Live):** Created private Elementor page **`#82493`** (`/stage-timeline-v7-preview-60623/`) embedding `mad4b_stage_timeline` (`tour_id=60623`, `rate_id=60840`, `layout_mode=slider`, non-blocking notice + live Base+Delta bar). `ELEMENTOR_USING_TL=1`. Legacy `#60623` stays untouched.
+- **`GAP-SUP-001` / `GAP-SUP-002` (Approve Rate Endpoint Live):** Added `POST /wp-json/mad4b-commerce/v1/pricing-mode/approve-rate` (`manage_options`, `dry_run=true` default safe, backup `_mad4b_rate_approval_backup_v1`, auto-fires `reconcile_rates_for_component()`).
+  - `#71451` (`property-rates` → `#36197`): `dry_run=200`, `will_trigger_self_heal=true`.
+  - `#81744` (`transport-rates`, `trans_review_status=pending_review`): `dry_run=200`, `component_id=0` (`will_trigger_self_heal=false` — needs transport link meta).
+  - Backup: `mad4b-component-rollup-mode-v1.php.bak.20261229_v9_approve_rate`.
+- **`GAP-WPML-001` (Exact Scoped Gaps):** `10` EN `transportations` missing `44` translation clones (`6` trains `#45202, #54470, #54552, #54553, #54554, #54555` missing `es/fr/de/it` = `24`; `4` flights/transfers `#81704, #81705, #81742, #81743` missing `ar/es/fr/de/it` = `20`).
+- **`GAP-DATA-001` (Active-Catalog Shortlist):** Narrowed from `609` total properties down to **`26` active EN properties** referenced by published `tour-rates`: `18` missing cost (`[35964, 35969, 36005, 36474, 36117, 36211, 36235, 36239, 36236, 36237, 36238, 36240, 36241, 36242, 36243, 36118, 36120, 36121]`), `26` missing `amenities`, `3` cruise-like missing `mad4b_property_cruise_runs_v1` (`[35964, 36479, 36238]`).

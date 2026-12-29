@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T01:40:00Z",
+  "generated_at": "2026-12-29T01:46:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -32,13 +32,22 @@
       "missing_price_on_request": 536,
       "with_review_only_cost_rates": 17
     },
+    "active_catalog_en_properties": {
+      "total": 26,
+      "missing_cost": 18,
+      "missing_amenities": 26,
+      "missing_cruise_runs": 3,
+      "missing_cost_ids": [35964, 35969, 36005, 36474, 36117, 36211, 36235, 36239, 36236, 36237, 36238, 36240, 36241, 36242, 36243, 36118, 36120, 36121],
+      "missing_cruise_runs_ids": [35964, 36479, 36238]
+    },
     "transportations_en": {
       "total": 61,
       "approved_selling_rate": 0,
       "cost_plus_markup": 50,
       "direct_selling_price": 0,
       "missing_price_on_request": 11,
-      "with_review_only_cost_rates": 0
+      "wpml_gap_posts": 10,
+      "wpml_missing_clones_total": 44
     },
     "property_rates_cpt": { "total": 60, "unapproved": 56, "avail_0": 56 },
     "transport_rates_cpt": { "total": 52, "review_not_approved": 52 },
@@ -46,22 +55,24 @@
     "wpml_properties": { "en": 609, "es": 1 },
     "wpml_transportations": { "en": 61, "ar": 57, "de": 51, "es": 51, "fr": 51, "it": 51 },
     "funnel": { "ff6_submissions": 22, "wc_orders_total": 1 },
-    "elementor_using_mad4b_stage_timeline": 0
+    "elementor_using_mad4b_stage_timeline": 1,
+    "preview_page_id": 82493,
+    "preview_page_url": "https://tours.dev.mad4b.com/stage-timeline-v7-preview-60623/"
   },
   "gaps": [
-    { "id": "GAP-SUP-001", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops", "owner"], "status": "open", "metric": "56/60 property-rates unapproved" },
-    { "id": "GAP-SUP-002", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops"], "status": "open", "metric": "52/52 transport-rates not approved" },
-    { "id": "GAP-UX-001", "phase": 1, "priority": "P0", "stakeholders": ["owner", "traveler"], "status": "open", "metric": "0 Elementor pages using mad4b_stage_timeline" },
+    { "id": "GAP-UX-001", "phase": 1, "priority": "P0", "stakeholders": ["owner", "traveler"], "status": "resolved_staging_preview", "metric": "Private Elementor preview page #82493 live using mad4b_stage_timeline (legacy #60623 intact)" },
+    { "id": "GAP-SUP-001", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops", "owner"], "status": "endpoint_ready_awaiting_owner_signoff", "metric": "POST /pricing-mode/approve-rate live (dry_run=true verified on #71451, will_trigger_self_heal=true); 56/60 unapproved" },
+    { "id": "GAP-SUP-002", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops"], "status": "endpoint_ready_missing_link_meta", "metric": "POST /pricing-mode/approve-rate dry_run verified on #81744 (component_id=0, needs transport link meta); 52/52 pending_review" },
     { "id": "GAP-PRC-001", "phase": 1, "priority": "P0", "stakeholders": ["ops", "investor"], "status": "open", "metric": "22 tour-rates in hybrid_transitional" },
-    { "id": "GAP-DATA-001", "phase": 2, "priority": "P1", "stakeholders": ["owner", "traveler"], "status": "open", "metric": "cruise 0.3%, hotel 0% completeness" },
-    { "id": "GAP-WPML-001", "phase": 2, "priority": "P1", "stakeholders": ["traveler", "ops"], "status": "open", "metric": "transportations en:61 vs ar:57 vs eu:51" },
+    { "id": "GAP-DATA-001", "phase": 2, "priority": "P1", "stakeholders": ["owner", "traveler"], "status": "scoped_active_catalog", "metric": "26 active EN properties (vs 609 total): 18 missing cost, 26 missing amenities, 3 missing cruise_runs" },
+    { "id": "GAP-WPML-001", "phase": 2, "priority": "P1", "stakeholders": ["traveler", "ops"], "status": "scoped_exact_trids", "metric": "10 EN transportations missing 44 clones (6 trains x4 + 4 flights/transfers x5)" },
     { "id": "GAP-WPML-002", "phase": 2, "priority": "P1", "stakeholders": ["traveler", "ops"], "status": "open", "metric": "properties en:609 vs es:1" },
     { "id": "GAP-REV-001", "phase": 3, "priority": "P1", "stakeholders": ["investor", "owner"], "status": "open", "metric": "22 FF6 leads vs 1 WC order" },
     { "id": "GAP-GOV-001", "phase": 3, "priority": "P2", "stakeholders": ["ops", "owner"], "status": "open", "metric": "manual_rate reason bulk report pending" }
   ],
   "completed_foundations": [
-    "mad4b-stage-timeline-widget-v1.php (V7)",
-    "mad4b-component-rollup-mode-v1.php (V8)",
+    "mad4b-stage-timeline-widget-v1.php (V7 + Elementor preview page #82493)",
+    "mad4b-component-rollup-mode-v1.php (V9 + POST /pricing-mode/approve-rate)",
     "mad4b-entity-policy-registry-v1.php (pricing_rollup_governance)",
     "mad4b-tour-cost-sheet-sync-v1.php (Property & Transport Sources Admin Bar nodes)"
   ]
