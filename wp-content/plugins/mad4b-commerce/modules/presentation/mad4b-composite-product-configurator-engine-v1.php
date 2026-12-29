@@ -1816,3 +1816,17 @@ class MAD4B_Composite_Product_Configurator_Engine_V1 {
     }
 }
 
+add_action('wp_head', static function (): void {
+    if (is_admin()) return;
+    $occ = get_option('mad4b_occupancy_priority_policy_v1', null);
+    $fleet = get_option('mad4b_fleet_sizing_policy_v1', null);
+    if (!is_array($occ) && !is_array($fleet)) return;
+    echo "<script>";
+    if (is_array($occ)) {
+        echo "window.MAD4B_OCC_POLICY_FROM_DB=" . wp_json_encode($occ) . ";";
+    }
+    if (is_array($fleet)) {
+        echo "window.MAD4B_FLEET_POLICY_FROM_DB=" . wp_json_encode($fleet) . ";";
+    }
+    echo "</script>\n";
+}, 5);

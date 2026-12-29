@@ -78,7 +78,8 @@
  // The original Elementor price rows are the primary price-tier control
  // while expanded. Do not create another tier choice or calculate money here.
  const tierNames=['single','double','triple'];
-const MAD4B_OCC_POLICY={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
+const MAD4B_OCC_POLICY_DEFAULT={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
+const MAD4B_OCC_POLICY=(function(){const db=window.MAD4B_OCC_POLICY_FROM_DB;if(!db||typeof db!=='object')return MAD4B_OCC_POLICY_DEFAULT;return {schema:db.schema||MAD4B_OCC_POLICY_DEFAULT.schema,tie_breaker:db.tie_breaker||'double',shared_triple_requires_lower_price:(db.shared_triple_requires_lower_price!==false),weights:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.weights,db.weights||{}),bonuses:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.bonuses,db.bonuses||{})};})();
 function readTierBasePrices(){
  const out={};
  for(const t of tierNames){

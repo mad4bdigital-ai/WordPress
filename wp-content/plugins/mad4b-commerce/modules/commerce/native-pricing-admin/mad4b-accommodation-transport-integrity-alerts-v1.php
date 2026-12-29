@@ -20,6 +20,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_tour_category_mixed_stage_mismatch',
         'integrity_tour_package_missing_stage_service_modes',
         'integrity_occupancy_priority_policy_missing',
+        'integrity_transport_preflight_incomplete',
     ];
 
     private static array $issued = [];
@@ -67,7 +68,12 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_rate_stages_parity_mismatches' => 0,
             'tour_category_mixed_stage_mismatches' => 0,
             'tour_packages_missing_stage_service_modes' => 0,
+            'tours_package_total' => 0,
+            'tours_with_stage_service_modes' => 0,
+            'tour_rates_not_ready_breakdown' => [],
+            'transport_preflight_incomplete' => 0,
             'occupancy_policy_valid' => 0,
+            'fleet_policy_valid' => 0,
         ];
 
         // 1. EN published Nile Cruises (property-types term_id = 2150)
@@ -208,11 +214,12 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             SELECT DISTINCT p.ID FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm
                 ON pm.post_id = p.ID AND pm.meta_key = '_mad4b_package_stage_reconciled_structure_v1'
-            WHERE p.post_type = 'tours' AND p.post_status = 'publish'
+            WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
             ORDER BY p.ID ASC
         "));
         $cat_mismatch = [];
         $missing_modes = [];
+        $summary['tours_package_total'] = count($pkg_ids);
         foreach ($pkg_ids as $tid) {
             $slugs = wp_get_object_terms($tid, 'tour_categories', ['fields' => 'slugs']);
             if (is_wp_error($slugs)) {
@@ -242,6 +249,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         }
         $summary['tour_category_mixed_stage_mismatches'] = count($cat_mismatch);
         $summary['tour_packages_missing_stage_service_modes'] = count($missing_modes);
+        $summary['tours_with_stage_service_modes'] = count($pkg_ids) - count($missing_modes);
 
         if ($cat_mismatch) {
             $issues[] = self::make_issue(
@@ -268,6 +276,52 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             && ($occ_policy['tie_breaker'] ?? '') === 'double'
             && !empty($occ_policy['shared_triple_requires_lower_price']);
         $summary['occupancy_policy_valid'] = $occ_valid ? 1 : 0;
+
+        // P1: verify fleet sizing policy option exists
+        $fleet_policy = get_option('mad4b_fleet_sizing_policy_v1', null);
+        $summary['fleet_policy_valid'] = (is_array($fleet_policy) && !empty($fleet_policy['package_vehicle_order'])) ? 1 : 0;
+
+        // P3: root-cause status breakdown for not-ready EN tour-rates
+        if ($not_ready_ids) {
+            $bd_rows = $wpdb->get_results("
+                SELECT COALESCE(NULLIF(pm.meta_value, ''), '(empty)') AS st, COUNT(DISTINCT p.ID) AS cnt
+                FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->prefix}icl_translations t
+                    ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
+                LEFT JOIN {$wpdb->postmeta} pm
+                    ON pm.post_id = p.ID AND pm.meta_key = '_accommodation_assignment_status'
+                WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+                  AND (pm.meta_value IS NULL OR pm.meta_value != 'ready')
+                GROUP BY st
+            ", ARRAY_A);
+            $bd = [];
+            foreach ((array)$bd_rows as $br) {
+                $bd[(string)$br['st']] = (int)$br['cnt'];
+            }
+            $summary['tour_rates_not_ready_breakdown'] = $bd;
+        }
+
+        // P4: transportations preflight gate (missing vehicle_types, package_levels, or destinations)
+        $tr_preflight_incomplete = [];
+        foreach ($trans_ids as $tid) {
+            $tid = (int)$tid;
+            $vts = wp_get_object_terms($tid, 'transport-vehicle-types', ['fields' => 'ids']);
+            $pks = wp_get_object_terms($tid, 'package_levels', ['fields' => 'ids']);
+            $dsts = wp_get_object_terms($tid, 'destinations', ['fields' => 'ids']);
+            if (empty($vts) || is_wp_error($vts) || empty($pks) || is_wp_error($pks) || empty($dsts) || is_wp_error($dsts)) {
+                $tr_preflight_incomplete[] = $tid;
+            }
+        }
+        $summary['transport_preflight_incomplete'] = count($tr_preflight_incomplete);
+        if ($tr_preflight_incomplete) {
+            $issues[] = self::make_issue(
+                'integrity_transport_preflight_incomplete',
+                'medium',
+                sprintf('Published transportations missing core taxonomy bindings (vehicle_types/package_levels/destinations): %d of %d', count($tr_preflight_incomplete), count($trans_ids)),
+                count($tr_preflight_incomplete),
+                $tr_preflight_incomplete
+            );
+        }
         if (!$occ_valid) {
             $issues[] = self::make_issue(
                 'integrity_occupancy_priority_policy_missing',
