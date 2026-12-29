@@ -260,7 +260,33 @@
   }
   if(hasPricingChoice){
    if(state.lastPricingRate!==rate || !available.includes(state.occupancy.value)){
-    const prefOrder=['double','triple','single'];
+    const _adEl=state.form?.querySelector('[name="no_of_adults"]');
+    const _chEl=state.form?.querySelector('[name="no_of_children"]');
+    const _cpEl=state.form?.querySelector('[name="no_of_couples"],[name="mad4b_couples_count"]');
+    const _adN=Math.max(1,parseInt(_adEl?.value||'2',10)||2);
+    const _chN=Math.max(0,parseInt(_chEl?.value||'0',10)||0);
+    const _cpN=Math.min(Math.floor(_adN/2),Math.max(0,parseInt(_cpEl?.value||'0',10)||0));
+    const _totPax=_adN+_chN;
+    const _epEl=state.form?.querySelector('[name="mad4b_extra_adult_pref"]');
+    const _epVal=_epEl?.value||'shared';
+    // Discover occupancy tiers backed by linked units on currently selected property cards
+    const _unitTiers=new Set();
+    document.querySelectorAll('.mad4b-tl-v2-card.is-selected .mad4b-tl-v13-ucard .mad4b-tl-v13-uradio').forEach(ur=>{
+     const lbl=String(ur.dataset.unitLabel||'').toLowerCase();
+     if(/triple|3\s*(bed|pax|adult)|ثلاث/.test(lbl))_unitTiers.add('triple');
+     if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lbl))_unitTiers.add('double');
+     if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lbl))_unitTiers.add('single');
+    });
+    const _basePref=(_totPax<=1)
+      ?['single','double','triple']
+      :((_epVal==='single'&&_totPax>=3&&(_totPax-_cpN*2)===1)
+        ?['double','triple','single']
+        :((_totPax>=3&&(_cpN===0||(_totPax-_cpN*2)===1))
+          ?['triple','double','single']
+          :['triple','double','single']));
+    // Prefer tiers that are BOTH available on the rate AND backed by linked property units first
+    const _unitBacked=_unitTiers.size>0?_basePref.filter(t=>available.includes(t)&&_unitTiers.has(t)):[];
+    const prefOrder=_unitBacked.length?_unitBacked.concat(_basePref.filter(t=>!_unitBacked.includes(t))):_basePref;
     let best='', bestAmt=Infinity;
     try{
      const saved=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'null');
@@ -270,14 +296,17 @@
      }
     }catch(_e){}
     if(!available.includes(state.occupancy.value)||(!state.userPickedOccupancy&&state.lastPricingRate!==rate)){
-     for(const tier of available){
-      const el=document.querySelector('.mad4b-native-tier-choice.tour-occupancy-'+tier+' [data-mad4b-base-amount],.mad4b-native-tier-choice[data-mad4b-tier="'+tier+'"] [data-mad4b-base-amount]');
-      const amt=el?parseFloat(String(el.getAttribute('data-mad4b-base-amount')||'').replace(/[^0-9.]/g,'')):NaN;
-      if(Number.isFinite(amt)&&amt>0){
-       if(amt<bestAmt||(amt===bestAmt&&prefOrder.indexOf(tier)<prefOrder.indexOf(best))){bestAmt=amt;best=tier;}
+     best=prefOrder.find(t=>available.includes(t))||'';
+     if(!best){
+      for(const tier of available){
+       const el=document.querySelector('.mad4b-native-tier-choice.tour-occupancy-'+tier+' [data-mad4b-base-amount],.mad4b-native-tier-choice[data-mad4b-tier="'+tier+'"] [data-mad4b-base-amount]');
+       const amt=el?parseFloat(String(el.getAttribute('data-mad4b-base-amount')||'').replace(/[^0-9.]/g,'')):NaN;
+       if(Number.isFinite(amt)&&amt>0){
+        if(amt<bestAmt||(amt===bestAmt&&prefOrder.indexOf(tier)<prefOrder.indexOf(best))){bestAmt=amt;best=tier;}
+       }
       }
      }
-     if(!best){best=prefOrder.find(t=>available.includes(t))||available[0]||'';}
+     if(!best){best=available[0]||'';}
      state.occupancy.value=best;
     }
    }
@@ -1697,6 +1726,147 @@
   const helper=document.createElement('small');
   helper.className='shared-pricing-basis-note';
   helper.textContent=pricingText('note');
+  // Auto-select rate when user picks an item or unit inside Composite Product Configurator
+  document.addEventListener('mad4b:auto-select-rate',ev=>{
+   const d=ev?.detail||{};
+   const reqRate=asRateId(d.rateId);
+   if(!reqRate)return;
+   if(d.tourId&&Number(d.tourId)!==Number(cfg.tourId))return;
+   const curRate=asRateId(broker.getSnapshot().selectedRateId);
+   if(rateSelect&&[...rateSelect.options].some(o=>o.value===String(reqRate)&&!o.disabled)){
+    if(rateSelect.value!==String(reqRate))rateSelect.value=String(reqRate);
+   }
+   if(reqRate!==curRate){
+    try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.rateId=reqRate;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}
+    document.dispatchEvent(new CustomEvent('rate-selection-request',{detail:{tourId:Number(cfg.tourId),rateId:reqRate,remove:false}}));
+   }
+  });
+  // Inject No. of Couples allocator in Fluent Form #6 to split couples out of total adults
+  if(!form.querySelector('.mad4b-couples-allocator')){
+   const adInput=form.querySelector('input[name="no_of_adults"]');
+   const adGroup=adInput?adInput.closest('.ff-el-group'):null;
+   if(adInput&&adGroup){
+    const cpTexts={
+     en:{lbl:'No. of Couples (from total adults)',hint:'Allocates Double rooms for couples; remaining travelers default to Triple/Double.',rem:'remaining'},
+     ar:{lbl:'عدد الكابلز (من إجمالي البالغين)',hint:'يخصص غرفاً ثنائية للكابلز، ويوزع باقي المسافرين تلقائياً (ثلاثي/ثنائي).',rem:'متبقٍ'},
+     fr:{lbl:'Nb de couples (sur le total d\'adultes)',hint:'Alloue des chambres Double aux couples ; le reste est réparti en Triple/Double.',rem:'restants'},
+     de:{lbl:'Anzahl Paare (von Erwachsenen)',hint:'Weist Paaren Doppelzimmer zu; übrige Reisende erhalten Dreibett/Doppelzimmer.',rem:'übrig'},
+     es:{lbl:'N.º de parejas (del total de adultos)',hint:'Asigna habitaciones Dobles a las parejas; el resto se reparte en Triple/Doble.',rem:'restantes'},
+     it:{lbl:'N. di coppie (sul totale adulti)',hint:'Assegna camere Doppie alle coppie; gli altri viaggiatori vanno in Tripla/Doppia.',rem:'restanti'}
+    };
+    const ct=cpTexts[language]||cpTexts.en;
+    const cpWrap=document.createElement('div');
+    cpWrap.className='ff-el-group mad4b-couples-allocator';
+    cpWrap.style.cssText='margin-top:8px;margin-bottom:10px';
+    const cpLbl=document.createElement('label');
+    cpLbl.className='ff-el-input--label';
+    cpLbl.textContent=ct.lbl;
+    cpLbl.style.cssText='display:block;font-weight:600;margin-bottom:5px;font-size:13px';
+    const cpCtrl=document.createElement('div');
+    cpCtrl.style.cssText='display:flex;align-items:center;gap:6px';
+    const cpMinus=document.createElement('button');
+    cpMinus.type='button';cpMinus.textContent='−';cpMinus.setAttribute('aria-label','Decrease couples');
+    cpMinus.style.cssText='width:38px;min-width:38px;height:38px;border:none;border-radius:6px;background:#0f3f40;color:#fff;font-size:18px;font-weight:700;cursor:pointer';
+    const cpInput=document.createElement('input');
+    cpInput.type='number';cpInput.name='no_of_couples';cpInput.min='0';cpInput.step='1';cpInput.value='0';
+    cpInput.className='ff-el-form-control';
+    cpInput.style.cssText='text-align:center;height:38px;min-height:38px;flex:1';
+    const cpPlus=document.createElement('button');
+    cpPlus.type='button';cpPlus.textContent='+';cpPlus.setAttribute('aria-label','Increase couples');
+    cpPlus.style.cssText='width:38px;min-width:38px;height:38px;border:none;border-radius:6px;background:#0f3f40;color:#fff;font-size:18px;font-weight:700;cursor:pointer';
+    cpCtrl.append(cpMinus,cpInput,cpPlus);
+    const prefTexts={
+     en:{shared:'Extra adult: Shared unit (Triple — default)',single:'Extra adult: Private Single room (preference)'},
+     ar:{shared:'الفرد الإضافي: وحدة مشتركة / ثلاثية (افتراضي)',single:'الفرد الإضافي: غرفة مفردة مستقلة (تفضيل المسافر)'},
+     fr:{shared:'Adulte suppl. : Unité partagée (Triple — défaut)',single:'Adulte suppl. : Chambre Individuelle (préférence)'},
+     de:{shared:'Zusatzperson: Gemeinsames Zimmer (Dreibett — Standard)',single:'Zusatzperson: Einzelzimmer (Präferenz)'},
+     es:{shared:'Adulto extra: Unidad compartida (Triple — defecto)',single:'Adulto extra: Habitación Individual (preferencia)'},
+     it:{shared:'Adulto extra: Unità condivisa (Tripla — predefinito)',single:'Adulto extra: Camera Singola (preferenza)'}
+    };
+    const pt=prefTexts[language]||prefTexts.en;
+    const epWrap=document.createElement('div');
+    epWrap.className='mad4b-extra-adult-pref-wrap';
+    epWrap.hidden=true;
+    epWrap.style.cssText='margin-top:6px';
+    const epSelect=document.createElement('select');
+    epSelect.name='mad4b_extra_adult_pref';
+    epSelect.className='ff-el-form-control';
+    epSelect.style.cssText='width:100%;min-height:36px;font-size:12px';
+    [['shared',pt.shared],['single',pt.single]].forEach(([v,lbl])=>{
+     const o=document.createElement('option');o.value=v;o.textContent=lbl;epSelect.append(o);
+    });
+    epWrap.append(epSelect);
+    const cpHint=document.createElement('small');
+    cpHint.className='mad4b-couples-hint';
+    cpHint.style.cssText='display:block;margin-top:4px;font-size:11.5px;color:#475569';
+    cpWrap.append(cpLbl,cpCtrl,epWrap,cpHint);
+    adGroup.insertAdjacentElement('afterend',cpWrap);
+    const setHidden=(nm,val)=>{
+     let el=form.querySelector('input[type="hidden"][name="'+nm+'"]');
+     if(!el){el=document.createElement('input');el.type='hidden';el.name=nm;form.append(el);}
+     el.value=String(val);
+    };
+    const updateCouplesMix=(triggerQuote)=>{
+     const ad=Math.max(1,parseInt(adInput.value||'2',10)||2);
+     const maxCp=Math.floor(ad/2);
+     cpInput.max=String(maxCp);
+     let cp=parseInt(cpInput.value||'0',10)||0;
+     cp=Math.max(0,Math.min(maxCp,cp));
+     cpInput.value=String(cp);
+     const rem=Math.max(0,ad-(cp*2));
+     const ep=(epSelect.value==='single')?'single':'shared';
+     const hasLoneExtra=(rem===1&&ad>=3);
+     epWrap.hidden=!hasLoneExtra;
+     let dbl=cp, trp=0, sgl=0, sharedWithCouple=false;
+     if(rem===1){
+      if(ad===1){sgl=1;}
+      else if(cp>0&&ep==='shared'){dbl=cp-1;trp=1;sharedWithCouple=true;}
+      else{sgl=1;}
+     }else if(rem===2){
+      dbl+=1;
+     }else if(rem===3){
+      trp=1;
+     }else if(rem===4){
+      dbl+=2;
+     }else if(rem>=5){
+      const rMod=rem%3;
+      if(rMod===0){trp=rem/3;}
+      else if(rMod===2){trp=Math.floor(rem/3);dbl+=1;}
+      else{trp=Math.floor(rem/3)-1;dbl+=2;}
+     }
+     const pref=(ad<=1)
+       ?'single'
+       :(trp>0&&dbl===0)
+         ?'triple'
+         :(cp>0?'double':(trp>dbl?'triple':'double'));
+     const _uTiers=new Set();
+     document.querySelectorAll('.mad4b-tl-v2-card.is-selected .mad4b-tl-v13-ucard .mad4b-tl-v13-uradio').forEach(ur=>{
+      const lb=String(ur.dataset.unitLabel||'').toLowerCase();
+      if(/triple|3\s*(bed|pax|adult)|ثلاث/.test(lb))_uTiers.add('triple');
+      if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lb))_uTiers.add('double');
+      if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lb))_uTiers.add('single');
+     });
+     const mix={adults:ad,couples:cp,remaining_adults:rem,extra_adult_pref:ep,shared_with_couple:sharedWithCouple,double_rooms:dbl,triple_rooms:trp,single_rooms:sgl,preferred_occupancy:pref,priority_chain:['shared_triple','shared_double','single'],unit_backed_tiers:[..._uTiers],allocation_basis:_uTiers.size>0?'property_units':'rate_tiers'};
+     setHidden('mad4b_couples_count',cp);
+     setHidden('mad4b_extra_adult_pref',ep);
+     setHidden('mad4b_room_mix_json',JSON.stringify(mix));
+     const parts=[];
+     if(dbl>0)parts.push(dbl+'× Double');
+     if(trp>0)parts.push(trp+'× Triple'+(sharedWithCouple?' (Shared)':''));
+     if(sgl>0)parts.push(sgl+'× Single');
+     cpHint.textContent=(parts.length?parts.join(' + '):'')+(cp>0?(' · '+rem+' '+ct.rem):' · '+ct.hint);
+     if(!state.userPickedOccupancy){state.lastPricingRate=0;}
+     if(triggerQuote)schedule(form);
+    };
+    cpMinus.addEventListener('click',()=>{cpInput.value=String(Math.max(0,(parseInt(cpInput.value||'0',10)||0)-1));updateCouplesMix(true);});
+    cpPlus.addEventListener('click',()=>{const mx=Math.floor((Math.max(1,parseInt(adInput.value||'2',10)||2))/2);cpInput.value=String(Math.min(mx,(parseInt(cpInput.value||'0',10)||0)+1));updateCouplesMix(true);});
+    cpInput.addEventListener('change',()=>updateCouplesMix(true));
+    epSelect.addEventListener('change',()=>updateCouplesMix(true));
+    adInput.addEventListener('change',()=>updateCouplesMix(false));
+    adInput.addEventListener('input',()=>updateCouplesMix(false));
+    updateCouplesMix(false);
+   }
+  }
   occupancy.addEventListener('change',ev=>{if(ev&&ev.isTrusted)state.userPickedOccupancy=true;try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=asRateId(broker.getSnapshot().selectedRateId)||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
   label.append(labelText,occupancy,helper);
   const picker=document.createElement('section');picker.className='shared-extra-picker';
