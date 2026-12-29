@@ -22,6 +22,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_occupancy_priority_policy_missing',
         'integrity_transport_preflight_incomplete',
         'integrity_tour_rate_package_level_missing',
+        'integrity_tour_rate_mode_mixed',
     ];
 
     private static array $issued = [];
@@ -46,13 +47,17 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         if (is_admin()) return;
         $occ = get_option('mad4b_occupancy_priority_policy_v1', null);
         $fleet = get_option('mad4b_fleet_sizing_policy_v1', null);
-        if (!is_array($occ) && !is_array($fleet)) return;
+        $rmode = get_option('mad4b_rate_mode_policy_v1', null);
+        if (!is_array($occ) && !is_array($fleet) && !is_array($rmode)) return;
         echo "<script>";
         if (is_array($occ)) {
             echo "window.MAD4B_OCC_POLICY_FROM_DB=" . wp_json_encode($occ) . ";";
         }
         if (is_array($fleet)) {
             echo "window.MAD4B_FLEET_POLICY_FROM_DB=" . wp_json_encode($fleet) . ";";
+        }
+        if (is_array($rmode)) {
+            echo "window.MAD4B_RATE_MODE_POLICY_FROM_DB=" . wp_json_encode($rmode) . ";";
         }
         echo "</script>\n";
     }
@@ -77,6 +82,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'policies' => [
                 'occupancy' => get_option('mad4b_occupancy_priority_policy_v1', null),
                 'fleet' => get_option('mad4b_fleet_sizing_policy_v1', null),
+                'rate_mode' => get_option('mad4b_rate_mode_policy_v1', null),
             ],
             'actionable_queues' => $queues,
         ];
@@ -674,6 +680,31 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 sprintf('EN published Tour Rates missing package_levels taxonomy: %d', count($tr_no_pkg_ids)),
                 count($tr_no_pkg_ids),
                 $tr_no_pkg_ids
+            );
+        }
+
+        // P6: enforce mutually exclusive rate generation mode (essential XOR advanced_schedule)
+        $mixed_mode_tours = array_map('intval', $wpdb->get_col("
+            SELECT CAST(pm_t.meta_value AS UNSIGNED) AS tour_id
+            FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm_t ON pm_t.post_id = p.ID AND pm_t.meta_key = 'related_tour_id'
+            INNER JOIN {$wpdb->postmeta} pm_m ON pm_m.post_id = p.ID AND pm_m.meta_key = '_mad4b_rate_generation_mode'
+            WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+              AND pm_m.meta_value IN ('essential', 'advanced_schedule')
+            GROUP BY tour_id
+            HAVING COUNT(DISTINCT pm_m.meta_value) > 1
+            ORDER BY tour_id ASC
+        "));
+        $rm_policy = get_option('mad4b_rate_mode_policy_v1', null);
+        $summary['rate_mode_policy_valid'] = (is_array($rm_policy) && !empty($rm_policy['enforce_mutually_exclusive'])) ? 1 : 0;
+        $summary['mixed_rate_mode_tours'] = count($mixed_mode_tours);
+        if ($mixed_mode_tours) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_mode_mixed',
+                'high',
+                sprintf('Published tours mixing essential and advanced_schedule rates simultaneously: %d', count($mixed_mode_tours)),
+                count($mixed_mode_tours),
+                $mixed_mode_tours
             );
         }
 
