@@ -943,6 +943,62 @@ class TestPerfLayersGuards(unittest.TestCase):
         self.assertEqual(repaired_map, {124: 320, 128: 668, 905: 667, 319: 320, 904: 668, 906: 667})
 
 
+
+    def test_expand_scope_to_wpml_siblings(self):
+        from reconciliation_post_apply_guards import expand_scope_to_wpml_siblings
+
+        rows = [
+            {"post_id": 100, "trid": 10, "language": "en"},
+            {"post_id": 101, "trid": 10, "language": "ar"},
+            {"post_id": 102, "trid": 10, "language": "it"},
+            {"post_id": 200, "trid": 20, "language": "en"},
+        ]
+        res = expand_scope_to_wpml_siblings(rows, [100], id_key="post_id")
+        self.assertEqual(res["expanded_trids"], [10])
+        self.assertEqual(res["expanded_ids"], [100, 101, 102])
+
+    def test_build_post_apply_invalidation_plan(self):
+        from reconciliation_post_apply_guards import build_post_apply_invalidation_plan
+
+        plan = build_post_apply_invalidation_plan(
+            taxonomies=["destinations"],
+            elementor_post_ids=[30774, 40495],
+            page_urls=["https://dreamdeserttours.com/tours-and-activities/"],
+        )
+        kinds = [s["kind"] for s in plan["steps"]]
+        self.assertEqual(kinds, [
+            "taxonomy_hierarchy_cache",
+            "elementor_post_css",
+            "elementor_global_css_cache",
+            "litespeed_cache_purge",
+        ])
+        self.assertTrue(plan["steps"][-1]["require_bare_url_readback"])
+
+    def test_audit_reconciliation_family_contract_gaps(self):
+        from reconciliation_post_apply_guards import audit_reconciliation_family_contract_gaps
+
+        res = audit_reconciliation_family_contract_gaps([
+            {
+                "name": "audit_taxonomy_wpml_linkage",
+                "checks_central_source": False,
+                "expands_wpml_trid": True,
+                "mutates_or_plans_wp_state": True,
+                "emits_invalidation_plan": False,
+            },
+            {
+                "name": "audit_jsf_filter_meta_drift",
+                "checks_central_source": True,
+                "expands_wpml_trid": False,
+                "mutates_or_plans_wp_state": False,
+                "emits_invalidation_plan": False,
+            },
+        ])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["missing_central_source"], ["audit_taxonomy_wpml_linkage"])
+        self.assertEqual(res["missing_wpml_expansion"], ["audit_jsf_filter_meta_drift"])
+        self.assertEqual(res["missing_invalidation"], ["audit_taxonomy_wpml_linkage"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

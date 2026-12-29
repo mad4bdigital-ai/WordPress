@@ -7006,77 +7006,6 @@ def build_smart_central_to_target_map(
             decisions_by_cid[cid] = dec2
             c_to_t_id[cid] = int(dec2["matched_target_id"])
 
-    decisions = list(decisions_by_cid.values())
-    return {
-        "c_to_t_id": c_to_t_id,
-        "decisions": decisions,
-        "matched_update": [d for d in decisions if d["action"] == "update_in_place"],
-        "ambiguous": [d for d in decisions if d["action"] == "hold_ambiguous"],
-        "create_new": [d for d in decisions if d["action"] == "create_new"],
-    }
-
-def build_smart_central_to_target_map(
-    central_rows: List[Dict[str, Any]],
-    target_rows: List[Dict[str, Any]],
-    *,
-    explicit_id_map: Optional[Dict[int, int]] = None,
-) -> Dict[str, Any]:
-    """Two-pass smart resolver mapping Central templates to existing target templates without duplication."""
-    t_by_trid: Dict[int, Dict[str, int]] = {}
-    t_id_to_trid: Dict[int, int] = {}
-    for r in target_rows:
-        tid = int(r.get("ID") or r.get("id") or 0)
-        ttrid = int(r.get("trid") or 0)
-        tlang = str(r.get("language_code") or r.get("lang") or "en").strip().lower()
-        if tid > 0 and ttrid > 0:
-            t_by_trid.setdefault(ttrid, {})[tlang] = tid
-            t_id_to_trid[tid] = ttrid
-
-    c_to_t_id: Dict[int, int] = {}
-    trid_sibling_map: Dict[Tuple[int, str], int] = {}
-    decisions_by_cid: Dict[int, Dict[str, Any]] = {}
-
-    # Seed explicit map and propagate target TRIDs
-    for c_raw, t_raw in (explicit_id_map or {}).items():
-        cid, tid = int(c_raw), int(t_raw)
-        if cid > 0 and tid > 0:
-            c_to_t_id[cid] = tid
-
-    # Pass 1: direct matching (explicit / exact ID / slug / title / structural similarity)
-    for c_row in central_rows:
-        cid = int(c_row.get("ID") or c_row.get("id") or 0)
-        ctrid = int(c_row.get("trid") or 0)
-        dec = resolve_target_template_match(
-            c_row,
-            target_rows,
-            explicit_id_map=c_to_t_id,
-            trid_sibling_map=trid_sibling_map,
-        )
-        decisions_by_cid[cid] = dec
-        if dec["action"] == "update_in_place" and dec["matched_target_id"]:
-            tid = int(dec["matched_target_id"])
-            c_to_t_id[cid] = tid
-            ttrid = t_id_to_trid.get(tid, 0)
-            if ctrid > 0 and ttrid > 0:
-                for sib_lang, sib_tid in t_by_trid.get(ttrid, {}).items():
-                    trid_sibling_map.setdefault((ctrid, sib_lang), sib_tid)
-
-    # Pass 2: propagate newly discovered TRID sibling links to unresolved Central rows
-    for c_row in central_rows:
-        cid = int(c_row.get("ID") or c_row.get("id") or 0)
-        prev = decisions_by_cid.get(cid)
-        if prev and prev["action"] == "update_in_place":
-            continue
-        dec2 = resolve_target_template_match(
-            c_row,
-            target_rows,
-            explicit_id_map=c_to_t_id,
-            trid_sibling_map=trid_sibling_map,
-        )
-        if dec2["action"] == "update_in_place" and dec2["matched_target_id"]:
-            decisions_by_cid[cid] = dec2
-            c_to_t_id[cid] = int(dec2["matched_target_id"])
-
     # Pass 3: Detect TRID alignment drift and source_language_code drift across matched siblings
     t_row_by_id = {int(r.get("ID") or r.get("id") or 0): r for r in target_rows if int(r.get("ID") or r.get("id") or 0) > 0}
     anchor_t_trid_by_ctrid: Dict[int, int] = {}
@@ -7921,4 +7850,120 @@ def audit_and_plan_central_taxonomy_parent_trid_parity(
         "repair_actions": repair_actions,
         "missing_parent_siblings": missing_parent_siblings,
         "alerts": alerts,
+    }
+
+
+def expand_scope_to_wpml_siblings(
+    rows: list[dict[str, Any]],
+    target_ids: list[int] | set[int] | None,
+    *,
+    id_key: str = "post_id",
+    trid_key: str = "trid",
+) -> dict[str, Any]:
+    """Expand any targeted ID list to all rows sharing the same WPML trid.
+
+    Prevents partial fixes that update only the English/source-locale item
+    while leaving translated siblings out of sync.
+    """
+    if target_ids is None:
+        all_ids = sorted({int(r[id_key]) for r in rows if int(r.get(id_key) or 0) > 0})
+        all_trids = sorted({int(r[trid_key]) for r in rows if int(r.get(trid_key) or 0) > 0})
+        return {"expanded_trids": all_trids, "expanded_ids": all_ids, "rows": list(rows)}
+
+    id_set = {int(x) for x in target_ids}
+    seed_trids = {
+        int(r[trid_key])
+        for r in rows
+        if int(r.get(id_key) or 0) in id_set and int(r.get(trid_key) or 0) > 0
+    }
+    expanded_rows = [
+        r for r in rows
+        if int(r.get(id_key) or 0) in id_set
+        or (seed_trids and int(r.get(trid_key) or 0) in seed_trids)
+    ]
+    expanded_ids = sorted({int(r[id_key]) for r in expanded_rows if int(r.get(id_key) or 0) > 0})
+    return {
+        "expanded_trids": sorted(seed_trids),
+        "expanded_ids": expanded_ids,
+        "rows": expanded_rows,
+    }
+
+
+def build_post_apply_invalidation_plan(
+    *,
+    taxonomies: list[str] | tuple[str, ...] = (),
+    elementor_post_ids: list[int] | tuple[int, ...] = (),
+    page_urls: list[str] | tuple[str, ...] = (),
+    clear_elementor_css: bool = False,
+    purge_litespeed: bool = True,
+) -> dict[str, Any]:
+    """Build a standardized post-apply cache/CSS/hierarchy invalidation contract.
+
+    Covers the real stale-cache failure modes observed in production:
+    1) WP taxonomy hierarchy option cache (`{taxonomy}_children`).
+    2) Elementor per-post `_elementor_css` meta & global CSS file cache.
+    3) LiteSpeed on-disk/server cache (CLI purge + HTTP PURGE + live bare-URL check).
+    """
+    steps: list[dict[str, Any]] = []
+    for tax in sorted({str(t).strip() for t in taxonomies if str(t).strip()}):
+        steps.append({
+            "kind": "taxonomy_hierarchy_cache",
+            "taxonomy": tax,
+            "actions": [f"delete_option('{tax}_children')", f"clean_term_cache(ids, '{tax}')", f"_get_term_hierarchy('{tax}')"],
+        })
+    el_ids = sorted({int(x) for x in elementor_post_ids if int(x) > 0})
+    if el_ids:
+        steps.append({
+            "kind": "elementor_post_css",
+            "post_ids": el_ids,
+            "actions": ["delete_post_meta(id, '_elementor_css')"],
+        })
+    if clear_elementor_css or el_ids:
+        steps.append({
+            "kind": "elementor_global_css_cache",
+            "actions": ["Elementor\Plugin::$instance->files_manager->clear_cache()"],
+        })
+    if purge_litespeed:
+        urls = sorted({str(u).strip() for u in page_urls if str(u).strip()})
+        steps.append({
+            "kind": "litespeed_cache_purge",
+            "urls": urls,
+            "actions": ["wp litespeed-purge all", "http_purge_urls", "verify_bare_url_cache_miss_or_fresh_dom"],
+            "require_bare_url_readback": True,
+        })
+    return {
+        "has_invalidation_steps": bool(steps),
+        "taxonomies": sorted({str(t).strip() for t in taxonomies if str(t).strip()}),
+        "elementor_post_ids": el_ids,
+        "page_urls": sorted({str(u).strip() for u in page_urls if str(u).strip()}),
+        "steps": steps,
+    }
+
+
+def audit_reconciliation_family_contract_gaps(
+    guard_descriptors: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Audit guard families for the 3 systemic blind spots found across incidents.
+
+    Descriptor keys: {name, checks_central_source: bool, expands_wpml_trid: bool,
+    emits_invalidation_plan: bool, mutates_or_plans_wp_state: bool}.
+    """
+    missing_central_source: list[str] = []
+    missing_wpml_expansion: list[str] = []
+    missing_invalidation: list[str] = []
+    for d in guard_descriptors:
+        name = str(d.get("name") or "")
+        if not name:
+            continue
+        if not d.get("checks_central_source", False):
+            missing_central_source.append(name)
+        if not d.get("expands_wpml_trid", False):
+            missing_wpml_expansion.append(name)
+        if d.get("mutates_or_plans_wp_state", False) and not d.get("emits_invalidation_plan", False):
+            missing_invalidation.append(name)
+    return {
+        "ok": not (missing_central_source or missing_wpml_expansion or missing_invalidation),
+        "missing_central_source": sorted(missing_central_source),
+        "missing_wpml_expansion": sorted(missing_wpml_expansion),
+        "missing_invalidation": sorted(missing_invalidation),
     }
