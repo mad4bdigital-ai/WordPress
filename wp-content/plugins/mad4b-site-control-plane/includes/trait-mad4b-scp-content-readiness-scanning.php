@@ -750,7 +750,19 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                     && preg_match('/^optional_(?:schedule_[0-9]{4,8}|sharm_supplier_pending)$/D',$code)
                     && class_exists('MAD4B_Optional_Excursion_Schedule_V1',false)
                     && MAD4B_Optional_Excursion_Schedule_V1::acceptsIssue((array)$row);
-                $valid=$wpmlPriorityValid && is_array($row) && ($dfsb||$localization||$performance||$pricing||$structural||$ratePlan||$gallery||$gttd||$companyPolicy||$companyTourPublication||$faqGap||$homeCopy||$elementorCopy||$mediaOrigin||$tourPhotoQuality||$storyMonitor||$nileInheritance||$destinationTermAlerts||$cp4Cost||$transportPDFAlert||$optionalExcursionAlert) &&
+                // Read-only accommodation & transport integrity checks (cruise taxonomy, rate status, capacity, WPML parity).
+                $accommodationTransportIntegrity=($source==='mad4b-accommodation-transport-integrity')
+                    && $type==='site' && $object_id===0
+                    && in_array($code,array(
+                        'integrity_cruise_destinations_missing',
+                        'integrity_cruise_package_level_missing',
+                        'integrity_tour_rate_accommodation_not_ready',
+                        'integrity_transport_capacity_missing',
+                        'integrity_tour_rate_stages_parity_mismatch',
+                    ),true)
+                    && class_exists('MAD4B_Accommodation_Transport_Integrity_Alerts_V1',false)
+                    && MAD4B_Accommodation_Transport_Integrity_Alerts_V1::admissible((array)$row);
+                $valid=$wpmlPriorityValid && is_array($row) && ($dfsb||$localization||$performance||$pricing||$structural||$ratePlan||$gallery||$gttd||$companyPolicy||$companyTourPublication||$faqGap||$homeCopy||$elementorCopy||$mediaOrigin||$tourPhotoQuality||$storyMonitor||$nileInheritance||$destinationTermAlerts||$cp4Cost||$transportPDFAlert||$optionalExcursionAlert||$accommodationTransportIntegrity) &&
                     hash_equals($expected,$id) &&
                     in_array($row['severity']??'',array('critical','high','medium','low'),true) &&
                     is_string($row['label']??null) &&

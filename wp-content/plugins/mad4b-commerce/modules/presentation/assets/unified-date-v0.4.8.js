@@ -1138,8 +1138,9 @@
     if(!region)return;
     const ids=new Set([...region.querySelectorAll('[data-rate-actions]')]
       .map(el=>el.dataset.rateActions).filter(v=>/^[1-9][0-9]*$/.test(v)));
+    const normTxt=(region.textContent||'').replace(/\s+/g,' ').trim();
     const noData=!!region.querySelector('.jet-listing-not-found,.jet-listing-grid__no-results')
-      ||(ids.size===0 && /^\s*(?:No data|No data was found|No results)\s*$/i.test(region.textContent||''));
+      ||(ids.size===0 && (serverFound===0 || /(?:^|\b)(?:No data was found|No data|No results)(?:\b|$)/i.test(normTxt)));
     if(ids.size>0) syncQueryCount(310,ids.size);
     else if(noData) syncQueryCount(310,0);
     if(ids.size>0||noData){
@@ -1525,12 +1526,23 @@
         if(fluentSyncDepth)return;
         if(!event.target?.matches?.('input[name="datetime"],input[name="datetime_2"],input[name="tour_date_flexibility"]'))
           return;
+        const pickedDateInput=event.target.matches?.('input[name="datetime"],input[name="datetime_2"]')?event.target:null;
+        if(pickedDateInput&&pickedDateInput.value){
+          const fp=pickedDateInput._flatpickr;
+          if(fp&&typeof fp.close==='function'){try{fp.close();}catch(_){}}
+          if(typeof pickedDateInput.blur==='function'){try{pickedDateInput.blur();}catch(_){}}
+        }
         formRevision++;
         markFormDatePending(true);
         clearTimeout(fluentReverseTimer);
         fluentReverseTimer=setTimeout(()=>{
           onFluentDateChange(form);
           updateNativeFluentBounds(form);
+          if(pickedDateInput&&pickedDateInput.value){
+            const fp2=pickedDateInput._flatpickr;
+            if(fp2&&fp2.isOpen&&typeof fp2.close==='function'){try{fp2.close();}catch(_){}}
+            if(document.activeElement===pickedDateInput){try{pickedDateInput.blur();}catch(_){}}
+          }
         },110);
       });
       // Fluent Forms has read-only flatpickr inputs, so invalid intervals need
@@ -1554,8 +1566,9 @@
     if(cfg.context==='single'){
       watchRateActiveFilters();
       syncRateActiveFilters();
-      // Initial PHP count and real accordion must agree, including after reload.
+      // Initial PHP count and real accordion must agree, including after reload and delayed hydration.
       reconcileRatePresentationCount();
+      [200,600].forEach(delay=>setTimeout(()=>reconcileRatePresentationCount(),delay));
     }
   }
   // Elementor Popup search is created only on interaction. Only the

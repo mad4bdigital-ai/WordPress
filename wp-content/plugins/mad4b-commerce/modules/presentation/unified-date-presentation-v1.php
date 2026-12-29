@@ -73,6 +73,47 @@ function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $wind
     return $meta;
 }
 
+/**
+ * Resolve the current published Tour ID dynamically across singular renders,
+ * JetSmartFilters AJAX, and JetEngine native lazy-load AJAX (get_listing).
+ * Returns 0 on archives and non-tour contexts. Presentation-only; never grants
+ * booking, checkout, or pricing authority.
+ */
+function mad4b_unified_date_current_tour_id_v1(array $args = []): int {
+    if (function_exists('shared_product_verified_presentation_tour_id')) {
+        $verified = (int) shared_product_verified_presentation_tour_id();
+        if ($verified > 0) return $verified;
+    }
+    if (wp_doing_ajax()) {
+        $candidates = [];
+        $pq = $_POST['page_settings']['queried_id'] ?? null;
+        if (is_string($pq) && preg_match('/^([1-9][0-9]*)\|WP_Post$/D', $pq, $m)) {
+            $candidates[] = absint($m[1]);
+        } elseif (is_scalar($pq) && ctype_digit((string)$pq)) {
+            $candidates[] = absint($pq);
+        }
+        $sq = $_POST['settings']['queried_id'] ?? null;
+        if (is_scalar($sq) && ctype_digit((string)$sq)) {
+            $candidates[] = absint($sq);
+        }
+        if (!empty($args['queried_object_id']) && is_scalar($args['queried_object_id']) && ctype_digit((string)$args['queried_object_id'])) {
+            $candidates[] = absint($args['queried_object_id']);
+        }
+        foreach ($candidates as $cand) {
+            if ($cand > 0 && get_post_type($cand) === 'tours-and-activities' && get_post_status($cand) === 'publish') {
+                return $cand;
+            }
+        }
+        return 0;
+    }
+    if (is_singular('tours-and-activities')) {
+        $cand = (int) get_queried_object_id();
+        if ($cand > 0 && get_post_type($cand) === 'tours-and-activities' && get_post_status($cand) === 'publish') {
+            return $cand;
+        }
+    }
+    return 0;
+}
 function mad4b_unified_date_request_v1(): array {
     // A cleared date in a JetSmartFilters AJAX request must not re-inherit
     // a stale date from the referrer URL.
@@ -127,7 +168,7 @@ function mad4b_unified_date_request_v1(): array {
             if (!is_scalar($candidate[$key])) return ['status'=>'invalid','reason'=>'invalid_input_shape'];
             $input[$key] = sanitize_text_field(wp_unslash((string)$candidate[$key]));
         }
-        $normalized = MAD4B_Unified_Date_Intent_V1::normalize($input,true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+        $normalized = MAD4B_Unified_Date_Intent_V1::normalize($input,true,mad4b_unified_date_current_tour_id_v1());
         return is_wp_error($normalized)
             ? ['status'=>'invalid', 'reason'=>$normalized->get_error_code()]
             : (is_array($normalized) ? ['status'=>'valid','intent'=>$normalized] : ['status'=>'absent']);
@@ -135,7 +176,7 @@ function mad4b_unified_date_request_v1(): array {
     if (isset($_GET['travel_date']) && is_scalar($_GET['travel_date'])) {
         $legacyDate=MAD4B_Unified_Date_Intent_V1::parse_legacy_date(wp_unslash((string)$_GET['travel_date']));
         if ($legacyDate) {
-            $candidate=MAD4B_Unified_Date_Intent_V1::normalize(['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$legacyDate],true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+            $candidate=MAD4B_Unified_Date_Intent_V1::normalize(['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$legacyDate],true,mad4b_unified_date_current_tour_id_v1());
             if(is_array($candidate))return ['status'=>'valid','intent'=>$candidate];
         }
     }
@@ -257,7 +298,7 @@ add_filter('jet-search/ajax-search/query-args',static function($args,$handler){
         if(!is_scalar($_GET[$key])){$args['post__in']=[0];return $args;}
         $data[$key]=sanitize_text_field(wp_unslash((string)$_GET[$key]));
     }
-    $parsed=MAD4B_Unified_Date_Intent_V1::normalize($data,true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+    $parsed=MAD4B_Unified_Date_Intent_V1::normalize($data,true,mad4b_unified_date_current_tour_id_v1());
     if(!is_array($parsed) || is_wp_error($parsed)){$args['post__in']=[0];return $args;}
     $ids=MAD4B_Unified_Date_Intent_V1::matching_tour_ids($parsed);
     $args['post__in']=mad4b_unified_date_intersect_post_ids_v1($ids,$args);
@@ -326,11 +367,7 @@ add_filter('jet-engine/query-builder/types/posts-query/args', static function($a
         $args['post__in']=[0];
         return $args;
     }
-    $tourId=0;
-    if(function_exists('shared_product_verified_presentation_tour_id'))
-        $tourId=(int)shared_product_verified_presentation_tour_id();
-    if(!$tourId && !wp_doing_ajax() && is_singular('tours-and-activities'))
-        $tourId=(int)get_queried_object_id();
+    $tourId = mad4b_unified_date_current_tour_id_v1($args);
     if(!$tourId || get_post_type($tourId)!=='tours-and-activities'){
         $args['post__in']=[0];
         return $args;
@@ -361,7 +398,7 @@ add_action('wp_enqueue_scripts', static function():void {
     wp_enqueue_script('flatpickr');
     wp_enqueue_style('flatpickr');
     wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.16');
-    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.18',true);
+    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.20',true);
     if (!has_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1')) {
         add_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1', 999, 2);
     }

@@ -1,0 +1,236 @@
+<?php
+/**
+ * Plugin Name: MAD4B Accommodation & Transport Integrity Alerts
+ * Description: Read-only Control Plane readiness checks for Nile Cruise taxonomy qualification, Tour Rate accommodation assignment status, Transportation capacity fields, and WPML stage parity.
+ * Version: 1.0.0
+ */
+defined('ABSPATH') || exit;
+
+if (!class_exists('MAD4B_Accommodation_Transport_Integrity_Alerts_V1', false)) {
+final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
+    public const SOURCE = 'mad4b-accommodation-transport-integrity';
+    public const CONTRACT = 'mad4b.accommodation-transport-integrity-alert.v1';
+
+    private const CODES = [
+        'integrity_cruise_destinations_missing',
+        'integrity_cruise_package_level_missing',
+        'integrity_tour_rate_accommodation_not_ready',
+        'integrity_transport_capacity_missing',
+        'integrity_tour_rate_stages_parity_mismatch',
+    ];
+
+    private static array $issued = [];
+    private static bool $complete = false;
+
+    public static function boot(): void {
+        add_filter('mad4b/content_readiness/external_issues', [self::class, 'external_issues'], 46, 2);
+    }
+
+    private static function make_issue(string $code, string $severity, string $label, int $count, array $sample_ids, array $extra = []): array {
+        $blog_id = get_current_blog_id();
+        $id = hash('sha256', $blog_id . '|site|0|' . $code);
+        return [
+            'id' => $id,
+            'post_type' => 'site',
+            'object_id' => 0,
+            'code' => $code,
+            'severity' => $severity,
+            'label' => substr($label, 0, 240),
+            'source' => self::SOURCE,
+            'source_evidence' => array_merge([
+                'contract' => self::CONTRACT,
+                'count' => $count,
+                'sample_ids' => array_values(array_slice($sample_ids, 0, 20)),
+                'read_only_scan' => true,
+            ], $extra),
+        ];
+    }
+
+    public static function scan(): array {
+        global $wpdb;
+        self::$issued = [];
+        self::$complete = false;
+
+        $issues = [];
+        $summary = [
+            'contract' => self::CONTRACT,
+            'source' => self::SOURCE,
+            'cruise_total_en' => 0,
+            'cruise_missing_destinations' => 0,
+            'cruise_missing_package_levels' => 0,
+            'tour_rates_en_not_ready' => 0,
+            'transport_missing_seat_capacity' => 0,
+            'transport_missing_luggage' => 0,
+            'tour_rate_stages_parity_mismatches' => 0,
+        ];
+
+        // 1. EN published Nile Cruises (property-types term_id = 2150)
+        $cruise_ids = $wpdb->get_col("
+            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->prefix}icl_translations t
+                ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
+            INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+            INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+            WHERE p.post_type = 'properties' AND p.post_status = 'publish'
+              AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
+            ORDER BY p.ID ASC
+        ");
+        $summary['cruise_total_en'] = count($cruise_ids);
+
+        $no_dest = [];
+        $no_pkg = [];
+        foreach ($cruise_ids as $cid) {
+            $cid = (int)$cid;
+            $d = wp_get_object_terms($cid, 'destinations', ['fields' => 'ids']);
+            $pk = wp_get_object_terms($cid, 'package_levels', ['fields' => 'ids']);
+            if (empty($d) || is_wp_error($d)) {
+                $no_dest[] = $cid;
+            }
+            if (empty($pk) || is_wp_error($pk)) {
+                $no_pkg[] = $cid;
+            }
+        }
+        $summary['cruise_missing_destinations'] = count($no_dest);
+        $summary['cruise_missing_package_levels'] = count($no_pkg);
+
+        if ($no_dest) {
+            $issues[] = self::make_issue(
+                'integrity_cruise_destinations_missing',
+                'high',
+                sprintf('Nile Cruises missing destinations taxonomy: %d of %d EN published', count($no_dest), count($cruise_ids)),
+                count($no_dest),
+                $no_dest
+            );
+        }
+        if ($no_pkg) {
+            $issues[] = self::make_issue(
+                'integrity_cruise_package_level_missing',
+                'high',
+                sprintf('Nile Cruises missing package_levels taxonomy: %d of %d EN published', count($no_pkg), count($cruise_ids)),
+                count($no_pkg),
+                $no_pkg
+            );
+        }
+
+        // 2. EN published tour-rates without _accommodation_assignment_status = ready
+        $not_ready_ids = array_map('intval', $wpdb->get_col("
+            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->prefix}icl_translations t
+                ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
+            LEFT JOIN {$wpdb->postmeta} pm
+                ON pm.post_id = p.ID AND pm.meta_key = '_accommodation_assignment_status'
+            WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+              AND (pm.meta_value IS NULL OR pm.meta_value != 'ready')
+            ORDER BY p.ID ASC
+        "));
+        $summary['tour_rates_en_not_ready'] = count($not_ready_ids);
+        if ($not_ready_ids) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_accommodation_not_ready',
+                'high',
+                sprintf('Tour Rates without ready accommodation assignment status: %d EN published', count($not_ready_ids)),
+                count($not_ready_ids),
+                $not_ready_ids
+            );
+        }
+
+        // 3. Published transportations missing mad4b_seat_capacity or trans_luggage
+        $trans_ids = $wpdb->get_col("
+            SELECT ID FROM {$wpdb->posts}
+            WHERE post_type = 'transportations' AND post_status = 'publish'
+            ORDER BY ID ASC
+        ");
+        $no_seat = [];
+        $no_lug = [];
+        foreach ($trans_ids as $tid) {
+            $tid = (int)$tid;
+            $s = get_post_meta($tid, 'mad4b_seat_capacity', true);
+            $l = get_post_meta($tid, 'trans_luggage', true);
+            if ($s === '' || $s === false) {
+                $no_seat[] = $tid;
+            }
+            if ($l === '' || $l === false) {
+                $no_lug[] = $tid;
+            }
+        }
+        $summary['transport_missing_seat_capacity'] = count($no_seat);
+        $summary['transport_missing_luggage'] = count($no_lug);
+        $cap_union = array_values(array_unique(array_merge($no_seat, $no_lug)));
+        if ($cap_union) {
+            $issues[] = self::make_issue(
+                'integrity_transport_capacity_missing',
+                'medium',
+                sprintf('Transportations missing capacity meta (seats: %d, luggage: %d of %d)', count($no_seat), count($no_lug), count($trans_ids)),
+                count($cap_union),
+                $cap_union,
+                ['missing_seat_count' => count($no_seat), 'missing_luggage_count' => count($no_lug)]
+            );
+        }
+
+        // 4. Translated tour-rates has_multiple_accommodation_stages parity vs EN source
+        $mismatch_rows = $wpdb->get_results("
+            SELECT tr_p.ID AS tr_id
+            FROM {$wpdb->posts} en_p
+            INNER JOIN {$wpdb->prefix}icl_translations en_t
+                ON en_t.element_id = en_p.ID AND en_t.element_type = 'post_tour-rates' AND en_t.language_code = 'en'
+            INNER JOIN {$wpdb->prefix}icl_translations tr_t
+                ON tr_t.trid = en_t.trid AND tr_t.element_type = 'post_tour-rates' AND tr_t.language_code != 'en'
+            INNER JOIN {$wpdb->posts} tr_p
+                ON tr_p.ID = tr_t.element_id AND tr_p.post_status = 'publish'
+            LEFT JOIN {$wpdb->postmeta} en_pm
+                ON en_pm.post_id = en_p.ID AND en_pm.meta_key = 'has_multiple_accommodation_stages'
+            LEFT JOIN {$wpdb->postmeta} tr_pm
+                ON tr_pm.post_id = tr_p.ID AND tr_pm.meta_key = 'has_multiple_accommodation_stages'
+            WHERE en_p.post_type = 'tour-rates' AND en_p.post_status = 'publish'
+              AND COALESCE(en_pm.meta_value, '') != COALESCE(tr_pm.meta_value, '')
+            ORDER BY tr_p.ID ASC
+        ", ARRAY_A);
+        $mismatch_ids = array_map(static fn($r) => (int)$r['tr_id'], (array)$mismatch_rows);
+        $summary['tour_rate_stages_parity_mismatches'] = count($mismatch_ids);
+        if ($mismatch_ids) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_stages_parity_mismatch',
+                'high',
+                sprintf('Translated Tour Rates with has_multiple_accommodation_stages parity drift: %d', count($mismatch_ids)),
+                count($mismatch_ids),
+                $mismatch_ids
+            );
+        }
+
+        foreach ($issues as $row) {
+            self::$issued[$row['id']] = $row;
+        }
+        self::$complete = true;
+
+        return [
+            'complete' => true,
+            'summary' => $summary,
+            'issues' => $issues,
+        ];
+    }
+
+    public static function external_issues($previous, $cfg = null) {
+        if (!is_array($previous)) {
+            return $previous;
+        }
+        $scan = self::scan();
+        if (empty($scan['complete'])) {
+            return $previous;
+        }
+        return array_merge($previous, $scan['issues']);
+    }
+
+    public static function admissible(array $row): bool {
+        if (!self::$complete) {
+            return false;
+        }
+        $key = (string)($row['id'] ?? '');
+        if (!isset(self::$issued[$key])) {
+            return false;
+        }
+        return $row === self::$issued[$key]
+            && in_array((string)($row['code'] ?? ''), self::CODES, true);
+    }
+}
+MAD4B_Accommodation_Transport_Integrity_Alerts_V1::boot();
+}
