@@ -2719,3 +2719,91 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         ]
         res2 = resolve_target_template_match(c_row, t_two_active)
         self.assertEqual(res2["action"], "hold_ambiguous")
+
+
+    def test_homepage_template_parity_detects_syncs_and_plans_css_regen(self):
+        from reconciliation_post_apply_guards import (
+            apply_homepage_template_parity_sync,
+            audit_and_plan_homepage_template_parity,
+        )
+
+        en_home = [
+            {
+                "id": "dbb645e",
+                "elType": "container",
+                "elements": [
+                    {"id": "e058b9c", "elType": "widget", "widgetType": "shortcode", "settings": {}},
+                    {"id": "e4eac5b", "elType": "widget", "widgetType": "template", "settings": {"template_id": "68953"}},
+                    {"id": "7c33b79", "elType": "widget", "widgetType": "shortcode", "settings": {}},
+                    {
+                        "id": "22e88af",
+                        "elType": "container",
+                        "elements": [
+                            {"id": "fa1b485", "elType": "widget", "widgetType": "template", "settings": {"template_id": "25928"}},
+                            {"id": "089e17a", "elType": "widget", "widgetType": "template", "settings": {"template_id": "25935"}},
+                            {"id": "2df64aa", "elType": "widget", "widgetType": "template", "settings": {"template_id": "43704"}},
+                        ],
+                    },
+                ],
+            }
+        ]
+        it_home = [
+            {
+                "id": "dbb645e",
+                "elType": "container",
+                "elements": [
+                    {"id": "e058b9c", "elType": "widget", "widgetType": "shortcode", "settings": {}},
+                    {"id": "7c33b79", "elType": "widget", "widgetType": "shortcode", "settings": {}},
+                    {
+                        "id": "22e88af",
+                        "elType": "container",
+                        "elements": [
+                            {"id": "fa1b485", "elType": "widget", "widgetType": "template", "settings": {"template_id": "40090"}},
+                            {"id": "2df64aa", "elType": "widget", "widgetType": "template", "settings": {"template_id": "57097"}},
+                        ],
+                    },
+                ],
+            }
+        ]
+
+        plan = audit_and_plan_homepage_template_parity(
+            en_home,
+            {"it": it_home},
+            {("68953", "it"): 39557, ("25935", "it"): 40080},
+            target_page_ids={"it": 43771},
+            css_status_by_id={39557: False, 40080: False, 43771: True},
+        )
+        self.assertFalse(plan["ok"])
+        self.assertEqual(len(plan["missing_by_lang"]["it"]), 2)
+        self.assertEqual(plan["unresolved_missing"], [])
+        self.assertEqual(plan["missing_css_ids"], [39557, 40080])
+        self.assertEqual(plan["css_regen_ids"], [39557, 40080, 43771])
+
+        applied = apply_homepage_template_parity_sync(it_home, plan["sync_actions"]["it"])
+        self.assertEqual(applied["inserted_count"], 2)
+        top_ids = [el["id"] for el in applied["elements"][0]["elements"]]
+        self.assertEqual(top_ids, ["e058b9c", "e4eac5b", "7c33b79", "22e88af"])
+        inner_ids = [el["id"] for el in applied["elements"][0]["elements"][3]["elements"]]
+        self.assertEqual(inner_ids, ["fa1b485", "089e17a", "2df64aa"])
+        # Confirm idempotency
+        applied_again = apply_homepage_template_parity_sync(applied["elements"], plan["sync_actions"]["it"])
+        self.assertEqual(applied_again["inserted_count"], 0)
+        # Re-audit passes when CSS exists
+        post_plan = audit_and_plan_homepage_template_parity(
+            en_home,
+            {"it": applied["elements"]},
+            {("68953", "it"): 39557, ("25935", "it"): 40080},
+            target_page_ids={"it": 43771},
+            css_status_by_id={39557: True, 40080: True, 43771: True},
+        )
+        self.assertTrue(post_plan["ok"])
+
+    def test_jet_listing_custom_query_flag_parity(self):
+        from reconciliation_post_apply_guards import audit_jet_listing_custom_query_flag_parity
+
+        src = [{"id": "c1", "elType": "container", "elements": [{"id": "f7aad8", "elType": "widget", "widgetType": "jet-listing-grid", "settings": {"custom_query": "", "custom_query_id": "158"}}]}]
+        tgt = [{"id": "c1", "elType": "container", "elements": [{"id": "f7aad8", "elType": "widget", "widgetType": "jet-listing-grid", "settings": {"custom_query_id": "158"}}]}]
+        res = audit_jet_listing_custom_query_flag_parity(src, tgt, template_id=56058, language="it")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["drifted"][0]["missing_key"], "custom_query")
+        self.assertEqual(res["drifted"][0]["expected_value"], "")

@@ -7077,3 +7077,316 @@ def audit_jet_listing_tax_query_wpml_term_parity(
         "alerts": alerts,
         "jobs": jobs,
     }
+
+
+def _index_elementor_template_widgets(elements: Any) -> list[dict[str, Any]]:
+    """Index all template widgets in an Elementor tree with parent and anchor context."""
+    indexed: list[dict[str, Any]] = []
+
+    def _walk(nodes: Any, parent_id: str | None) -> None:
+        if not isinstance(nodes, list):
+            return
+        prev_id: str | None = None
+        for idx, node in enumerate(nodes):
+            if not isinstance(node, dict):
+                continue
+            nid = str(node.get("id") or "")
+            if node.get("widgetType") == "template":
+                settings = node.get("settings") or {}
+                tid = str(settings.get("template_id") or "").strip()
+                indexed.append({
+                    "widget_id": nid,
+                    "template_id": tid,
+                    "parent_id": parent_id,
+                    "after_widget_id": prev_id,
+                    "index": idx,
+                    "node": node,
+                })
+            children = node.get("elements")
+            if isinstance(children, list) and children:
+                _walk(children, nid or parent_id)
+            if nid:
+                prev_id = nid
+
+    _walk(elements, None)
+    return indexed
+
+
+def audit_and_plan_homepage_template_parity(
+    source_elements: Any,
+    target_elements_by_lang: dict[str, Any],
+    sibling_template_map: dict[tuple[str, str], str | int],
+    *,
+    target_page_ids: dict[str, int] | None = None,
+    css_status_by_id: dict[int | str, bool] | None = None,
+) -> dict[str, Any]:
+    """Audit template_id parity between source Home and WPML translations, planning sync & CSS regen."""
+    import copy
+
+    src_widgets = _index_elementor_template_widgets(source_elements)
+    src_by_wid = {w["widget_id"]: w for w in src_widgets if w["widget_id"]}
+
+    missing_by_lang: dict[str, list[dict[str, Any]]] = {}
+    extra_by_lang: dict[str, list[dict[str, Any]]] = {}
+    unresolved_missing: list[dict[str, Any]] = []
+    sync_actions: dict[str, list[dict[str, Any]]] = {}
+    css_regen_ids: set[int] = set()
+    missing_css_ids: list[int] = []
+
+    def _needs_css(post_id: int | str | None) -> bool:
+        if css_status_by_id is None or post_id is None:
+            return False
+        s_id = str(post_id).strip()
+        if not s_id.isdigit():
+            return False
+        if int(s_id) in css_status_by_id:
+            return not bool(css_status_by_id[int(s_id)])
+        if s_id in css_status_by_id:
+            return not bool(css_status_by_id[s_id])
+        return False
+
+    for lang, t_elements in sorted(target_elements_by_lang.items()):
+        t_widgets = _index_elementor_template_widgets(t_elements)
+        t_by_wid = {w["widget_id"]: w for w in t_widgets if w["widget_id"]}
+        page_id = (target_page_ids or {}).get(lang)
+
+        lang_missing: list[dict[str, Any]] = []
+        lang_actions: list[dict[str, Any]] = []
+        lang_extra = [
+            {"widget_id": w["widget_id"], "template_id": w["template_id"]}
+            for w in t_widgets
+            if w["widget_id"] and w["widget_id"] not in src_by_wid
+        ]
+        if lang_extra:
+            extra_by_lang[lang] = lang_extra
+
+        for w in src_widgets:
+            wid = w["widget_id"]
+            if not wid or wid in t_by_wid:
+                continue
+            src_tid = w["template_id"]
+            sib = sibling_template_map.get((src_tid, lang))
+            if sib is None or str(sib).strip() == "":
+                rec = {
+                    "language": lang,
+                    "widget_id": wid,
+                    "source_template_id": src_tid,
+                    "parent_id": w["parent_id"],
+                }
+                unresolved_missing.append(rec)
+                lang_missing.append({**rec, "mapped_template_id": None})
+                continue
+
+            sib_str = str(sib).strip()
+            node_copy = copy.deepcopy(w["node"])
+            node_copy.setdefault("settings", {})["template_id"] = sib_str
+            action = {
+                "action": "insert_template_widget",
+                "language": lang,
+                "widget_id": wid,
+                "source_template_id": src_tid,
+                "template_id": sib_str,
+                "parent_id": w["parent_id"],
+                "after_widget_id": w["after_widget_id"],
+                "index": w["index"],
+                "widget_node": node_copy,
+            }
+            lang_actions.append(action)
+            lang_missing.append({
+                "widget_id": wid,
+                "source_template_id": src_tid,
+                "mapped_template_id": sib_str,
+                "parent_id": w["parent_id"],
+            })
+            if sib_str.isdigit():
+                css_regen_ids.add(int(sib_str))
+            if page_id is not None:
+                css_regen_ids.add(int(page_id))
+
+        if lang_missing:
+            missing_by_lang[lang] = lang_missing
+        if lang_actions:
+            sync_actions[lang] = lang_actions
+
+        for tw in t_widgets:
+            if _needs_css(tw["template_id"]):
+                pid = int(tw["template_id"])
+                missing_css_ids.append(pid)
+                css_regen_ids.add(pid)
+        if page_id is not None and _needs_css(page_id):
+            missing_css_ids.append(int(page_id))
+            css_regen_ids.add(int(page_id))
+
+    for (_, _lang), sib in sibling_template_map.items():
+        if _needs_css(sib):
+            pid = int(str(sib).strip())
+            missing_css_ids.append(pid)
+            css_regen_ids.add(pid)
+
+    missing_css_ids = sorted(set(missing_css_ids))
+    sorted_regen = sorted(css_regen_ids)
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if missing_by_lang:
+        alerts.append({
+            "code": "homepage_translation_template_parity_drift",
+            "severity": "high",
+            "languages": sorted(missing_by_lang.keys()),
+            "missing_count": sum(len(v) for v in missing_by_lang.values()),
+        })
+        jobs.append({
+            "kind": "template_sync_job",
+            "action": "insert_missing_homepage_template_widgets",
+            "languages": sorted(sync_actions.keys()),
+        })
+    if unresolved_missing:
+        alerts.append({
+            "code": "homepage_missing_wpml_template_sibling",
+            "severity": "high",
+            "count": len(unresolved_missing),
+        })
+    if missing_css_ids:
+        alerts.append({
+            "code": "homepage_translated_template_css_missing",
+            "severity": "medium",
+            "count": len(missing_css_ids),
+        })
+    if sorted_regen:
+        jobs.append({
+            "kind": "cache_job",
+            "action": "regenerate_elementor_post_css",
+            "post_ids": sorted_regen,
+        })
+
+    return {
+        "ok": not missing_by_lang and not unresolved_missing and not missing_css_ids,
+        "missing_by_lang": missing_by_lang,
+        "extra_by_lang": extra_by_lang,
+        "unresolved_missing": unresolved_missing,
+        "missing_css_ids": missing_css_ids,
+        "sync_actions": sync_actions,
+        "css_regen_ids": sorted_regen,
+        "alerts": alerts,
+        "jobs": jobs,
+    }
+
+
+def apply_homepage_template_parity_sync(
+    target_elements: Any,
+    sync_actions: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Idempotently insert missing template widgets into a translated Home Elementor tree."""
+    import copy
+
+    tree = copy.deepcopy(target_elements if isinstance(target_elements, list) else [])
+    inserted_ids: list[str] = []
+
+    def _collect_ids(nodes: Any, out: set[str]) -> None:
+        if not isinstance(nodes, list):
+            return
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            nid = str(node.get("id") or "")
+            if nid:
+                out.add(nid)
+            _collect_ids(node.get("elements"), out)
+
+    def _find_children_list(nodes: list[Any], parent_id: str | None) -> list[Any] | None:
+        if parent_id is None:
+            return nodes
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            if str(node.get("id") or "") == parent_id:
+                ch = node.setdefault("elements", [])
+                return ch if isinstance(ch, list) else None
+            sub = node.get("elements")
+            if isinstance(sub, list):
+                found = _find_children_list(sub, parent_id)
+                if found is not None:
+                    return found
+        return None
+
+    existing_ids: set[str] = set()
+    _collect_ids(tree, existing_ids)
+
+    for act in sync_actions:
+        wid = str(act.get("widget_id") or "")
+        if not wid or wid in existing_ids:
+            continue
+        parent_list = _find_children_list(tree, act.get("parent_id"))
+        if parent_list is None:
+            continue
+        after_id = act.get("after_widget_id")
+        insert_pos = len(parent_list)
+        if after_id:
+            for idx, item in enumerate(parent_list):
+                if isinstance(item, dict) and str(item.get("id") or "") == str(after_id):
+                    insert_pos = idx + 1
+                    break
+        elif isinstance(act.get("index"), int):
+            insert_pos = max(0, min(act["index"], len(parent_list)))
+        parent_list.insert(insert_pos, copy.deepcopy(act["widget_node"]))
+        existing_ids.add(wid)
+        inserted_ids.append(wid)
+
+    return {
+        "elements": tree,
+        "inserted_count": len(inserted_ids),
+        "inserted_widget_ids": inserted_ids,
+    }
+
+
+def audit_jet_listing_custom_query_flag_parity(
+    source_elements: Any,
+    translated_elements: Any,
+    *,
+    template_id: int | str | None = None,
+    language: str | None = None,
+) -> dict[str, Any]:
+    """Detect translated jet-listing-grid widgets missing explicit custom_query flag from source."""
+    def _index_grids(nodes: Any, out: dict[str, dict[str, Any]]) -> None:
+        if not isinstance(nodes, list):
+            return
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            if node.get("widgetType") == "jet-listing-grid" and node.get("id"):
+                out[str(node["id"])] = node.get("settings") or {}
+            _index_grids(node.get("elements"), out)
+
+    src_grids: dict[str, dict[str, Any]] = {}
+    tgt_grids: dict[str, dict[str, Any]] = {}
+    _index_grids(source_elements, src_grids)
+    _index_grids(translated_elements, tgt_grids)
+
+    drifted: list[dict[str, Any]] = []
+    for wid, src_s in src_grids.items():
+        tgt_s = tgt_grids.get(wid)
+        if tgt_s is None:
+            continue
+        if "custom_query" in src_s and "custom_query" not in tgt_s:
+            drifted.append({
+                "template_id": template_id,
+                "language": language,
+                "widget_id": wid,
+                "missing_key": "custom_query",
+                "expected_value": src_s.get("custom_query"),
+                "custom_query_id": tgt_s.get("custom_query_id"),
+            })
+
+    alerts: list[dict[str, Any]] = []
+    if drifted:
+        alerts.append({
+            "code": "jet_listing_custom_query_flag_missing",
+            "severity": "high",
+            "count": len(drifted),
+        })
+
+    return {
+        "ok": not drifted,
+        "drifted": drifted,
+        "alerts": alerts,
+    }
