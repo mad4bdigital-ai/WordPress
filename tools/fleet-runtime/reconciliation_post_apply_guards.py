@@ -5556,3 +5556,154 @@ def audit_wpml_translation_freshness_drift(
         "drift_count": len(drifts),
         "drifts": drifts,
     }
+
+
+def audit_wpml_string_review_and_mo_drift(
+    string_rows: list[dict[str, Any]],
+    compiled_mo_keys: dict[str, set[str]] | None = None,
+) -> dict[str, Any]:
+    """Classify WPML string translations stuck in review and detect stale compiled .l10n.php/.mo maps."""
+    safe_to_promote: list[dict[str, Any]] = []
+    blocked_unsafe: list[dict[str, Any]] = []
+    stale_mo: list[dict[str, Any]] = []
+    compiled_mo_keys = compiled_mo_keys or {}
+
+    for row in string_rows:
+        status = int(row.get("status", 0) or 0)
+        name = str(row.get("name") or "")
+        value = str(row.get("value") or "").strip()
+        src = str(row.get("source_value") or "").strip()
+        context = str(row.get("context") or "")
+        lang = str(row.get("language") or "")
+
+        lower_name = name.lower()
+        lower_val = value.lower()
+        is_unsafe = (
+            "shortcode" in lower_name
+            or "link>" in lower_name
+            or "[elementor-template" in lower_val
+            or value.startswith("/")
+            or lower_val.startswith("http")
+        )
+        if status == 3 and value:
+            entry = {"string_id": row.get("string_id"), "context": context, "name": name, "language": lang}
+            if is_unsafe:
+                blocked_unsafe.append({**entry, "alert": "wpml_unsafe_review_string_blocked"})
+            else:
+                safe_to_promote.append(entry)
+
+        if not is_unsafe and src and context and lang:
+            key = f"{context}:{lang}"
+            if key in compiled_mo_keys and src not in compiled_mo_keys[key]:
+                stale_mo.append({"context": context, "language": lang, "missing_source_key": src})
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if safe_to_promote:
+        jobs.append({"kind": "configuration_job", "action": "promote_safe_wpml_review_strings", "count": len(safe_to_promote)})
+    if blocked_unsafe:
+        alerts.append({"code": "wpml_unsafe_review_string_blocked", "severity": "high", "count": len(blocked_unsafe)})
+    if stale_mo:
+        alerts.append({"code": "wpml_compiled_mo_stale", "severity": "high", "count": len(stale_mo)})
+        jobs.append({"kind": "configuration_job", "action": "rebuild_wpml_mo_files", "count": len(stale_mo)})
+
+    return {
+        "ok": not (safe_to_promote or blocked_unsafe or stale_mo),
+        "safe_to_promote": safe_to_promote,
+        "blocked_unsafe": blocked_unsafe,
+        "stale_mo": stale_mo,
+        "alerts": alerts,
+        "jobs": jobs,
+    }
+
+
+def audit_homepage_section_template_trid_drift(
+    source_slots: dict[str, dict[str, Any]],
+    translated_slots_by_lang: dict[str, dict[str, dict[str, Any]]],
+) -> dict[str, Any]:
+    """Detect missing or mismatched-TRID Elementor template sections across translated homepages."""
+    mismatches: list[dict[str, Any]] = []
+    missing: list[dict[str, Any]] = []
+
+    for lang, t_slots in translated_slots_by_lang.items():
+        # Index translated widgets by TRID so renamed widget IDs with matching TRID are not falsely flagged.
+        trid_index = {
+            str(info.get("trid")): wid
+            for wid, info in t_slots.items()
+            if info.get("trid") not in (None, "", 0, "0")
+        }
+        for widget_id, src_info in source_slots.items():
+            src_trid = str(src_info.get("trid") or "")
+            if widget_id in t_slots:
+                tgt_trid = str(t_slots[widget_id].get("trid") or "")
+                if src_trid and tgt_trid != src_trid:
+                    mismatches.append({
+                        "language": lang,
+                        "widget_id": widget_id,
+                        "source_template_id": src_info.get("template_id"),
+                        "source_trid": src_trid,
+                        "target_template_id": t_slots[widget_id].get("template_id"),
+                        "target_trid": tgt_trid,
+                    })
+            elif src_trid and src_trid in trid_index:
+                continue
+            else:
+                missing.append({
+                    "language": lang,
+                    "widget_id": widget_id,
+                    "source_template_id": src_info.get("template_id"),
+                    "source_trid": src_trid,
+                })
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if mismatches:
+        alerts.append({"code": "homepage_template_trid_mismatch", "severity": "high", "count": len(mismatches)})
+        jobs.append({"kind": "configuration_job", "action": "sync_wpml_template_slot", "count": len(mismatches)})
+    if missing:
+        alerts.append({"code": "homepage_template_section_missing", "severity": "medium", "count": len(missing)})
+        jobs.append({"kind": "content_job", "action": "translate_missing_section_template", "count": len(missing)})
+
+    return {
+        "ok": not (mismatches or missing),
+        "mismatches": mismatches,
+        "missing": missing,
+        "alerts": alerts,
+        "jobs": jobs,
+    }
+
+
+def audit_query_taxonomy_translation_coverage(
+    source_counts: dict[str, int],
+    translated_counts_by_lang: dict[str, dict[str, int]],
+    min_ratio: float = 0.5,
+) -> dict[str, Any]:
+    """Flag under-translated taxonomies/meta buckets used by hide_empty JetEngine queries as content jobs."""
+    gaps: list[dict[str, Any]] = []
+    for lang, counts in translated_counts_by_lang.items():
+        for bucket, src_total in source_counts.items():
+            if src_total <= 0:
+                continue
+            tgt_total = int(counts.get(bucket, 0) or 0)
+            ratio = round(tgt_total / float(src_total), 3)
+            if ratio < min_ratio:
+                gaps.append({
+                    "language": lang,
+                    "bucket": bucket,
+                    "source_count": int(src_total),
+                    "target_count": tgt_total,
+                    "coverage_ratio": ratio,
+                })
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if gaps:
+        alerts.append({"code": "query_taxonomy_translation_gap", "severity": "medium", "count": len(gaps)})
+        jobs.append({"kind": "content_job", "action": "translate_taxonomy_terms", "count": len(gaps)})
+
+    return {
+        "ok": not gaps,
+        "gaps": gaps,
+        "alerts": alerts,
+        "jobs": jobs,
+    }

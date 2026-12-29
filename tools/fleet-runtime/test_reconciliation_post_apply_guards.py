@@ -2554,3 +2554,53 @@ class TestWpmlTaxTermmetaAndAbilitiesGuards(unittest.TestCase):
         self.assertEqual(res["drift_count"], 1)
         self.assertEqual(res["drifts"][0]["lang"], "fr")
         self.assertIn("elementor_data_len_drift:13201!=12607", res["drifts"][0]["reasons"])
+
+
+class TestControlPlaneAwarenessGuards(unittest.TestCase):
+    def test_wpml_string_review_and_mo_drift(self):
+        from reconciliation_post_apply_guards import audit_wpml_string_review_and_mo_drift
+
+        rows = [
+            {"string_id": 1, "context": "elementor-10", "name": "title-heading-a", "language": "fr", "status": 3, "source_value": "New Title", "value": "Nouveau Titre"},
+            {"string_id": 2, "context": "elementor-10", "name": "shortcode-shortcode-b", "language": "fr", "status": 3, "source_value": "[elementor-template id=\"10\"]", "value": "[elementor-template id=\"9\"]"},
+        ]
+        res = audit_wpml_string_review_and_mo_drift(rows, compiled_mo_keys={"elementor-10:fr": {"Old Title"}})
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["safe_to_promote"]), 1)
+        self.assertEqual(len(res["blocked_unsafe"]), 1)
+        self.assertEqual(len(res["stale_mo"]), 1)
+        actions = {j["action"] for j in res["jobs"]}
+        self.assertIn("promote_safe_wpml_review_strings", actions)
+        self.assertIn("rebuild_wpml_mo_files", actions)
+
+    def test_homepage_section_template_trid_drift(self):
+        from reconciliation_post_apply_guards import audit_homepage_section_template_trid_drift
+
+        src = {
+            "blog": {"template_id": 100, "trid": "t1"},
+            "nile": {"template_id": 200, "trid": "t2"},
+            "attr": {"template_id": 300, "trid": "t3"},
+        }
+        tgt = {
+            "fr": {
+                "blog": {"template_id": 101, "trid": "legacy"},
+                "attr_renamed": {"template_id": 301, "trid": "t3"},
+            }
+        }
+        res = audit_homepage_section_template_trid_drift(src, tgt)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["mismatches"]), 1)
+        self.assertEqual(res["mismatches"][0]["widget_id"], "blog")
+        self.assertEqual(len(res["missing"]), 1)
+        self.assertEqual(res["missing"][0]["widget_id"], "nile")
+
+    def test_query_taxonomy_translation_coverage(self):
+        from reconciliation_post_apply_guards import audit_query_taxonomy_translation_coverage
+
+        res = audit_query_taxonomy_translation_coverage(
+            {"destinations": 162, "zone_area": 38},
+            {"fr": {"destinations": 65, "zone_area": 7}},
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["gaps"]), 2)
+        self.assertEqual(res["jobs"][0]["kind"], "content_job")
