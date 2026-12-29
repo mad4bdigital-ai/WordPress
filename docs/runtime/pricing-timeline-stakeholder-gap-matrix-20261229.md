@@ -1,0 +1,60 @@
+# MAD4B Pricing, Timeline & Control Plane Stakeholder Gap Matrix (2026-12-29)
+
+- **Environment verified:** `tours.dev.mad4b.com` (`central`, container `php-wkgtkzta35wkkgouwt6ruljc`)
+- **Branch / Worktree:** `feat/scp-runtime-invariants-parity-20261229` (`/opt/worktrees/scp-runtime-invariants-20261229`)
+- **Policy Invariants:**
+  - Default `tour-rates` pricing mode: `component_rollup` (`manual_rate` = documented exception; `hybrid` = transitional diagnostic state only).
+  - Component pricing precedence: `1_approved_selling_rate` (`property-rates` / `transport-rates` with `selling_rate_authorized`) > `2_cost_plus_markup` > `3_direct_selling_price` > `0_missing_price_on_request` (non-blocking notice + self-healing).
+  - No fabricated supplier prices. Never touch Production (`egypttourgates.com`).
+
+## 1. Live Baseline Snapshot (2026-12-29)
+
+| Metric | Live Value | Source / Endpoint |
+| --- | --- | --- |
+| Published EN Tours | `47` (`0` missing thumbnails) | `wp_posts` + `icl_translations` |
+| Published `tour-rates` | `492` (`82 × 6`, `0` missing `double_price`) | `wp_posts` + `wp_postmeta` |
+| `tour-rates` Rollup Audit | `22` `hybrid_transitional` · `2` `complete_rollup` | `_mad4b_rollup_audit_v1` |
+| EN `properties` (`609`) | `4` approved rate · `62` cost+markup · `7` direct · `536` missing · `17` with review-only cost rates | `GET /mad4b-commerce/v1/pricing-mode/audit-sources` |
+| EN `transportations` (`61`) | `0` approved rate · `50` cost+markup · `0` direct · `11` missing | `GET /mad4b-commerce/v1/pricing-mode/audit-sources` |
+| `property-rates` CPT | `60` published (`56` unapproved / `avilabile_status=0`) | `wp_posts` + `wp_postmeta` |
+| `transport-rates` CPT | `52` published (`52` `trans_review_status != approved`) | `wp_posts` + `wp_postmeta` |
+| Completeness Gates | Cruise `0.3%` (`1/292`) · Hotel `0%` (`0/314`) · Tours `100%` (`48/48`) · Tour-rates `100%` (`82/82`) | `mad4b_completeness_gate_snapshot_v1` |
+| WPML Parity (`properties`) | `en:609`, `es:1`, `ar/fr/de/it:0` | `icl_translations` |
+| WPML Parity (`transportations`) | `en:61`, `ar:57`, `de/es/fr/it:51` | `icl_translations` |
+| Funnel Conversion Signals | `22` Fluent Form #6 submissions · `1` WooCommerce order | `fluentform_submissions` / `wp_posts` |
+| Elementor Adoption of Timeline V7 | `0` published pages/templates using `mad4b_stage_timeline` | `_elementor_data` |
+
+## 2. Stakeholder Gap Matrix & Phased Remediation Plan
+
+### Phase 1 — P0 Immediate Operational & Adoption Closures
+
+| Gap ID | Stakeholder(s) | Verified Gap | Root Cause | Target Closure & Acceptance Check |
+| --- | --- | --- | --- | --- |
+| `GAP-SUP-001` | Suppliers, Ops, Owner | `56/60` (`93.3%`) `property-rates` unapproved (`REVIEW ONLY`, `avilabile_status=0`) | Supplier sheet quotes imported with `mad4b_rate_price_kind_v1=cost` and `_mad4b_supplier_sheet_quote_unapproved_v1=1` | Add governed approval endpoint transitioning qualified quotes to `approved_selling_rate` and firing `mad4b/pricing/component-updated`. Verify `#71451–#71454` (`#36197`) and `#71459–#71462` (`#36209`). |
+| `GAP-SUP-002` | Suppliers, Ops | `52/52` (`100%`) `transport-rates` not marked `approved` | Missing approval workflow bridging `trans_review_status` to `component_rollup` | Wire `transport-rates` approval gate and link key parity (`trans_related_transport_id`), verify `approved_selling_rate > 0` in `rest_audit_sources`. |
+| `GAP-UX-001` | Owner, Traveler | `elementor_using_mad4b_tl = 0` | `MAD4B Stage Timeline` (V7) is registered and REST-verified (`slider`, `grid`, `dropdown`, non-blocking notice, live Base+Delta) but not yet embedded in a live template | Embed on staging preview template for `#60623` (`rate_id=60840`) keeping legacy renderer intact as reference until visual sign-off. |
+| `GAP-PRC-001` | Ops, Investor | `22` `tour-rates` stuck in `hybrid_transitional` (incl. `#60840`) | Missing direct costs on `#36005` (`Radamis II`), `#45202`/`#54554` (Cairo→Aswan trains), `#54470`/`#54555` (Aswan→Cairo trains) | Ingest verified supplier costs for the 3 stage types; verify automatic event-driven promotion to `complete_rollup` with `_mad4b_manual_price_backup_v1` preserved. |
+
+### Phase 2 — P1 Data Completeness, WPML & Active-Catalog Scoping
+
+| Gap ID | Stakeholder(s) | Verified Gap | Root Cause | Target Closure & Acceptance Check |
+| --- | --- | --- | --- | --- |
+| `GAP-DATA-001` | Owner, Traveler | Completeness Gates: Cruise `0.3%`, Hotel `0%` | Global rules scan all `606` properties including inactive/catalog-only items missing `amenities` and `mad4b_property_cruise_runs_v1` | Prioritize enrichment exclusively on properties referenced by active `tour-rates` first; track delta via `mad4b_completeness_gate_snapshot_v1`. |
+| `GAP-WPML-001` | Traveler, Ops | `transportations` WPML imbalance (`en:61`, `ar:57`, `de/es/fr/it:51`) | `10` EN transport posts missing `de/es/fr/it` clones and `4` missing `ar` | Clone missing translations linked by `trid`, verify `61 × 6 = 366` published rows with zero AR leak on EN pages. |
+| `GAP-WPML-002` | Traveler, Ops | `properties` WPML mostly EN-only (`en:609`, `es:1`) | Non-EN property metadata not yet localized | Scope localization first to properties attached to active `tour-rates`, keeping strict `wpml_element_language_code` + `trid` dedup. |
+
+### Phase 3 — P1/P2 Conversion & Investor Readiness
+
+| Gap ID | Stakeholder(s) | Verified Gap | Root Cause | Target Closure & Acceptance Check |
+| --- | --- | --- | --- | --- |
+| `GAP-REV-001` | Investor, Owner | `22` FF6 quote requests vs `1` WooCommerce order | Quote-to-paid-deposit handoff is manual; `price_on_request` components prevent instant checkout | Bind `mad4b_stage_selections` (`estimated_total` from V6/V7 widget) into quote-to-payment link workflow once a rate reaches `complete_rollup`. |
+| `GAP-GOV-001` | Ops, Owner | `manual_rate` exception documentation audit | `_mad4b_manual_rate_reason_v1` check exists in code but no bulk report of undocumented manual overrides | Expose undocumented `manual_rate` count inside `pricing_rollup_governance` on `mad4b_scp_entity_policy_awareness_v1`. |
+
+### Phase 4 — Completed Foundations (Verified Live on `central`)
+
+| Component | Key File | Status & Backup |
+| --- | --- | --- |
+| Stage Timeline Widget V7 | `mad4b-stage-timeline-widget-v1.php` | Live (`slider`/`grid`/`dropdown`, per-stage Accordion + mobile collapse, Base+Delta bar, non-blocking `.mad4b-tl-v7-notice`, REST preview) · backups `.bak.20261229_v4_interactive` .. `.bak.20261229_v7_notice` |
+| Component Rollup Mode V8 | `mad4b-component-rollup-mode-v1.php` | Live (`component_rollup` default, `hybrid_transitional` state, `save_post`/`updated_post_meta` self-healing event loop, CPT-aware precedence `property-rates`/`transport-rates` > `cost_plus_markup` > `direct`, daily WP-Cron + alerts) · backups `.bak.20261229_audit_sources` .. `.bak.20261229_v8_rate_cpt_precedence` |
+| Control Plane Awareness | `mad4b-entity-policy-registry-v1.php` | Live (`pricing_rollup_governance` inside `unified_governance`) · backup `.bak.20261229_pricing_governance` |
+| Admin Bar Visibility | `mad4b-tour-cost-sheet-sync-v1.php` | Live (`Property Sources` & `Transport Sources` nodes inside `Pricing Ops OK`) · backup `.bak.20261229_prop_trans_sources_bar` |
