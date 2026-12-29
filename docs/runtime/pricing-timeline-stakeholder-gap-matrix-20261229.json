@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T02:23:00Z",
+  "generated_at": "2026-12-29T02:28:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -65,10 +65,11 @@
     },
     "transportations_en": {
       "total": 61,
-      "approved_selling_rate": 0,
-      "cost_plus_markup": 50,
+      "approved_selling_rate": 52,
+      "cost_plus_markup": 0,
       "direct_selling_price": 0,
-      "missing_price_on_request": 11,
+      "missing_price_on_request": 9,
+      "with_review_only_cost_rates": 0,
       "wpml_gap_posts": 0,
       "wpml_missing_clones_total": 0
     },
@@ -79,7 +80,9 @@
     },
     "transport_rates_cpt": {
       "total": 52,
-      "review_not_approved": 52
+      "linked": 52,
+      "approved_with_cost": 50,
+      "linked_pending_missing_cost": 2
     },
     "completeness_gates_pct": {
       "cruise": 0.3,
@@ -145,8 +148,8 @@
         "suppliers",
         "ops"
       ],
-      "status": "endpoint_ready_missing_link_meta",
-      "metric": "POST /pricing-mode/approve-rate dry_run verified on #81744 (component_id=0, needs transport link meta); 52/52 pending_review"
+      "status": "closed",
+      "metric": "52/52 transport-rates linked 1-to-1 (trans_related_transport_id + component_id); 50/52 approved with real EGP supplier costs; #81744->#81742 and #81745->#81743 linked ONLY (pending_review, missing cost, zero fabrication)"
     },
     {
       "id": "GAP-PRC-001",

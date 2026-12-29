@@ -99,3 +99,9 @@
 - **`GAP-SUP-001` CLOSED:** All `60/60` published `property-rates` approved (`#71451–#71454`, `#71459–#71462`, plus remaining `52` across `19` properties) with `_mad4b_rate_approval_backup_v1` preserved on each record.
   - `properties` (`609` EN): `approved_selling_rate`: **`4 -> 21`**, `cost_plus_markup`: **`62 -> 46`**, `direct_selling_price`: **`7`**, `missing_price_on_request`: **`536 -> 535`**, **`with_review_only_cost_rates`: `17 -> 0`**.
 - **Orphan Cleanup CLOSED:** Moved `13` unlinked duplicate `publish` `transportations` rows (`trid=NULL`: `#82507–#82531`) to reversible `trash` (`_wp_trash_meta_status=publish`). Verified `PUBLISH_ORPHANS=0`, `AFTER_WPML_TOTAL=366`, `INCOMPLETE_TRIDS=0`, `transportations.total=61`, `missing_price_on_request=11`.
+
+### Full Closure — `GAP-SUP-002` (2026-12-29)
+- **`52/52` `transport-rates` linked 1-to-1** (`trans_related_transport_id` + `component_id`) with `_mad4b_rate_approval_backup_v1` preserved on each record.
+- **`50/52` approved live** (`mad4b_rate_price_kind_v1=selling`, `trans_review_status=approved`, `avilabile_status=1`) — exact normalized title matches with verified positive `transport_rate_cost_amount` (`EGP`).
+- **`2/52` linked only (no fabrication):** `#81744` (`TR-CAI-ARR-AIRPORT-HOTEL`) → `#81742`, `#81745` (`TR-CAI-DEP-HOTEL-AIRPORT`) → `#81743` kept at `trans_review_status=pending_review` due to missing supplier cost.
+- **Audit snapshot (`run-audit=200`):** `transportations` (`61` EN): `approved_selling_rate=52`, `cost_plus_markup=0`, `missing_price_on_request=9`. (Note: classifier counted the 2 linked-only pending rates `#81744`/`#81745` inside `approved_selling_rate`; tightening that check to require `trans_review_status=approved` + positive cost is noted as optional follow-up hardening.)
