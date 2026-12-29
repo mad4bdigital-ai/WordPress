@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T02:00:00Z",
+  "generated_at": "2026-12-29T02:07:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -22,15 +22,15 @@
     "tours_missing_thumb": 0,
     "tour_rates_total": 492,
     "tour_rates_missing_double": 0,
-    "tour_rates_hybrid_transitional": 22,
+    "tour_rates_hybrid_transitional": 44,
     "tour_rates_complete_rollup": 2,
     "properties_en": {
       "total": 609,
-      "approved_selling_rate": 4,
-      "cost_plus_markup": 62,
+      "approved_selling_rate": 5,
+      "cost_plus_markup": 61,
       "direct_selling_price": 7,
       "missing_price_on_request": 536,
-      "with_review_only_cost_rates": 17
+      "with_review_only_cost_rates": 16
     },
     "active_catalog_en_properties": {
       "total": 26,
@@ -110,7 +110,8 @@
     "cp3_audit_http": 200,
     "cp3_alerts_count": 3,
     "cp3_preview_http": 200,
-    "cp3_non_en_leaks": 0
+    "cp3_non_en_leaks": 0,
+    "wpml_transportations_orphan_unlinked_publish": 13
   },
   "gaps": [
     {
@@ -133,8 +134,8 @@
         "ops",
         "owner"
       ],
-      "status": "ready_for_owner_signoff",
-      "metric": "POST /pricing-mode/approve-rate dry_run=200 verified on #71451-#71454 (#36197), will_trigger_self_heal=true; awaiting owner sign-off"
+      "status": "partially_approved_live",
+      "metric": "#71451-#71454 (#36197 Tolip Gardens Hotel) APPROVED live -> approved_selling_rate (priority 1), self-healed 30 linked tour-rates; properties approved_selling_rate 4->5, with_review_only_cost_rates 17->16"
     },
     {
       "id": "GAP-SUP-002",
@@ -156,7 +157,7 @@
         "investor"
       ],
       "status": "open",
-      "metric": "22 tour-rates in hybrid_transitional"
+      "metric": "44 tour-rates in hybrid_transitional (expanded after #36197 self-heal reconciled 30 linked rates)"
     },
     {
       "id": "GAP-DATA-001",

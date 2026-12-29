@@ -86,3 +86,11 @@
 - **`GAP-DATA-001`:** Amenities & `mad4b_property_cruise_runs_v1` enrichment for the `26` active EN catalog properties (`18` missing cost, `26` missing amenities, `3` missing cruise runs).
 - **`GAP-WPML-002`:** Localization of active-catalog EN `properties` (`en:609`, `es:1`).
 - **`GAP-REV-001`:** Binding `mad4b_stage_selections` quote-to-payment link workflow once rates reach `complete_rollup`.
+
+### Live Approval Verification — `#36197` (`#71451–#71454`) (2026-12-29)
+- Executed `POST /wp-json/mad4b-commerce/v1/pricing-mode/approve-rate` (`dry_run=false`, `action=approve`) on `#71451, #71452, #71453, #71454` with `_mad4b_rate_approval_backup_v1` preserved on each post.
+- Meta transitions: `mad4b_rate_price_kind_v1`: `cost` -> `selling`, `_mad4b_supplier_sheet_quote_unapproved_v1`: `1` -> `0`, `avilabile_status`: `0` -> `1`.
+- `classify_pricing_source(36197, 'properties')`: `cost_plus_markup` (priority `2`) -> **`approved_selling_rate` (priority `1`)**.
+- Self-heal loop automatically reconciled **`30` linked `tour-rates`** (updating `PRICING_HYBRID_TRANSITIONAL_RATES` from `22` -> `44`).
+- Audit snapshot (`mad4b_pricing_source_audit_snapshot_v1`): `properties` `approved_selling_rate` **`4 -> 5`**, `cost_plus_markup` **`62 -> 61`**, `with_review_only_cost_rates` **`17 -> 16`**.
+- **Hygiene finding:** `13` unlinked orphan `publish` `transportations` rows (`trid=null`: `#82507, #82509, #82511, #82513, #82515, #82517, #82519, #82521, #82523, #82525, #82527, #82529, #82531`) left from earlier timed-out `wp_insert_post` run; flagged for safe `trash` cleanup once confirmed.
