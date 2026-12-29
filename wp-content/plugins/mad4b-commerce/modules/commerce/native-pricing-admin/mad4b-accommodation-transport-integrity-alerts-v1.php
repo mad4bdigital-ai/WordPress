@@ -21,6 +21,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_tour_package_missing_stage_service_modes',
         'integrity_occupancy_priority_policy_missing',
         'integrity_transport_preflight_incomplete',
+        'integrity_tour_rate_package_level_missing',
     ];
 
     private static array $issued = [];
@@ -34,9 +35,11 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         add_action('admin_menu', [self::class, 'register_ops_policy_page']);
         add_action('add_meta_boxes', [self::class, 'register_ops_booking_metabox']);
         add_action('mad4b_ops_readiness_hourly_check', [self::class, 'run_hourly_alert_check']);
-        if (!wp_next_scheduled('mad4b_ops_readiness_hourly_check')) {
-            wp_schedule_event(time() + 300, 'hourly', 'mad4b_ops_readiness_hourly_check');
-        }
+        add_action('init', static function (): void {
+            if (!wp_next_scheduled('mad4b_ops_readiness_hourly_check')) {
+                wp_schedule_event(time() + 300, 'hourly', 'mad4b_ops_readiness_hourly_check');
+            }
+        }, 20);
     }
 
     public static function emit_frontend_policies(): void {
@@ -139,6 +142,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_id' => $tour_id,
             'rate_id' => $rate_id,
             'package_levels' => array_values((array)$pkg_slugs),
+            'package_level_source' => !empty($pkg_slugs) ? 'taxonomy' : 'fallback',
             'recommended_vehicle_order' => array_values($order),
             'stage_service_modes' => is_array($modes) ? $modes : null,
             'occupancy_policy' => is_array($occ) ? [
@@ -158,7 +162,8 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             $p = get_post($id);
             $pt = $p ? $p->post_type : '';
             $title = $p ? str_replace(['"', "
-", ""], ['""', ' ', ' '], $p->post_title) : '';
+", "
+"], ['""', ' ', ' '], $p->post_title) : '';
             $url = admin_url('post.php?post=' . $id . '&action=edit');
             $rows[] = sprintf('%d,"%s","%s","%s","%s"', $id, $pt, $title, $code, $url);
         }
@@ -219,6 +224,19 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 }
             }
             return $out;
+        }
+        if ($code === 'integrity_tour_rate_package_level_missing') {
+            return array_map('intval', $wpdb->get_col("
+                SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->prefix}icl_translations t
+                    ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
+                LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                LEFT JOIN {$wpdb->term_taxonomy} tt
+                    ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'package_levels'
+                WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+                  AND tt.term_taxonomy_id IS NULL
+                ORDER BY p.ID ASC
+            "));
         }
         return [];
     }
@@ -377,6 +395,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'transport_preflight_incomplete' => 0,
             'occupancy_policy_valid' => 0,
             'fleet_policy_valid' => 0,
+            'tour_rates_missing_package_levels' => 0,
         ];
 
         // 1. EN published Nile Cruises (property-types term_id = 2150)
@@ -635,7 +654,30 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             );
         }
 
-        foreach ($issues as $row) {
+        // P5: EN published tour-rates missing package_levels taxonomy
+        $tr_no_pkg_ids = array_map('intval', $wpdb->get_col("
+            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->prefix}icl_translations t
+                ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
+            LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+            LEFT JOIN {$wpdb->term_taxonomy} tt
+                ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'package_levels'
+            WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+              AND tt.term_taxonomy_id IS NULL
+            ORDER BY p.ID ASC
+        "));
+        $summary['tour_rates_missing_package_levels'] = count($tr_no_pkg_ids);
+        if ($tr_no_pkg_ids) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_package_level_missing',
+                'medium',
+                sprintf('EN published Tour Rates missing package_levels taxonomy: %d', count($tr_no_pkg_ids)),
+                count($tr_no_pkg_ids),
+                $tr_no_pkg_ids
+            );
+        }
+
+                foreach ($issues as $row) {
             self::$issued[$row['id']] = $row;
         }
         self::$complete = true;
