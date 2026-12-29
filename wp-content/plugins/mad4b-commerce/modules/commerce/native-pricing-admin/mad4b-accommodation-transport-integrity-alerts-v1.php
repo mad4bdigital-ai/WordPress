@@ -31,6 +31,12 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         add_action('wp_head', [self::class, 'emit_frontend_policies'], 5);
         add_action('rest_api_init', [self::class, 'register_ops_rest_routes']);
         add_action('wp_dashboard_setup', [self::class, 'register_ops_dashboard_widget']);
+        add_action('admin_menu', [self::class, 'register_ops_policy_page']);
+        add_action('add_meta_boxes', [self::class, 'register_ops_booking_metabox']);
+        add_action('mad4b_ops_readiness_hourly_check', [self::class, 'run_hourly_alert_check']);
+        if (!wp_next_scheduled('mad4b_ops_readiness_hourly_check')) {
+            wp_schedule_event(time() + 300, 'hourly', 'mad4b_ops_readiness_hourly_check');
+        }
     }
 
     public static function emit_frontend_policies(): void {
@@ -83,6 +89,27 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 return rest_ensure_response(self::ops_readiness_digest());
             },
         ]);
+        register_rest_route('mad4b-pricing/v1', '/ops-booking-card', [
+            'methods' => 'GET',
+            'permission_callback' => static function (): bool {
+                return current_user_can('manage_options') || current_user_can('edit_others_posts');
+            },
+            'callback' => static function (\WP_REST_Request $req) {
+                $tour_id = absint($req->get_param('tour_id'));
+                $rate_id = absint($req->get_param('rate_id'));
+                return rest_ensure_response(self::build_ops_booking_card($tour_id, $rate_id));
+            },
+        ]);
+        register_rest_route('mad4b-pricing/v1', '/ops-readiness-export', [
+            'methods' => 'GET',
+            'permission_callback' => static function (): bool {
+                return current_user_can('manage_options') || current_user_can('edit_others_posts');
+            },
+            'callback' => static function (\WP_REST_Request $req) {
+                $code = sanitize_key((string)$req->get_param('code'));
+                return self::export_issue_csv_response($code);
+            },
+        ]);
     }
 
     public static function register_ops_dashboard_widget(): void {
@@ -92,6 +119,205 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'MAD4B Ops Readiness (Packages, Occupancy & Fleet)',
             [self::class, 'render_ops_dashboard_widget']
         );
+    }
+
+    public static function build_ops_booking_card(int $tour_id, int $rate_id = 0): array {
+        $modes = $tour_id > 0 ? get_post_meta($tour_id, '_mad4b_stage_service_modes_v1', true) : null;
+        $pkg_slugs = $rate_id > 0 ? wp_get_object_terms($rate_id, 'package_levels', ['fields' => 'slugs']) : [];
+        if (is_wp_error($pkg_slugs)) $pkg_slugs = [];
+        $fleet = get_option('mad4b_fleet_sizing_policy_v1', []);
+        $occ = get_option('mad4b_occupancy_priority_policy_v1', []);
+        $order = (is_array($fleet) && !empty($fleet['fallback_order'])) ? $fleet['fallback_order'] : ['hiace','coaster','bus','limousine','luxury-7-seats'];
+        foreach ((array)$pkg_slugs as $ps) {
+            if (isset($fleet['package_vehicle_order'][$ps]) && is_array($fleet['package_vehicle_order'][$ps])) {
+                $order = $fleet['package_vehicle_order'][$ps];
+                break;
+            }
+        }
+        return [
+            'contract' => 'mad4b.ops-booking-card.v1',
+            'tour_id' => $tour_id,
+            'rate_id' => $rate_id,
+            'package_levels' => array_values((array)$pkg_slugs),
+            'recommended_vehicle_order' => array_values($order),
+            'stage_service_modes' => is_array($modes) ? $modes : null,
+            'occupancy_policy' => is_array($occ) ? [
+                'tie_breaker' => $occ['tie_breaker'] ?? 'double',
+                'shared_triple_requires_lower_price' => !empty($occ['shared_triple_requires_lower_price']),
+                'weights' => $occ['weights'] ?? [],
+                'bonuses' => $occ['bonuses'] ?? [],
+            ] : null,
+        ];
+    }
+
+    public static function export_issue_csv_response(string $code) {
+        $ids = self::full_issue_ids($code);
+        $rows = ["post_id,post_type,post_title,issue_code,edit_url"];
+        foreach ($ids as $id) {
+            $id = (int)$id;
+            $p = get_post($id);
+            $pt = $p ? $p->post_type : '';
+            $title = $p ? str_replace(['"', "
+", ""], ['""', ' ', ' '], $p->post_title) : '';
+            $url = admin_url('post.php?post=' . $id . '&action=edit');
+            $rows[] = sprintf('%d,"%s","%s","%s","%s"', $id, $pt, $title, $code, $url);
+        }
+        $csv = implode("
+", $rows) . "
+";
+        return new \WP_REST_Response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="mad4b-ops-' . ($code ?: 'all') . '.csv"',
+        ]);
+    }
+
+    public static function full_issue_ids(string $code): array {
+        global $wpdb;
+        if ($code === 'integrity_cruise_package_level_missing') {
+            $cruise_ids = $wpdb->get_col("
+                SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->prefix}icl_translations t
+                    ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
+                INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                WHERE p.post_type = 'properties' AND p.post_status = 'publish'
+                  AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
+            ");
+            $out = [];
+            foreach ($cruise_ids as $cid) {
+                $pk = wp_get_object_terms((int)$cid, 'package_levels', ['fields' => 'ids']);
+                if (empty($pk) || is_wp_error($pk)) $out[] = (int)$cid;
+            }
+            return $out;
+        }
+        if ($code === 'integrity_tour_rate_accommodation_not_ready') {
+            return array_map('intval', $wpdb->get_col("
+                SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->prefix}icl_translations t
+                    ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
+                LEFT JOIN {$wpdb->postmeta} pm
+                    ON pm.post_id = p.ID AND pm.meta_key = '_accommodation_assignment_status'
+                WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+                  AND (pm.meta_value IS NULL OR pm.meta_value != 'ready')
+                ORDER BY p.ID ASC
+            "));
+        }
+        if ($code === 'integrity_transport_capacity_missing' || $code === 'integrity_transport_preflight_incomplete') {
+            $trans_ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type = 'transportations' AND post_status = 'publish' ORDER BY ID ASC");
+            $out = [];
+            foreach ($trans_ids as $tid) {
+                $tid = (int)$tid;
+                if ($code === 'integrity_transport_capacity_missing') {
+                    $s = get_post_meta($tid, 'mad4b_seat_capacity', true);
+                    $l = get_post_meta($tid, 'trans_luggage', true);
+                    if ($s === '' || $s === false || $l === '' || $l === false) $out[] = $tid;
+                } else {
+                    $vts = wp_get_object_terms($tid, 'transport-vehicle-types', ['fields' => 'ids']);
+                    $pks = wp_get_object_terms($tid, 'package_levels', ['fields' => 'ids']);
+                    $dsts = wp_get_object_terms($tid, 'destinations', ['fields' => 'ids']);
+                    if (empty($vts) || is_wp_error($vts) || empty($pks) || is_wp_error($pks) || empty($dsts) || is_wp_error($dsts)) $out[] = $tid;
+                }
+            }
+            return $out;
+        }
+        return [];
+    }
+
+    public static function register_ops_policy_page(): void {
+        add_options_page(
+            'MAD4B Ops Policies',
+            'MAD4B Ops Policies',
+            'manage_options',
+            'mad4b-ops-policies',
+            [self::class, 'render_ops_policy_page']
+        );
+    }
+
+    public static function render_ops_policy_page(): void {
+        if (!current_user_can('manage_options')) return;
+        $occ = (array)get_option('mad4b_occupancy_priority_policy_v1', []);
+        $saved = false;
+        if (isset($_POST['mad4b_ops_policies_submit'])) {
+            check_admin_referer('mad4b_ops_policies_save');
+            $prev = $occ;
+            $occ['tie_breaker'] = in_array($_POST['tie_breaker'] ?? 'double', ['double', 'triple'], true) ? $_POST['tie_breaker'] : 'double';
+            $occ['shared_triple_requires_lower_price'] = !empty($_POST['shared_triple_requires_lower_price']);
+            $occ['weights'] = [
+                'double' => (int)($_POST['w_double'] ?? 100),
+                'triple' => (int)($_POST['w_triple'] ?? 100),
+                'single' => (int)($_POST['w_single'] ?? 10),
+            ];
+            $occ['bonuses'] = [
+                'triple_lower_than_double' => (int)($_POST['b_triple_lower'] ?? 25),
+                'triple_higher_than_double' => (int)($_POST['b_triple_higher'] ?? -25),
+                'unit_backed_bonus' => (int)($_POST['b_unit_backed'] ?? 15),
+                'explicit_single_pref_boost' => (int)($_POST['b_single_boost'] ?? 200),
+            ];
+            $occ['updated_at'] = gmdate('c');
+            update_option('mad4b_occupancy_priority_policy_v1', $occ, false);
+            $log = (array)get_option('mad4b_ops_policy_audit_log_v1', []);
+            array_unshift($log, ['at' => gmdate('c'), 'user_id' => get_current_user_id(), 'prev_tie' => $prev['tie_breaker'] ?? null, 'new_tie' => $occ['tie_breaker'], 'weights' => $occ['weights']]);
+            update_option('mad4b_ops_policy_audit_log_v1', array_slice($log, 0, 20), false);
+            $saved = true;
+        }
+        $w = (array)($occ['weights'] ?? ['double' => 100, 'triple' => 100, 'single' => 10]);
+        $b = (array)($occ['bonuses'] ?? ['triple_lower_than_double' => 25, 'triple_higher_than_double' => -25, 'unit_backed_bonus' => 15, 'explicit_single_pref_boost' => 200]);
+        echo '<div class="wrap"><h1>MAD4B Ops Policies (Occupancy Weights & Audit)</h1>';
+        if ($saved) echo '<div class="notice notice-success"><p>Policies saved and audited.</p></div>';
+        echo '<form method="post">';
+        wp_nonce_field('mad4b_ops_policies_save');
+        echo '<table class="form-table">';
+        echo '<tr><th>Tie-Breaker</th><td><select name="tie_breaker"><option value="double"' . selected($occ['tie_breaker'] ?? 'double', 'double', false) . '>double</option><option value="triple"' . selected($occ['tie_breaker'] ?? 'double', 'triple', false) . '>triple</option></select></td></tr>';
+        echo '<tr><th>Triple Requires Lower Price</th><td><input type="checkbox" name="shared_triple_requires_lower_price" value="1"' . checked(!empty($occ['shared_triple_requires_lower_price']), true, false) . '></td></tr>';
+        echo '<tr><th>Weights (Double / Triple / Single)</th><td><input type="number" name="w_double" value="' . (int)($w['double'] ?? 100) . '" style="width:80px"> <input type="number" name="w_triple" value="' . (int)($w['triple'] ?? 100) . '" style="width:80px"> <input type="number" name="w_single" value="' . (int)($w['single'] ?? 10) . '" style="width:80px"></td></tr>';
+        echo '<tr><th>Bonuses (Triple&lt;Dbl / Triple&gt;Dbl / UnitBacked / SingleBoost)</th><td><input type="number" name="b_triple_lower" value="' . (int)($b['triple_lower_than_double'] ?? 25) . '" style="width:80px"> <input type="number" name="b_triple_higher" value="' . (int)($b['triple_higher_than_double'] ?? -25) . '" style="width:80px"> <input type="number" name="b_unit_backed" value="' . (int)($b['unit_backed_bonus'] ?? 15) . '" style="width:80px"> <input type="number" name="b_single_boost" value="' . (int)($b['explicit_single_pref_boost'] ?? 200) . '" style="width:80px"></td></tr>';
+        echo '</table>';
+        submit_button('Save Occupancy Policy', 'primary', 'mad4b_ops_policies_submit');
+        echo '</form>';
+        echo '<h2>CSV Data Queue Exports</h2><p>';
+        foreach (['integrity_cruise_package_level_missing' => 'Cruises Missing Package Levels', 'integrity_tour_rate_accommodation_not_ready' => 'Tour Rates Not Ready', 'integrity_transport_capacity_missing' => 'Transport Missing Capacity', 'integrity_transport_preflight_incomplete' => 'Transport Preflight Incomplete'] as $c => $lbl) {
+            echo '<a class="button" style="margin-right:6px" href="' . esc_url(rest_url('mad4b-pricing/v1/ops-readiness-export?code=' . $c)) . '">' . esc_html($lbl) . '</a>';
+        }
+        echo '</p></div>';
+    }
+
+    public static function register_ops_booking_metabox(): void {
+        if (!current_user_can('manage_options') && !current_user_can('edit_others_posts')) return;
+        add_meta_box(
+            'mad4b_ops_booking_card',
+            'MAD4B Ops Card (Stages, Occupancy & Fleet)',
+            static function (\WP_Post $post): void {
+                $card = self::build_ops_booking_card((int)$post->ID, 0);
+                echo '<pre style="font-size:11px;white-space:pre-wrap;max-height:220px;overflow:auto">' . esc_html(wp_json_encode($card, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) . '</pre>';
+            },
+            'tours-and-activities',
+            'side',
+            'default'
+        );
+    }
+
+    public static function run_hourly_alert_check(): array {
+        $scan = self::scan();
+        $high = [];
+        foreach ($scan['issues'] as $iss) {
+            if (($iss['severity'] ?? '') === 'high') {
+                $high[(string)$iss['code']] = (int)($iss['source_evidence']['count'] ?? 0);
+            }
+        }
+        $prev = (array)get_option('mad4b_ops_last_alert_snapshot_v1', []);
+        $prev_high = (array)($prev['high'] ?? []);
+        $new_high = [];
+        foreach ($high as $code => $cnt) {
+            if (!isset($prev_high[$code]) || $cnt > (int)$prev_high[$code]) {
+                $new_high[$code] = ['prev' => (int)($prev_high[$code] ?? 0), 'now' => $cnt];
+            }
+        }
+        $snap = ['at' => gmdate('c'), 'high' => $high, 'new_high' => $new_high];
+        update_option('mad4b_ops_last_alert_snapshot_v1', $snap, false);
+        if (!empty($new_high)) {
+            do_action('mad4b/ops_readiness/high_alert_detected', $new_high, $scan['summary']);
+        }
+        return $snap;
     }
 
     public static function render_ops_dashboard_widget(): void {
