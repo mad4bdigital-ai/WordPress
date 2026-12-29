@@ -73,6 +73,47 @@ function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $wind
     return $meta;
 }
 
+/**
+ * Resolve the current published Tour ID dynamically across singular renders,
+ * JetSmartFilters AJAX, and JetEngine native lazy-load AJAX (get_listing).
+ * Returns 0 on archives and non-tour contexts. Presentation-only; never grants
+ * booking, checkout, or pricing authority.
+ */
+function mad4b_unified_date_current_tour_id_v1(array $args = []): int {
+    if (function_exists('shared_product_verified_presentation_tour_id')) {
+        $verified = (int) shared_product_verified_presentation_tour_id();
+        if ($verified > 0) return $verified;
+    }
+    if (wp_doing_ajax()) {
+        $candidates = [];
+        $pq = $_POST['page_settings']['queried_id'] ?? null;
+        if (is_string($pq) && preg_match('/^([1-9][0-9]*)\|WP_Post$/D', $pq, $m)) {
+            $candidates[] = absint($m[1]);
+        } elseif (is_scalar($pq) && ctype_digit((string)$pq)) {
+            $candidates[] = absint($pq);
+        }
+        $sq = $_POST['settings']['queried_id'] ?? null;
+        if (is_scalar($sq) && ctype_digit((string)$sq)) {
+            $candidates[] = absint($sq);
+        }
+        if (!empty($args['queried_object_id']) && is_scalar($args['queried_object_id']) && ctype_digit((string)$args['queried_object_id'])) {
+            $candidates[] = absint($args['queried_object_id']);
+        }
+        foreach ($candidates as $cand) {
+            if ($cand > 0 && get_post_type($cand) === 'tours-and-activities' && get_post_status($cand) === 'publish') {
+                return $cand;
+            }
+        }
+        return 0;
+    }
+    if (is_singular('tours-and-activities')) {
+        $cand = (int) get_queried_object_id();
+        if ($cand > 0 && get_post_type($cand) === 'tours-and-activities' && get_post_status($cand) === 'publish') {
+            return $cand;
+        }
+    }
+    return 0;
+}
 function mad4b_unified_date_request_v1(): array {
     // A cleared date in a JetSmartFilters AJAX request must not re-inherit
     // a stale date from the referrer URL.
@@ -127,7 +168,7 @@ function mad4b_unified_date_request_v1(): array {
             if (!is_scalar($candidate[$key])) return ['status'=>'invalid','reason'=>'invalid_input_shape'];
             $input[$key] = sanitize_text_field(wp_unslash((string)$candidate[$key]));
         }
-        $normalized = MAD4B_Unified_Date_Intent_V1::normalize($input,true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+        $normalized = MAD4B_Unified_Date_Intent_V1::normalize($input,true,mad4b_unified_date_current_tour_id_v1());
         return is_wp_error($normalized)
             ? ['status'=>'invalid', 'reason'=>$normalized->get_error_code()]
             : (is_array($normalized) ? ['status'=>'valid','intent'=>$normalized] : ['status'=>'absent']);
@@ -135,7 +176,7 @@ function mad4b_unified_date_request_v1(): array {
     if (isset($_GET['travel_date']) && is_scalar($_GET['travel_date'])) {
         $legacyDate=MAD4B_Unified_Date_Intent_V1::parse_legacy_date(wp_unslash((string)$_GET['travel_date']));
         if ($legacyDate) {
-            $candidate=MAD4B_Unified_Date_Intent_V1::normalize(['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$legacyDate],true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+            $candidate=MAD4B_Unified_Date_Intent_V1::normalize(['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$legacyDate],true,mad4b_unified_date_current_tour_id_v1());
             if(is_array($candidate))return ['status'=>'valid','intent'=>$candidate];
         }
     }
@@ -257,7 +298,7 @@ add_filter('jet-search/ajax-search/query-args',static function($args,$handler){
         if(!is_scalar($_GET[$key])){$args['post__in']=[0];return $args;}
         $data[$key]=sanitize_text_field(wp_unslash((string)$_GET[$key]));
     }
-    $parsed=MAD4B_Unified_Date_Intent_V1::normalize($data,true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
+    $parsed=MAD4B_Unified_Date_Intent_V1::normalize($data,true,mad4b_unified_date_current_tour_id_v1());
     if(!is_array($parsed) || is_wp_error($parsed)){$args['post__in']=[0];return $args;}
     $ids=MAD4B_Unified_Date_Intent_V1::matching_tour_ids($parsed);
     $args['post__in']=mad4b_unified_date_intersect_post_ids_v1($ids,$args);
@@ -326,11 +367,7 @@ add_filter('jet-engine/query-builder/types/posts-query/args', static function($a
         $args['post__in']=[0];
         return $args;
     }
-    $tourId=0;
-    if(function_exists('shared_product_verified_presentation_tour_id'))
-        $tourId=(int)shared_product_verified_presentation_tour_id();
-    if(!$tourId && !wp_doing_ajax() && is_singular('tours-and-activities'))
-        $tourId=(int)get_queried_object_id();
+    $tourId = mad4b_unified_date_current_tour_id_v1($args);
     if(!$tourId || get_post_type($tourId)!=='tours-and-activities'){
         $args['post__in']=[0];
         return $args;
@@ -360,18 +397,21 @@ add_action('wp_enqueue_scripts', static function():void {
     }
     wp_enqueue_script('flatpickr');
     wp_enqueue_style('flatpickr');
-    wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.3');
-    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.6',true);
+    wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.16');
+    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.20',true);
     if (!has_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1')) {
         add_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1', 999, 2);
     }
     $data=[
         'archiveUrl'=>home_url('/tours-and-activities/'),
+        'ajaxUrl'=>admin_url('admin-ajax.php'),
         'policy'=>MAD4B_Unified_Date_Intent_V1::settings(is_singular('tours-and-activities')?(int)get_queried_object_id():0),
         'today'=>wp_date('Y-m-d'),
         'request'=>mad4b_unified_date_request_v1(),
         // Optional per-company Elementor search Popup. Disabled on unconfigured sites.
         'mobilePopupId'=>is_front_page()?max(0,(int)get_option('mad4b_unified_date_mobile_popup_id',0)):0,
+        'destinationPlaceholder'=>__('Destination','mad4b-commerce'),
+        'destinations'=>is_front_page()&&taxonomy_exists('destinations')?array_values(array_map(static function($t){return['id'=>(int)$t->term_id,'name'=>(string)$t->name,'slug'=>(string)$t->slug,'parent'=>(int)$t->parent,'count'=>(int)(($mc=mad4b_ud_dest_counts_v1())&&isset($mc[(int)$t->term_id])?$mc[(int)$t->term_id]:0)];},is_array($dt=get_terms(['taxonomy'=>'destinations','hide_empty'=>true,'orderby'=>'name','order'=>'ASC']))?array_values(array_filter($dt,static function($t){$mc=mad4b_ud_dest_counts_v1();return isset($mc[(int)$t->term_id])&&$mc[(int)$t->term_id]>0&&mad4b_ud_dest_is_active_v1((int)$t->term_id);})):[])):[],
         'context'=>is_front_page()?'home':(is_singular('tours-and-activities')?'single':'archive'),
     ];
     // One verified Tour / Program schedule, sourced from the ORIGINAL owner.
@@ -434,5 +474,112 @@ if (!function_exists('mad4b_unified_date_defer_sync_v1')) {
     function mad4b_unified_date_defer_sync_v1(string $tag, string $handle): string {
         if ($handle !== 'mad4b-unified-date-v1' || stripos($tag, ' defer') !== false || stripos($tag, ' async') !== false) return $tag;
         return preg_replace('/^<script\b/i', '<script defer', $tag, 1) ?: $tag;
+    }
+}
+
+
+// Public read-only AJAX destination search for the Passport-style hero search popover.
+if (!function_exists('mad4b_ud_dest_search_ajax_v1')) {
+    function mad4b_ud_dest_search_ajax_v1(){
+        $q = isset($_GET['q']) ? sanitize_text_field(wp_unslash($_GET['q'])) : '';
+        if (!taxonomy_exists('destinations')) wp_send_json_success([]);
+        $args = ['taxonomy'=>'destinations','hide_empty'=>true,'orderby'=>'name','order'=>'ASC','number'=>30];
+        if ($q !== '') $args['search'] = $q;
+        else $args['parent'] = 0;
+        $terms = get_terms($args);
+        if (is_wp_error($terms)) wp_send_json_success([]);
+        $out = [];
+        foreach ($terms as $t) {
+            $pn = '';
+            if ((int)$t->parent > 0) {
+                $pt = get_term((int)$t->parent, 'destinations');
+                if ($pt && !is_wp_error($pt)) $pn = (string)$pt->name;
+            }
+            $cnt_w=(int)(($mc=mad4b_ud_dest_counts_v1())&&isset($mc[(int)$t->term_id])?$mc[(int)$t->term_id]:0); if($cnt_w<=0||!mad4b_ud_dest_is_active_v1((int)$t->term_id)) continue; $out[] = ['id'=>(int)$t->term_id,'name'=>(string)$t->name,'parent'=>(int)$t->parent,'parentName'=>$pn,'count'=>(int)(($mc=mad4b_ud_dest_counts_v1())&&isset($mc[(int)$t->term_id])?$mc[(int)$t->term_id]:0)];
+        }
+        wp_send_json_success($out);
+    }
+    add_action('wp_ajax_mad4b_ud_dest_search','mad4b_ud_dest_search_ajax_v1');
+    add_action('wp_ajax_nopriv_mad4b_ud_dest_search','mad4b_ud_dest_search_ajax_v1');
+}
+
+
+// WPML-aware published tour count per destination term (cached 5m per language).
+if (!function_exists('mad4b_ud_dest_counts_v1')) {
+    function mad4b_ud_dest_counts_v1($lang = '') {
+        global $wpdb;
+        $lang = $lang ?: (string) apply_filters('wpml_current_language', '');
+        $ck = 'mad4b_ud_dc_' . preg_replace('/[^a-z0-9_-]/i', '', $lang ?: 'all');
+        $cached = get_transient($ck);
+        if (is_array($cached)) return $cached;
+        $icl = $wpdb->prefix . 'icl_translations';
+        $has_icl = ($lang !== '') && ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $icl)) === $icl);
+        if ($has_icl) {
+            $sql = $wpdb->prepare(
+                "SELECT tr.term_taxonomy_id, tt.term_id, COUNT(DISTINCT p.ID) AS cnt
+                 FROM {$wpdb->term_relationships} tr
+                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'destinations'
+                 INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
+                 INNER JOIN {$icl} icl ON icl.element_id = p.ID AND icl.element_type = 'post_tours-and-activities' AND icl.language_code = %s
+                 GROUP BY tr.term_taxonomy_id, tt.term_id",
+                $lang
+            );
+        } else {
+            $sql = "SELECT tr.term_taxonomy_id, tt.term_id, COUNT(DISTINCT p.ID) AS cnt
+                    FROM {$wpdb->term_relationships} tr
+                    INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'destinations'
+                    INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
+                    GROUP BY tr.term_taxonomy_id, tt.term_id";
+        }
+        $rows = $wpdb->get_results($sql);
+        $out = [];
+        if (is_array($rows)) {
+            foreach ($rows as $r) $out[(int)$r->term_id] = (int)$r->cnt;
+        }
+        set_transient($ck, $out, 300);
+        return $out;
+    }
+}
+
+
+// Enforce company DB-driven `destination-activation` policy across destination levels (+ WPML source ID fallback).
+if (!function_exists('mad4b_ud_dest_is_active_v1')) {
+    function mad4b_ud_dest_is_active_v1($term_id) {
+        static $policy = null;
+        if ($policy === null) {
+            $raw = get_option('destination-activation', []);
+            $c = is_array($raw) ? array_map('intval', (array)($raw['active_continents'] ?? [])) : [];
+            $k = is_array($raw) ? array_map('intval', (array)($raw['active_countries'] ?? [])) : [];
+            $g = is_array($raw) ? array_map('intval', (array)($raw['active_governorates'] ?? [])) : [];
+            $policy = ['on' => (count($c)+count($k)+count($g)) > 0, 'cont' => array_flip($c), 'ctry' => array_flip($k), 'gov' => array_flip($g)];
+        }
+        $tid = (int)$term_id;
+        if ($tid <= 0) return false;
+        $def_lang = (string) apply_filters('wpml_default_language', '');
+        $src_id = $def_lang ? (int) apply_filters('wpml_object_id', $tid, 'destinations', true, $def_lang) : $tid;
+        foreach (array_unique([$tid, $src_id]) as $check_id) {
+            $pub = get_term_meta($check_id, 'is_public', true);
+            $pst = get_term_meta($check_id, 'destination_public_status', true);
+            if ($pub === '0' || $pub === 0 || $pub === 'false' || $pst === '0' || strtolower((string)$pst) === 'inactive' || strtolower((string)$pst) === 'hidden' || strtolower((string)$pst) === 'draft') {
+                return false;
+            }
+        }
+        if (!$policy['on']) return true;
+        $chain = [];
+        $cur = get_term($tid, 'destinations');
+        $guard = 0;
+        while ($cur && !is_wp_error($cur) && $guard++ < 6) {
+            $cid = (int)$cur->term_id;
+            $csrc = $def_lang ? (int) apply_filters('wpml_object_id', $cid, 'destinations', true, $def_lang) : $cid;
+            $chain[] = [$cid, $csrc];
+            $cur = $cur->parent > 0 ? get_term((int)$cur->parent, 'destinations') : null;
+        }
+        if (!$chain) return false;
+        $chain = array_reverse($chain); // [0]=continent, [1]=country, [2]=governorate, [3+]=child
+        $in = static function($pair, $map) { return isset($map[$pair[0]]) || isset($map[$pair[1]]); };
+        if (isset($chain[0]) && !empty($policy['cont']) && !$in($chain[0], $policy['cont'])) return false;
+        if (isset($chain[1]) && !empty($policy['ctry']) && !$in($chain[1], $policy['ctry'])) return false;
+        if (isset($chain[2]) && !empty($policy['gov']) && !$in($chain[2], $policy['gov'])) return false;
+        return true;
     }
 }

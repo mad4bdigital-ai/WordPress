@@ -27,6 +27,7 @@ final class MAD4B_Native_Pricing_Admin_Loader_V1 {
             'MAD4B_Component_Cost_Contract_V1' => 'mad4b-component-cost-contract-v1.php',
             'MAD4B_CP4_Cost_Alerts_V1' => 'mad4b-cp4-cost-readiness-alerts-v1.php',
             'MAD4B_Accommodation_Transport_Integrity_Alerts_V1' => 'mad4b-accommodation-transport-integrity-alerts-v1.php',
+            'MAD4B_Component_Dependency_Matrix_V1' => 'mad4b-component-dependency-matrix-v1.php',
             'MAD4B_Dynamic_Dimensions_V1' => 'mad4b-dynamic-dimensions-preview-v1.php',
             'MAD4B_Dynamic_Field_Mapping_REST_V1' => 'mad4b-dynamic-field-mapping-rest-v1.php',
             'MAD4B_Guide_Daily_Base_Cost_V1' => 'mad4b-guide-daily-base-cost-v1.php',
