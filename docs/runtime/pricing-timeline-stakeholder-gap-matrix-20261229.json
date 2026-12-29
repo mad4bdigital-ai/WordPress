@@ -258,5 +258,36 @@
       "status": "closed",
       "verified": "updated and pushed on feat/scp-runtime-invariants-parity-20261229"
     }
+  },
+  "stage_timeline_v8_v16_rollout": {
+    "status": "live_verified",
+    "environment": "tours.dev.mad4b.com",
+    "widget_found": "MAD4B_Stage_Timeline_Widget_V1",
+    "wpml_listing_templates_swapped": [
+      46193,
+      46557,
+      69043,
+      69044,
+      69045,
+      69046
+    ],
+    "ctx_injection_blocks": 6,
+    "addon_cards": 16,
+    "addon_real_images": 11,
+    "primary_qv_btns": 23,
+    "secondary_unit_qv_btns": 38,
+    "unit_mini_cards": 40,
+    "unit_mini_pills": 38,
+    "train_sched_blocks": 56,
+    "swiper_drag_js": true,
+    "net_cost_leak_prevented": true,
+    "alerts_count": 6,
+    "enrichment_jobs_total": 87,
+    "enrichment_jobs_by_gap": {
+      "GAP-WPML-002:resolved": 26,
+      "GAP-PRC-001:candidate_ready": 5,
+      "GAP-DATA-001:queued": 56
+    },
+    "sheet_outbox_mode": "written_via_existing_oauth_token"
   }
 }

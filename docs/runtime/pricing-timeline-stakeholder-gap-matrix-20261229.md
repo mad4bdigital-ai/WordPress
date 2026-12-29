@@ -114,3 +114,15 @@
   - Endpoints: `GET /wp-json/mad4b-commerce/v1/pricing-mode/enrichment-jobs`, `POST /wp-json/mad4b-commerce/v1/pricing-mode/trigger-enrichment-jobs`.
   - Option `mad4b_scp_enrichment_jobs_v1`: **`57` jobs queued** (`GAP-PRC-001: 5`, `GAP-DATA-001: 26`, `GAP-WPML-002: 26`) using `source_role: retail_web_offer_reference_only` (`auto_approve_allowed: false`, matching Sharm El Sheikh pattern).
   - Linked alert **`ENRICHMENT_JOBS_QUEUED`** published inside `mad4b_pricing_source_alerts_v1` (`alerts_count: 4`).
+
+
+## Stage Timeline Widget V8–V16 Parity & 6/6 WPML Rollout (Live Verified — `tours.dev.mad4b.com`)
+
+- **Widget registration fix (V8):** Moved `MAD4B_Stage_Timeline_Widget_V1` and `MAD4B_Stage_Timeline_Dynamic_Tag_V1` declarations into lazy helpers invoked inside Elementor hooks (`WIDGET_FOUND=MAD4B_Stage_Timeline_Widget_V1`, `DT_LAZY_OK=YES`). Added `resolve_context_ids()` for `tour-rates` listing context (`60840 -> [60623, 60840]`).
+- **Contextual stage injections & UI fixes (V9):** Moved Road Transfers & Add-on Services inline between real travel stages (`CTX_INJ_BLOCKS=6`, legacy bottom blocks `=0`). Fixed theme button overrides (`28x28px`) and white-on-navy selected card contrast (`.is-selected`).
+- **Legacy visual color & depth parity (V10/V12):** Added permanent top semantic badge strip (`.mad4b-tl-v10-badges`: emerald/amber/sky price pills, orange `stars` taxonomy `=19`, blue `Unit Rate=14`, violet `Seasonal Rate=15`, amber `Property Fallback=1`, mint amenities, slate specs). Added train route/schedule/duration/stops box (`mad4b-tl-v12-sched=56`).
+- **Compact Unit Cards, No Net-Cost Leak, Amenities & Dual Quick View (V11/V13/V15/V16):** Replaced native `<select>` with horizontal compact unit cards (`UNIT_MINI_CARDS=40`, `UNIT_MINI_PILLS=38`). Converted unit rates in Quick View from raw supplier net cost to DB-marked-up indicative selling rates (`RAW_NET_COST_LEAK_CHECK_AZAL_31.5=CLEAN_MARKED_UP`). Added Primary Quick View (`PRIMARY_QV_BTNS=23`) on stage cards and Secondary Quick View (`SECONDARY_UNIT_QV_BTNS=38`) on unit cards.
+- **Swiper-like Drag & Honest Room Gallery Flag (V14):** Added pointer click-and-drag with momentum inertia, click-guard, and modal `‹`/`›` arrows across all 4 slider tracks (`SWIPER_DRAG_JS=YES`). Flagged units whose `unit_gellery` duplicates their parent hotel gallery (`FALLBACK_NOTE_JS=YES`).
+- **6/6 WPML `tour-rates` Listing Templates Swapped:** `#46193`, `#46557`, `#69043`, `#69044`, `#69045`, `#69046` all verified `new=YES`, `old_sc=NO` (reversible backups in `mad4b_elementor_data_<id>_backup_20261229`).
+- **Service Thumbnails Assigned (4/5):** `#78076 -> #67286`, `#78078 -> #67286`, `#78080 -> #70510`, `#78081 -> #81116` (`ADDON_REAL_IMAGES=11/16`); `#81739` (*Egypt Entry Visa*) kept `thumb_id=0` with `🛂` icon (excluded WooCommerce Visa card logo `#68964`).
+- **Live Runtime Options Snapshot:** `ALERTS_LIST_COUNT=6`, `JOBS_LIST_COUNT=87` (`GAP-WPML-002:resolved=26`, `GAP-PRC-001:candidate_ready=5`, `GAP-DATA-001:queued=56`), `OUTBOX_MODE=written_via_existing_oauth_token`.
