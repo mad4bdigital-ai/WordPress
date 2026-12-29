@@ -6740,6 +6740,12 @@ def resolve_target_template_match(
         if int(r.get("ID") or r.get("id") or 0) > 0
     }
 
+    def _break_tie_by_active_refs(cands: List[int]) -> Optional[int]:
+        pos = [cid for cid in cands if int((by_id.get(cid) or {}).get("active_refs_count") or 0) > 0]
+        if len(pos) == 1:
+            return pos[0]
+        return None
+
     def _result(action: str, reason: str, target_id: Optional[int] = None, confidence: float = 1.0, candidates: Optional[List[int]] = None) -> Dict[str, Any]:
         return {
             "central_id": c_id,
@@ -6789,6 +6795,9 @@ def resolve_target_template_match(
         if len(slug_hits) == 1:
             return _result("update_in_place", "slug_and_type", slug_hits[0], 0.95)
         if len(slug_hits) > 1:
+            winner = _break_tie_by_active_refs(slug_hits)
+            if winner is not None:
+                return _result("update_in_place", "slug_and_type_active_ref_winner", winner, 0.94, sorted(slug_hits))
             return _result("hold_ambiguous", "slug_and_type_ambiguous", None, 0.5, sorted(slug_hits))
         base_slug = re.sub(rf"-{re.escape(c_lang)}(?:-\d+)?$", "", c_slug)
         lang_variants = {f"{base_slug}-{c_lang}", f"{c_slug}-{c_lang}", base_slug}
@@ -6800,6 +6809,9 @@ def resolve_target_template_match(
         if len(var_hits) == 1:
             return _result("update_in_place", "slug_lang_variant", var_hits[0], 0.92)
         if len(var_hits) > 1:
+            winner = _break_tie_by_active_refs(var_hits)
+            if winner is not None:
+                return _result("update_in_place", "slug_lang_variant_active_ref_winner", winner, 0.91, sorted(var_hits))
             return _result("hold_ambiguous", "slug_lang_variant_ambiguous", None, 0.48, sorted(var_hits))
 
     # 5. Exact normalized title + post_type + language_code
@@ -6812,6 +6824,9 @@ def resolve_target_template_match(
         if len(title_hits) == 1:
             return _result("update_in_place", "title_and_type", title_hits[0], 0.88)
         if len(title_hits) > 1:
+            winner = _break_tie_by_active_refs(title_hits)
+            if winner is not None:
+                return _result("update_in_place", "title_and_type_active_ref_winner", winner, 0.86, sorted(title_hits))
             return _result("hold_ambiguous", "title_and_type_ambiguous", None, 0.45, sorted(title_hits))
 
     # 6. Structural / partial Elementor content fingerprint similarity
@@ -6834,7 +6849,11 @@ def resolve_target_template_match(
             runner_sim = scored[1][0] if len(scored) > 1 else 0.0
             if top_sim >= sim_threshold and (len(scored) == 1 or (top_sim - runner_sim) >= min_margin):
                 return _result("update_in_place", "structural_content_similarity", top_id, top_sim, [s[1] for s in scored])
-            return _result("hold_ambiguous", "structural_content_similarity_ambiguous", None, top_sim, [s[1] for s in scored])
+            cand_ids = [s[1] for s in scored]
+            winner = _break_tie_by_active_refs(cand_ids)
+            if winner is not None:
+                return _result("update_in_place", "structural_content_similarity_active_ref_winner", winner, top_sim, cand_ids)
+            return _result("hold_ambiguous", "structural_content_similarity_ambiguous", None, top_sim, cand_ids)
 
     return _result("create_new", "no_match", None, 0.0, [])
 
