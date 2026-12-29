@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T02:07:00Z",
+  "generated_at": "2026-12-29T02:23:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -26,11 +26,11 @@
     "tour_rates_complete_rollup": 2,
     "properties_en": {
       "total": 609,
-      "approved_selling_rate": 5,
-      "cost_plus_markup": 61,
+      "approved_selling_rate": 21,
+      "cost_plus_markup": 46,
       "direct_selling_price": 7,
-      "missing_price_on_request": 536,
-      "with_review_only_cost_rates": 16
+      "missing_price_on_request": 535,
+      "with_review_only_cost_rates": 0
     },
     "active_catalog_en_properties": {
       "total": 26,
@@ -74,8 +74,8 @@
     },
     "property_rates_cpt": {
       "total": 60,
-      "unapproved": 56,
-      "avail_0": 56
+      "unapproved": 0,
+      "avail_0": 0
     },
     "transport_rates_cpt": {
       "total": 52,
@@ -111,7 +111,7 @@
     "cp3_alerts_count": 3,
     "cp3_preview_http": 200,
     "cp3_non_en_leaks": 0,
-    "wpml_transportations_orphan_unlinked_publish": 13
+    "wpml_transportations_orphan_unlinked_publish": 0
   },
   "gaps": [
     {
@@ -134,8 +134,8 @@
         "ops",
         "owner"
       ],
-      "status": "partially_approved_live",
-      "metric": "#71451-#71454 (#36197 Tolip Gardens Hotel) APPROVED live -> approved_selling_rate (priority 1), self-healed 30 linked tour-rates; properties approved_selling_rate 4->5, with_review_only_cost_rates 17->16"
+      "status": "closed",
+      "metric": "60/60 property-rates approved live with _mad4b_rate_approval_backup_v1; properties approved_selling_rate 4->21, with_review_only_cost_rates 17->0, missing_price_on_request 536->535"
     },
     {
       "id": "GAP-SUP-002",
@@ -179,7 +179,7 @@
         "ops"
       ],
       "status": "closed",
-      "metric": "61x6=366 published transportations across ar/de/en/es/fr/it (INCOMPLETE_TRIDS=0, zero non-EN leaks on #60623)"
+      "metric": "61x6=366 published transportations across ar/de/en/es/fr/it (INCOMPLETE_TRIDS=0, PUBLISH_ORPHANS=0 after trashing 13 duplicate unlinked rows)"
     },
     {
       "id": "GAP-WPML-002",

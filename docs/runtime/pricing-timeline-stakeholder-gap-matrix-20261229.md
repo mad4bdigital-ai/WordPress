@@ -94,3 +94,8 @@
 - Self-heal loop automatically reconciled **`30` linked `tour-rates`** (updating `PRICING_HYBRID_TRANSITIONAL_RATES` from `22` -> `44`).
 - Audit snapshot (`mad4b_pricing_source_audit_snapshot_v1`): `properties` `approved_selling_rate` **`4 -> 5`**, `cost_plus_markup` **`62 -> 61`**, `with_review_only_cost_rates` **`17 -> 16`**.
 - **Hygiene finding:** `13` unlinked orphan `publish` `transportations` rows (`trid=null`: `#82507, #82509, #82511, #82513, #82515, #82517, #82519, #82521, #82523, #82525, #82527, #82529, #82531`) left from earlier timed-out `wp_insert_post` run; flagged for safe `trash` cleanup once confirmed.
+
+### Full Closure — `GAP-SUP-001` & Orphan Cleanup (2026-12-29)
+- **`GAP-SUP-001` CLOSED:** All `60/60` published `property-rates` approved (`#71451–#71454`, `#71459–#71462`, plus remaining `52` across `19` properties) with `_mad4b_rate_approval_backup_v1` preserved on each record.
+  - `properties` (`609` EN): `approved_selling_rate`: **`4 -> 21`**, `cost_plus_markup`: **`62 -> 46`**, `direct_selling_price`: **`7`**, `missing_price_on_request`: **`536 -> 535`**, **`with_review_only_cost_rates`: `17 -> 0`**.
+- **Orphan Cleanup CLOSED:** Moved `13` unlinked duplicate `publish` `transportations` rows (`trid=NULL`: `#82507–#82531`) to reversible `trash` (`_wp_trash_meta_status=publish`). Verified `PUBLISH_ORPHANS=0`, `AFTER_WPML_TOTAL=366`, `INCOMPLETE_TRIDS=0`, `transportations.total=61`, `missing_price_on_request=11`.
