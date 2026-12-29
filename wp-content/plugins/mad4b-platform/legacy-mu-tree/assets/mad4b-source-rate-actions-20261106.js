@@ -171,7 +171,40 @@
  );
  document.addEventListener('DOMContentLoaded',schedule,{once:true});
  window.addEventListener('load',schedule,{once:true});
- window.MAD4BRateActionLifecycleV2={version:'2.1.0',refresh:schedule,
+ // Auto-hydrate Select Rate buttons on initial lazy-load / cache render without requiring filter click
+ let _jqBound=false;
+ const bindJq=()=>{
+  if(_jqBound||!window.jQuery)return;
+  _jqBound=true;
+  window.jQuery(document).on(
+   'jet-filter-content-rendered.mad4bRateUI2 jet-engine/listing-grid/after-lazy-load.mad4bRateUI2 jet-engine/listing/ajax-get-listing/done.mad4bRateUI2',
+   ()=>{schedule();retryNativeAccordions();}
+  );
+ };
+ let _obs=null;
+ const attachObserver=()=>{
+  if(_obs||typeof MutationObserver==='undefined')return;
+  const target=scope()||document.body;
+  if(!target)return;
+  let _t=null;
+  _obs=new MutationObserver(muts=>{
+   const root=scope();
+   if(!root)return;
+   let hit=false;
+   for(const m of muts){
+    if(m.addedNodes&&m.addedNodes.length){
+     if(target===root||root.contains(m.target)){hit=true;break;}
+    }
+   }
+   if(!hit)return;
+   if(_t)clearTimeout(_t);
+   _t=setTimeout(()=>{bindJq();schedule();},60);
+  });
+  _obs.observe(target,{childList:true,subtree:true});
+ };
+ [400,1200,2500,4000].forEach(ms=>setTimeout(()=>{bindJq();attachObserver();schedule();},ms));
+ attachObserver();
+ window.MAD4BRateActionLifecycleV2={version:'2.1.1',refresh:schedule,
   inspect:()=>({hydrations:processed,accordionRepairs,rateActions:scope()?.querySelectorAll(actionSelector).length||0})};
  schedule();
 })();
