@@ -1,6 +1,6 @@
 {
   "schema": "mad4b.stakeholder-gap-matrix.v1",
-  "generated_at": "2026-12-29T01:46:00Z",
+  "generated_at": "2026-12-29T02:00:00Z",
   "environment": "tours.dev.mad4b.com",
   "scope": "central",
   "branch": "feat/scp-runtime-invariants-parity-20261229",
@@ -37,8 +37,31 @@
       "missing_cost": 18,
       "missing_amenities": 26,
       "missing_cruise_runs": 3,
-      "missing_cost_ids": [35964, 35969, 36005, 36474, 36117, 36211, 36235, 36239, 36236, 36237, 36238, 36240, 36241, 36242, 36243, 36118, 36120, 36121],
-      "missing_cruise_runs_ids": [35964, 36479, 36238]
+      "missing_cost_ids": [
+        35964,
+        35969,
+        36005,
+        36474,
+        36117,
+        36211,
+        36235,
+        36239,
+        36236,
+        36237,
+        36238,
+        36240,
+        36241,
+        36242,
+        36243,
+        36118,
+        36120,
+        36121
+      ],
+      "missing_cruise_runs_ids": [
+        35964,
+        36479,
+        36238
+      ]
     },
     "transportations_en": {
       "total": 61,
@@ -46,34 +69,177 @@
       "cost_plus_markup": 50,
       "direct_selling_price": 0,
       "missing_price_on_request": 11,
-      "wpml_gap_posts": 10,
-      "wpml_missing_clones_total": 44
+      "wpml_gap_posts": 0,
+      "wpml_missing_clones_total": 0
     },
-    "property_rates_cpt": { "total": 60, "unapproved": 56, "avail_0": 56 },
-    "transport_rates_cpt": { "total": 52, "review_not_approved": 52 },
-    "completeness_gates_pct": { "cruise": 0.3, "hotel": 0.0 },
-    "wpml_properties": { "en": 609, "es": 1 },
-    "wpml_transportations": { "en": 61, "ar": 57, "de": 51, "es": 51, "fr": 51, "it": 51 },
-    "funnel": { "ff6_submissions": 22, "wc_orders_total": 1 },
+    "property_rates_cpt": {
+      "total": 60,
+      "unapproved": 56,
+      "avail_0": 56
+    },
+    "transport_rates_cpt": {
+      "total": 52,
+      "review_not_approved": 52
+    },
+    "completeness_gates_pct": {
+      "cruise": 0.3,
+      "hotel": 0.0
+    },
+    "wpml_properties": {
+      "en": 609,
+      "es": 1
+    },
+    "wpml_transportations": {
+      "en": 61,
+      "ar": 61,
+      "de": 61,
+      "es": 61,
+      "fr": 61,
+      "it": 61
+    },
+    "funnel": {
+      "ff6_submissions": 22,
+      "wc_orders_total": 1
+    },
     "elementor_using_mad4b_stage_timeline": 1,
     "preview_page_id": 82493,
-    "preview_page_url": "https://tours.dev.mad4b.com/stage-timeline-v7-preview-60623/"
+    "preview_page_url": "https://tours.dev.mad4b.com/stage-timeline-v7-preview-60623/",
+    "wpml_transportations_total_publish": 366,
+    "wpml_transportations_incomplete_trids": 0,
+    "undocumented_manual_rates_count": 0,
+    "cp3_audit_http": 200,
+    "cp3_alerts_count": 3,
+    "cp3_preview_http": 200,
+    "cp3_non_en_leaks": 0
   },
   "gaps": [
-    { "id": "GAP-UX-001", "phase": 1, "priority": "P0", "stakeholders": ["owner", "traveler"], "status": "resolved_staging_preview", "metric": "Private Elementor preview page #82493 live using mad4b_stage_timeline (legacy #60623 intact)" },
-    { "id": "GAP-SUP-001", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops", "owner"], "status": "endpoint_ready_awaiting_owner_signoff", "metric": "POST /pricing-mode/approve-rate live (dry_run=true verified on #71451, will_trigger_self_heal=true); 56/60 unapproved" },
-    { "id": "GAP-SUP-002", "phase": 1, "priority": "P0", "stakeholders": ["suppliers", "ops"], "status": "endpoint_ready_missing_link_meta", "metric": "POST /pricing-mode/approve-rate dry_run verified on #81744 (component_id=0, needs transport link meta); 52/52 pending_review" },
-    { "id": "GAP-PRC-001", "phase": 1, "priority": "P0", "stakeholders": ["ops", "investor"], "status": "open", "metric": "22 tour-rates in hybrid_transitional" },
-    { "id": "GAP-DATA-001", "phase": 2, "priority": "P1", "stakeholders": ["owner", "traveler"], "status": "scoped_active_catalog", "metric": "26 active EN properties (vs 609 total): 18 missing cost, 26 missing amenities, 3 missing cruise_runs" },
-    { "id": "GAP-WPML-001", "phase": 2, "priority": "P1", "stakeholders": ["traveler", "ops"], "status": "scoped_exact_trids", "metric": "10 EN transportations missing 44 clones (6 trains x4 + 4 flights/transfers x5)" },
-    { "id": "GAP-WPML-002", "phase": 2, "priority": "P1", "stakeholders": ["traveler", "ops"], "status": "open", "metric": "properties en:609 vs es:1" },
-    { "id": "GAP-REV-001", "phase": 3, "priority": "P1", "stakeholders": ["investor", "owner"], "status": "open", "metric": "22 FF6 leads vs 1 WC order" },
-    { "id": "GAP-GOV-001", "phase": 3, "priority": "P2", "stakeholders": ["ops", "owner"], "status": "open", "metric": "manual_rate reason bulk report pending" }
+    {
+      "id": "GAP-UX-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "owner",
+        "traveler"
+      ],
+      "status": "resolved_staging_preview",
+      "metric": "Private Elementor preview page #82493 live using mad4b_stage_timeline (legacy #60623 intact); REST preview=200, NON_EN_LEAKS=0"
+    },
+    {
+      "id": "GAP-SUP-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "suppliers",
+        "ops",
+        "owner"
+      ],
+      "status": "ready_for_owner_signoff",
+      "metric": "POST /pricing-mode/approve-rate dry_run=200 verified on #71451-#71454 (#36197), will_trigger_self_heal=true; awaiting owner sign-off"
+    },
+    {
+      "id": "GAP-SUP-002",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "suppliers",
+        "ops"
+      ],
+      "status": "endpoint_ready_missing_link_meta",
+      "metric": "POST /pricing-mode/approve-rate dry_run verified on #81744 (component_id=0, needs transport link meta); 52/52 pending_review"
+    },
+    {
+      "id": "GAP-PRC-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "ops",
+        "investor"
+      ],
+      "status": "open",
+      "metric": "22 tour-rates in hybrid_transitional"
+    },
+    {
+      "id": "GAP-DATA-001",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "owner",
+        "traveler"
+      ],
+      "status": "scoped_active_catalog",
+      "metric": "26 active EN properties (vs 609 total): 18 missing cost, 26 missing amenities, 3 missing cruise_runs"
+    },
+    {
+      "id": "GAP-WPML-001",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "traveler",
+        "ops"
+      ],
+      "status": "closed",
+      "metric": "61x6=366 published transportations across ar/de/en/es/fr/it (INCOMPLETE_TRIDS=0, zero non-EN leaks on #60623)"
+    },
+    {
+      "id": "GAP-WPML-002",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "traveler",
+        "ops"
+      ],
+      "status": "open",
+      "metric": "properties en:609 vs es:1"
+    },
+    {
+      "id": "GAP-REV-001",
+      "phase": 3,
+      "priority": "P1",
+      "stakeholders": [
+        "investor",
+        "owner"
+      ],
+      "status": "open",
+      "metric": "22 FF6 leads vs 1 WC order"
+    },
+    {
+      "id": "GAP-GOV-001",
+      "phase": 3,
+      "priority": "P2",
+      "stakeholders": [
+        "ops",
+        "owner"
+      ],
+      "status": "closed",
+      "metric": "undocumented_manual_rates_count=0 exposed live in unified_governance.pricing_rollup_governance"
+    }
   ],
   "completed_foundations": [
     "mad4b-stage-timeline-widget-v1.php (V7 + Elementor preview page #82493)",
     "mad4b-component-rollup-mode-v1.php (V9 + POST /pricing-mode/approve-rate)",
     "mad4b-entity-policy-registry-v1.php (pricing_rollup_governance)",
     "mad4b-tour-cost-sheet-sync-v1.php (Property & Transport Sources Admin Bar nodes)"
-  ]
+  ],
+  "checkpoints": {
+    "CP1_GAP_WPML_001": {
+      "status": "closed",
+      "verified": "FINAL_TOTAL=366, INCOMPLETE_TRIDS=0 (61 per lang: ar/de/en/es/fr/it)"
+    },
+    "CP2_GAP_GOV_001": {
+      "status": "closed",
+      "verified": "undocumented_manual_rates_count=0"
+    },
+    "CP2_GAP_SUP_001_DRY_RUN": {
+      "status": "ready_for_owner_signoff",
+      "verified": "#71451-#71454 dry_run=200, will_trigger_self_heal=true"
+    },
+    "CP3_AUDIT_AND_ZERO_LEAK": {
+      "status": "closed",
+      "verified": "AUDIT_HTTP=200, ALERTS_CNT=3, PREVIEW_HTTP=200, NON_EN_LEAKS=0"
+    },
+    "CP4_MATRIX_SYNC_AND_PUSH": {
+      "status": "closed",
+      "verified": "updated and pushed on feat/scp-runtime-invariants-parity-20261229"
+    }
+  }
 }

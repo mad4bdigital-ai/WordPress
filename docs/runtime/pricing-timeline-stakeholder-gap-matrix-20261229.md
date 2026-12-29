@@ -20,7 +20,7 @@
 | `transport-rates` CPT | `52` published (`52` `trans_review_status != approved`) | `wp_posts` + `wp_postmeta` |
 | Completeness Gates | Cruise `0.3%` (`1/292`) · Hotel `0%` (`0/314`) · Tours `100%` (`48/48`) · Tour-rates `100%` (`82/82`) | `mad4b_completeness_gate_snapshot_v1` |
 | WPML Parity (`properties`) | `en:609`, `es:1`, `ar/fr/de/it:0` | `icl_translations` |
-| WPML Parity (`transportations`) | `en:61`, `ar:57`, `de/es/fr/it:51` | `icl_translations` |
+| WPML Parity (`transportations`) | `en:61`, `ar:61`, `de:61`, `es:61`, `fr:61`, `it:61` (`366` total, `INCOMPLETE_TRIDS=0`) | `icl_translations` |
 | Funnel Conversion Signals | `22` Fluent Form #6 submissions · `1` WooCommerce order | `fluentform_submissions` / `wp_posts` |
 | Elementor Adoption of Timeline V7 | `0` published pages/templates using `mad4b_stage_timeline` | `_elementor_data` |
 
@@ -68,3 +68,21 @@
   - Backup: `mad4b-component-rollup-mode-v1.php.bak.20261229_v9_approve_rate`.
 - **`GAP-WPML-001` (Exact Scoped Gaps):** `10` EN `transportations` missing `44` translation clones (`6` trains `#45202, #54470, #54552, #54553, #54554, #54555` missing `es/fr/de/it` = `24`; `4` flights/transfers `#81704, #81705, #81742, #81743` missing `ar/es/fr/de/it` = `20`).
 - **`GAP-DATA-001` (Active-Catalog Shortlist):** Narrowed from `609` total properties down to **`26` active EN properties** referenced by published `tour-rates`: `18` missing cost (`[35964, 35969, 36005, 36474, 36117, 36211, 36235, 36239, 36236, 36237, 36238, 36240, 36241, 36242, 36243, 36118, 36120, 36121]`), `26` missing `amenities`, `3` cruise-like missing `mad4b_property_cruise_runs_v1` (`[35964, 36479, 36238]`).
+
+## 4. Sequential Checkpoints Closure Summary (2026-12-29)
+
+| Checkpoint | Gap ID(s) | Status | Live Verification |
+| --- | --- | --- | --- |
+| `CP1` | `GAP-WPML-001` | **CLOSED** | `FINAL_TOTAL=366`, `INCOMPLETE_TRIDS=0` (`ar/de/en/es/fr/it = 61` each; `#82524`–`#82528` slug-aligned on `trid=883975`; `20` remaining flight/transfer clones `#82531`–`#82550` inserted cleanly with `_mad4b_wpml_parity_clone_source_id`). |
+| `CP2` | `GAP-GOV-001` | **CLOSED** | `undocumented_manual_rates_count = 0` live in `mad4b_scp_entity_policy_awareness_v1.unified_governance.pricing_rollup_governance`. |
+| `CP2` | `GAP-SUP-001` | **READY_FOR_OWNER_SIGNOFF** | `POST /pricing-mode/approve-rate` `dry_run=true` verified (`200`, `will_trigger_self_heal=true`) on `#71451–#71454` (`#36197 Tolip Gardens Hotel`). No unverified quote approved without explicit owner sign-off. |
+| `CP3` | Audit & Zero AR Leak | **CLOSED** | `POST /pricing-mode/run-audit` = `200` (`ALERTS_CNT=3`), `GET /stage-timeline/preview` (`#60623`/`#60840`) = `200`, `NON_EN_LEAKS=0`. |
+| `CP4` | Matrix Sync & Push | **CLOSED** | Updated `pricing-timeline-stakeholder-gap-matrix-20261229.{md,json}` on `feat/scp-runtime-invariants-parity-20261229` and pushed to `origin`. |
+
+### Remaining External / Owner-Input-Only Items
+- **`GAP-SUP-001`:** Owner sign-off to mutate `selling_rate_authorized=true` on `#71451–#71454` (`#36197`) and `#71459–#71462` (`#36209`).
+- **`GAP-SUP-002`:** Transport link meta parity (`component_id` / `trans_related_transport_id`) for `transport-rates` (e.g., `#81744`) + supplier approval.
+- **`GAP-PRC-001`:** Verified supplier costs for missing stages (`#36005 Radamis II`, Cairo↔Aswan trains `#45202`/`#54470`/`#54554`/`#54555`).
+- **`GAP-DATA-001`:** Amenities & `mad4b_property_cruise_runs_v1` enrichment for the `26` active EN catalog properties (`18` missing cost, `26` missing amenities, `3` missing cruise runs).
+- **`GAP-WPML-002`:** Localization of active-catalog EN `properties` (`en:609`, `es:1`).
+- **`GAP-REV-001`:** Binding `mad4b_stage_selections` quote-to-payment link workflow once rates reach `complete_rollup`.
