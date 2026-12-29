@@ -235,6 +235,7 @@ function native_destination_tag(string $name,int $id): string {
 	return product_navigation_tag_markup($name,['country_id'=>$id]);
 }
 
+function native_destination_slider_cfg(array $s):array{return array_merge($s,['horizontal_scroll_mobile'=>'enable','title_text_color'=>'#fff','title_text_color_active'=>'#fff','tabs_title_background_color_background'=>'classic','tabs_title_background_color_color'=>'transparent','tabs_title_background_color_active_background'=>'classic','tabs_title_background_color_active_color'=>'#f0821f','tabs_title_border_border'=>'solid','tabs_title_border_width'=>['unit'=>'px','top'=>'1','right'=>'1','bottom'=>'1','left'=>'1','isLinked'=>true],'tabs_title_border_color'=>'rgba(255,255,255,.32)','tabs_title_border_radius'=>['unit'=>'px','top'=>'6','right'=>'6','bottom'=>'6','left'=>'6','isLinked'=>true],'tabs_title_padding_mobile'=>['unit'=>'px','top'=>'6','right'=>'12','bottom'=>'6','left'=>'12','isLinked'=>false],'tabs_title_space_between_mobile'=>['unit'=>'px','size'=>6,'sizes'=>[]]]);}
 function native_destination_tabs_panel(array $panel,array $countries,string $lang): array {
 	// Retain the exact original dark native Elementor Container settings.
 	$authored_widgets=(array)($panel['elements']??[]);
@@ -258,6 +259,7 @@ function native_destination_tabs_panel(array $panel,array $countries,string $lan
 			if(($widget['widgetType']??'')==='button' && str_contains((string)($widget['settings']['_css_classes']??''),'navigation-editor-see-all')) {
 				$widget['settings']['link']=['url'=>$country['url'],'is_external'=>'','nofollow'=>''];
 				$widget['settings']['__dynamic__']['link']=native_destination_tag('native-selling-destinations-url',$id);
+ $widget['settings']['hide_mobile']='hidden-mobile';
 			}
 			$content_widgets[]=$widget;
 		}
@@ -267,13 +269,13 @@ function native_destination_tabs_panel(array $panel,array $countries,string $lan
 			'elements'=>$content_widgets];
 	}
 	$panel['elements']=[['id'=>$tab_id,'elType'=>'widget','widgetType'=>'nested-tabs',
-		'settings'=>[
+		'settings'=>native_destination_slider_cfg([
 			'tabs'=>$tabs,
 			'tabs_title_space_between'=>['unit'=>'px','size'=>7,'sizes'=>[]],
 			'tabs_title_spacing'=>['unit'=>'px','size'=>0,'sizes'=>[]],
-			'horizontal_scroll_mobile'=>'disable',
+			'horizontal_scroll_mobile'=>'enable',
 			'_css_classes'=>'native-destinations-tabs',
-		],
+		]),
 		'elements'=>$children]];
 	return $panel;
 }
@@ -395,6 +397,7 @@ function native_destination_country_content(array $panel,array $country,string $
    if($type==='button'&&str_contains((string)($elem['settings']['_css_classes']??''),'navigation-editor-see-all')){
     $elem['settings']['link']=['url'=>$country['url'],'is_external'=>'','nofollow'=>''];
     $elem['settings']['__dynamic__']['link']=native_destination_tag('native-selling-destinations-url',$country['id']);
+ $elem['settings']['hide_mobile']='hidden-mobile';
    }
    if(!empty($elem['elements']))$walk($elem['elements']);
   }
@@ -864,6 +867,7 @@ function native_destinations_deep_subtabs(array $source_grid,int $parent_id,stri
  }
 
  $style_settings['_css_classes']=trim((string)($style_settings['_css_classes']??'').' native-destination-deep-tabs elementor-element-'.sanitize_html_class((string)($style_widget['id']??'')));
+ $style_settings=native_destination_slider_cfg($style_settings);
  $style_settings['tabs']=$tabs;
  return [
   'id'=>substr(md5('deep-tabs-'.$lang.'-'.$parent_id),0,7),
@@ -974,3 +978,20 @@ add_filter('jet-engine/listing/grid/lazy-load/post-id',static function($postId,$
  if($obj instanceof WP_Post && is_post_publicly_viewable($obj))return $obj->ID;
  return 0;
 },30,2);
+
+/* MAD4B_NATIVE_DEST_SEEALL_HEADER_V1 */
+add_action('wp_head',static function():void{
+ if(is_admin())return;
+ echo '<style id="mad4b-native-dest-seeall-css">.e-n-menu-item>.e-n-menu-title a.mad4b-native-dest-seeall,.e-n-menu-item>.e-n-menu-title a.mad4b-native-dest-seeall:link,.e-n-menu-item>.e-n-menu-title a.mad4b-native-dest-seeall:visited{display:inline-flex!important;align-items:center!important;padding:4px 11px!important;border-radius:999px!important;font-size:11px!important;font-weight:700!important;line-height:1.2!important;text-decoration:none!important;white-space:nowrap!important;background:#fff!important;color:#3b2600!important;-webkit-text-fill-color:#3b2600!important;border:1px solid rgba(59,38,0,.18)!important;margin-inline-start:auto!important;margin-inline-end:8px!important;flex:0 0 auto!important;opacity:1!important}.e-n-menu-item>.e-n-menu-title a.mad4b-native-dest-seeall:hover{background:#f0821f!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#f0821f!important}@media(min-width:1025px){.mad4b-native-dest-seeall{display:none!important}}</style>';
+},99);
+add_filter('elementor/widget/render_content',static function(string $html,$widget):string{
+ if(!is_object($widget)||$widget->get_name()!=='mega-menu'||strpos($html,'native-destinations-tabs')===false||strpos($html,'mad4b-native-dest-seeall')!==false)return $html;
+ $dt=strpos($html,'native-destinations-tabs');$bp=strrpos(substr($html,0,$dt),'<button');
+ if($bp===false)return $html;
+ $url=(get_post_type_archive_link('tours-and-activities')?:home_url('/'));
+ if(preg_match('/<a[^>]*class="[^"]*elementor-button-link[^"]*"[^>]*href="([^"]+)"/i',$html,$m))$url=$m[1];
+ $pill='<a class="mad4b-native-dest-seeall" href="'.esc_url($url).'" onclick="event.stopPropagation();">'.esc_html__('See all >','mad4b-platform').'</a>';
+ return substr($html,0,$bp).$pill.substr($html,$bp);
+},20,2);
+
+require_once __DIR__ . '/mad4b-agentic-discovery-v1.php';

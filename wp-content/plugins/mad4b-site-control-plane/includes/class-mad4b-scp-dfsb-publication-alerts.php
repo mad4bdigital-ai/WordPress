@@ -28,7 +28,7 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         'dfsb_term_placeholder_leak','dfsb_term_title_duplication',
         'dfsb_taxonomy_nonpublic','dfsb_profile_auto_publish_blocked',
         'dfsb_destination_inactive_in_pub',
-        'dfsb_commerce_destination_ancestor_gap','dfsb_pub_zero_result_rows',
+        'dfsb_commerce_destination_ancestor_gap','dfsb_pub_zero_result_rows','dfsb_boot_guard_hold',
     );
     private static function resolve_opt($cls, $const, array $parts, $filter) {
         if (class_exists($cls, false) && defined($cls . '::' . $const)) {
@@ -92,6 +92,21 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
             return array('contract' => self::CONTRACT, 'complete' => true, 'issues' => array(), 'reason' => 'dfsb_not_configured');
         }
         $issues = array();
+        // 0. Runtime BootGuard / package integrity hold (breaks DFSB archive AJAX widgets completely).
+        if (class_exists('\\DynamicFilterSEOBridge\\Runtime\\BootGuard') && method_exists('\\DynamicFilterSEOBridge\\Runtime\\BootGuard', 'status')) {
+            $bg = \DynamicFilterSEOBridge\Runtime\BootGuard::status();
+            if (!empty($bg['effective_hold']) || empty($bg['release_ready'])) {
+                $bg_reason = (string) ($bg['release_reason'] ?? 'unknown');
+                $issues[] = self::issue(1, 'dfsb_boot_guard_hold', 'critical', "DFSB BootGuard Safe-Boot hold active ({$bg_reason}) — archive AJAX widgets disabled", array(
+                    'effective_hold' => !empty($bg['effective_hold']),
+                    'boot_ok' => !empty($bg['boot_ok']),
+                    'release_ready' => !empty($bg['release_ready']),
+                    'release_reason' => $bg_reason,
+                    'registered_build' => (string) ($bg['registered_build'] ?? ''),
+                    'state_build' => (string) ($bg['state_build'] ?? ''),
+                ));
+            }
+        }
         $primary = $has_primary ? self::decode_settings($primary_raw) : array();
         $mirror = $has_mirror ? self::decode_settings($mirror_raw) : array();
         $settings = !empty($primary) ? $primary : $mirror;

@@ -254,7 +254,7 @@ def is_exact_ci_history_checkout_successor(root, path, contents, historic_sha, h
 # the archived SHA-256 and byte count.
 DELIVERY_REVIEWED_ANCESTORS = {
     "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php":
-        "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
+        "307281911258139e1280c36ef86974152cc6f355",
     "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py":
         "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-seo-provider-families.php":
@@ -276,9 +276,9 @@ DELIVERY_REVIEWED_ANCESTORS = {
     "wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-provider-connections.php":
         "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
     "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt":
-        "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
+        "307281911258139e1280c36ef86974152cc6f355",
     "wp-content/plugins/mad4b-site-control-plane/README.md":
-        "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
+        "307281911258139e1280c36ef86974152cc6f355",
     "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php":
         "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
 }
@@ -337,15 +337,17 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
             # Fail closed if the versioned verifier itself is modified without
             # an exact source/test review bound to the current Git checkout.
             verifier = "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py"
-            rec = next((e for e in review_rows if e.get("path") == verifier), None)
             actual = (root / verifier).read_bytes()
+            actual_blob = hashlib.sha1(
+                b"blob " + str(len(actual)).encode("ascii") + b"\0" + actual
+            ).hexdigest()
+            rec = next((e for e in review_rows
+                        if e.get("path") == verifier
+                        and e.get("source_blob_sha") == actual_blob), None)
             actual_git = subprocess.check_output(
                 ["git", "rev-parse", "HEAD:" + verifier],
                 cwd=root, stderr=subprocess.DEVNULL, timeout=8,
             ).decode().strip()
-            actual_blob = hashlib.sha1(
-                b"blob " + str(len(actual)).encode("ascii") + b"\0" + actual
-            ).hexdigest()
             if (not rec or not (root / verifier).is_file()
                     or (root / verifier).is_symlink()
                     or actual_blob != actual_git

@@ -2331,6 +2331,112 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only version marker and runtime metadata alignment to 0.4.214 on PR #1347; verified by tests/test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "83b2e9acb46c1ac053e65febe9926d60a66b272b",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only SCP 0.4.216 version bump and perf-parity/optimization-planner registration on PR #1352; verified by pr1352-readiness-regression-contract.py and test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "6aabc075d724bb0e9756d4dbf9fff750ed779a49",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker alignment to 0.4.216 on PR #1352; verified by test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "671fa5b55a91e20269c1f64fa7eaadb5026f38e3",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only README version marker alignment to 0.4.216 on PR #1352; verified by test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "dbc28a4ff4227db0872a9dd55ec0a40f73d521ab",
+      "prior_source_blob_sha": "6aabc075d724bb0e9756d4dbf9fff750ed779a49",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": ["GOVERNANCE-01", "SECURITY-01", "PLATFORM-01"],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "CI-only exact Git-blob review for the 0.4.221 runtime build marker. Existing UI delivery SHA and source bytes remain immutable; current source is bound to numeric-version and historical successor regressions. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "9928b60cc108c59ef11ed49275100b207276fc8a",
+      "prior_source_blob_sha": "671fa5b55a91e20269c1f64fa7eaadb5026f38e3",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": ["GOVERNANCE-01", "SECURITY-01", "PLATFORM-01"],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "CI-only exact Git-blob review for the 0.4.221 README version marker. Existing UI delivery SHA and source bytes remain immutable; current source is bound to numeric-version and historical successor regressions. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py",
+      "source_blob_sha": "019b3b4fd58aa06095398ab7d50f50d6a7f59cc7",
+      "prior_source_blob_sha": "e39022044ef70a1fd24f1975e779c7e0fe7ca980",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": ["GOVERNANCE-01", "SECURITY-01", "PLATFORM-01"],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact-source CI successor maps only the G6 bootstrap and UI build/README records to 0.4.217 commit 307281911258139e1280c36ef86974152cc6f355, whose archived SHA-256 and byte lengths were verified. Prior reviewer row remains preserved; exact current Git blob and negative archive/scope cases stay enforced. No live or owner authority."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "38fe0dde6f0b72ca6c8f6e69c96946cb1d9a0667",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "Exact-source CI review of current feature-007-spec-ci.yml workflow blob in PR #1352."
     }
   ]
 }

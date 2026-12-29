@@ -15,6 +15,7 @@ final class AjaxFilterStateParser {
     private $allowedTaxonomies;
     private $nodeCount = 0;
     private $limitReasons = array();
+    private $truncatedFilters = array();
 
     public function __construct( array $allowedTaxonomies = array() ) {
         $this->allowedTaxonomies = array_values( array_unique( array_filter( array_map( 'sanitize_key', $allowedTaxonomies ) ) ) );
@@ -35,6 +36,7 @@ final class AjaxFilterStateParser {
     public function parse( array $payload ): array {
         $this->nodeCount = 0;
         $this->limitReasons = array();
+        $this->truncatedFilters = array();
         $provider = sanitize_key( (string) ( $payload['provider'] ?? '' ) );
         $queryIdRaw = $payload['query_id'] ?? '';
         $queryId = QueryId::normalize( $queryIdRaw );
@@ -111,8 +113,8 @@ final class AjaxFilterStateParser {
             $terms = array_values( array_unique( array_filter( array_map( 'sanitize_title', (array) $terms ) ) ) );
             if ( ! $terms ) { continue; }
             if ( count( $terms ) > self::MAX_TERMS_PER_TAXONOMY ) {
-                $malformed[] = 'terms_limit_exceeded:' . sanitize_key( (string) $taxonomy );
-                continue;
+                $this->truncatedFilters[] = sanitize_key( (string) $taxonomy );
+                $terms = array_slice( $terms, 0, self::MAX_TERMS_PER_TAXONOMY );
             }
             $values[ $taxonomy ] = $terms;
             $filters[ $taxonomy ] = (string) $terms[0];
@@ -132,8 +134,9 @@ final class AjaxFilterStateParser {
             $malformed[] = is_scalar( $queryIdRaw ) && '' === trim( (string) $queryIdRaw ) ? 'missing_query_id' : 'query_id_malformed';
         }
         $malformed = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $malformed ) ) ) );
-        $presentationStateComplete = empty( $unknown ) && empty( $malformed );
-        $filteredQueryComplete = $presentationStateComplete && empty( $unsupported );
+        $truncated = array_values( array_unique( array_filter( array_map( 'sanitize_key', $this->truncatedFilters ) ) ) );
+        $presentationStateComplete = empty( $malformed ) && '' !== $provider && '' !== $queryId;
+        $filteredQueryComplete = $presentationStateComplete && empty( $unknown ) && empty( $unsupported ) && empty( $truncated );
         $active = '' !== $provider && '' !== $queryId && ( ! empty( $filters ) || ! empty( $unsupported ) || ! empty( $unknown ) || ! empty( $malformed ) );
 
         return array(
@@ -152,6 +155,7 @@ final class AjaxFilterStateParser {
             'filter_values' => $values,
             'multi_value_filters' => array_values( array_unique( $multi ) ),
             'unknown_filters' => $unknown,
+            'truncated_filters' => $truncated,
             'malformed' => $malformed,
             'unsupported_filter_props' => $unsupported,
             'commerce_date_params' => $commerceDateParams,
@@ -175,6 +179,7 @@ final class AjaxFilterStateParser {
             if ( false !== strpos( $tail, '|' ) ) {
                 $parts = explode( '|', $tail, 2 );
                 $taxonomy = sanitize_key( (string) $parts[0] );
+                if ( '' !== $taxonomy && ! in_array( $taxonomy, $this->allowedTaxonomies, true ) ) { $unknown[ $taxonomy ] = true; continue; }
                 $malformed[] = 'native_tax_suffix_unsupported:' . ( $taxonomy ?: 'unknown' );
                 continue;
             }
@@ -184,8 +189,8 @@ final class AjaxFilterStateParser {
 
             $items = is_array( $rawValue ) ? array_values( $rawValue ) : ( is_scalar( $rawValue ) ? preg_split( '/[,]+/', (string) $rawValue ) : array() );
             if ( count( (array) $items ) > self::MAX_TERMS_PER_TAXONOMY + 1 ) {
-                $malformed[] = 'terms_limit_exceeded:' . $taxonomy;
-                continue;
+                $this->truncatedFilters[] = $taxonomy;
+                $items = array_slice( (array) $items, 0, self::MAX_TERMS_PER_TAXONOMY + 1 );
             }
             $operator = 'IN';
             $operatorSeen = false;
@@ -319,8 +324,8 @@ final class AjaxFilterStateParser {
     private function normalizeTerms( string $taxonomy, string $field, $raw, array &$malformed ): array {
         $items = is_array( $raw ) ? array_values( $raw ) : ( is_scalar( $raw ) ? preg_split( '/[,|]+/', (string) $raw ) : array() );
         if ( count( (array) $items ) > self::MAX_TERMS_PER_TAXONOMY ) {
-            $malformed[] = 'terms_limit_exceeded:' . $taxonomy;
-            return array();
+            $this->truncatedFilters[] = $taxonomy;
+            $items = array_slice( (array) $items, 0, self::MAX_TERMS_PER_TAXONOMY );
         }
         $out = array();
         foreach ( (array) $items as $value ) {

@@ -76,7 +76,55 @@ def main() -> None:
                 continue
             fail(f"New standalone MU-plugin outside wp-content/plugins/: {rel}")
 
-    print(f"PASS: mu-plugin ownership gate ({len(delegates)} thin delegates verified, {len(admin_required)} admin-API plugins verified, allowlist=0, base={base_ref or 'none'})")
+    pkg_mu_checked = 0
+    if base_ref:
+        import hashlib
+        pkg_diff = subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=AM", f"{base_ref}...HEAD", "--", "packages/*/mu-plugins/**/*.php"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        plan_path = ROOT / "wp-content/plugins/mad4b-commerce/runtime-phases/provider-plan.json"
+        provider_plan = json.loads(plan_path.read_text(encoding="utf-8")).get("provider_sha256", {}) if plan_path.is_file() else {}
+        for rel in [ln.strip() for ln in pkg_diff.stdout.splitlines() if ln.strip()]:
+            pkg_mu_checked += 1
+            src = ROOT / rel
+            if not src.is_file():
+                continue
+            prefix = "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/"
+            if rel.startswith(prefix):
+                sub = rel[len(prefix):]
+                plugin_mirror = ROOT / "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core" / sub
+                if not plugin_mirror.is_file():
+                    fail(f"Packaged MU-plugin {rel} missing localized plugin mirror: {plugin_mirror.relative_to(ROOT)}")
+                src_sha = hashlib.sha256(src.read_bytes()).hexdigest()
+                mir_sha = hashlib.sha256(plugin_mirror.read_bytes()).hexdigest()
+                if src_sha != mir_sha:
+                    fail(f"MU-plugin/plugin-package drift for {sub}: mu-plugins={src_sha[:12]} != plugin-mirror={mir_sha[:12]}")
+                if sub in provider_plan and provider_plan[sub] != mir_sha:
+                    fail(f"Provider plan fingerprint drift for {sub}: plan={provider_plan[sub][:12]} != plugin-mirror={mir_sha[:12]}")
+
+    if pkg_mu_checked > 0:
+        snap = subprocess.run(
+            [sys.executable, str(ROOT / "packages/mad4b-shared-product-core/tests/verify-snapshot.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if snap.returncode != 0:
+            fail(f"Packaged MU-plugin snapshot drift: {(snap.stderr or snap.stdout).strip()}")
+        phase = subprocess.run(
+            ["php", str(ROOT / "tests/mad4b-presentation-projection-native-hermetic.php"), "phase-plan-source"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if phase.returncode != 0:
+            fail(f"Provider phase-plan drift: {(phase.stderr or phase.stdout).strip()}")
+
+    print(f"PASS: mu-plugin ownership gate ({len(delegates)} thin delegates verified, {len(admin_required)} admin-API plugins verified, {pkg_mu_checked} packaged mu-plugin diffs localized, allowlist=0, base={base_ref or 'none'})")
 
 
 if __name__ == "__main__":

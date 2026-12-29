@@ -324,4 +324,4 @@ Git-reviewed PR base (not runtime deployment authorization): `f6c385e8806b52b970
 
 ## Current PR base review (not historical release baseline)
 
-Current reviewed PR base: `e3e974a88c118b89d4da59f5bd4c3e0edf387948`. Historical closure baselines above remain unchanged; this does not authorize production deployment.
+Current reviewed PR base: `129ce38f51682eedb2aba0d2027f4f5b52b3d020`. Historical closure baselines above remain unchanged; this does not authorize production deployment.

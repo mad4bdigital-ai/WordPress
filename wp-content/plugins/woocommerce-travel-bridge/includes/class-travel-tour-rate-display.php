@@ -70,8 +70,9 @@ final class Travel_Tour_Rate_Display {
  public static function shortcode($atts) {
   $a=shortcode_atts(['tour_id'=>get_the_ID(),'date'=>''],$atts,'etg_dynamic_tour_price');$r=self::resolve($a['tour_id'],$a['date']?:null);
   if(is_wp_error($r))return '';
-  $parts=[];foreach($r['rates'] as $currency=>$item)$parts[]=esc_html($currency).' '.esc_html(number_format_i18n($item['price'],2));
-  return '<span class="etg-tour-price" data-price-source="'.esc_attr($r['source']).'" data-price-period="'.esc_attr($r['period']).'">'.implode(' / ',$parts).'</span>';
+  $label=$r['period']==='upcoming'?__('Upcoming from','woocommerce'):__('From','woocommerce');
+  $parts=[];foreach($r['rates'] as $currency=>$item){$parts[]='<span class="etg-price-prefix">'.esc_html($label).'</span> <strong class="etg-price-number">'.esc_html(number_format_i18n($item['price'],2)).'</strong> <span class="etg-price-code">'.esc_html($currency).'</span>';}
+  return '<span class="etg-tour-price etg-price-native" data-price-source="'.esc_attr($r['source']).'" data-price-period="'.esc_attr($r['period']).'">'.implode(' / ',$parts).'</span>';
  }
 }
 // Register season before JetEngine Meta Boxes (init priority 10).

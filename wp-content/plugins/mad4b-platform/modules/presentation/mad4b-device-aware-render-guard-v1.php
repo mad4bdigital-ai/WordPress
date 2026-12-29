@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Device-Aware Elementor Render Guard
  * Description: Dynamically reads Elementor active kit breakpoints (mobile, mobile_extra, tablet, tablet_extra, laptop, desktop, widescreen) and prevents rendering of universally hidden subtrees and device-hidden subtrees via native should_render filters. Safe with device-keyed Nginx/LiteSpeed caches. DB-controlled via mad4b_perf_device_render_prune_v1.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Device_Aware_Render_Guard_V1', false)) {
     final class MAD4B_Device_Aware_Render_Guard_V1 {
-        public const VERSION = '1.1.0';
+        public const VERSION = '1.2.0';
         public const POLICY_OPTION = 'mad4b_perf_device_render_prune_v1';
 
         /** @var array<string, mixed>|null */
@@ -244,7 +244,23 @@ if (!class_exists('MAD4B_Device_Aware_Render_Guard_V1', false)) {
             return $should_render;
         }
 
+        /**
+         * Prevents Elementor's device-blind Element Cache (_elementor_element_cache)
+         * from freezing one device class's pruned DOM and serving it to another.
+         *
+         * @param mixed $value
+         * @return mixed
+         */
+        public static function filter_element_cache_ttl($value) {
+            $policy = self::get_policy();
+            if (!empty($policy['enabled']) && (!empty($policy['prune_phone_hidden']) || !empty($policy['prune_desktop_hidden']))) {
+                return 'disable';
+            }
+            return $value;
+        }
+
         public static function boot(): void {
+            add_filter('pre_option_elementor_element_cache_ttl', [__CLASS__, 'filter_element_cache_ttl'], 99);
             foreach (['container', 'section', 'column', 'widget'] as $kind) {
                 add_filter('elementor/frontend/' . $kind . '/should_render', [__CLASS__, 'should_render_element'], 5, 2);
             }

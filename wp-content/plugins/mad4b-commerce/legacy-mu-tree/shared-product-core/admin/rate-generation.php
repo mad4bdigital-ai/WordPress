@@ -54,6 +54,10 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
   'Optional in Override mode only. Must equal the parent Tour language; market, nationality and WCML currency remain separate.');
  $field('Unit ID (accommodation only)','<input name="unit_id" type="number" min="1" step="1"/>',
   'Existing property → unit relation is verified by Booking Experience.');
+ $field('Property generation mode','<select name="property_generation_mode"><option value="property_base">Property Base (whole property)</option><option value="unit_base" selected>Unit Base (room / cabin unit)</option></select>',
+  'Applies to property-rates generation and overlap checks.');
+ $field('Transport generation mode','<select name="transport_generation_mode"><option value="trans_type_base" selected>Trans Type Base (e.g. airport-transfer, talgo, vip)</option><option value="trans_mode_base">Trans Mode Base (e.g. street-transport, train, air-transport)</option></select>',
+  'Applies to transport-rates generation and grouping.');
  foreach($types as $kind=>$label){
   $markup='<select name="price_unit_'.$kind.'" data-rate-kind="'.esc_attr($kind).'">';
   foreach(Shared_Product_Rate_Generation::units($kind) as $value=>$unitLabel)

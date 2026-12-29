@@ -48,7 +48,7 @@
       if (key) {
         if (groups.indexOf(key) !== -1) globalError = false;
         if (kind === 'reset') delete states[key];
-        else states[key] = { pending: kind === 'start', error: kind === 'blocked', zero: kind === 'updated' && data.result_count_authoritative === true && data.result_count === 0 };
+        else states[key] = { pending: kind === 'start', error: kind === 'blocked' && !data.retained_context, retained: kind === 'blocked' && !!data.retained_context, zero: kind === 'updated' && data.result_count_authoritative === true && data.result_count === 0 };
       } else if (kind === 'blocked') {
         if (data.reason === 'jsf_runtime_contract_unavailable') { states = Object.create(null); globalError = true; }
         else if (!groups.length) globalError = true;

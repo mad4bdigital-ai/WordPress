@@ -1,11 +1,13 @@
 <?php
 /** WooCommerce Settings tab — parameterized existing CPT rate drafts only. */
-if (!defined('ABSPATH') || wp_get_environment_type()!=='local' || !class_exists('Shared_Product_Rate_Generation')) return;
+require_once __DIR__.'/../pricing/rate-authoring-policy.php';
+if(!defined('ABSPATH')||!mad4b_rate_authoring_enabled())return;
 add_filter('woocommerce_settings_tabs_array',static function($tabs){
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return $tabs;
  $tabs['rate_generation']=__('Rate Generation','woocommerce');return $tabs;
 },82);
 add_action('woocommerce_settings_tabs_rate_generation',static function(){
- if(!current_user_can('manage_woocommerce'))return;
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return;
  $types=['tour'=>'Tour Rate','accommodation'=>'Unit / Accommodation Rate','transport'=>'Transport Rate'];
  // A safe editor handoff; GET can prefill a draft proposal but never invokes Create.
  $sourceId=absint($_GET['source_tour_id']??0);
@@ -22,6 +24,8 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
  delete_transient('shared_product_generation_flash_'.$uid);
  echo '<h2>Rate Generation — existing CPT drafts</h2>';
  echo '<p>Enter a parent product, amount, currency and date range. Generates an unpublished Rate post in the existing CPT. No prices, inventory or supplier availability are approved automatically.</p>';
+ do_action('mad4b/rate_generator/policy_panel', $sourceId);
+
  if(is_array($notice)){
   $ok=empty($notice['error']);
   echo '<div class="notice '.($ok?'notice-success':'notice-error').'"><p>'.esc_html($notice['message']??'').'</p>';
@@ -43,8 +47,17 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
  $field('Rate kind',$choices,'Uses tour-rates, property-rates or transport-rates; never creates a new CPT.');
  $field('Parent product ID','<input name="parent_id" required type="number" min="1" step="1" value="'.esc_attr($sourceId?:'').'" />',
   'Tour ID, Property ID or Transportation ID (existing JetEngine CPT post).');
+ $field('Tour language pricing',
+  '<select name="pricing_locale_mode"><option value="inherit" selected>Inherit existing pricing behavior (default)</option><option value="independent">Override: independent amount + currency for this Tour language</option></select>',
+  'Inherit preserves the original generator, source values and fingerprint. Override creates a separate localized Rate draft without changing translated Rates.');
+ $field('Expected Tour language (override only)','<input name="pricing_language" type="text" maxlength="8" pattern="[a-z]{2}(-[a-z]{2})?" placeholder="Auto from parent Tour" />',
+  'Optional in Override mode only. Must equal the parent Tour language; market, nationality and WCML currency remain separate.');
  $field('Unit ID (accommodation only)','<input name="unit_id" type="number" min="1" step="1"/>',
   'Existing property → unit relation is verified by Booking Experience.');
+ $field('Property generation mode','<select name="property_generation_mode"><option value="property_base">Property Base (whole property)</option><option value="unit_base" selected>Unit Base (room / cabin unit)</option></select>',
+  'Applies to property-rates generation and overlap checks.');
+ $field('Transport generation mode','<select name="transport_generation_mode"><option value="trans_type_base" selected>Trans Type Base (e.g. airport-transfer, talgo, vip)</option><option value="trans_mode_base">Trans Mode Base (e.g. street-transport, train, air-transport)</option></select>',
+  'Applies to transport-rates generation and grouping.');
  foreach($types as $kind=>$label){
   $markup='<select name="price_unit_'.$kind.'" data-rate-kind="'.esc_attr($kind).'">';
   foreach(Shared_Product_Rate_Generation::units($kind) as $value=>$unitLabel)
@@ -61,11 +74,21 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
   '<option value="on_request">Supplier confirmation on request</option>'.
   '<option value="allotment">Managed allotment (needs stock setup)</option></select></span>',
   'If left blank, draft is incomplete and cannot be treated as an available stay.');
+ echo '<p><strong>WPML Rate price authority:</strong> Inherit keeps the current Rate Generator and original source policy. Override binds a new draft to the translated Tour with its explicit original price and currency. Existing published Rates are never synchronized or overwritten.</p>';
  $field('Base amount','<input name="amount" type="number" min="0.0001" max="99999999" step="0.0001" value="'.esc_attr(is_numeric($seedAmount)&&(float)$seedAmount>0?$seedAmount:'').'"/>');
- $currency='<select name="currency">';
- foreach(get_woocommerce_currencies() as $code=>$label)
-  $currency.='<option value="'.esc_attr($code).'" '.selected($code,$seedCurrency&&array_key_exists($seedCurrency,get_woocommerce_currencies())?$seedCurrency:get_woocommerce_currency(),false).'>'.esc_html($code).'</option>';
- $field('Currency',$currency.'</select>');
+ $glossaryAvailable=class_exists('MAD4B_Pricing_Currency_Configuration_V1')
+   &&MAD4B_Pricing_Currency_Configuration_V1::authoring_choices();
+ $currencyChoices=$glossaryAvailable
+   ?MAD4B_Pricing_Currency_Configuration_V1::authoring_choices()
+   :get_woocommerce_currencies();
+ $originalCurrency=$seedCurrency&&array_key_exists($seedCurrency,$currencyChoices)
+   ?$seedCurrency:get_woocommerce_currency();
+ $currency='<select name="currency" data-currency-options-source="'.
+   esc_attr($glossaryAvailable?'jetengine-glossary':'woocommerce-compatible-fallback').'">';
+ foreach($currencyChoices as $code=>$label)
+  $currency.='<option value="'.esc_attr($code).'" '.selected($code,$originalCurrency,false).'>'.esc_html($label).'</option>';
+ $field('Currency',$currency.'</select>',
+   'Options from JetEngine Currencies Glossary when available. Original Rate currency stays unchanged; WooCommerce/WCML validate conversion and display.');
  $field('Supplier SKU / reference','<input name="supplier_sku" maxlength="96"/>','Required when using supplier cost.');
  $field('Supplier unit cost','<input name="supplier_cost" type="number" min="0.0001" step="0.0001"/>','Alternative to manual amount; price is proposed, not approved.');
  $field('Price calculation','<select name="pricing_rule_kind"><option value="">Choose policy</option><option value="markup_percent">Markup % of cost</option><option value="target_margin_percent">Target margin % of selling price</option><option value="fixed_profit">Fixed profit</option></select>');
@@ -79,6 +102,16 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
   'Explicit multipliers. Default 1 does not invent a different occupancy price.');
  $field('Package term ID (tour only)','<input name="package_term_id" type="number" min="1" step="1"/>',
   'Optional existing package_levels taxonomy term.');
+ $namingGlobal=(string)get_option('mad4b_rate_naming_policy_v1','auto');
+ $field('Rate naming · global default',
+  '<select name="global_rate_naming_policy"><option value="auto" '.selected($namingGlobal,'auto',false).'>Auto: localized package, date and unique Rate identifier</option><option value="source" '.selected($namingGlobal,'source',false).'>Use meaningful source title, otherwise localized Auto</option></select> <button type="submit" name="operation" value="save_naming_policy" formnovalidate class="button">Save global naming policy</button>',
+  'Naming changes presentation only; prices, Rate IDs, currency, fingerprints and existing post titles remain unchanged.');
+ $field('New Tour Rate · naming policy',
+  '<select name="rate_naming_mode"><option value="inherit">Inherit Tour / Global policy</option><option value="auto">Auto localized name</option><option value="custom">Custom name</option><option value="source">Use original name with localized fallback</option></select>',
+  'Applies to a newly created draft only; existing Rates are never overwritten.');
+ $field('New Tour Rate · custom display name',
+  '<input name="rate_custom_name" type="text" maxlength="160" style="width:420px;max-width:100%" placeholder="e.g. Gold · Deluxe stay"/>',
+  'Required only for Custom; the Rate can be translated independently through WPML.');
  $field('Generated Tour accommodation','<select name="accommodation_assignment_mode"><option value="auto">Discover eligible properties by city and country</option><option value="manual">Manual pricing only</option></select>','Multiple cities require an authored stage source. Discovery never confirms inventory.');
  $field('Accommodation stage source Rate ID','<input name="accommodation_stage_source_rate_id" type="number" min="1" step="1"/>','Optional published or draft Rate of the same Tour. Reuses authored geometry and refills eligible properties.');
  $scope='<select name="rate_scope"><option value="both">Both</option><option value="standalone">Standalone</option><option value="tour_component">Tour component</option></select>';
@@ -90,7 +123,7 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
  $batch=get_transient('shared_rate_batch_preview_'.get_current_user_id());
  $csv=is_array($batch)?(string)($batch['csv']??''):'';
  echo '<hr><h3>Batch Rate Source — CSV (Preview before creating Drafts)</h3>';
- echo '<p>Paste a CSV with kind, parent_id, currency, price_unit, valid_from and valid_to columns; optional supplier cost, markup and stay terms. Up to '.(int)Shared_Product_Rate_Source_Batch::MAX_ROWS.' rows, 64 KB. No rate is published or sold by this action.</p>';
+ echo '<p>Paste a CSV with kind, parent_id, currency, price_unit, valid_from and valid_to columns; optional pricing_locale_mode=independent plus pricing_language matching the translated Tour for overrides; omit both columns for default inheritance, supplier cost, markup and stay terms. Up to '.(int)Shared_Product_Rate_Source_Batch::MAX_ROWS.' rows, 64 KB. No rate is published or sold by this action.</p>';
  echo '<textarea name="rate_source_csv" rows="8" maxlength="'.(int)Shared_Product_Rate_Source_Batch::MAX_BYTES.'" style="width:100%;max-width:900px" placeholder="Paste CSV header and rows">'.esc_textarea($csv).'</textarea>';
  echo '<p><button class="button" type="submit" name="operation" value="batch_preview" formnovalidate>Validate CSV — no writes</button> ';
  if(is_array($batch)&&$csv!=='')echo '<button class="button button-primary" type="submit" name="operation" value="batch_create" formnovalidate>Create reviewed Draft batch</button>';
@@ -202,13 +235,20 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
  echo "<script>document.getElementById('rate-gen-kind').addEventListener('change',function(){document.querySelectorAll('[data-rate-kind]').forEach(function(x){x.disabled=x.dataset.rateKind!==document.getElementById('rate-gen-kind').value;});});document.getElementById('rate-gen-kind').dispatchEvent(new Event('change'));</script>";
 });
 add_action('admin_init',static function(){
- if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||($_GET['page']??'')!=='wc-settings'||
-    ($_GET['tab']??'')!=='rate_generation'||!isset($_POST['operation']))return;
- if(!current_user_can('manage_woocommerce'))wp_die('Permission denied',403);
+ $native=(($_GET['page']??'')==='wc-settings'&&($_GET['tab']??'')==='rate_generation');$standalone=(($_GET['page']??'')==='mad4b-rate-generation');
+ if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||(!$native&&!$standalone)||!isset($_POST['operation']))return;
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))wp_die('Permission denied',403);
  check_admin_referer('shared_product_rate_generation','shared_rate_generation_nonce');
- if(wp_get_environment_type()!=='local')wp_die('Not a Lab site',403);
+ if(!mad4b_rate_authoring_enabled())wp_die('Rate authoring is disabled',403);
  $raw=wp_unslash($_POST);
  $op=$raw['operation']??'';
+ if($op==='save_naming_policy'){
+  $mode=sanitize_key((string)($raw['global_rate_naming_policy']??'auto'));
+  if(!in_array($mode,['auto','source'],true))wp_die('Invalid global naming mode',400);
+  update_option('mad4b_rate_naming_policy_v1',$mode,false);
+  set_transient('shared_product_generation_flash_'.get_current_user_id(),['message'=>'Global Rate naming policy saved: '.$mode],90);
+  wp_safe_redirect(mad4b_rate_authoring_admin_url());exit;
+ }
  if($op==='choice_preview'||$op==='choice_quote'){
   $kind=sanitize_key((string)($raw['choice_kind']??''));
   $candidate=['kind'=>$kind,'parent_id'=>$raw['choice_parent_id']??null,
@@ -239,7 +279,7 @@ add_action('admin_init',static function(){
    }
   }else $flash=['error'=>true,'message'=>$result->get_error_code()];
   set_transient('shared_product_generation_flash_'.get_current_user_id(),$flash,90);
-  wp_safe_redirect(admin_url('admin.php?page=wc-settings&tab=rate_generation'));exit;
+  wp_safe_redirect(mad4b_rate_authoring_admin_url());exit;
  }
  if($op==='batch_preview'||$op==='batch_create'){
   $csv=(string)($raw['rate_source_csv']??'');
@@ -252,7 +292,7 @@ add_action('admin_init',static function(){
      ?'CSV validated: '.(int)$result['row_count'].' rows; '.(int)($result['review_count']??0).' overlap warning(s). No Rates created; review the table and confirm.'
      :'Created '.count($result['created_ids']).' draft(s), reused '.count($result['reused_ids']).' draft(s). IDs: '.implode(', ',$result['created_ids'])];
   set_transient('shared_product_generation_flash_'.get_current_user_id(),$flash,120);
-  wp_safe_redirect(admin_url('admin.php?page=wc-settings&tab=rate_generation'));exit;
+  wp_safe_redirect(mad4b_rate_authoring_admin_url());exit;
  }
  $kind=sanitize_key((string)($raw['kind']??''));
  $payload=['kind'=>$kind,'parent_id'=>$raw['parent_id']??null,'unit_id'=>$raw['unit_id']??null,
@@ -264,18 +304,53 @@ add_action('admin_init',static function(){
  if($kind==='tour'){
   foreach(['accommodation_assignment_mode','accommodation_stage_source_rate_id'] as $field)if(isset($raw[$field])&&$raw[$field]!=='')$payload[$field]=$raw[$field];
   foreach(['single_factor','double_factor','triple_factor'] as $field)$payload[$field]=$raw[$field]??null;
+  // Omit the new keys for the legacy/default path: fingerprint parity matters.
+  $mode=$raw['pricing_locale_mode']??'inherit';
+  if($mode==='independent'){
+   $payload['pricing_locale_mode']='independent';
+   if(isset($raw['pricing_language'])&&trim((string)$raw['pricing_language'])!=='')
+    $payload['pricing_language']=sanitize_text_field((string)$raw['pricing_language']);
+  }elseif($mode!=='inherit'&&$mode!==''){
+   $payload['pricing_locale_mode']=sanitize_text_field((string)$mode);
+  }
   if(!empty($raw['package_term_id']))$payload['package_term_id']=$raw['package_term_id'];
  }elseif($kind==='accommodation'){
   foreach(['min_nights','max_nights','max_adults','max_children','inventory_policy'] as $field)
    if(isset($raw[$field])&&$raw[$field]!=='')$payload[$field]=$raw[$field];
  }elseif($kind==='transport')$payload['rate_scope']=$raw['rate_scope']??'both';
  $op=$raw['operation']??'';
+ if($kind==='tour' && $op==='create' &&
+    ($raw['rate_naming_mode']??'inherit')==='custom' &&
+    trim((string)($raw['rate_custom_name']??''))===''){
+  set_transient('shared_product_generation_flash_'.get_current_user_id(),
+   ['error'=>true,'message'=>'Custom Rate name is required for Custom naming mode.'],90);
+  wp_safe_redirect(mad4b_rate_authoring_admin_url());exit;
+ }
  $result=$op==='preview'?Shared_Product_Rate_Generation::prepare($payload):
    ($op==='create'?Shared_Product_Rate_Generation::create($payload):new WP_Error('rate_generator_action_invalid'));
+ if($kind==='tour' && $op==='create' && is_array($result) &&
+    ($result['status']??'')==='created' && !empty($result['post_id'])){
+  $mode=sanitize_key((string)($raw['rate_naming_mode']??'inherit'));
+  if(!in_array($mode,['inherit','auto','custom','source'],true))$mode='inherit';
+  $created=(int)$result['post_id'];
+  if($mode!=='inherit')update_post_meta($created,'_mad4b_rate_naming_mode_v1',$mode);
+  if($mode==='custom'){
+   $custom=mb_substr(sanitize_text_field((string)($raw['rate_custom_name']??'')),0,160);
+   update_post_meta($created,'_mad4b_rate_custom_label_v1',$custom);
+   do_action('wpml_register_single_string','mad4b-rate-names','rate-'.$created,$custom);
+  }
+  // Localized draft title is written once. Never rename a reused or published Rate.
+  if(class_exists('MAD4B_Rate_Naming_And_Note_V1',false)){
+   $parent=absint($payload['parent_id']??0);
+   $name=MAD4B_Rate_Naming_And_Note_V1::name($created,$parent);
+   if($name!=='' && $name!==get_the_title($created))
+    wp_update_post(['ID'=>$created,'post_title'=>$name]);
+  }
+ }
  $flash=is_wp_error($result)?['error'=>true,'message'=>$result->get_error_code()]:
   ($op==='preview'?['message'=>'Draft preview: '.($result['post_type']??'').' from '.
    ($result['parameters']['amount']??'').' '.($result['parameters']['currency']??'') .
    ' · accommodation: '.($result['parameters']['accommodation_assignment']['status']??'manual pricing only').' · planned, not saved']:['message'=>'Rate '.$result['status'].' as draft · accommodation: '.($result['plan']['parameters']['accommodation_assignment']['status']??'manual pricing only'),'id'=>$result['post_id']]);
  set_transient('shared_product_generation_flash_'.get_current_user_id(),$flash,90);
- wp_safe_redirect(admin_url('admin.php?page=wc-settings&tab=rate_generation'));exit;
+ wp_safe_redirect(mad4b_rate_authoring_admin_url());exit;
 });

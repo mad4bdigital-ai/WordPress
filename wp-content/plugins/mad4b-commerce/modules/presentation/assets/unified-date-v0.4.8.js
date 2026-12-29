@@ -623,7 +623,8 @@
       q('.mad4b-ud__close').focus({preventScroll:true});
     }
     if(context==='rates')q('.mad4b-ud__apply').textContent=words.use;
-    trigger.addEventListener('click',open);
+    trigger.addEventListener('click',e=>{/*mad4b-popup-stop*/e.stopPropagation();open();});
+    panel.addEventListener('click',e=>e.stopPropagation());
     q('.mad4b-ud__close').addEventListener('click',close);
     panel.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
       if(b.dataset.mode===draft.mode)return;
@@ -667,11 +668,35 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)close();});
     }
     document.addEventListener('click',e=>{
-      if(opened&&!root.contains(e.target)&&!panel.contains(e.target))close();
+      if(opened&&e.target&&e.target.isConnected&&!root.contains(e.target)&&!panel.contains(e.target))close();
     });
     instances.push({root,render,close});render();
   }
 
+
+  // Relocate Destinations Mega Menu "See all >" button into the Destinations item header row on mobile.
+  (function relocateDestSeeAll(){
+    document.querySelectorAll('.e-n-menu-item').forEach(item=>{
+      const destTabs=item.querySelector('.native-destinations-tabs');
+      if(!destTabs)return;
+      const titleBar=item.querySelector('.e-n-menu-title');
+      if(!titleBar||titleBar.querySelector('.mad4b-mega-seeall-pill'))return;
+      const link=[...destTabs.querySelectorAll('a[href]')].find(a=>{
+        const txt=String(a.textContent||'').trim().toLowerCase();
+        return txt.includes('see all')||a.href.includes('from=destinations');
+      });
+      if(!link)return;
+      const pill=document.createElement('a');
+      pill.href=link.href;pill.className='mad4b-mega-seeall-pill';
+      pill.textContent=String(link.textContent||'See all').replace(/\s+/g,' ').trim();
+      pill.addEventListener('click',e=>e.stopPropagation());
+      const icon=titleBar.querySelector('.e-n-menu-dropdown-icon');
+      if(icon)titleBar.insertBefore(pill,icon);else titleBar.appendChild(pill);
+      if(window.innerWidth<=1024){const wrap=link.closest('.elementor-widget-button')||link;wrap.style.display='none';}
+    });
+  })();
+
+  const boundHomeForms=new WeakSet();
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
     const desktopForms=[...document.querySelectorAll('[data-mad4b-travel-date-search] .jet-ajax-search__form')];
@@ -680,7 +705,9 @@
         '#elementor-popup-modal-'+Math.floor(popupId)+' .elementor-widget-jet-ajax-search .jet-ajax-search__form')]
       :[];
     [...desktopForms,...popupForms].forEach(form=>{
-    if(form.dataset.mad4bDateReady)return;
+    if(boundHomeForms.has(form))return;
+    // Elementor Popup clones DOM nodes without JS listeners; remove inert cloned shells.
+    form.querySelectorAll('.mad4b-ud,.mad4b-ud-dest').forEach(el=>el.remove());
     const submit=form.querySelector('.jet-ajax-search__submit');
     if(!submit)return;
     const holder=form.querySelector('.jet-ajax-search__fields-holder');
@@ -688,22 +715,280 @@
     const categories=holder.querySelector('.jet-ajax-search__categories');
     const root=document.createElement('div');
     holder.insertBefore(root,categories || null);
+    // Passport-style searchable hierarchical Destination popover (native match to Tour Type / Travel Dates).
+    let destSel=null;
+    const destItems=Array.isArray(cfg.destinations)?cfg.destinations:[];
+    if((destItems.length||cfg.ajaxUrl)&&!holder.querySelector('.mad4b-ud-dest')){
+      const wrap=document.createElement('div');
+      wrap.className='mad4b-ud-dest';
+      destSel=document.createElement('input');
+      destSel.type='hidden';destSel.name='mad4b_dest';destSel.value='';
+      const btn=document.createElement('button');
+      btn.type='button';btn.className='mad4b-ud-dest__trigger';
+      btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
+      const lbl=document.createElement('span');lbl.className='mad4b-ud-dest__label';
+      lbl.textContent=cfg.destinationPlaceholder||'Destination';
+      const chev=document.createElement('span');chev.className='mad4b-ud-dest__chev';chev.innerHTML='&#9662;';
+      btn.append(lbl,chev);
+      const panel=document.createElement('div');panel.className='mad4b-ud-dest__panel';panel.hidden=true;panel.setAttribute('role','dialog');
+      const head=document.createElement('div');head.className='mad4b-ud-dest__head';
+      const title=document.createElement('span');title.className='mad4b-ud-dest__title';title.textContent=cfg.destinationPlaceholder||'Destination';
+      const clr=document.createElement('button');clr.type='button';clr.className='mad4b-ud-dest__clear';clr.textContent='Clear';clr.hidden=true;
+      head.append(title,clr);
+      const search=document.createElement('input');search.type='search';search.className='mad4b-ud-dest__search';
+      search.placeholder='Search destination...';search.setAttribute('autocomplete','off');
+      const list=document.createElement('div');list.className='mad4b-ud-dest__list';
+      panel.append(head,search,list);
+      wrap.append(destSel,btn,panel);
+      holder.insertBefore(wrap,categories || null);
+      const byParent={};
+      destItems.forEach(it=>{const p=String(it.parent||0);(byParent[p]=byParent[p]||[]).push(it);});
+      const isPopupDest=!!form.closest('.elementor-popup-modal');
+      const posPanel=()=>{
+        if(isPopupDest||panel.hidden)return;
+        const r=btn.getBoundingClientRect();
+        const vw=window.innerWidth||document.documentElement.clientWidth||360;
+        const vh=window.innerHeight||document.documentElement.clientHeight||640;
+        const isRtl=(getComputedStyle(wrap).direction==='rtl');
+        const pw=Math.min(290,Math.max(220,vw-16));
+        const sx=window.pageXOffset||document.documentElement.scrollLeft||0;
+        const sy=window.pageYOffset||document.documentElement.scrollTop||0;
+        panel.style.position='absolute';
+        panel.style.zIndex='2147483002';
+        panel.style.width=pw+'px';
+        panel.style.maxWidth=(vw-16)+'px';
+        panel.style.margin='0';
+        panel.style.right='auto';
+        panel.style.bottom='auto';
+        let left=isRtl?(r.right-pw):r.left;
+        left=Math.max(8,Math.min(left,vw-pw-8));
+        panel.style.left=Math.round(sx+left)+'px';
+        const spaceBelow=vh-r.bottom-12;
+        const spaceAbove=r.top-12;
+        const flipUp=(spaceBelow<220&&spaceAbove>spaceBelow);
+        const avail=Math.max(140,(flipUp?spaceAbove:spaceBelow));
+        list.style.maxHeight=Math.min(240,Math.max(96,avail-96))+'px';
+        if(flipUp){
+          const ph=panel.offsetHeight||280;
+          panel.style.top=Math.max(8,Math.round(sy+r.top-ph-8))+'px';
+        }else{
+          panel.style.top=Math.max(8,Math.round(sy+r.bottom+8))+'px';
+        }
+      };
+      const onPortalMove=()=>{if(!panel.hidden)posPanel();};
+      const closePanel=()=>{
+        panel.hidden=true;
+        panel.classList.remove('mad4b-ud-dest__panel--inline','mad4b-ud-dest__panel--portal');
+        panel.style.position='';panel.style.zIndex='';panel.style.width='';panel.style.maxWidth='';
+        panel.style.margin='';panel.style.left='';panel.style.right='';panel.style.top='';panel.style.bottom='';
+        list.style.maxHeight='';
+        
+        window.removeEventListener('resize',onPortalMove);
+        btn.setAttribute('aria-expanded','false');
+        if(wrap.isConnected&&panel.parentNode!==wrap)wrap.appendChild(panel);
+      };
+      const pick=it=>{
+        destSel.value=it?String(it.id):'';
+        lbl.textContent=it?String(it.name):(cfg.destinationPlaceholder||'Destination');
+        btn.classList.toggle('is-selected',!!it);
+        clr.hidden=!it;
+        closePanel();
+      };
+      const makeRow=(it,depth,showParent)=>{
+        const row=document.createElement('div');row.className='mad4b-ud-dest__row';row.dataset.id=String(it.id);
+        row.style.paddingInlineStart=(8+depth*16)+'px';
+        const kids=byParent[String(it.id)]||[];
+        if(kids.length&&!showParent){
+          const exp=document.createElement('button');exp.type='button';exp.className='mad4b-ud-dest__exp';exp.textContent='+';
+          exp.addEventListener('click',e=>{
+            e.stopPropagation();
+            const closing=exp.textContent==='−';
+            exp.textContent=closing?'+':'−';
+            const toggleKids=(pid,hide)=>{
+              list.querySelectorAll('.mad4b-ud-dest__row[data-parent="'+pid+'"]').forEach(n=>{
+                n.hidden=hide;
+                if(hide){
+                  const ne=n.querySelector('.mad4b-ud-dest__exp');
+                  if(ne)ne.textContent='+';
+                  if(n.dataset.id)toggleKids(n.dataset.id,true);
+                }
+              });
+            };
+            toggleKids(String(it.id),closing);
+            if(!isPopupDest)posPanel();
+          });
+          row.appendChild(exp);
+        }else{
+          const sp=document.createElement('span');sp.className='mad4b-ud-dest__sp';row.appendChild(sp);
+        }
+        const b=document.createElement('button');b.type='button';b.className='mad4b-ud-dest__opt';
+        const nm=document.createElement('span');nm.textContent=String(it.name||'');
+        b.appendChild(nm);
+        if(showParent&&it.parentName){const sub=document.createElement('small');sub.textContent=it.parentName;b.appendChild(sub);}
+        else if(it.count){const cnt=document.createElement('small');cnt.textContent=String(it.count);b.appendChild(cnt);}
+        b.addEventListener('click',e=>{e.stopPropagation();pick(it);});
+        row.appendChild(b);
+        return row;
+      };
+      const renderTree=()=>{
+        list.innerHTML='';
+        let roots=(byParent['0']||[]).slice();
+        const seen=new Set();
+        while(roots.length===1){
+          const onlyId=String(roots[0].id);
+          if(seen.has(onlyId))break;
+          seen.add(onlyId);
+          const next=byParent[onlyId]||[];
+          if(!next.length)break;
+          roots=next;
+        }
+        if(!roots.length)roots=destItems;
+        const appendBranch=(items,depth,parentId,hidden)=>{
+          items.forEach(it=>{
+            const row=makeRow(it,depth,false);
+            if(parentId!==null)row.dataset.parent=parentId;
+            if(hidden)row.hidden=true;
+            list.appendChild(row);
+            const kids=byParent[String(it.id)]||[];
+            if(kids.length)appendBranch(kids,depth+1,String(it.id),true);
+          });
+        };
+        appendBranch(roots,0,null,false);
+        if(!roots.length)list.innerHTML='<div class="mad4b-ud-dest__empty">No destinations found</div>';
+      };
+      const renderAjax=items=>{
+        list.innerHTML='';
+        if(!items.length){list.innerHTML='<div class="mad4b-ud-dest__empty">No destinations found</div>';return;}
+        items.forEach(it=>list.appendChild(makeRow(it,0,true)));
+      };
+      let tmr=null;
+      search.addEventListener('input',()=>{
+        const q=search.value.trim();
+        clearTimeout(tmr);
+        if(!q){renderTree();return;}
+        tmr=setTimeout(()=>{
+          if(cfg.ajaxUrl){
+            fetch(cfg.ajaxUrl+'?action=mad4b_ud_dest_search&q='+encodeURIComponent(q),{credentials:'same-origin'})
+              .then(r=>r.json()).then(d=>{renderAjax(d&&d.success&&Array.isArray(d.data)?d.data:[]);})
+              .catch(()=>{const ql=q.toLowerCase();renderAjax(destItems.filter(x=>String(x.name||'').toLowerCase().includes(ql)));});
+          }else{const ql=q.toLowerCase();renderAjax(destItems.filter(x=>String(x.name||'').toLowerCase().includes(ql)));}
+        },180);
+      });
+      btn.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(!panel.hidden){closePanel();return;}
+        instances.forEach(x=>x.close&&x.close());
+        if(isPopupDest){panel.classList.add('mad4b-ud-dest__panel--inline');holder.insertBefore(panel,categories||null);}
+        else{panel.classList.add('mad4b-ud-dest__panel--portal');document.body.appendChild(panel);}
+        panel.hidden=false;btn.setAttribute('aria-expanded','true');
+        search.value='';renderTree();
+        if(!isPopupDest){posPanel();requestAnimationFrame(posPanel);window.addEventListener('resize',onPortalMove);}
+        setTimeout(()=>search.focus({preventScroll:true}),20);
+      });
+      panel.addEventListener('click',e=>e.stopPropagation());
+      clr.addEventListener('click',e=>{e.stopPropagation();pick(null);});
+      document.addEventListener('click',e=>{if(!panel.hidden&&e.target&&e.target.isConnected&&!wrap.contains(e.target)&&!panel.contains(e.target))closePanel();});
+      instances.push({root:wrap,render:()=>{},close:closePanel});
+      const inPopup=isPopupDest;
+      if(inPopup){
+        window.addEventListener('keyup',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();closePanel();}},true);
+      }else{
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();closePanel();}});
+      }
+    }else{destSel=holder.querySelector('input[name="mad4b_dest"]');}
     // Ensure the active search popup stays above optional consent banners
     // on compact screens. This does not change consent state or other popups.
+    // Responsive in-flow Tour Type dropdown inside mobile Elementor popup
+    // (native OS <select> menus overflow outside modal cards on mobile).
+    if(form.closest('.elementor-popup-modal')&&categories){
+      const natSel=categories.querySelector('select.jet-ajax-search__categories-select');
+      if(natSel&&!categories.querySelector('.mad4b-ud-cat')){
+        natSel.classList.add('mad4b-ud-cat__native');
+        natSel.setAttribute('tabindex','-1');
+        natSel.setAttribute('aria-hidden','true');
+        const cWrap=document.createElement('div');
+        cWrap.className='mad4b-ud-cat';
+        const cBtn=document.createElement('button');
+        cBtn.type='button';cBtn.className='mad4b-ud-cat__trigger';
+        cBtn.setAttribute('aria-haspopup','listbox');
+        cBtn.setAttribute('aria-expanded','false');
+        const cLbl=document.createElement('span');cLbl.className='mad4b-ud-cat__label';
+        const cChv=document.createElement('span');cChv.className='mad4b-ud-cat__chev';cChv.innerHTML='&#9662;';
+        cBtn.append(cLbl,cChv);
+        const cPanel=document.createElement('div');
+        cPanel.className='mad4b-ud-cat__panel';cPanel.hidden=true;cPanel.setAttribute('role','listbox');
+        const syncCatLabel=()=>{
+          const opt=natSel.options[natSel.selectedIndex];
+          cLbl.textContent=opt?opt.textContent.trim():(natSel.getAttribute('data-placeholder')||'Tour Type');
+          cBtn.classList.toggle('is-selected',!!(natSel.value&&natSel.value!=='0'));
+        };
+        const closeCat=()=>{
+          cPanel.hidden=true;
+          cBtn.setAttribute('aria-expanded','false');
+          if(cWrap.isConnected&&cPanel.parentNode!==cWrap)cWrap.appendChild(cPanel);
+        };
+        const renderCatOpts=()=>{
+          cPanel.innerHTML='';
+          [...natSel.options].forEach(opt=>{
+            const row=document.createElement('button');
+            row.type='button';row.className='mad4b-ud-cat__opt';
+            row.setAttribute('role','option');
+            const isSel=opt.value===natSel.value;
+            row.setAttribute('aria-selected',isSel?'true':'false');
+            if(isSel)row.classList.add('is-active');
+            const lvlMatch=(opt.className||'').match(/level-(\d+)/);
+            const lvl=lvlMatch?Math.min(4,Number(lvlMatch[1])):0;
+            row.style.paddingInlineStart=(12+lvl*14)+'px';
+            row.textContent=opt.textContent.trim();
+            row.addEventListener('click',e=>{
+              e.stopPropagation();
+              natSel.value=opt.value;
+              natSel.dispatchEvent(new Event('change',{bubbles:true}));
+              syncCatLabel();
+              closeCat();
+            });
+            cPanel.appendChild(row);
+          });
+        };
+        cBtn.addEventListener('click',e=>{
+          e.stopPropagation();
+          if(!cPanel.hidden){closeCat();return;}
+          instances.forEach(x=>x.close&&x.close());
+          renderCatOpts();
+          holder.appendChild(cPanel);
+          cPanel.hidden=false;
+          cBtn.setAttribute('aria-expanded','true');
+        });
+        cPanel.addEventListener('click',e=>e.stopPropagation());
+        natSel.addEventListener('change',syncCatLabel);
+        document.addEventListener('click',e=>{
+          if(!cPanel.hidden&&e.target&&e.target.isConnected&&!cWrap.contains(e.target)&&!cPanel.contains(e.target))closeCat();
+        });
+        window.addEventListener('keyup',e=>{
+          if(e.key==='Escape'&&!cPanel.hidden){e.preventDefault();e.stopImmediatePropagation();closeCat();}
+        },true);
+        instances.push({root:cWrap,render:syncCatLabel,close:closeCat});
+        cWrap.append(cBtn,cPanel);
+        categories.appendChild(cWrap);
+        syncCatLabel();
+      }
+    }
     const popupHost=form.closest('.elementor-popup-modal');
     if(popupHost)popupHost.classList.add('mad4b-ud-popup-host');
-    form.dataset.mad4bDateReady='1';form.classList.add('mad4b-ud-search-form');
+    boundHomeForms.add(form);form.dataset.mad4bDateReady='1';form.classList.add('mad4b-ud-search-form');
     picker(root,'home');
     // Preserve the JetSearch native flow when no date is selected.
     const redirectWithDate = e=>{
-      if(!valid())return;
+      const destVal=destSel&&destSel.value?String(destSel.value).trim():'';
+      if(!valid()&&!destVal)return;
       e.preventDefault();e.stopImmediatePropagation();
       const url=new URL(cfg.archiveUrl,window.location.href);
       new FormData(form).forEach((value,key)=>{
         if(typeof value==='string'&&value.length<=4000&&!key.startsWith('mad4b_'))
           url.searchParams.append(key,value);
       });
-      window.location.assign(params(url).toString());
+      if(destVal)url.searchParams.set('tax','destinations:'+destVal);
+      window.location.assign((valid()?params(url):url).toString());
     };
     form.addEventListener('submit',redirectWithDate,true);
     form.addEventListener('click',e=>{

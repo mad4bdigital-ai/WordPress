@@ -304,6 +304,26 @@ class TourHighlightsReviewedSource(unittest.TestCase):
 
     def peel_reviewed_tenant_native_ownership_bridge(self, actual):
         """Peel only the CI-reviewed 0.4.214 tenant native ownership bridge."""
+        perf_planner = (
+            b"if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php'; }\n"
+            b"if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php'; }\n"
+        )
+        if perf_planner in actual:
+            self.assertEqual(actual.count(perf_planner), 1, 'Perf parity/planner bootstrap count invalid')
+            import sys
+            sys.path.insert(0, str(ROOT / 'tools'))
+            from reviewed_version_equivalence import replace_version, version_only_forward
+            norm_pp = replace_version(actual, b'0.4.216')
+            self.assertIsNotNone(norm_pp, 'Perf parity/planner bootstrap version invalid')
+            if actual != norm_pp:
+                self.assertTrue(version_only_forward(norm_pp, actual))
+            pp_blob = hashlib.sha1(b'blob ' + str(len(norm_pp)).encode('ascii') + b'\0' + norm_pp).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            pp_records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == pp_blob]
+            self.assertEqual(len(pp_records), 1, 'Perf parity/planner bootstrap lacks exact-source CI review')
+            self.assertEqual(pp_records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(pp_records[0]['production_authorized'], False)
+            actual = actual.replace(perf_planner, b'', 1)
         bridge = (
             b"\n/* MAD4B_TENANT_NATIVE_OWNERSHIP_BRIDGE */\n"
             b"foreach (['mad4b-commerce', 'mad4b-platform'] as $mad4b_owner_slug) {\n"
@@ -382,7 +402,31 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_agentic_alerts_bootstrap(self, actual):
+        agentic_alerts = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';\n"
+            b"MAD4B_SCP_Agentic_Discovery_Alerts::register();\n"
+        )
+        if agentic_alerts in actual:
+            self.assertEqual(actual.count(agentic_alerts), 1, 'Agentic discovery alerts bootstrap count invalid')
+            import sys
+            sys.path.insert(0, str(ROOT / 'tools'))
+            from reviewed_version_equivalence import replace_version, version_only_forward
+            norm_ag = replace_version(actual, b'0.4.216')
+            self.assertIsNotNone(norm_ag, 'Agentic discovery alerts bootstrap version invalid')
+            if actual != norm_ag:
+                self.assertTrue(version_only_forward(norm_ag, actual))
+            ag_blob = hashlib.sha1(b'blob ' + str(len(norm_ag)).encode('ascii') + b'\0' + norm_ag).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            ag_records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == ag_blob]
+            self.assertEqual(len(ag_records), 1, 'Agentic discovery alerts bootstrap lacks exact-source CI review')
+            self.assertEqual(ag_records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(ag_records[0]['production_authorized'], False)
+            actual = actual.replace(agentic_alerts, b'', 1)
+        return actual
+
     def peel_native_phase_diagnostics_successor(self, actual):
+        actual = self.peel_agentic_alerts_bootstrap(actual)
         """Reconstruct only the independently reviewed 0.4.184 bootstrap delta."""
         actual = self.peel_reviewed_tenant_native_ownership_bridge(actual)
         import sys
@@ -418,6 +462,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         return predecessor
 
     def peel_platform_route_ownership_migration(self, actual):
+        actual = self.peel_agentic_alerts_bootstrap(actual)
         """Prove the exact ownership-only delta against the immutable fork base."""
         actual=self.peel_native_phase_diagnostics_successor(actual)
         route=(

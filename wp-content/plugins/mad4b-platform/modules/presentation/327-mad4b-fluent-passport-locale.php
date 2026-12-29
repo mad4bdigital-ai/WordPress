@@ -329,9 +329,23 @@ JS;
   wp_enqueue_style($handle,content_url($root.'mad4b-passport-country-ajax-v1.css'),
     [],(string)filemtime($css));
  }
+ public static function print_single_control_guard():void {
+  if(!self::active())return;
+  echo '<style id="mad4b-passport-single-control-css" data-no-optimize="1">'
+   .'form.fluent_form_6 select[name="dropdown_1"].mad4b-passport-native-hidden,'
+   .'form.fluent_form_6 [data-mad4b-passport-mode="modern"] > select[name="dropdown_1"],'
+   .'form.fluent_form_6 .ff-el-input--content:has(> .mad4b-passport-inline:not([hidden])) > select[name="dropdown_1"]'
+   .'{position:fixed!important;left:-9999px!important;top:-9999px!important;width:1px!important;height:1px!important;'
+   .'min-width:0!important;min-height:0!important;max-width:1px!important;max-height:1px!important;'
+   .'padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;opacity:0!important;'
+   .'pointer-events:none!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;'
+   .'appearance:none!important;-webkit-appearance:none!important;}'
+   .'</style>'."\n";
+ }
  public static function boot():void {
   add_action('rest_api_init',[__CLASS__,'public_country_route']);
   add_action('wp_enqueue_scripts',[__CLASS__,'enqueue_passport_search'],40);
+  add_action('wp_head',[__CLASS__,'print_single_control_guard'],6);
   add_filter('fluentform/rendering_form',[__CLASS__,'ensure_booking_field'],9999,1);
   add_filter('fluentform/rendering_field_data_select',[__CLASS__,'localize_legacy_select'],9999,2);
   add_filter('fluentform/rendering_field_html_select',[__CLASS__,'tag_legacy_country_options'],9999,3);
@@ -341,4 +355,4 @@ JS;
  }
 }
 add_filter('woocommerce_countries',['MAD4B_Fluent_Passport_Locale_V1','localize_woo_countries'],900,1);
-add_action('plugins_loaded',['MAD4B_Fluent_Passport_Locale_V1','boot'],100);
+if(did_action('plugins_loaded')){MAD4B_Fluent_Passport_Locale_V1::boot();}else{add_action('plugins_loaded',['MAD4B_Fluent_Passport_Locale_V1','boot'],100);}

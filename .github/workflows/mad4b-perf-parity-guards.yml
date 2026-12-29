@@ -1,0 +1,38 @@
+name: Perf, LCP & Device Parity CI Guards
+
+on:
+  pull_request:
+    paths:
+      - "wp-content/plugins/mad4b-platform/**"
+      - "wp-content/plugins/mad4b-site-control-plane/**"
+      - "tools/audit_perf_parity_guards.py"
+      - ".github/workflows/mad4b-perf-parity-guards.yml"
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf-parity-guards:
+    name: Perf, LCP & Device Parity Guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run static performance & control-plane parity guards
+        run: python3 tools/audit_perf_parity_guards.py
+      - name: Lint guarded PHP files
+        run: |
+          php -l wp-content/plugins/mad4b-platform/mad4b-platform.php
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/mad4b-device-aware-render-guard-v1.php
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/mad4b-head-lcp-and-render-optimizer-v1.php
+          php -l wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php

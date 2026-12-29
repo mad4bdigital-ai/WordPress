@@ -95,6 +95,31 @@ function shared_presentation_company_location_facet_v1(array $options, int $filt
             $result[$key]=$copy;
         }else $result[$key]=$option;
     }
+    // Auto-unwrap any single-child virtual root (e.g. single approved country)
+    // so tree-mode checkbox filters start directly at the first level with siblings.
+    if (get_post_meta($filter_id,'_group_by_parent',true)==='1' && count($result)>1) {
+        $seen_roots=[];
+        while (true) {
+            $cur_roots=[];
+            $by_parent=[];
+            foreach ($result as $k=>$v) {
+                if (!$v instanceof WP_Term) continue;
+                $pid=(int)$v->parent;
+                if ($pid===0) $cur_roots[]=[$k,(int)$v->term_id];
+                else $by_parent[$pid][]=$k;
+            }
+            if (count($cur_roots)!==1) break;
+            [$rk,$rid]=$cur_roots[0];
+            if (isset($seen_roots[$rid]) || empty($by_parent[$rid])) break;
+            $seen_roots[$rid]=true;
+            unset($result[$rk]);
+            foreach ($by_parent[$rid] as $ck) {
+                if (isset($result[$ck]) && $result[$ck] instanceof WP_Term) {
+                    $result[$ck]->parent=0;
+                }
+            }
+        }
+    }
     return $result;
 }
 

@@ -694,3 +694,283 @@ body.single-tours-and-activities .mad4b-ud-rate-select button.mad4b-ud__trigger 
   stroke-linecap: round !important;
   stroke-linejoin: round !important;
 }
+
+/* Inline native Destination select parity with Tour Type (single-row desktop, stacked mobile). */
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__categories,
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud-dest{
+ flex:0 1 168px!important;min-width:128px!important;max-width:185px!important;width:auto!important;margin:0!important;position:relative!important;
+}
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud--home{
+ flex:0 1 178px!important;width:178px!important;min-width:145px!important;max-width:195px!important;
+}
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud-dest-select{
+ width:100%!important;border-radius:11px!important;margin:0!important;
+}
+@media(max-width:767px){
+ .mad4b-ud-search-form .mad4b-ud-dest{flex:1 1 100%!important;width:100%!important;max-width:none!important;margin:4px 0!important}
+}
+
+
+/* Passport-style searchable hierarchical Destination popover */
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud-dest{position:relative!important;flex:0 1 168px!important;min-width:132px!important;max-width:185px!important;margin:0!important}
+:is([data-mad4b-travel-date-search],.elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud-dest__trigger{-webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%!important;min-height:40px!important;height:40px!important;padding:0 12px!important;background:#fff!important;color:#333!important;border:1px solid rgba(0,0,0,.08)!important;border-radius:11px!important;font-size:13px!important;font-weight:400!important;line-height:1.2!important;cursor:pointer!important;text-align:start!important;box-shadow:none!important;margin:0!important}
+:is([data-mad4b-travel-date-search],.elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud-dest__trigger:hover,:is([data-mad4b-travel-date-search],.elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud-dest__trigger[aria-expanded="true"]{border-color:var(--ud-gold,#f0821f)!important}
+.mad4b-ud-dest__label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+.mad4b-ud-dest__chev{font-size:11px;opacity:.65;flex:0 0 auto}
+.mad4b-ud-dest__panel{position:absolute;top:calc(100% + 8px);left:0;width:290px;max-width:90vw;background:#fff;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.08);padding:14px;z-index:2147483002;text-align:start}
+.mad4b-ud-dest__panel[hidden]{display:none!important}
+.mad4b-ud-dest__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mad4b-ud-dest__title{font-size:14px;font-weight:600;color:#222}
+.mad4b-ud-dest__clear{background:none;border:0;color:var(--ud-gold,#f0821f);font-size:12px;cursor:pointer;padding:2px 4px}
+.mad4b-ud-dest__search{width:100%!important;height:36px!important;padding:0 10px!important;border:1px solid #d9d9d9!important;border-radius:8px!important;font-size:13px!important;margin:0 0 8px!important;box-sizing:border-box!important;outline:none!important}
+.mad4b-ud-dest__search:focus{border-color:var(--ud-gold,#f0821f)!important}
+.mad4b-ud-dest__list{max-height:240px;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.mad4b-ud-dest__row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px}
+.mad4b-ud-dest__row:hover{background:rgba(240,130,31,.08)}
+.mad4b-ud-dest__exp,.mad4b-ud-dest__sp{width:20px;height:20px;flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+.mad4b-ud-dest__exp{background:none;border:0;cursor:pointer;color:#444;padding:0}
+.mad4b-ud-dest__opt{flex:1 1 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;text-align:start;font-size:13px;color:#222;cursor:pointer;padding:4px 0}
+.mad4b-ud-dest__opt small{font-size:11px;color:#888}
+.mad4b-ud-dest__empty{font-size:12px;color:#888;padding:10px 4px;text-align:center}
+@media(max-width:767px){.mad4b-ud-search-form .mad4b-ud-dest{flex:1 1 100%!important;width:100%!important;max-width:none!important;margin:4px 0!important}.mad4b-ud-dest__panel{width:100%;left:0;right:0}}
+
+
+/* Reset Elementor global button styles inside Destination popover for native Passport-style look */
+.mad4b-ud-dest__panel button.mad4b-ud-dest__exp,
+.mad4b-ud-dest__panel button.mad4b-ud-dest__exp:hover,
+.mad4b-ud-dest__panel button.mad4b-ud-dest__exp:focus{
+  all:unset!important;box-sizing:border-box!important;width:20px!important;height:20px!important;flex:0 0 20px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  background:transparent!important;color:#555!important;border:0!important;border-radius:4px!important;
+  font-size:15px!important;font-weight:500!important;line-height:1!important;cursor:pointer!important;
+  padding:0!important;margin:0!important;box-shadow:none!important;transform:none!important;
+}
+.mad4b-ud-dest__panel button.mad4b-ud-dest__opt,
+.mad4b-ud-dest__panel button.mad4b-ud-dest__opt:hover,
+.mad4b-ud-dest__panel button.mad4b-ud-dest__opt:focus{
+  all:unset!important;box-sizing:border-box!important;flex:1 1 auto!important;min-width:0!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+  width:100%!important;background:transparent!important;color:#222!important;border:0!important;border-radius:6px!important;
+  font-family:inherit!important;font-size:13px!important;font-weight:400!important;line-height:1.35!important;
+  text-align:start!important;cursor:pointer!important;padding:6px 4px!important;margin:0!important;
+  box-shadow:none!important;transform:none!important;
+}
+.mad4b-ud-dest__panel button.mad4b-ud-dest__opt span{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:#222!important}
+.mad4b-ud-dest__panel button.mad4b-ud-dest__opt small{color:#888!important;font-size:11px!important;font-weight:400!important;flex:0 0 auto!important;white-space:nowrap!important}
+.mad4b-ud-dest__panel button.mad4b-ud-dest__clear,
+.mad4b-ud-dest__panel button.mad4b-ud-dest__clear:hover{
+  all:unset!important;color:var(--ud-gold,#f0821f)!important;font-size:12px!important;font-weight:500!important;
+  cursor:pointer!important;padding:2px 4px!important;background:transparent!important;box-shadow:none!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row{display:flex!important;align-items:center!important;gap:6px!important;padding:2px 6px!important;border-radius:7px!important;background:transparent!important}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row:hover{background:#f5f5f5!important}
+
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[hidden]{display:none!important}
+
+
+/* Visual nested-section hierarchy for Destination popover levels (LTR & RTL safe) */
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="8px"]{
+  background:#fff!important;margin-top:3px!important;border-radius:7px!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="8px"] button.mad4b-ud-dest__opt span{font-weight:600!important;color:#1f2937!important}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="24px"],
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="22px"]{
+  background:#f5f7fa!important;margin-inline-start:10px!important;padding-inline-start:10px!important;
+  border-inline-start:2px solid rgba(240,130,31,.45)!important;border-radius:0!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="24px"] button.mad4b-ud-dest__opt span,
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="22px"] button.mad4b-ud-dest__opt span{font-weight:500!important;color:#27303f!important}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="40px"],
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="36px"]{
+  background:#edf1f6!important;margin-inline-start:20px!important;padding-inline-start:10px!important;
+  border-inline-start:2px solid #cbd5e1!important;border-radius:0!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="56px"],
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="50px"]{
+  background:#e5eaf2!important;margin-inline-start:30px!important;padding-inline-start:10px!important;
+  border-inline-start:2px solid #94a3b8!important;border-radius:0!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row:hover{background:#fff3e6!important}
+
+
+/* Mobile/Tablet horizontal pill slider for Destinations Mega Menu (parity with Tours & Activities) */
+@media(max-width:1024px){
+ .native-destinations-tabs>.e-n-tabs>.e-n-tabs-heading,
+ .native-destination-deep-tabs>.e-n-tabs>.e-n-tabs-heading{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  justify-content:flex-start!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;scroll-snap-type:x proximity!important;
+  padding:4px 2px 10px!important;margin:0 0 8px!important;scrollbar-width:thin!important;
+ }
+ .native-destinations-tabs>.e-n-tabs>.e-n-tabs-heading>button.e-n-tab-title,
+ .native-destination-deep-tabs>.e-n-tabs>.e-n-tabs-heading>button.e-n-tab-title{
+  flex:0 0 auto!important;width:auto!important;min-width:fit-content!important;white-space:nowrap!important;
+  scroll-snap-align:start!important;padding:8px 14px!important;border-radius:8px!important;margin:0!important;
+ }
+ .native-destinations-tabs>.e-n-tabs>.e-n-tabs-content>.e-n-tab-title,
+ .native-destination-deep-tabs>.e-n-tabs>.e-n-tabs-content>.e-n-tab-title{
+  display:none!important;
+ }
+ .native-destinations-tabs>.e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar,
+ .native-destination-deep-tabs>.e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar{height:4px!important}
+ .native-destinations-tabs>.e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar-thumb,
+ .native-destination-deep-tabs>.e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.35)!important;border-radius:4px!important;
+ }
+}
+
+
+/* Bulletproof mobile/tablet horizontal pill slider for Destinations Mega Menu + header See-all pill */
+@media(max-width:1024px){
+ .native-destinations-tabs .e-n-tabs>.e-n-tabs-heading,
+ .native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  justify-content:flex-start!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;scroll-snap-type:x proximity!important;
+  padding:4px 2px 10px!important;margin:0 0 8px!important;scrollbar-width:thin!important;width:100%!important;
+ }
+ .native-destinations-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title,
+ .native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title{
+  flex:0 0 auto!important;width:auto!important;min-width:fit-content!important;white-space:nowrap!important;
+  scroll-snap-align:start!important;padding:7px 14px!important;border-radius:8px!important;margin:0!important;
+ }
+ .native-destinations-tabs .e-n-tabs>.e-n-tabs-content>.e-n-tab-title,
+ .native-destination-deep-tabs .e-n-tabs>.e-n-tabs-content>.e-n-tab-title{display:none!important}
+}
+.mad4b-mega-seeall-pill{
+ display:inline-flex!important;align-items:center!important;gap:4px!important;
+ padding:3px 10px!important;border-radius:999px!important;font-size:11px!important;font-weight:600!important;
+ line-height:1.2!important;text-decoration:none!important;white-space:nowrap!important;
+ background:#fff!important;color:#3b2600!important;border:1px solid rgba(255,255,255,.4)!important;
+ margin-inline-start:auto!important;margin-inline-end:8px!important;flex:0 0 auto!important;
+}
+.mad4b-mega-seeall-pill:hover{background:#f0821f!important;color:#fff!important;border-color:#f0821f!important}
+@media(min-width:1025px){.mad4b-mega-seeall-pill{display:none!important}}
+
+
+/* Auto LTR/RTL start-alignment for Destinations Mega Menu icons & tabs on mobile (never centered) */
+@media(max-width:1024px){
+ .native-destinations-tabs .e-n-tabs>.e-n-tabs-heading,
+ .native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading,
+ .native-destinations-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title,
+ .native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title{
+  justify-content:flex-start!important;text-align:start!important;
+ }
+ .native-destinations-tabs .e-n-tabs-content .e-con,
+ .native-destinations-tabs .jet-listing-grid__item .elementor-widget-container,
+ .native-destinations-tabs .jet-listing-grid__item .elementor-icon-box-wrapper,
+ .native-destinations-tabs .jet-listing-grid__item .elementor-widget-jet-listing-dynamic-field,
+ .native-destinations-tabs .jet-listing-grid__item .jet-listing-dynamic-field__content{
+  text-align:start!important;align-items:flex-start!important;justify-content:flex-start!important;
+ }
+ .native-destinations-tabs .jet-listing-grid__item .elementor-widget-jet-listing-dynamic-image,
+ .native-destinations-tabs .jet-listing-grid__item .elementor-icon-box-icon{
+  text-align:start!important;align-self:flex-start!important;margin-inline-start:0!important;margin-inline-end:auto!important;
+ }
+ .e-n-menu-item>.e-n-menu-title{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;text-align:start!important;
+ }
+ .e-n-menu-item>.e-n-menu-title>.e-n-menu-dropdown-icon{margin-inline-start:0!important;margin-inline-end:0!important;}
+}
+
+
+/* Auto LTR/RTL start-alignment for "Why travel with..." icons on mobile (never centered) */
+@media(max-width:1024px){
+ .mad4b-home-seo-intro .e-con,
+ .mad4b-home-unified-intro .e-con,
+ .mad4b-home-seo-intro .elementor-widget-icon,
+ .mad4b-home-unified-intro .elementor-widget-icon,
+ .mad4b-home-seo-intro .elementor-icon-wrapper,
+ .mad4b-home-unified-intro .elementor-icon-wrapper,
+ .mad4b-home-seo-intro .elementor-icon-box-wrapper,
+ .mad4b-home-unified-intro .elementor-icon-box-wrapper,
+ .mad4b-home-seo-intro .elementor-icon-box-icon,
+ .mad4b-home-unified-intro .elementor-icon-box-icon{
+  text-align:start!important;align-items:flex-start!important;align-self:flex-start!important;
+  justify-content:flex-start!important;margin-inline-start:0!important;margin-inline-end:auto!important;
+ }
+}
+
+
+/* High-contrast header See-all pill (WCAG AAA #3b2600 on #fff) + hide ALL duplicate See-all links in mobile sub-tabs */
+.e-n-menu-item>.e-n-menu-title a.mad4b-mega-seeall-pill,
+.e-n-menu-item>.e-n-menu-title a.mad4b-mega-seeall-pill:link,
+.e-n-menu-item>.e-n-menu-title a.mad4b-mega-seeall-pill:visited{
+ background:#fff!important;color:#3b2600!important;-webkit-text-fill-color:#3b2600!important;
+ border:1px solid rgba(59,38,0,.18)!important;font-size:11px!important;font-weight:700!important;
+ padding:4px 11px!important;border-radius:999px!important;line-height:1.2!important;
+ text-decoration:none!important;white-space:nowrap!important;opacity:1!important;
+ margin-inline-start:auto!important;margin-inline-end:8px!important;flex:0 0 auto!important;
+}
+.e-n-menu-item>.e-n-menu-title a.mad4b-mega-seeall-pill:hover{
+ background:#f0821f!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#f0821f!important;
+}
+@media(max-width:1024px){
+ .native-destinations-tabs a[href*="from=destinations"]{display:none!important}
+}
+
+/* MAD4B_UNIFIED_DEST_SLIDER_ALL_LEVELS_V1 */
+@media(max-width:1024px){
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scroll-snap-type:x proximity!important;padding:2px 0 8px!important;margin:0 0 8px!important;scrollbar-width:thin!important;scrollbar-color:rgba(255,255,255,.35) transparent!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar{height:3px!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar-thumb,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading::-webkit-scrollbar-thumb{background:rgba(255,255,255,.35)!important;border-radius:999px!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title{flex:0 0 auto!important;width:auto!important;min-width:fit-content!important;white-space:nowrap!important;scroll-snap-align:start!important;margin:0!important;padding:6px 12px!important;min-height:32px!important;height:auto!important;border-radius:6px!important;border:1px solid rgba(255,255,255,.32)!important;background:transparent!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:12px!important;font-weight:600!important;line-height:1.2!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;text-align:start!important;box-shadow:none!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title[aria-selected="true"],.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title[aria-selected="true"]{background:#f0821f!important;border-color:#f0821f!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title .e-n-tab-title-text,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-heading>.e-n-tab-title .e-n-tab-title-text{font-size:12px!important;font-weight:600!important;line-height:1.2!important;color:inherit!important;-webkit-text-fill-color:inherit!important}
+.native-destinations-tabs .e-n-tabs>.e-n-tabs-content>.e-n-tab-title,.native-destination-deep-tabs .e-n-tabs>.e-n-tabs-content>.e-n-tab-title{display:none!important}
+}
+
+/* MAD4B_HIDE_ALL_DEST_SEEALL_BTNS_V1 */
+@media(max-width:1024px){.native-destinations-tabs .elementor-widget-button,.native-destinations-tabs .elementor-button-link,.native-destinations-tabs a.elementor-button{display:none!important}}
+
+/* MAD4B_POPUP_INFLOW_FILTERS_V1: Keep Destination & Tour Type fully inside the modal card (no clipping / no overflow) */
+.elementor-popup-modal.mad4b-ud-popup-host .dialog-message{overflow-y:auto!important;overflow-x:hidden!important}
+.elementor-popup-modal.mad4b-ud-popup-host .jet-ajax-search__fields-holder{flex-wrap:wrap!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-dest__panel.mad4b-ud-dest__panel--inline{
+  position:relative!important;top:auto!important;left:auto!important;right:auto!important;
+  flex:1 0 100%!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+  margin:2px 0 6px!important;padding:10px 12px!important;border-radius:12px!important;
+  border:1px solid rgba(240,130,31,.45)!important;box-shadow:none!important;background:#fff!important;
+  z-index:2!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-dest__panel.mad4b-ud-dest__panel--inline .mad4b-ud-dest__list{
+  max-height:min(38dvh,240px)!important;overflow-y:auto!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host select.mad4b-ud-cat__native{
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+  pointer-events:none!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat{width:100%!important;flex:1 1 100%!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger{
+  -webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center!important;
+  justify-content:space-between!important;gap:8px!important;width:100%!important;min-height:40px!important;height:40px!important;
+  padding:0 12px!important;background:#fff!important;color:#333!important;border:1px solid rgba(0,0,0,.08)!important;
+  border-radius:11px!important;font-size:13px!important;font-weight:400!important;line-height:1.2!important;
+  cursor:pointer!important;text-align:start!important;box-shadow:none!important;margin:0!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger:hover,
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__trigger[aria-expanded="true"]{
+  border-color:var(--ud-gold,#f0821f)!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__label{
+  overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;flex:1 1 auto!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__chev{font-size:11px!important;opacity:.65!important;flex:0 0 auto!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__panel{
+  position:relative!important;flex:1 0 100%!important;width:100%!important;max-width:100%!important;
+  box-sizing:border-box!important;max-height:min(38dvh,240px)!important;overflow-y:auto!important;
+  margin:2px 0 4px!important;padding:6px 4px!important;background:#fff!important;border-radius:12px!important;
+  border:1px solid rgba(240,130,31,.45)!important;z-index:2!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__panel[hidden]{display:none!important}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt{
+  display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;
+  background:transparent!important;border:0!important;border-radius:8px!important;padding:9px 12px!important;
+  font-size:13px!important;font-weight:400!important;color:#222!important;text-align:start!important;
+  cursor:pointer!important;line-height:1.3!important;margin:0!important;box-shadow:none!important
+}
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt:hover,
+.elementor-popup-modal.mad4b-ud-popup-host .mad4b-ud-cat__opt.is-active{
+  background:#fff3e6!important;color:#b85a00!important;font-weight:600!important
+}

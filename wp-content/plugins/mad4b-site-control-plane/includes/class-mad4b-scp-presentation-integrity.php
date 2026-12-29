@@ -17,8 +17,18 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
     public const SOURCE = 'mad4b-presentation-integrity';
     private const MAX_TEMPLATES = 700;
-    private const MAX_ISSUES = 240;
+    private const MAX_ISSUES = 400;
+    private const MAX_SOURCE_FILE_BYTES = 524288;
+    private const MAX_FX_SNAPSHOT_BYTES = 262144;
     private static $complete = false;
+
+    private static function read_bounded_source(string $path, int $max_bytes=self::MAX_SOURCE_FILE_BYTES): ?string {
+        if(!is_file($path)||!is_readable($path))return null;
+        $size=@filesize($path);
+        if($size===false||$size>$max_bytes)return null;
+        $source=@file_get_contents($path,false,null,0,$max_bytes+1);
+        return is_string($source)&&strlen($source)<=$max_bytes?$source:null;
+    }
 
     /** Native provider decisions and observations are deliberately separate inputs. */
     public static function evaluate_runtime_behavior(array $component,array $context,array $actual,?array $graph=null): array {
@@ -143,8 +153,9 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     $file = (string)$ref->getFileName();
                     if (!$file || false===strpos($file, WP_CONTENT_DIR.'/') ||
                         false===strpos(strtolower($file), 'mad4b')) continue;
-                    $lines = @file($file, FILE_IGNORE_NEW_LINES);
-                    if (!is_array($lines)) continue;
+                    $source_file=self::read_bounded_source($file);
+                    if($source_file===null)continue;
+                    $lines = explode("\n", $source_file);
                     $length = min(350, $ref->getEndLine() - $ref->getStartLine() + 1);
                     $source = implode("\n", array_slice($lines, $ref->getStartLine() - 1, $length));
                     if (false===strpos($source, '!important') ||
@@ -154,6 +165,40 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     // browser regression; the frontend DOM/CSS must still be tested.
                     $matches[] = ['callback'=>$label, 'priority'=>(int)$priority,
                                   'file'=>basename($file), 'kind'=>'author_style_override_candidate'];
+                } catch (Throwable $e) { continue; }
+            }
+        }
+        return array_slice($matches, 0, 30);
+    }
+
+    /** Scan wp_footer hooks for MAD4B DOM/style-overlay scripts that should be localized natively. */
+    private static function forced_js_injection_callbacks(): array {
+        global $wp_filter;
+        $callbacks = $wp_filter['wp_footer']->callbacks ?? [];
+        $matches = [];
+        foreach ($callbacks as $priority => $group) {
+            foreach ($group as $entry) {
+                $cb = $entry['function'] ?? null;
+                try {
+                    if (is_array($cb) && count($cb) === 2) {
+                        $ref = new ReflectionMethod($cb[0], $cb[1]);
+                        $label = (is_object($cb[0]) ? get_class($cb[0]) : (string)$cb[0]).'::'.$cb[1];
+                    } elseif (is_string($cb) || $cb instanceof Closure) {
+                        $ref = new ReflectionFunction($cb);
+                        $label = $ref->getName();
+                    } else continue;
+                    $file = (string)$ref->getFileName();
+                    if (!$file || false===strpos($file, WP_CONTENT_DIR.'/') ||
+                        false===strpos(strtolower($file), 'mad4b')) continue;
+                    $source_file=self::read_bounded_source($file);
+                    if($source_file===null)continue;
+                    $lines = explode("\n", $source_file);
+                    $length = min(350, $ref->getEndLine() - $ref->getStartLine() + 1);
+                    $source = implode("\n", array_slice($lines, $ref->getStartLine() - 1, $length));
+                    if (!preg_match('/data-mad4b-[a-z0-9_-]*normalized|setProperty\([^)]*important|elementor-element-[a-f0-9]+/i', $source)) continue;
+                    $matches[] = ['callback'=>$label, 'priority'=>(int)$priority,
+                                  'file'=>basename($file), 'kind'=>'dom_style_overlay_candidate',
+                                  'remediation_job'=>'native_localization_audit'];
                 } catch (Throwable $e) { continue; }
             }
         }
@@ -293,7 +338,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     /** Cursor over native Elementor documents, not a fixed CPT/widget allowlist. */
     public static function component_inventory(int $after=0,int $limit=100): array {
         global $wpdb;
-        $after=max(0,$after);$limit=max(1,$limit);
+        $after=max(0,$after);$limit=max(1,min(500,$limit));
         $sql=$wpdb->prepare(
             "SELECT p.ID,p.post_type,p.post_status FROM {$wpdb->posts} p
              WHERE p.ID>%d AND p.post_status NOT IN ('trash','auto-draft','inherit')
@@ -323,7 +368,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $counts=['templates'=>0,'dynamic_fields'=>0,'query_var_missing_name'=>0,
                  'unreachable_fallback'=>0,'intentional_fallback_candidates'=>0,
                  'unbound_empty_fields'=>0,'missing_visibility_queries'=>0,
-                 'forced_style_callbacks'=>0];
+                 'forced_style_callbacks'=>0,'forced_js_injection_callbacks'=>0,'legacy_css_classes_drift'=>0];
         $issues=[]; $query_cache=[];
         $sql = $wpdb->prepare(
             "SELECT p.ID,p.post_type,p.post_status,pm.meta_value AS elementor_data
@@ -361,6 +406,61 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
             $issues[]=self::issue('site',0,$code,'medium',
                 'MAD4B active frontend CSS may override authored Elementor styles: '.$row['callback'], $row);
         }
+        $js_overlays=self::forced_js_injection_callbacks();
+        $counts['forced_js_injection_callbacks']=count($js_overlays);
+        foreach ($js_overlays as $row) {
+            $code='pres_js_overlay_'.substr(hash('sha256',$row['callback']),0,12);
+            $issues[]=self::issue('site',0,$code,'medium',
+                'MAD4B wp_footer script injects DOM/style overlay instead of native widget localization: '.$row['callback'], $row);
+        }
+        $legacy_tpl=$wpdb->get_results(
+            $wpdb->prepare("SELECT p.ID,p.post_type FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
+             WHERE pm.meta_key='_elementor_data' AND p.post_status='publish'
+               AND p.post_type IN ('jet-engine','elementor_library')
+               AND pm.meta_value LIKE %s LIMIT 40", '%"css_classes":"price-migrated"%'),
+            ARRAY_A
+        );
+        if (is_array($legacy_tpl) && $legacy_tpl) {
+            $counts['legacy_css_classes_drift']=count($legacy_tpl);
+            foreach ($legacy_tpl as $lt) {
+                $issues[]=self::issue((string)$lt['post_type'],(int)$lt['ID'],'pres_legacy_price_class_'.(int)$lt['ID'],'medium',
+                    'Elementor template uses legacy css_classes="price-migrated" instead of native _css_classes="etg-price-migrated"',
+                    ['post_id'=>(int)$lt['ID'],'remediation_job'=>'native_localization_audit','recommended_fix'=>'set _css_classes=etg-price-migrated']);
+            }
+        }
+        $fx_dir = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR . '/currency-data' : '';
+        $fx_file = $fx_dir !== '' ? $fx_dir . '/public-rates.json' : '';
+        $fx_age = null;
+        $fx_source = '';
+        $fx_writable = $fx_dir !== '' && is_dir($fx_dir) && is_writable($fx_dir);
+        $fx_valid = false;
+        if ($fx_file !== '' && is_readable($fx_file)) {
+            $fx_raw = self::read_bounded_source($fx_file,self::MAX_FX_SNAPSHOT_BYTES);
+            $fx_json = $fx_raw !== null ? json_decode($fx_raw, true) : null;
+            if (is_array($fx_json) && ($fx_json['base'] ?? '') === 'USD' && is_array($fx_json['rates'] ?? null)) {
+                $fx_ts = strtotime((string)($fx_json['fetched_at'] ?? ''));
+                if ($fx_ts) {
+                    $fx_age = time() - $fx_ts;
+                    $fx_source = (string)($fx_json['source'] ?? '');
+                    $fx_valid = ($fx_age >= -300 && $fx_age <= 36 * 3600);
+                }
+            }
+        }
+        $counts['fx_snapshot_age_hours'] = $fx_age !== null ? round($fx_age / 3600, 1) : null;
+        $counts['fx_snapshot_stale_alerts'] = 0;
+        if (!$fx_valid) {
+            $counts['fx_snapshot_stale_alerts']++;
+            $issues[] = self::issue('site', 0, 'pres_fx_rates_stale', 'high',
+                'FX rates snapshot (public-rates.json) is missing, invalid, or older than 36 hours (48h TTL).',
+                ['age_hours' => $counts['fx_snapshot_age_hours'], 'source' => $fx_source, 'dir_writable' => $fx_writable, 'remediation_job' => 'fx_rates_refresh_audit']);
+        }
+        if ($fx_dir !== '' && is_dir($fx_dir) && !$fx_writable) {
+            $counts['fx_snapshot_stale_alerts']++;
+            $issues[] = self::issue('site', 0, 'pres_fx_dir_not_writable', 'high',
+                'FX rates directory (currency-data) is not writable by PHP-FPM; automatic refresh cannot persist updates.',
+                ['remediation_job' => 'fx_rates_refresh_audit']);
+        }
+        self::scan_theme_tree_and_taxonomy_drift($counts, $issues);
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
@@ -369,6 +469,484 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     'jet_engine_optimized_dom'=>!empty(((array)get_option('jet-engine-performance-tweaks',[]))['optimized_dom']),
                     'elementor_optimized_markup'=>get_option('elementor_experiment-e_optimized_markup')==='active',
                 ], 'scan_at'=>gmdate('c'), 'scan_mode'=>'readonly_source'];
+    }
+
+    /**
+     * Read-only scan across the Theme Builder tree (elementor_library, jet-engine)
+     * and published static pages for:
+     *  1) jet-listing-grid widgets referencing missing or empty non-contextual
+     *     JetEngine queries (skipping dynamic current-object/repeater queries).
+     *  2) Multilingual (WPML) parity across active languages for scanned pages,
+     *     templates, and non-contextual queries.
+     *  3) Parent-only taxonomy assignment drift per language across hierarchical
+     *     taxonomies where published posts sit only on a parent term while child tiers exist.
+     */
+    private static function scan_theme_tree_and_taxonomy_drift(array &$counts, array &$issues): void {
+        global $wpdb, $sitepress;
+        $counts['theme_tree_pages_scanned'] = 0;
+        $counts['theme_tree_templates_scanned'] = 0;
+        $counts['listing_grid_widgets'] = 0;
+        $counts['broken_listing_queries'] = 0;
+        $counts['contextual_queries_skipped'] = 0;
+        $counts['contextual_queries_probed'] = 0;
+        $counts['contextual_queries_probe_empty'] = 0;
+        $counts['empty_listing_queries'] = 0;
+        $counts['parent_only_term_drift_alerts'] = 0;
+        $counts['multilingual_parity_alerts'] = 0;
+        $counts['active_languages'] = [];
+
+        $wpml_ready = is_object($sitepress)
+            && is_callable([$sitepress, 'get_active_languages'])
+            && is_callable([$sitepress, 'get_default_language'])
+            && is_callable([$sitepress, 'get_current_language'])
+            && is_callable([$sitepress, 'switch_lang']);
+        $active_langs = [];
+        $default_lang = '';
+        $orig_lang = '';
+        if ($wpml_ready) {
+            $raw_langs = $sitepress->get_active_languages();
+            if (is_array($raw_langs) && !empty($raw_langs)) {
+                $active_langs = array_keys($raw_langs);
+                sort($active_langs, SORT_STRING);
+                $default_lang = (string)$sitepress->get_default_language();
+                $orig_lang = (string)$sitepress->get_current_language();
+                $counts['active_languages'] = $active_langs;
+            } else {
+                $wpml_ready = false;
+            }
+        }
+
+        $sql = $wpdb->prepare(
+            "SELECT p.ID, p.post_type, p.post_title, pm.meta_value AS elementor_data
+             FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+             WHERE pm.meta_key = '_elementor_data'
+               AND p.post_status = 'publish'
+               AND p.post_type IN ('elementor_library', 'jet-engine', 'page')
+               AND (pm.meta_value LIKE %s OR pm.meta_value LIKE %s)
+             ORDER BY p.ID LIMIT %d",
+            '%"jet-listing-grid"%',
+            '%"widgetType":"template"%',
+            self::MAX_TEMPLATES
+        );
+        $docs = $wpdb->get_results($sql, ARRAY_A);
+        $query_dependents = [];
+        $missing_trans_alerts = 0;
+        if (is_array($docs) && !$wpdb->last_error) {
+            foreach ($docs as $doc) {
+                $doc_id = (int)$doc['ID'];
+                $doc_type = (string)$doc['post_type'];
+                if ($doc_type === 'page') {
+                    $counts['theme_tree_pages_scanned']++;
+                } else {
+                    $counts['theme_tree_templates_scanned']++;
+                }
+
+                // Multilingual parity check for default-language documents with listing widgets.
+                if ($wpml_ready && count($active_langs) > 1 && $default_lang !== '' && $missing_trans_alerts < 25 && count($issues) < self::MAX_ISSUES - 30) {
+                    $doc_lang = (string)apply_filters('wpml_element_language_code', null, [
+                        'element_id'   => $doc_id,
+                        'element_type' => $doc_type,
+                    ]);
+                    if ($doc_lang === $default_lang && $doc_type === 'page') {
+                        $missing_langs = [];
+                        foreach ($active_langs as $lang) {
+                            if ($lang === $default_lang) continue;
+                            $tr_id = (int)apply_filters('wpml_object_id', $doc_id, $doc_type, false, $lang);
+                            if ($tr_id < 1 || get_post_status($tr_id) !== 'publish') {
+                                $missing_langs[] = $lang;
+                            }
+                        }
+                        if (!empty($missing_langs)) {
+                            $missing_trans_alerts++;
+                            $counts['multilingual_parity_alerts']++;
+                            $code = 'pres_wpml_missing_page_trans_' . $doc_id;
+                            $issues[] = self::issue($doc_type, $doc_id, $code, 'medium',
+                                sprintf('Published %s "%s" (#%d) is missing published translation(s) in: %s.',
+                                    $doc_type, (string)$doc['post_title'], $doc_id, implode(', ', $missing_langs)),
+                                [
+                                    'doc_id' => $doc_id,
+                                    'doc_type' => $doc_type,
+                                    'default_language' => $default_lang,
+                                    'missing_languages' => $missing_langs,
+                                    'remediation_job' => 'multilingual_presentation_parity_audit',
+                                ]);
+                        }
+                    }
+                }
+
+                $nodes = json_decode((string)$doc['elementor_data'], true);
+                if (!is_array($nodes)) continue;
+                $stack = $nodes;
+                while ($stack) {
+                    $node = array_pop($stack);
+                    if (!is_array($node)) continue;
+                    $wtype = (string)($node['widgetType'] ?? '');
+                    if ($wtype === 'jet-listing-grid') {
+                        $counts['listing_grid_widgets']++;
+                        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+                        $qid = trim((string)($settings['custom_query_id'] ?? ''));
+                        if ($qid !== '') {
+                            if (!isset($query_dependents[$qid])) {
+                                $query_dependents[$qid] = [
+                                    'doc_ids' => [],
+                                    'has_page_or_home' => false,
+                                    'listing_ids' => [],
+                                ];
+                            }
+                            $query_dependents[$qid]['doc_ids'][$doc_id] = $doc_type;
+                            if ($doc_type === 'page') {
+                                $query_dependents[$qid]['has_page_or_home'] = true;
+                            }
+                            $lid = (int)($settings['lisitng_id'] ?? 0);
+                            if ($lid > 0) {
+                                $query_dependents[$qid]['listing_ids'][$lid] = true;
+                            }
+                        }
+                    }
+                    if (!empty($node['elements']) && is_array($node['elements'])) {
+                        foreach ($node['elements'] as $child) {
+                            $stack[] = $child;
+                        }
+                    }
+                }
+            }
+        }
+
+        $is_contextual_query = static function ($qobj, string $qslug, string $qtype): bool {
+            if ($qtype === 'repeater') return true;
+            $slug_l = strtolower($qslug);
+            foreach (['single_', 'current_', 'related_', '-related-', '_related_', 'itenary', 'itinerary', 'upsell', 'exept_current', 'except_current', 'archive_related', '_context'] as $pat) {
+                if (strpos($slug_l, $pat) !== false) return true;
+            }
+            $raw = wp_json_encode($qobj->query ?? []);
+            if (is_string($raw) && preg_match('/%(current_|object_|queried_|term_|post_)/i', $raw)) {
+                return true;
+            }
+            return false;
+        };
+
+        $qb_cls = 'Jet_Engine\\Query_Builder\\Manager';
+        $qb_ready = class_exists($qb_cls, false);
+        $empty_alerts_emitted = 0;
+        $lang_empty_alerts = 0;
+        $ctx_probe_alerts = 0;
+        if ($qb_ready && !empty($query_dependents)) {
+            $qb = $qb_cls::instance();
+            foreach ($query_dependents as $qid => $meta) {
+                $qobj = is_numeric($qid) ? $qb->get_query_by_id((int)$qid) : $qb->get_query_by_id($qid);
+                $doc_ids = array_keys($meta['doc_ids']);
+                $listing_ids = array_keys($meta['listing_ids']);
+                if (!$qobj) {
+                    $counts['broken_listing_queries']++;
+                    if (count($issues) < self::MAX_ISSUES - 20) {
+                        $code = 'pres_broken_listing_query_' . substr(hash('sha256', (string)$qid), 0, 12);
+                        $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'high',
+                            'Theme/Page listing grid references missing JetEngine query ID ' . $qid . '.',
+                            [
+                                'query_id' => (string)$qid,
+                                'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                'listing_ids' => array_slice($listing_ids, 0, 10),
+                                'remediation_job' => 'theme_tree_query_dependency_audit',
+                            ]);
+                    }
+                    continue;
+                }
+                $qslug = (string)($qobj->query_id ?? $qid);
+                $qtype = (string)($qobj->query_type ?? '');
+                if ($is_contextual_query($qobj, $qslug, $qtype)) {
+                    $sample_ctx = self::resolve_sample_context_object($qslug, $qtype);
+                    if ($sample_ctx === null) {
+                        $counts['contextual_queries_skipped']++;
+                        continue;
+                    }
+                    $counts['contextual_queries_probed']++;
+                    $probe_count = self::probe_query_with_context($qobj, $sample_ctx['object'], $sample_ctx['id']);
+                    if ($probe_count === 0) {
+                        $counts['contextual_queries_probe_empty']++;
+                        if ($ctx_probe_alerts < 15 && count($issues) < self::MAX_ISSUES - 25) {
+                            $ctx_probe_alerts++;
+                            $code = 'pres_contextual_probe_empty_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'low',
+                                sprintf(
+                                    'Contextual %s query "%s" returned 0 items even with live sample %s #%d (verify via browser evidence).',
+                                    $qtype, $qslug, $sample_ctx['kind'], $sample_ctx['id']
+                                ),
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'sample_kind' => $sample_ctx['kind'],
+                                    'sample_object_id' => $sample_ctx['id'],
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'remediation_job' => 'contextual_sample_probe_review',
+                                ]);
+                        }
+                    }
+                    continue;
+                }
+                if ($qtype === 'terms' || $meta['has_page_or_home']) {
+                    $default_count = null;
+                    try {
+                        if ($wpml_ready) $sitepress->switch_lang($default_lang);
+                        $qobj->setup_query();
+                        $items = $qobj->get_items();
+                        $default_count = is_array($items) ? count($items) : 0;
+                    } catch (Throwable $e) {
+                        $default_count = null;
+                    } finally {
+                        if ($wpml_ready && $orig_lang !== '') $sitepress->switch_lang($orig_lang);
+                    }
+                    if ($default_count === 0) {
+                        $counts['empty_listing_queries']++;
+                        if ($empty_alerts_emitted < 25 && count($issues) < self::MAX_ISSUES - 20) {
+                            $empty_alerts_emitted++;
+                            $sev = $qtype === 'terms' ? 'high' : 'medium';
+                            $code = 'pres_empty_listing_query_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, $sev,
+                                'Non-contextual JetEngine ' . $qtype . ' query "' . $qslug . '" returns 0 items for published Theme/Page section(s).',
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'language_code' => $wpml_ready ? $default_lang : 'default',
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'listing_ids' => array_slice($listing_ids, 0, 10),
+                                    'remediation_job' => 'theme_tree_query_dependency_audit',
+                                ]);
+                        }
+                    } elseif ($default_count !== null && $default_count > 0 && $wpml_ready && count($active_langs) > 1 && $lang_empty_alerts < 20) {
+                        $empty_langs = [];
+                        try {
+                            foreach ($active_langs as $lang) {
+                                if ($lang === $default_lang) continue;
+                                $sitepress->switch_lang($lang);
+                                $qobj->setup_query();
+                                $t_items = $qobj->get_items();
+                                if (!is_array($t_items) || count($t_items) === 0) {
+                                    $empty_langs[] = $lang;
+                                }
+                            }
+                        } catch (Throwable $e) {
+                            // Ignore transient third-party query errors.
+                        } finally {
+                            if ($orig_lang !== '') $sitepress->switch_lang($orig_lang);
+                        }
+                        if (!empty($empty_langs) && count($issues) < self::MAX_ISSUES - 20) {
+                            $lang_empty_alerts++;
+                            $counts['multilingual_parity_alerts']++;
+                            $code = 'pres_wpml_empty_query_' . substr(hash('sha256', $qslug), 0, 12);
+                            $issues[] = self::issue('site', (int)($doc_ids[0] ?? 0), $code, 'high',
+                                sprintf('Non-contextual %s query "%s" returns %d item(s) in "%s" but 0 in: %s.',
+                                    $qtype, $qslug, $default_count, $default_lang, implode(', ', $empty_langs)),
+                                [
+                                    'query_id' => (string)$qid,
+                                    'query_slug' => $qslug,
+                                    'query_type' => $qtype,
+                                    'default_language' => $default_lang,
+                                    'default_count' => $default_count,
+                                    'empty_languages' => $empty_langs,
+                                    'dependent_doc_ids' => array_slice($doc_ids, 0, 15),
+                                    'remediation_job' => 'multilingual_presentation_parity_audit',
+                                ]);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Hierarchical taxonomy parent-only assignment drift scan (scoped per WPML language).
+        $taxonomies = ['tour-types', 'destinations', 'property-types', 'programs', 'transportation-types'];
+        $scan_langs = ($wpml_ready && !empty($active_langs)) ? $active_langs : [''];
+        $seen_parent_ids = [];
+        try {
+            foreach ($scan_langs as $lang) {
+                if ($wpml_ready && $lang !== '') {
+                    $sitepress->switch_lang($lang);
+                }
+                foreach ($taxonomies as $tax) {
+                    // Hermetic CLI diagnostics may not bootstrap WordPress.
+                    if (!function_exists('taxonomy_exists') || !taxonomy_exists($tax)) continue;
+                    $terms = get_terms([
+                        'taxonomy'     => $tax,
+                        'hide_empty'   => false,
+                        'hierarchical' => false,
+                    ]);
+                    if (!is_array($terms) || is_wp_error($terms) || empty($terms)) continue;
+                    $children_by_parent = [];
+                    $term_map = [];
+                    foreach ($terms as $t) {
+                        if (!$t instanceof WP_Term) continue;
+                        $tid = (int)$t->term_id;
+                        $term_map[$tid] = $t;
+                        $pid = (int)$t->parent;
+                        if ($pid > 0) {
+                            $children_by_parent[$pid][] = $tid;
+                        }
+                    }
+                    foreach ($children_by_parent as $parent_id => $child_ids) {
+                        if (isset($seen_parent_ids[$tax . ':' . $parent_id])) continue;
+                        $seen_parent_ids[$tax . ':' . $parent_id] = true;
+                        if (!isset($term_map[$parent_id]) || empty($child_ids)) continue;
+                        $parent_term = $term_map[$parent_id];
+                        $child_ph = implode(',', array_fill(0, count($child_ids), '%d'));
+                        $populated_children = (int)$wpdb->get_var($wpdb->prepare(
+                            "SELECT COUNT(DISTINCT tt.term_id)
+                             FROM {$wpdb->term_taxonomy} tt
+                             INNER JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+                             INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+                             WHERE tt.taxonomy = %s
+                               AND tt.term_id IN ($child_ph)
+                               AND p.post_status = 'publish'",
+                            array_merge([$tax], $child_ids)
+                        ));
+                        $parent_only_sql = $wpdb->prepare(
+                            "SELECT DISTINCT p.ID
+                             FROM {$wpdb->posts} p
+                             INNER JOIN {$wpdb->term_relationships} tr_p ON tr_p.object_id = p.ID
+                             INNER JOIN {$wpdb->term_taxonomy} tt_p ON tt_p.term_taxonomy_id = tr_p.term_taxonomy_id
+                             WHERE p.post_status = 'publish'
+                               AND tt_p.taxonomy = %s
+                               AND tt_p.term_id = %d
+                               AND NOT EXISTS (
+                                   SELECT 1
+                                   FROM {$wpdb->term_relationships} tr_c
+                                   INNER JOIN {$wpdb->term_taxonomy} tt_c ON tt_c.term_taxonomy_id = tr_c.term_taxonomy_id
+                                   WHERE tr_c.object_id = p.ID
+                                     AND tt_c.taxonomy = %s
+                                     AND tt_c.term_id IN ($child_ph)
+                               )
+                             ORDER BY p.ID DESC
+                             LIMIT 50",
+                            array_merge([$tax, $parent_id, $tax], $child_ids)
+                        );
+                        $parent_only_ids = array_map('intval', (array)$wpdb->get_col($parent_only_sql));
+                        if (empty($parent_only_ids)) continue;
+                        $counts['parent_only_term_drift_alerts']++;
+                        if (count($issues) < self::MAX_ISSUES - 10) {
+                            $sev = $populated_children === 0 ? 'high' : 'medium';
+                            $lang_label = $lang !== '' ? $lang : 'default';
+                            $code = 'pres_parent_only_term_drift_' . substr(hash('sha256', $tax . '|' . $lang_label . '|' . $parent_id), 0, 12);
+                            $issues[] = self::issue('taxonomy', $parent_id, $code, $sev,
+                                sprintf(
+                                    '[%s] Parent term "%s" (%s) has %d published item(s) without any child term assigned (%d/%d child terms populated).',
+                                    $lang_label,
+                                    (string)$parent_term->name,
+                                    $tax,
+                                    count($parent_only_ids),
+                                    $populated_children,
+                                    count($child_ids)
+                                ),
+                                [
+                                    'language_code' => $lang_label,
+                                    'taxonomy' => $tax,
+                                    'parent_term_id' => $parent_id,
+                                    'parent_slug' => (string)$parent_term->slug,
+                                    'parent_name' => (string)$parent_term->name,
+                                    'child_terms_total' => count($child_ids),
+                                    'child_terms_populated' => $populated_children,
+                                    'parent_only_posts_count' => count($parent_only_ids),
+                                    'sample_post_ids' => array_slice($parent_only_ids, 0, 10),
+                                    'remediation_job' => 'taxonomy_child_tier_assignment_audit',
+                                ]);
+                        }
+                    }
+                }
+            }
+        } finally {
+            if ($wpml_ready && $orig_lang !== '') {
+                $sitepress->switch_lang($orig_lang);
+            }
+        }
+    }
+
+    /** Resolve one real, published representative object for probing contextual queries. */
+    private static function resolve_sample_context_object(string $qslug, string $qtype): ?array {
+        static $cache = [];
+        $slug_l = strtolower($qslug);
+        if (strpos($slug_l, 'destination') !== false || strpos($slug_l, 'location') !== false
+            || strpos($slug_l, 'city') !== false || strpos($slug_l, 'country') !== false
+            || strpos($slug_l, 'governorate') !== false || strpos($slug_l, 'attraction') !== false) {
+            $key = 'term:destinations';
+            if (!array_key_exists($key, $cache)) {
+                $terms = get_terms([
+                    'taxonomy'   => 'destinations',
+                    'hide_empty' => true,
+                    'orderby'    => 'count',
+                    'order'      => 'DESC',
+                    'number'     => 1,
+                ]);
+                $t = (is_array($terms) && !is_wp_error($terms) && !empty($terms) && $terms[0] instanceof WP_Term) ? $terms[0] : null;
+                $cache[$key] = $t ? ['kind' => 'destinations_term', 'id' => (int)$t->term_id, 'object' => $t] : null;
+            }
+            return $cache[$key];
+        }
+        $pt = 'tours-and-activities';
+        if (strpos($slug_l, 'unit_') !== false || strpos($slug_l, 'single_unit') !== false) {
+            $pt = 'units';
+        } elseif (strpos($slug_l, 'property') !== false) {
+            $pt = 'properties';
+        } elseif (strpos($slug_l, 'transport') !== false) {
+            $pt = 'transportations';
+        }
+        $key = 'post:' . $pt;
+        if (!array_key_exists($key, $cache)) {
+            $posts = get_posts([
+                'post_type'      => $pt,
+                'post_status'    => 'publish',
+                'posts_per_page' => 1,
+                'orderby'        => 'modified',
+                'order'          => 'DESC',
+                'suppress_filters' => false,
+            ]);
+            $p = (is_array($posts) && !empty($posts) && $posts[0] instanceof WP_Post) ? $posts[0] : null;
+            $cache[$key] = $p ? ['kind' => $pt, 'id' => (int)$p->ID, 'object' => $p] : null;
+        }
+        return $cache[$key];
+    }
+
+    /** Execute a contextual JetEngine query against a real sample object and restore global state. */
+    private static function probe_query_with_context($qobj, $sample_obj, int $sample_id): ?int {
+        global $wp_query, $post;
+        $orig_queried = is_object($wp_query) ? ($wp_query->queried_object ?? null) : null;
+        $orig_queried_id = is_object($wp_query) ? ($wp_query->queried_object_id ?? null) : null;
+        $orig_post = $post ?? null;
+        $je_data = function_exists('jet_engine') ? (jet_engine()->listings->data ?? null) : null;
+        $orig_je_obj = (is_object($je_data) && is_callable([$je_data, 'get_current_object'])) ? $je_data->get_current_object() : null;
+        try {
+            if (is_object($wp_query)) {
+                $wp_query->queried_object = $sample_obj;
+                $wp_query->queried_object_id = $sample_id;
+            }
+            if ($sample_obj instanceof WP_Post) {
+                $post = $sample_obj;
+                setup_postdata($sample_obj);
+            }
+            if (is_object($je_data) && is_callable([$je_data, 'set_current_object'])) {
+                $je_data->set_current_object($sample_obj);
+            }
+            $qobj->setup_query();
+            $items = $qobj->get_items();
+            return is_array($items) ? count($items) : 0;
+        } catch (Throwable $e) {
+            return null;
+        } finally {
+            if (is_object($wp_query)) {
+                $wp_query->queried_object = $orig_queried;
+                $wp_query->queried_object_id = $orig_queried_id;
+            }
+            $post = $orig_post;
+            if ($orig_post instanceof WP_Post) {
+                setup_postdata($orig_post);
+            }
+            if (is_object($je_data) && is_callable([$je_data, 'set_current_object'])) {
+                if (is_object($orig_je_obj)) {
+                    $je_data->set_current_object($orig_je_obj);
+                } elseif (is_callable([$je_data, 'reset_current_object'])) {
+                    $je_data->reset_current_object();
+                }
+            }
+        }
     }
 
     public static function cli($args=[], $assoc=[]): void {

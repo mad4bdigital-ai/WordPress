@@ -70,7 +70,8 @@
         "tests/test_feature007_capfab_parent_reconciliation.py",
         "governance/production-readiness/integration-review-deltas-pr1097.json",
         "tools/fixtures/jetengine/Dockerfile.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/architecture-maintainability-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/architecture-maintainability-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-source-review-contract.py"
       ]
     },
     {
@@ -625,6 +626,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-policy.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-read-consistency.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-integrations.php",
@@ -12033,6 +12035,7 @@
       "production_authorized": false,
       "path_globs": [
         "wp-content/plugins/dynamic-filter-seo-bridge/assets/css/dfsb-archive-editorial.css",
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/js/dfsb-archive-editorial.js",
         "wp-content/plugins/dynamic-filter-seo-bridge/includes/Presentation/ContentSlotRegistry.php",
         "wp-content/plugins/dynamic-filter-seo-bridge/tests/editorial-term-cards-smoke.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-catalog-operations-control-v1.php",
@@ -15648,6 +15651,65 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1352-source-cohort-perf-parity-and-agentic-01",
+      "semantic_unit": "PR #1352 performance parity, agentic discovery alerts, shared product core snapshots, rate generation and readiness regression contracts.",
+      "revert_boundary": "Revert the 17 listed PR #1352 files together with their readiness regression tests; preserve owner attestation and release boundaries.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "authorizing": false,
+      "path_globs": [
+        ".github/workflows/mad4b-perf-parity-guards.yml",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.8/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.8/source-files.sha256",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.9/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.9/source-files.sha256",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/admin/rate-generation.php",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/pricing/rate-generation.php",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g8-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ui-delivery.json",
+        "tools/audit_perf_parity_guards.py",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Admin/DynamicContentPage.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-admin-action-contract.py",
+        "wp-content/plugins/mad4b-commerce/includes/class-mad4b-explicit-shim-registry.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-stay-conditions.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/listing-media/runtime.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-agentic-discovery-v1.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agentic-discovery-alerts.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dfsb-publication-alerts.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
+      ]
+    },
+    {
+      "id": "feature007-g2-g7-delivery-evidence",
+      "semantic_unit": "Feature 007 G2–G7 delivery evidence manifests and exact CI ownership.",
+      "revert_boundary": "Revert only the G2–G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g2-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g3-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g4-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g5-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g6-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g7-delivery.json"
+      ]
+    },
+    {
+      "id": "pr1352-mobile-bottom-action-nav-regression",
+      "semantic_unit": "PR #1352 mobile bottom actions navigation localization and taxonomy fallback regression fixture.",
+      "revert_boundary": "Revert this hermetic fixture with its scoped review of the existing 428 module; it performs no live-site operation.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/tests/mobile-bottom-action-nav-visibility-hermetic.php"
       ]
     }
   ],

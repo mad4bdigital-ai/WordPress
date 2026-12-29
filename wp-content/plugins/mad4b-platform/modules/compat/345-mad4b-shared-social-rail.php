@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Social Rail
  * Description: Unified JetElements Dropbar + UAEL Social Share interaction across frontend pages and Elementor templates.
- * Version: 0.1.0
+ * Version: 0.2.0
  */
 defined('ABSPATH') || exit;
 final class MAD4B_Shared_Social_Rail {
@@ -40,7 +40,7 @@ final class MAD4B_Shared_Social_Rail {
             if ($extension === 'css') {
                 wp_enqueue_style('mad4b-shared-social-rail', $url, [], (string) filemtime($file));
             } else {
-                wp_enqueue_script('mad4b-shared-social-rail', $url, [], (string) filemtime($file), ['in_footer' => true]);
+                wp_enqueue_script('mad4b-shared-social-rail', $url, [], (string) filemtime($file), ['in_footer' => true, 'strategy' => 'defer']);
                 wp_add_inline_script('mad4b-shared-social-rail',
                     'window.MAD4BShareRailIsFrontPage=' . (is_front_page() ? 'true' : 'false') . ';', 'before');
             }

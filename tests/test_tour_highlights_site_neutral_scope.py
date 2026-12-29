@@ -36,6 +36,18 @@ class TourHighlightsExplicitTourModel(unittest.TestCase):
         self.assertNotIn('includes/class-mad4b-scp-site-profile.php',
                          self.policy['reviewed_business_models'])
 
+    def test_presentation_integrity_has_an_exact_non_authorizing_model_review(self):
+        name='includes/class-mad4b-scp-presentation-integrity.php'
+        source=(ROOT/'wp-content/plugins/mad4b-site-control-plane'/name).read_text()
+        row=self.policy['reviewed_business_models'][name]
+        self.assertFalse(self.policy['authorizing'])
+        self.assertEqual(row['models'],['tours-and-activities'])
+        self.assertIn('intentionally bounded tourism component',row['rationale'])
+        self.assertNotIn('FIXED_BUSINESS_MODEL',scan.inspect(name,source,self.policy))
+        self.assertIn('FIXED_BUSINESS_MODEL',scan.inspect(name,"'tour_type'",self.policy))
+        self.assertIn('FIXED_BUSINESS_MODEL',scan.inspect(
+            'includes/class-mad4b-scp-site-profile.php',"'tours-and-activities'",self.policy))
+
     def test_generic_model_and_unreviewed_tour_taxonomies_still_rejected(self):
         for name in self.reviewed:
             self.assertIn('FIXED_BUSINESS_MODEL',

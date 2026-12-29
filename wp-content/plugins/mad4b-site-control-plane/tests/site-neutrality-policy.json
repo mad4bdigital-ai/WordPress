@@ -406,6 +406,12 @@
       ],
       "rationale": "This is the existing first-party Tour Highlights and Elementor/JetEngine Journey presentation only: it reads the enrolled site's native tours-and-activities CPT, company-scoped Destination eligibility and WPML terms. The literal identifies the intentionally bounded tourism component, not a generic plugin-wide business model or authority. No new write permission, tenant URL, host, or execution grant is introduced."
     },
+    "includes/class-mad4b-scp-presentation-integrity.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "This exact file is the read-only first-party tourism presentation integrity diagnostic: its template resolver maps the normal tour template to the enrolled site's tours-and-activities CPT, with explicit unit/property alternatives. This is an intentionally bounded tourism component, not a global site-type default; no tenant URL, writes, permissions, or runtime authority are introduced. Other business-model literals remain unreviewed."
+    },
     "includes/class-mad4b-scp-tour-highlights-v1.php": {
       "models": [
         "tours-and-activities"

@@ -416,8 +416,15 @@
             var parts = key.split('/');
             sameState = !!group && presentationPayload(parts[0], parts.slice(1).join('/'), effectiveCurrentQuery(key, group), bindings(key)) === acceptedPayloads[key];
         }
-        if (!sameState) clearTransient(reason, key);
-        else detail = Object.assign({}, detail || {}, { retained_same_state: true });
+        var isFacetBlocked = (reason === 'blocked' || reason === 'unsupported_facet' || reason === 'facet_limit_exceeded');
+        var hasExistingContext = isFacetBlocked && ((typeof activeKeys !== 'undefined' && activeKeys && !!activeKeys[key]) || !!acceptedPayloads[key]);
+        if (!sameState && hasExistingContext) {
+            detail = Object.assign({}, detail || {}, { retained_context: true });
+        } else if (!sameState) {
+            clearTransient(reason, key);
+        } else {
+            detail = Object.assign({}, detail || {}, { retained_same_state: true });
+        }
         detail = detail || {}; detail.reason = reason; detail.group = key;
         emitDFSBEvent('dfsb/ajax-presentation-blocked', detail);
     }

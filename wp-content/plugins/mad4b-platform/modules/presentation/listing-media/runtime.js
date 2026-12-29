@@ -31,6 +31,7 @@
     const reveal = () => {
       const bounds = root.getBoundingClientRect();
       if (bounds.bottom < -500 || bounds.top > innerHeight + 500) return;
+      if (!sw || sw.destroyed || !sw.slides) return;
       for (const index of [sw.activeIndex - 1, sw.activeIndex, sw.activeIndex + 1]) {
         sw.slides[index]?.querySelectorAll('[data-mad4b-media-pending]').forEach(activate);
       }

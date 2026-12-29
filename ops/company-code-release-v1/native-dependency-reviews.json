@@ -50,8 +50,15 @@
     ]
   },
   "02f204230df2214f54feb0ab5aac953a9b2baa952a02abd212aaa28540e7f5b6": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_package_rules) with dependency classes ['configuration', 'dynamic_dispatch', 'field_storage', 'taxonomy', 'translation']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "03257ae02c39e6b1e728aba622c4f0593cc09ccbef87c87ecfd34c3c5f0af415": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (evaluate_component_activation) with dependency classes ['field_storage', 'taxonomy']. Unified per-company activation gate evaluation.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -100,8 +107,8 @@
     ]
   },
   "0418713f396f4a91dd672139ce60cc27202001c4d798fba8758b153f5c5f31aa": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-guide-bulk-classification-v1.php (mad4b_guide_bulk_classification_v1::approve) with dependency classes ['actor_context', 'configuration', 'dynamic_dispatch', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -331,8 +338,8 @@
     ]
   },
   "0f942d85876fbce9c429d13006c00d4a701eceaaecd8a74fc4d6f0bf045b8fe4": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-render-query-governor.php (mad4b_render_query_invalidate) with dependency classes ['configuration', 'hook']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -384,6 +391,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-package-commercial-relocation-hermetic.php"
+    ]
+  },
+  "14f4f7f4e703e4a633412fdcad821a7858194ee996c765bfe8fcb1a9de2c7ef9": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_property_unit_markup_rules) in PR #1352 with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "1501a2ce12fa93ada7edf81fc4d365b1b4b48ef30c1b6f67891c182f39a0061b": {
@@ -521,6 +535,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
     ]
   },
+  "1b608da4ee8c063bb6ecd78b28d9e360ea11775561f33e39e32d57a7d8cf2e40": {
+    "reason": "CI-only exact-source review of wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php (@file-or-unattributed) with dependency classes [configuration, hook]. The plugins_loaded boot remains guarded by BootGuard and safe boot retains read-only boundaries. Verified by tests/dfsb-release-boot-authority.php; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php"
+    ]
+  },
   "1bfe428fec01c4562fe8e57cce408c4b458aa3c5cf68d2a28e7f02f055649667": {
     "reason": "Loads migrated ArchiveRuntimeProfileFallback.php from dynamic-filter-seo-bridge/includes/Config/ (100% git mv from mu-plugins/386-mad4b-archive-runtime-profile.php). Verified by tests/test_mad4b_archive_runtime_profiles.php (10/10 PASS, seo_publication=OFF); CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -581,6 +602,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "1d664b56c3dc2afd9a73f9b914618f63460854a3bd976b3709d5c18543500268": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::render_admin_page) with dependency classes ['actor_context', 'configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "1e537900dda6e0b00bd81621ad20287318dccb236a2bba21d76af32ae433d7d4": {
     "reason": "Reviewed mad4b_catalog_operations_control_v1::bulk_set_tour_visibility (dynamic_dispatch, field_storage). Admin-capability-gated bulk visibility update with explicit scope validation; verified by catalog operations control hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
@@ -631,8 +659,8 @@
     ]
   },
   "2253776be5f91cb1d7eaabcfbd3e4a3edbb7902e7a071db072885be20553cb0f": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_charm_pricing) with dependency classes ['configuration', 'dynamic_dispatch', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -680,9 +708,16 @@
       "tests/native-wcml-preference-actor-hermetic.php"
     ]
   },
-  "25bd4d9664ce6cd08b8b398783e76de7d7a705749e0c1df04def4696db169185": {
+  "24c602a929f0ad238c3e6b296cbd725e332dc1d9f9f130b9841705ccd991cc44": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
     "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "25bd4d9664ce6cd08b8b398783e76de7d7a705749e0c1df04def4696db169185": {
     "reason": "Reviewed PR #1351 runtime module mad4b-early-payment-benefits-v1.php (mad4b_early_payment_benefits_v1::admin) with dependency classes ['actor_context', 'configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -751,6 +786,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
     ]
   },
+  "2b047f922dacb90ae6c43b794aae2460c024d4a158ab47869e9cc7d5d43a8493": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::get_reusable_unit_property_card_data) in PR #1352 with dependency classes [field_storage, taxonomy]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "2be1146ab884a58bf32193fa5073b761d28c4bd9ef3525fc3304e581d03f511e": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/content/mad4b-tour-cruise-property-field-v1.php (mad4b_tour_cruise_property_field_v1::audit_save) with dependency classes [field_storage]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -759,8 +801,8 @@
     ]
   },
   "2befd0ad922d08f9bb2d364acd1eaec9d49d69adeac8ec6c795c442b50034ca0": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_scp_site_promotion_admin::handle_save_pair in wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
     ]
@@ -809,6 +851,13 @@
   },
   "2fe9b41e78a7aa44142aac8f2e28fcc93ebae370e59b622a65ce71b31d559ad0": {
     "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_weight_policies_v1::inventory) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "303249230ae2752182dfce933dde0c1bb3fdbbcbfcc1485d2d53633dd246383d": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/rate-generation.php (@file-or-unattributed) with dependency classes ['actor_context', 'configuration', 'field_storage', 'hook', 'translation']. Adds property_generation_mode and transport_generation_mode admin selects.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
@@ -917,8 +966,8 @@
     ]
   },
   "34a4d72c7f5bad7ea1fc0b0b2219399d7db7994d0ae1ff51d8e6474ec67a9eb4": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::scan in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
@@ -989,8 +1038,8 @@
     ]
   },
   "36edf42ffad908b9ade7eb41aff1af186f2e791adac9274f452176325239167c": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::preview_or_apply_rate_auto_components) with dependency classes ['dynamic_dispatch', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -1026,8 +1075,8 @@
     ]
   },
   "39d092e09a4f8ca4a4a5aa8994c1eb8d97c3a8804b8432c859b5d49ed0489692": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::plan_or_sync_rate_properties) with dependency classes ['dynamic_dispatch', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -1179,6 +1228,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "4133c9e6437888adac12dd2c31f5b10f672a2080b21c0fab36988c25cd43bc24": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_transport_tier_policy) in PR #1352 with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "41c7b5c1c4a4e73e6cbf282941d3e9499b615d98b8f7abcbfaac5bda01f7b13a": {
     "reason": "Reviewed PR #1339 source dependency in wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php (mad4b_dynamic_cpt_sheet_sync_v1::sync_cpt) with classes [configuration, field_storage]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1233,6 +1289,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "44f34db5a21e6a3646c9493bf94bdaa7a8b03b05de5f3b4ce02d5734183bc754": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::discover) with dependency classes [configuration]. Discovery performs bounded diagnostic reads, fails closed on invalid or unavailable inventories, and does not persist; explicit CLI persistence remains separate. Verified by native-pr1352-presentation-integrity-contract.php and tests/presentation-integrity-jetengine-source-hermetic.php; no live-site certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
     ]
   },
   "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
@@ -1345,10 +1409,17 @@
     ]
   },
   "4a05638ef2a90e4fda1005fd9357f3bac2e43deb4949339aec87ada8525404a6": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::guard_related_properties_meta) with dependency classes ['field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "4bf8bc01275c4455f26f09c30c3f2b2864e45991f57014f485cd2d6d6fc5fa30": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php (mad4b_scp_perf_parity_audit::evaluate) with dependency classes [configuration, dynamic_dispatch]. Evaluation is diagnostic and read-only; external probes use wp_safe_remote_head and local paths are checked under the uploads root. Verified by native-pr1352-perf-parity-contract.php; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php"
     ]
   },
   "4d1aeb9af2481b173dd468167dbad1cd0b09c67bec6ae5ade48e558a4c005e10": {
@@ -1386,6 +1457,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
     ]
   },
+  "4e398bab54808c4500b3626afdd37a873cf52830dd84df113fa8e11115186fa7": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/mad4b-agentic-discovery-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'configuration', 'entrypoint', 'field_storage', 'hook']. Policy-aware llms.txt, ard.json, sitemap/search guards, and dynamic login discovery.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
   "4f9ce230db533646cc592ad3e33519797a75f6fb498eb9e8185b20c612878607": {
     "reason": "Admin metadata persistence verifies exact readback and preserves existing values in missing-only mode. Fixture tests unchanged, failed and empty-value cases and rejects unauthorized or nonce-invalid requests.",
     "scope": "web_only",
@@ -1408,8 +1486,8 @@
     ]
   },
   "505b7b383e9b497d1dd49e4f95960d505a188f45ccb4c79a5c5d1edc0c05b5ea": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-extra-feature-carousel-contract-v1.php (mad4b_extra_feature_carousel_contract_v1::metachanged) with dependency classes ['field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -1439,7 +1517,15 @@
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/mad4b-plugin-native-license-activation.php (mad4b_company_native_plugin_license_activation::render) with dependency classes [actor_context]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
     "tests": [
-      "tests/native-dependency-review-pr1348-hermetic.php"
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "520273f4f060095e34deb7ed656f7f2cec82dd2622b2527b5e76cc8d095de9a4": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::scan_theme_tree_and_taxonomy_drift) with dependency classes [dynamic_dispatch, provider_configuration, taxonomy, translation]. The scan is SQL-capped, skips contextual query probes, uses provider data only when available, and restores the original WPML language. Verified by the native Presentation Integrity and root hermetic fixtures; no exhaustive live-site claim.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
     ]
   },
   "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
@@ -1464,8 +1550,8 @@
     ]
   },
   "52f6a135c1618dc3c9cede2475e4b2170aaac03d4199551a64d50d3b0e0370a9": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::render_admin_page) with dependency classes ['actor_context', 'configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -1568,8 +1654,8 @@
     ]
   },
   "57c9b4d8d786b0387cf6b0317d4bc0be37039511c8c5d41a6af5926ee6721fe3": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-cache-control-v1.php (mad4b_cache_control_v1::request_apply) with dependency classes ['actor_context', 'configuration', 'hook']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -1635,6 +1721,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "5b6f026c9dcdfe8605ab4266239c1fb2572bb27483211574d620f13814a4acf0": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Verified within existing PR #1352 scope; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "5b95b91c47ed19d6c5a637729c6c8d761fa3736587e4f829300320341a78df15": {
@@ -1990,8 +2083,8 @@
     ]
   },
   "6fb7e40f50510cf739bee43d3cbcf05bf6d005fe58d53fd047a1705b95514f93": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-early-payment-benefits-v1.php (mad4b_early_payment_benefits_v1::savepost) with dependency classes ['actor_context', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2046,8 +2139,8 @@
     ]
   },
   "7262025fa7e442e5191aa62e1ab9a1645962e8d0379ffd0c97cdd78a56f3adec": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-adaptive-cache-parity-v1.php (mad4b_adaptive_cache_parity_v1::flush_fcgi) with dependency classes ['configuration', 'hook']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2075,8 +2168,8 @@
     ]
   },
   "74076b603afab339f92f9a68922cb3596d995e8e59e70ac1738e23e654ad2c4b": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module class-mad4b-critical-plugin-health-guard-v1.php (@file-or-unattributed) with dependency classes ['configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2204,8 +2297,8 @@
     ]
   },
   "7bc19618853ad1211d6aa0a00568e6c05b089e5c74bf4229baa67c9487ccf239": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-render-query-governor.php (@file-or-unattributed) with dependency classes ['configuration', 'field_storage', 'hook', 'provider_configuration', 'translation']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2261,8 +2354,8 @@
     ]
   },
   "7e4dff5659d5ece2226fee38dd98d087a0bf6f6c6afd6b3cf1b1c972586fa89b": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module class-mad4b-critical-plugin-health-guard-v1.php (mad4b_critical_plugin_health_guard_v1::collect_css_unification_alerts) with dependency classes ['configuration', 'dynamic_dispatch', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2323,6 +2416,13 @@
       "tests/dfsb-release-boot-authority.php",
       "tests/dfsb-first-party-runtime-binding.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
+    ]
+  },
+  "83c1f7c330d1e822ad5f08ea16aaa72a85d28ad39e9767f297c9cbc149e084e2": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (save_optional_services_policy) with dependency classes ['configuration']. Saves optional services policy under existing admin permission check.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "83c9bf1815378e95c7894e0ae323f54581fdec18b115df19df4e1b636c52b6c3": {
@@ -2541,8 +2641,8 @@
     ]
   },
   "8f60626c6f8c42c5231e09cb50a001bf942ee0d442d7eb569d56bae72dba35a5": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::itinerary_overnight_backfill) with dependency classes ['field_storage', 'taxonomy']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -2649,6 +2749,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "96f21203e6c8c729cf216b730b66f0f5d8dcfacb1b8ed4e8f5736d4b6d6b0bbc": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (render_admin_page) with dependency classes ['actor_context', 'configuration']. Renders admin activation gate profile controls.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "971bdadc2ef99d5c201d19da5b4698765a05e96d964acb1e2d38015dd950b288": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/mad4b-property-cruise-runs-v1.php (mad4b_property_cruise_runs_v1::applyschema) with dependency classes [actor_context, dynamic_dispatch]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -2749,8 +2856,8 @@
     ]
   },
   "9e24719b8581e6fd06f4877138bb13e5d13663471f59758fd22402d9dcd8e19d": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module 440-mad4b-tour-woo-gallery-js-admission.php (@file-or-unattributed) with dependency classes ['field_storage', 'hook']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -2863,8 +2970,8 @@
     ]
   },
   "a29bb1b5c3c8cddab6fbb7c8ea641848982899faa670ecbaca18c435283afd3f": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::log in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
@@ -2940,8 +3047,8 @@
     ]
   },
   "a5137d30cb78cf025ec8a67356b2c3e3985014015481cb771efb56b119106379": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module 440-mad4b-elementor-css-unification-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'configuration', 'hook']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -3044,6 +3151,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "a82be03e0f1c2794782d33575fa29bafcb5cc401e0efed85501b02d1e173087d": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a8406515a48a9c7f221bf4e838dc0aa88e04ad06d31191a262176e06782e0a11": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/002-wayfa-dynamic-page-options.php (wayfa_dynamic_page_options::save_term) with dependency classes [actor_context, field_storage]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -3060,6 +3174,13 @@
   },
   "a90472b6d5c8c5b54dcda23c87fc30c4cb3e22a400e817708bd07d63256b2071": {
     "reason": "Reviewed native module mad4b-fluent-woo-age-context-v1.php (mad4b_fluent_woo_age_context_v1::created) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "a97c02e225d940e08066ff6e0a2d48272003b7cb421fef1899347b589cdf4fce": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::render_admin_page) with dependency classes ['actor_context', 'configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
@@ -3089,6 +3210,13 @@
   },
   "aaa261733a3c7d3eee446b195e856eb143c498660164c2ac3b19ea2657d17268": {
     "reason": "Reviewed native module 996-mad4b-source-components-v1.php (mad4b_source_components_v1::plan) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "aba55ef88cc4f4215019e58369028f5620c9537101e0a53e44bfd9025bfd7689": {
+    "reason": "Reviewed on PR #1352 (mad4b_scp_perf_parity_audit::evaluate ['configuration'])",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
@@ -3137,11 +3265,32 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "aefffe29d7a760997da024635d40103dd8324fd03b595e531da8adab9271bf42": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::evaluate_component_activation) with dependency classes ['field_storage', 'taxonomy']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "afa3626b49c2c155f840c20154ff45595e7c32f643f10b4f034bbf87bf668704": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/mad4b-plugin-license-provider-adapters.php (mad4b_plugin_license_provider_adapters::handle_remote_activation_preflight) with dependency classes [actor_context]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "afb3bccbaf9f7ff5c0ce90293b8083088501c7ed9e015210f1d14baf7b19bca5": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "afcf36c6f0a6e7ddf24f35fd5465cf2c5c2945cb9229e2d4c80f6f5535078810": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives and preserves transport/transfer audit metrics without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "b04f0fe152843de4736609950e4248b21d288798c4f8598a6f8297c0bc61f1c7": {
@@ -3222,8 +3371,8 @@
     ]
   },
   "b5d98aa8d121d96b4925bd5a6d5a7bc9b44df0a330f4c0942b6022e7982aabae": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_scp_site_promotion_registry::rest_upsert in wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
     ]
@@ -3340,6 +3489,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "ba46217c579dde2c218f5ee8d8ca302f821ffe702cd978e09575fe0b4eab2dc3": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/presentation/unified-date-presentation-v1.php (mad4b_ud_dest_counts_v1) with dependency classes ['translation']. Reads wpml_current_language and conditionally joins icl_translations when table exists for cached per-destination tour counts.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
     ]
   },
   "bae4ddbfc02e7538eb00da6e5a9626db42fde5d17450acc6bbbe1452f297e8d7": {
@@ -3593,6 +3749,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
     ]
   },
+  "cb23303c4809bdf7cf37aff11be6598256ddd24f551b1bfac66756b6276a8ff8": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives and preserves the native Cost & Sheet Sync meta box without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "cb87fc87a19b3e59ef9bd0d5de18f7458a64a9effa499bcc8780c7a05ac67985": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/440-mad4b-elementor-css-unification-v1.php (@file-or-unattributed) with dependency classes [actor_context, configuration, hook]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -3626,6 +3789,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "cd90b2b06921e1f5cd080d67bf2ce02f7dad07308edb287ee9fe3c79de3a7fb9": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php (mad4b_scp_site_optimization_planner::apply_plan) with dependency classes [configuration, hook]. Preserves existing guards, option allowlists, and fail-closed controls without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "cd9751e87ee9b2575e32a4f427ae0090d605f7a87e8ea1b72df8cc4083994454": {
@@ -3702,8 +3872,8 @@
     ]
   },
   "d0b3620d5a8cfcf4e328b20f67573327f7cd1e6e0ac4f05ca5d5f8913d99a06d": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-cache-control-v1.php (mad4b_cache_control_v1::request_preview) with dependency classes ['actor_context']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -3716,6 +3886,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-localize-url-parity-smoke.php"
     ]
   },
+  "d1600b17ccb224fcbc000d93a5ffa75aeee7f7be622a91744478d49701265b07": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_optional_services_policy) with dependency classes ['configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "d16a62649fa163ee5b7d209d90c2c9175581a060d55cfb6074de7220acb4dacc": {
     "reason": "CompanyPolicyLibraryRest governs mad4b-company-policy-library via allowlisted keys, strict cancellation band bounds, MySQL advisory lock, optimistic revision checks, manage_options capability gating, and bounded audit logging. Hermetic fixture verifies key allowlist, dry-run, revision conflict rejection, persistence, audit log, and REST/MCP ability registration. Source review only; no live runtime certification.",
     "scope": "shared_runtime",
@@ -3724,8 +3901,8 @@
     ]
   },
   "d1f247f230be166fe098568a7e733aa1e9356997630e51b6400242ba157ed4be": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::import_browser_qa in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
@@ -3816,8 +3993,8 @@
     ]
   },
   "d6ac89e0406f385fe5f403bf62117df854c0276979eeda371fb50af99187adfc": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::release in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
@@ -3888,18 +4065,32 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
     ]
   },
-  "daec3cb03a0855d95ae2203dc6599e1d803bc6dc1551a478fa458755076954be": {
+  "da26d4b2df1bd930b56c9e86cef3e2bb1b4139414609f8762f63160b7028ecbc": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::render_admin_page) in PR #1352 with dependency classes [actor_context, configuration]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "daec3cb03a0855d95ae2203dc6599e1d803bc6dc1551a478fa458755076954be": {
     "reason": "Reviewed PR #1351 runtime module mad4b-early-payment-benefits-v1.php (mad4b_early_payment_benefits_v1::fulfill) with dependency classes ['actor_context', 'dynamic_dispatch']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
   "db2f765799784cca8847d59dffd0ad8ffc9b535d0deca0530ad6ea77e3357e39": {
-    "scope": "shared_runtime",
     "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::scan_one in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "dbb835662cf04f94b90c27b6414ca143b36e0583fab44edf543049843b2da460": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Restores public_read_permission on /ops/hotel-alternatives without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "dc2ec79c67503d4a85edc7812e6d5a48d1821e4f4056aa49dd3f635b56929edb": {
@@ -3974,8 +4165,8 @@
     ]
   },
   "dede431e4a0e855b01143ba69adfad5e747cc6702270c655c811f85c57378cd8": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_formulas) with dependency classes ['configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -4099,6 +4290,13 @@
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-sheet-sync-hermetic.php"
     ]
   },
+  "e5e5d16cfc72a85d5b0821813b91a8d6e19a55884a240a2373aa1c19cdbb9934": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) after relabeling non-overnight train/flight stages as transport-only with dependency classes [actor_context, field_storage, hook, provider_configuration]. Preserves existing permission_callback and single-owner module boundaries without granting runtime or Production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "e5fae6bd568a4c23869d4623d33ca092cb3051a21990e99837e656a972280f52": {
     "reason": "Field Edit dispatches native changes after actor checks. CCT and Options text edits use declared storage handlers, many-to-many post relations validate both endpoints, and existing-query writes require the native expected hash and provider permission. Fixtures verify revision refusal, unrelated values, draft status, invalid IDs and query rejection. Source evidence only. Live MCP certification remains separate.",
     "scope": "shared_runtime",
@@ -4121,9 +4319,23 @@
       "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
-  "e6d70c9ca796f10e40b9663f07fa986224bceff28423254fd865dda63d58cda3": {
+  "e680a8babffa68254b552c8f13b9516dfc327d6ccd25b0674af7375629f7ee6c": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::wpml_parity_audit) with dependency classes ['configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
     "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "e69672ec4d76ea2df9ff13eb136c8008ca015b307ef6d6b7353611fc8b50aee0": {
+    "reason": "Reviewed native pricing admin module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_optional_services_policy) in PR #1352 with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "e6d70c9ca796f10e40b9663f07fa986224bceff28423254fd865dda63d58cda3": {
     "reason": "Reviewed PR #1351 runtime module mad4b-adaptive-cache-parity-v1.php (mad4b_adaptive_cache_parity_v1::flush_lsc) with dependency classes ['configuration']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -4150,8 +4362,8 @@
     ]
   },
   "e841914411d963a13678e63284f20713a6b6ded8b7618068395a6359cf514b63": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-package-ops-control-v1.php (mad4b_package_ops_control_v1::save_package_level_markup_fields) with dependency classes ['actor_context', 'field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
@@ -4217,6 +4429,20 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "ec6c00aca8493ebd5319250cfcdefc3f8254b54893e0cf1d9035f955eff1ff50": {
+    "reason": "Reviewed on PR #1352 (@file-or-unattributed ['actor_context', 'field_storage', 'hook', 'provider_configuration'])",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "ec7aa8e7ce4ad85bbb7f04d37b3c6d98394b1b4f340eaf71ff3223d0e0a7ee14": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php (@file-or-unattributed) with dependency classes [configuration, field_storage, hook, provider_configuration, taxonomy]. The one-time published Elementor localization preserves a preimage backup and option idempotency; JetEngine taxonomy fallbacks retain the current query constraints. Verified by the dedicated hermetic mobile-bottom-nav fixture; no live-site mutation was performed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/mobile-bottom-action-nav-visibility-hermetic.php"
     ]
   },
   "eced0c140ad05d4a485e68a64f81d9cf76dbadc4ffbb286d3ad46c1310db93b0": {
@@ -4362,8 +4588,8 @@
     ]
   },
   "f3b477b6d8ceed39725098aea99b3f83dab23c5bee0b8e453686384c1d19387d": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module mad4b-advance-checkout-ux.php (mad4b_advance_checkout_ui::arrivaldatefororder) with dependency classes ['field_storage']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -4389,6 +4615,20 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "f57b43a7b7be3ddc0b820efb2bdc991767f7bb9f2394d72cb190ba38ef47863b": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (compute_price_gate_summary) with dependency classes ['field_storage']. Read-only summary of price/cost gate readiness.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "f78cb1f8627d29adc3a80fd9f2508ce53db5dda16f023fbb9c8806aa545c68a1": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'field_storage', 'hook', 'provider_configuration']. Verified within PR #1352 scope after restoring public_read_permission; no unguarded public write surface.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "f78db2740d9421c370a61d2d60cb6ee703548652a3457c073d6d8a045f07d6bf": {
     "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php (mad4b_tour_cost_sheet_sync_v1::handle_admin_automation) with dependency classes ['actor_context', 'configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
     "scope": "shared_runtime",
@@ -4401,6 +4641,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "f804aa97bd2c6333c1c400fae67ad90a6f549877c4a94472092c1c36242df69d": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php (mad4b_scp_perf_parity_audit::run_scheduled_audit) with dependency classes [configuration]. The scheduled path writes only its named report option after evaluation; cron setup is idempotent. Verified by native-pr1352-perf-parity-contract.php; this is not an operator or production authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-perf-parity-contract.php"
     ]
   },
   "f80ccf8703c6d3ae1b45a0588cd07df0e533e1c901e111d2b6bf9830061d3a95": {
@@ -4445,6 +4692,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "fb47cbb4bea535afe5c839b038b55106436c9b78febe39d91309eebf2a608159": {
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::component_inventory) with dependency classes [field_storage]. Prepared keyset pagination caps each page at 500 plus one lookahead, reads native Elementor metadata, and fails incomplete on invalid inventory without writes. Verified by native-pr1352-presentation-integrity-contract.php and tests/presentation-integrity-jetengine-source-hermetic.php; no live-site certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-pr1352-presentation-integrity-contract.php",
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
+    ]
+  },
   "fc0ab20b54cd2b82ab50e7f2c99261ae1f6077eb0f6832ff937e2acb8b0788f8": {
     "reason": "Optional request-scoped native WPML prefetch preserves JetEngine arguments. Fixture proves off/admin/AJAX/unknown taxonomy and mismatched vendor identity do not call the provider or query storage. Positive vendor execution remains unverified in this fixture; CI source review only.",
     "scope": "shared_runtime",
@@ -4453,8 +4708,8 @@
     ]
   },
   "fc141a3b6a951866dcfc94f045c06e29d4d4ebc61cd30c2b1e8b64ae0ba07063": {
-    "scope": "shared_runtime",
     "reason": "Reviewed PR #1351 runtime module 481-mad4b-travel-date-presentation.php (mad4b_shared_tours_covering_window_v1) with dependency classes ['dynamic_dispatch', 'field_storage', 'translation']. Preserves existing capability, scoping, and loader boundaries with no unverified public write path introduced. Verified by hermetic CI review fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
@@ -4535,6 +4790,223 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "dd10396477c359eb912dcf9eb9ae1e313b3e819a4faeb82966a64a3030f697bb": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and tracks retail web offer direct_price/cost guard updates in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "69c42c530ceb53a9ed77d8e740833af57e523a7d62842dff1ecec38e911586c6": {
+    "reason": "sync_public_web_offer_direct_price stores retail web offer references as direct_price metadata rather than cost metadata.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "7abc0afc2572128ad54167567492d22464087f70ac09b0cfa59250c1a57ac9d0": {
+    "reason": "flush_visit_queue persists the adaptive media optimizer v2.0.0 visit queue and schedules prioritized cron runs.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "befe4e282d2059f30fde53ac22753c55142e2393bb2c7a907a6abc0b8b28320e": {
+    "reason": "run_priority_batch reads adaptive media optimizer v2.0.0 configuration options to process prioritized AVIF/WebP batches.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "0df206cab451ac276a7a6c83c8b3d29f1a8fd74b7e5bb5626dd8872dacc28ab8": {
+    "reason": "mad4b_scp_perf_parity_audit::evaluate reads AVIF-first performance parity audit configuration flags.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "0f311d92a5558055ecf907d2e22d06b17b745683785cee1448d835fd22f50b7a": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and covers generalized unverified direct price source handling in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "242aff68a7f2507bdd3d3b5c6a51fe5acb2620b245977415506f41664688f28c": {
+    "reason": "simulate_room_to_per_person_factor computes read-only room-to-per-person simulation factors across property types with optional term meta persistence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "a9efd9899415f8b854ed84f7348db7d626cacaf7493c0258235dfa923f2bf757": {
+    "reason": "Restores public_read_permission callback on /ops/hotel-alternatives and covers reverse per_person_to_room simulation updates in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "293f81a737c04931248977db216ace7b624609553eeacf3f6f7ae16b30a4c472": {
+    "reason": "simulate_per_person_to_room_factor computes reverse room pricing factors with optional inverse property-types term meta persistence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "9776c0041d3a88a08c908df2ec1113728b9a9fcd505f3ea5ed07a02cbc8fa7db": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers content enrichment queue discovery and noise-suppression activation gate in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "c7da94abd3332d2d39539e4f0bfb0e7baf8a6a36b5d678f63c6f499b3ee6d92d": {
+    "reason": "discover_and_enrich_content_queue generalizes dynamic content enrichment discovery across post types with ContentJob handshake.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "f71b86dc5d287971b19670899f92d471bd74305c7816879aa9b044e82d4c994e": {
+    "reason": "discover_and_enrich_units manages the self-discovering priority unit media and metadata enrichment queue.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "65533dc67f4f87dbbda8becfa8cde7e5b7c04307d5a37507584d844f0696c7e5": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers sequential content pipeline gate and web_search trigger queue in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "676b65c2975b393fa3eefb7ca24a717e939661044b311d23a3b6179e00165e3d": {
+    "reason": "enqueue_web_search_verification_task persists generalized web_search verification tasks using plugin option configuration.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "daf68e371be7017d363da47a97b7a5f9e63ec3e275ecbd9a97fb4bb10f6faaae": {
+    "reason": "scan_and_trigger_web_search_tasks scans ambiguous or missing-media entities and triggers verification queue tasks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "8a2a6098f372a581d5fc0267f955cbc1fc9ef6ddc29866f55e069269379904b3": {
+    "reason": "mad4b_shared_social_rail::on_demand_footer defers social rail rendering in the footer based on parity configuration.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "5e4b8055dc70fce3a4d76d655f57f8685c7a4712ee3730636180458c7afb3407": {
+    "reason": "mad4b_scp_perf_parity_audit::evaluate reads 10-check parity audit flags (ARD 200 and social rail defer).",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+    ]
+  },
+  "89f7626353bac4c7c9be9dc59afdacf19c0aeca77477853498ab0f5531b42dd9": {
+    "reason": "Restores public_read_permission on /ops/hotel-alternatives and covers /ops/web-search-queue and /ops/media-integrity routes in mad4b-package-ops-control-v1.php.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "20a247c169228b863144bb306c9fc94828beda2d6c4a7517b47862c3bf6ad022": {
+    "reason": "audit_media_integrity evaluates deduplication, placement resolution, and aspect ratio checks for /ops/media-integrity.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "64284a20244726323b576a89d7628a18ec7c4f47dd4778269f89820ce85ddc10": {
+    "reason": "evaluate_media_integrity_gate checks post media metadata against integrity thresholds without unguarded mutations.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "54262670589af09d0d6b4ba5d897ea31b30165c7cad350a1b75c49ee90f58a83": {
+    "reason": "scan_and_trigger_web_search_tasks expanded across 6 operational scopes to enqueue ambiguous/missing-media verification tasks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "3aabb033fd5e9f043fe4e29dcb9d61f2a500187bb8276c493fdb7dbfcd4df3da": {
+    "reason": "Reviewed PR #1352 file-level media integrity/WPML trid dedup and package ops control wiring after rebase over 0a7234e5e6; permission guard preserved.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "bc29d0a71eb7103ff6ba7bc15d4cf3091606acadeb6bfc395d0859c2dd892120": {
+    "reason": "Reviewed mad4b_package_ops_control_v1::audit_media_integrity WPML trid deduplication in PR #1352; configuration and dynamic dispatch stay bounded to existing read-only audit flow.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "62c9a85369e9606d833c213cc294d054f88d8ae28b04bdcc3004c6d60b31318d": {
+    "reason": "Reviewed mad4b_package_ops_control_v1::evaluate_media_integrity_gate field_storage check following WPML trid deduplication in PR #1352.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "bbe7412729adefac48e36a907cc89f50ac1b53468885a35d3e08f89a5f2d0242": {
+    "reason": "Reviewed mad4b_adaptive_media_optimizer_v1::flush_visit_queue load-aware AVIF queue throttling (2.1.0, commit a8d8ec4831) on PR #1352; bounded configuration and scheduler usage.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "b26b5be5615b6ba9fbcbc2689f07ece3eebd1382ec6af8a8483fbc2742d3876b": {
+    "reason": "Reviewed mad4b_adaptive_media_optimizer_v1::run_priority_batch load-aware AVIF queue throttling (2.1.0, commit a8d8ec4831) on PR #1352; bounded configuration read.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "626d1591fe970600ca4ed0a65202bbbf73052efc9782486a85ea562814574ec9": {
+    "reason": "PR #1352 package ops control v1 room price auto-split with non-blocking review notices and restored public_read_permission callback",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "06d9578db1a79e791ba35632c296ab7e58d1bcb76e743d3996faae9d75fc6f27": {
+    "reason": "PR #1352 SCP 0.4.217 DFSB publication alerts critical dfsb_boot_guard_hold check using read-only BootGuard::status()",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "209ecad0ae3c5b2a6420be1d637e05e36287b063abcad190e73617aeb95b15a0": {
+    "reason": "PR #1352 SCP 0.4.217 perf-parity audit check #11 dfsb_archive_ajax_health with read-only BootGuard/BuildIdentity status and neutral DFSB script handle suffix matching",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "0f7507cf5ca0ab942ad1b3b27c893769be72692438c799bc03f565fb15667177": {
+    "reason": "PR #1352 DFSB 0.4.40 DynamicContentPage neutral dfsb_save_term_meta_mapping CRUD handler with manage_options capability check, nonce check, and OptionMutationGate lease",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "f8c304b2f374daeee906732ea24cdc851316a247be11d8bbf97ccf111d2cdbfb": {
+    "reason": "PR #1352 DFSB 0.4.41 version bump overriding Elementor repeat(2, 1fr) empty row height in archive editorial grid",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   }
 }

@@ -31,6 +31,7 @@ final class DynamicContentPage {
         add_action('admin_menu', array($this, 'menu'));
         add_action('admin_post_dfsb_save_dynamic_slot',array($this,'save')); add_action('admin_post_etg_dfsb_save_dynamic_slot', array($this, 'save'));
         add_action('admin_post_dfsb_delete_dynamic_slot',array($this,'delete')); add_action('admin_post_etg_dfsb_delete_dynamic_slot', array($this, 'delete'));
+        add_action('admin_post_dfsb_save_term_meta_mapping', array($this, 'saveMetaMapping'));
     }
 
     public function menu(): void {
@@ -188,6 +189,48 @@ final class DynamicContentPage {
         <?php
     }
 
+    public function saveMetaMapping(): void {
+        if (!current_user_can('manage_options')) { wp_die('Forbidden', 'Forbidden', array('response' => 403)); }
+        AdminUi::checkActionNonce('dfsb_save_term_meta_mapping');
+        $keys = isset($_POST['mm_key']) ? (array) wp_unslash($_POST['mm_key']) : array();
+        $labels = isset($_POST['mm_label']) ? (array) wp_unslash($_POST['mm_label']) : array();
+        $types = isset($_POST['mm_type']) ? (array) wp_unslash($_POST['mm_type']) : array();
+        $roles = isset($_POST['mm_role']) ? (array) wp_unslash($_POST['mm_role']) : array();
+        $orders = isset($_POST['mm_order']) ? (array) wp_unslash($_POST['mm_order']) : array();
+        $enabled = isset($_POST['mm_enabled']) ? (array) wp_unslash($_POST['mm_enabled']) : array();
+        $removes = isset($_POST['mm_remove']) ? (array) wp_unslash($_POST['mm_remove']) : array();
+        $rows = array();
+        foreach ($keys as $i => $k) {
+            if (!empty($removes[$i])) { continue; }
+            $rows[] = array('meta_key'=>(string)$k,'label'=>(string)($labels[$i]??''),'type'=>(string)($types[$i]??'auto'),'role'=>(string)($roles[$i]??'*'),'order'=>(int)($orders[$i]??(($i+1)*10)),'enabled'=>!empty($enabled[$i])?1:0);
+        }
+        $max = isset($_POST['mm_max_items']) ? (int) $_POST['mm_max_items'] : 8;
+        $clean = \DynamicFilterSEOBridge\Presentation\PresentationResolver::sanitizeTermMetaMapping(array('max_items'=>$max,'fields'=>$rows));
+        $opt = \DynamicFilterSEOBridge\Presentation\PresentationResolver::META_MAPPING_OPTION;
+        $lease = OptionMutationGate::acquire($opt); $ok = false;
+        if (!is_wp_error($lease)) { try { update_option($opt, $clean, false); $ok = true; } finally { OptionMutationGate::release($lease); } }
+        wp_safe_redirect(AdminUi::pageUrl(self::SLUG, array('tab'=>'meta_mapping','mm_saved'=>$ok?'1':'0'))); exit;
+    }
+    private function renderMetaMapping(array $roles): void {
+        $m = \DynamicFilterSEOBridge\Presentation\PresentationResolver::termMetaMapping();
+        $fields = (array) ($m['fields'] ?? array());
+        for ($i = 0; $i < 3; $i++) { $fields[] = array('meta_key'=>'','label'=>'','type'=>'auto','role'=>'*','order'=>(count($fields)+1)*10,'enabled'=>1); }
+        $tOpts = array('auto'=>'Auto','text'=>'Text','list'=>'List','faq'=>'FAQ');
+        ?><div class="dfsb-card"><h2>Term Meta Mapping Feed</h2><p class="description">DB-driven mapping for archive editorial cards (<code><?php echo esc_html(\DynamicFilterSEOBridge\Presentation\PresentationResolver::META_MAPPING_OPTION); ?></code>).</p>
+        <?php if (isset($_GET['mm_saved'])): ?><div class="notice notice-<?php echo '1'===(string)$_GET['mm_saved']?'success':'error'; ?> inline"><p><?php echo '1'===(string)$_GET['mm_saved']?'Term meta mapping saved.':'Failed to save mapping.'; ?></p></div><?php endif; ?>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="dfsb_save_term_meta_mapping" /><?php wp_nonce_field('dfsb_save_term_meta_mapping'); ?>
+        <p><label><strong>Max Items per Term Card:</strong> <input type="number" name="mm_max_items" min="1" max="25" value="<?php echo (int)($m['max_items']??8); ?>" style="width:70px;" /></label></p>
+        <table class="widefat striped"><thead><tr><th>On</th><th>Meta Key</th><th>Label</th><th>Type</th><th>Role</th><th>Order</th><th>Del</th></tr></thead><tbody>
+        <?php foreach ($fields as $idx => $row): ?><tr>
+        <td><input type="checkbox" name="mm_enabled[<?php echo (int)$idx; ?>]" value="1" <?php checked(!empty($row['enabled'])); ?> /></td>
+        <td><input type="text" name="mm_key[<?php echo (int)$idx; ?>]" value="<?php echo esc_attr((string)$row['meta_key']); ?>" placeholder="new_meta_key" style="width:100%;" /></td>
+        <td><input type="text" name="mm_label[<?php echo (int)$idx; ?>]" value="<?php echo esc_attr((string)$row['label']); ?>" placeholder="Label" style="width:100%;" /></td>
+        <td><select name="mm_type[<?php echo (int)$idx; ?>]"><?php foreach ($tOpts as $tk=>$tl): ?><option value="<?php echo esc_attr($tk); ?>" <?php selected((string)($row['type']??'auto'),$tk); ?>><?php echo esc_html($tl); ?></option><?php endforeach; ?></select></td>
+        <td><select name="mm_role[<?php echo (int)$idx; ?>]"><option value="*" <?php selected((string)($row['role']??'*'),'*'); ?>>*</option><?php foreach ($roles as $rk=>$rl): ?><option value="<?php echo esc_attr($rk); ?>" <?php selected((string)($row['role']??'*'),$rk); ?>><?php echo esc_html($rl); ?></option><?php endforeach; ?></select></td>
+        <td><input type="number" name="mm_order[<?php echo (int)$idx; ?>]" value="<?php echo (int)($row['order']??0); ?>" style="width:65px;" /></td>
+        <td><input type="checkbox" name="mm_remove[<?php echo (int)$idx; ?>]" value="1" /></td></tr><?php endforeach; ?>
+        </tbody></table><p class="submit"><button type="submit" class="button button-primary">Save Meta Mapping</button></p></form></div><?php
+    }
     private function tabs(): array {
         return array(
             'overview' => 'Overview',

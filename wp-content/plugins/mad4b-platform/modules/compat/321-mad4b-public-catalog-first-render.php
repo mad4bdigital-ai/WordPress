@@ -63,7 +63,7 @@ final class MAD4B_Public_Catalog_First_Render_V1 {
     public static function discover_ard():void {
         if(!self::bound()||is_admin()||is_feed())return;
         echo '<link rel="ard" type="application/ard+json" href="'.esc_url(home_url('/.well-known/ard.json')).'" />' . "
-";        echo '<link rel="ai-catalog" type="application/json" href="'.esc_url('https://tours.dev.mad4b.com/.well-known/ai-catalog.json').'" />' . "
+";        echo '<link rel="ai-catalog" type="application/json" href="'.esc_url(home_url('/.well-known/ai-catalog.json')).'" />' . "
 ";
     }
     public static function chosen_script():void {

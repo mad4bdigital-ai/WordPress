@@ -254,7 +254,6 @@
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-dynamic-dimensions-preview-v1.php": 1,
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-jetengine-native-pricing-cas-v1.php": 1,
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-native-pricing-save-proof-v1.php": 2,
-    "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-pricing-cache-inheritance.php": 13,
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-pricing-entity-picker-v1.php": 1,
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-tour-price-distribution-v1.php": 2,
     "wp-content/plugins/mad4b-commerce/modules/commerce/rate-dates-ui.php": 2,
@@ -304,6 +303,7 @@
     "wp-content/plugins/mad4b-platform/modules/presentation/bridge-display-names.php": 2,
     "wp-content/plugins/mad4b-platform/modules/presentation/frontend-first-paint-styles.php": 2,
     "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/389-mad4b-archive-async-asset-epoch.php": 2,
+    "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php": 12,
     "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/445-mad4b-header-select-lazy.php": 1,
     "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-company-neutral-admin-links.php": 1,
     "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-elementor-copy-coverage.php": 2,
@@ -322,6 +322,8 @@
     "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php": 13,
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-core.php": 2,
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-frontend-impact-priority.php": 2,
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php": 3,
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php": 2,
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-contracts.php": 1,
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php": 5,
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php": 1,
@@ -353,11 +355,11 @@
     "wp-content/plugins/woocommerce-travel-bridge/includes/class-travel-rate-period-mode.php": 7,
     "wp-content/plugins/woocommerce-travel-bridge/includes/class-travel-season-calendar.php": 6,
     "wp-content/plugins/woocommerce-travel-bridge/includes/class-travel-supplier-repricing.php": 13,
-    "wp-content/plugins/woocommerce-travel-bridge/includes/class-travel-tour-rate-display.php": 8,
+    "wp-content/plugins/woocommerce-travel-bridge/includes/class-travel-tour-rate-display.php": 12,
     "wp-content/plugins/woocommerce-travel-bridge/tests/travel-internal-rate-store.php": 1,
     "wp-content/plugins/woocommerce-travel-bridge/tests/travel-neutral-bridge.php": 2,
     "wp-content/plugins/woocommerce-travel-bridge/tests/travel-pricing-controls.php": 6,
     "wp-content/plugins/woocommerce-travel-bridge/woocommerce-travel-bridge.php": 34
   },
-  "total_hits": 4238
+  "total_hits": 4246
 }

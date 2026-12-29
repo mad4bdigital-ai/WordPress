@@ -259,8 +259,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "08b706dc15256d56bc33ec94082e2744fec84deee2f2dcaaabf4b2569a317212",
-      "bytes": 55074
+      "sha256": "f20470101cb87e0f983020330fef6c69d1a26b1b9bea0dc395b2c1e4e2a34276",
+      "bytes": 72774
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g7-compensation-safety-runtime.php",

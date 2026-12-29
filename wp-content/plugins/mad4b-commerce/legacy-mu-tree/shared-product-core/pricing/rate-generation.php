@@ -65,7 +65,7 @@ final class Shared_Product_Rate_Generation {
    'pricing_locale_mode','pricing_language','single_factor','double_factor','triple_factor','package_term_id','program_term_id','season_term_id','seed_origin','seed_source_rate_id','rate_scope',
    'min_nights','max_nights','max_adults','max_children','inventory_policy',
    'supplier_sku','supplier_cost','pricing_rule_kind','pricing_rule_value',
-   'accommodation_assignment_mode','accommodation_stage_source_rate_id'];
+   'accommodation_assignment_mode','accommodation_stage_source_rate_id','property_generation_mode','transport_generation_mode'];
   if(array_diff(array_keys($input),$allowed))return new WP_Error('rate_generator_fields_unknown');
   $kind=$input['kind']??null;
   $types=['tour'=>'tour-rates','accommodation'=>'property-rates','transport'=>'transport-rates'];
@@ -74,6 +74,10 @@ final class Shared_Product_Rate_Generation {
   $id=filter_var($input['parent_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($id===false||$id===null||get_post_type($id)!==$parents[$kind]||get_post_status($id)!=='publish')
    return new WP_Error('rate_generator_parent_invalid');
+  $propGenMode=(string)($input['property_generation_mode']??(!empty($input['unit_id'])?'unit_base':'property_base'));
+  if($kind==='accommodation'&&!in_array($propGenMode,['property_base','unit_base'],true))return new WP_Error('rate_generator_property_mode_invalid');
+  $transGenMode=(string)($input['transport_generation_mode']??'trans_type_base');
+  if($kind==='transport'&&!in_array($transGenMode,['trans_type_base','trans_mode_base'],true))return new WP_Error('rate_generator_transport_mode_invalid');
   $hasPrice=isset($input['amount'])&&$input['amount']!=='';
   $hasCost=isset($input['supplier_cost'])&&$input['supplier_cost']!=='';
   $money=$hasPrice?self::money($input['amount']):null;
@@ -380,6 +384,7 @@ final class Shared_Product_Rate_Generation {
   if($type!==$right['post_type'])return $not;
   $lm=$left['meta'];$rm=$right['meta'];$relation=$keys[$type];
   $lparent=absint($lm[$relation]??0);$rparent=absint($rm[$relation]??0);
+  if($type==='property-rates'&&!$lparent&&!$rparent){$lparent=absint($lm['prop_related_property_id']??0);$rparent=absint($rm['prop_related_property_id']??0);}
   if(!$lparent||!$rparent)return new WP_Error('rate_overlap_parent_invalid');
   if($lparent!==$rparent)return $not;
   if($type==='property-rates'&&
@@ -786,12 +791,40 @@ final class Shared_Product_Rate_Generation {
    elseif($overlap['count']>0)$warnings[]='potential_rate_window_overlap_review_required';
   }
   $warnings[]='supplier_cost_and_margin_policy_not_verified';
+  $activation_gate = null;
+  if (class_exists('MAD4B_Package_Ops_Control_V1', false) && method_exists('MAD4B_Package_Ops_Control_V1', 'evaluate_component_activation')) {
+   $gate_targets = [$id];
+   if ($kind === 'accommodation') {
+    foreach (['prop_related_property_id','prop_related_unit_id'] as $gk) {
+     $gid = (int)get_post_meta($id, $gk, true);
+     if ($gid > 0) $gate_targets[] = $gid;
+    }
+   } elseif ($kind === 'transport') {
+    $gid = (int)get_post_meta($id, 'source_post_id', true);
+    if ($gid > 0) $gate_targets[] = $gid;
+   } else {
+    $tid = (int)get_post_meta($id, 'related_tour_id', true);
+    if ($tid > 0) $gate_targets[] = $tid;
+    $rp = get_post_meta($id, 'rate_properties', true);
+    if (is_array($rp)) foreach ($rp as $rid) if ((int)$rid > 0) $gate_targets[] = (int)$rid;
+    elseif (is_string($rp) && $rp !== '') foreach (explode(',', $rp) as $rid) if ((int)$rid > 0) $gate_targets[] = (int)$rid;
+   }
+   $gate_evals = [];
+   foreach (array_values(array_unique(array_map('intval', $gate_targets))) as $gtid) {
+    $ev = \MAD4B_Package_Ops_Control_V1::evaluate_component_activation($gtid);
+    $gate_evals[] = $ev;
+    foreach ((array)($ev['reasons'] ?? []) as $gr) $blockers[] = 'gate_' . $ev['post_type'] . '_' . $gr;
+    foreach ((array)($ev['blockers'] ?? []) as $gb) $warnings[] = 'gate_blocker_' . $ev['post_type'] . '_' . $gb;
+   }
+   $activation_gate = ['targets_checked'=>count($gate_evals),'evaluations'=>$gate_evals];
+  }
   $warnings[]='checkout_inventory_and_hpos_acceptance_required';
   return ['post_id'=>$id,'kind'=>$kind,'post_type'=>$post->post_type,
    'commercial_ready'=>false,'checkout_ready'=>false,
    'blocking_conditions'=>array_values(array_unique($blockers)),
    'review_notes'=>array_values(array_unique($warnings)),
    'overlap_review'=>$overlap,
+   'activation_gate'=>$activation_gate,
    'status'=>empty($blockers)?'source_requires_commercial_approval':'incomplete_draft_or_rate'];
  }
  /** Capture only generator-owned meta, preserving the actual WP scalar storage form. */

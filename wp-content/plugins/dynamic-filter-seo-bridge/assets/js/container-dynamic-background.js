@@ -172,19 +172,31 @@
         state.overlay = overlay;
         if (viewportObserver && !state.observed) { viewportObserver.observe(el); state.observed = true; }
 
-        if (!state.hoverBound) {
-            el.addEventListener('mouseenter', function () {
+        // Bind pause-hover to the visible frame element (e.g. Hero first_child)
+        // instead of the outer parent container that wraps the entire archive.
+        var hoverTarget = frame || el;
+        if (!state.onMouseEnter) {
+            state.onMouseEnter = function () {
                 var current = states && states.get(el) ? states.get(el) : state;
                 if (!current || (backgroundAttribute(el, 'pause-hover') || '0') !== '1') { return; }
                 current.paused = true;
                 clearTimer(current);
-            });
-            el.addEventListener('mouseleave', function () {
+            };
+            state.onMouseLeave = function () {
                 var current = states && states.get(el) ? states.get(el) : state;
                 if (!current || (backgroundAttribute(el, 'pause-hover') || '0') !== '1') { return; }
                 current.paused = false;
                 schedule(current);
-            });
+            };
+        }
+        if (state.hoverTarget !== hoverTarget) {
+            if (state.hoverTarget) {
+                state.hoverTarget.removeEventListener('mouseenter', state.onMouseEnter);
+                state.hoverTarget.removeEventListener('mouseleave', state.onMouseLeave);
+            }
+            hoverTarget.addEventListener('mouseenter', state.onMouseEnter);
+            hoverTarget.addEventListener('mouseleave', state.onMouseLeave);
+            state.hoverTarget = hoverTarget;
             state.hoverBound = true;
         }
         return state;
