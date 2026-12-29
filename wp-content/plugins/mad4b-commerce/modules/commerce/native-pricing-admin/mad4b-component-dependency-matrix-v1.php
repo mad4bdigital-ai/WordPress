@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Self-Discovering Component Dependency Matrix & Alert Auto-Refresh
  * Description: Generalized, DB-configurable dependency matrix across Tours, Properties, Units, Transportations, Rates, and Taxonomies. Auto-triggers downstream rate/field reconciliation and auto-refreshes stale Content Readiness alerts.
- * Version: 1.1.1
+ * Version: 1.2.0
  */
 defined('ABSPATH') || exit;
 
@@ -19,6 +19,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
         return [
             [
                 'id' => 'units_to_property_rates',
+                'link_mode' => 'jet_engine_relation',
                 'enabled' => true,
                 'source_type' => 'units',
                 'target_type' => 'property-rates',
@@ -27,6 +28,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'properties_to_property_rates',
+                'link_mode' => 'jet_engine_relation',
                 'enabled' => true,
                 'source_type' => 'properties',
                 'target_type' => 'property-rates',
@@ -35,6 +37,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'property_rates_to_tour_rates',
+                'link_mode' => 'code_direct_query',
                 'enabled' => true,
                 'source_type' => 'property-rates',
                 'target_type' => 'tour-rates',
@@ -43,6 +46,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'transportations_to_transport_rates',
+                'link_mode' => 'jet_engine_relation',
                 'enabled' => true,
                 'source_type' => 'transportations',
                 'target_type' => 'transport-rates',
@@ -51,6 +55,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'transport_rates_to_tour_rates',
+                'link_mode' => 'code_direct_query',
                 'enabled' => true,
                 'source_type' => 'transport-rates',
                 'target_type' => 'tour-rates',
@@ -59,6 +64,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'tours_to_tour_rates',
+                'link_mode' => 'jet_engine_relation',
                 'enabled' => true,
                 'source_type' => 'tours-and-activities',
                 'target_type' => 'tour-rates',
@@ -67,6 +73,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'mad4b_rate_plan_to_readiness_matrix',
+                'link_mode' => 'code_direct_query',
                 'enabled' => true,
                 'source_type' => 'mad4b_rate_plan',
                 'target_type' => 'tour-rates',
@@ -75,6 +82,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'operational_services_to_tours',
+                'link_mode' => 'jet_engine_relation',
                 'enabled' => true,
                 'source_type' => 'operational-services',
                 'target_type' => 'tours-and-activities',
@@ -83,6 +91,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'stations_to_transportations',
+                'link_mode' => 'postmeta_fk',
                 'enabled' => true,
                 'source_type' => 'stations',
                 'target_type' => 'transportations',
@@ -91,6 +100,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'train_line_to_transportations',
+                'link_mode' => 'postmeta_fk',
                 'enabled' => true,
                 'source_type' => 'train_line',
                 'target_type' => 'transportations',
@@ -98,7 +108,17 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
                 'description' => 'Meta FK: transportations.trans_train_line_id.',
             ],
             [
+                'id' => 'mad4b_hub_nile_to_properties',
+                'enabled' => true,
+                'source_type' => 'mad4b_hub_nile',
+                'target_type' => 'properties',
+                'link_mode' => 'code_direct_query',
+                'action' => 'alert_refresh_only',
+                'description' => 'Code link: 210-mad4b-tourism-source-view.php reads mad4b_hub_nile (417 published).',
+            ],
+            [
                 'id' => 'travel_visa_to_tours',
+                'link_mode' => 'code_tax_query',
                 'enabled' => true,
                 'source_type' => 'travel-visa',
                 'target_type' => 'tours-and-activities',
@@ -107,6 +127,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'shared_vehicle_lines_to_transport',
+                'link_mode' => 'postmeta_fk',
                 'enabled' => true,
                 'source_type' => 'shared-vehicle-lines',
                 'target_type' => 'transport-rates',
@@ -115,6 +136,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             ],
             [
                 'id' => 'tour_rates_self_reconcile',
+                'link_mode' => 'wpml_trid_parity',
                 'enabled' => true,
                 'source_type' => 'tour-rates',
                 'target_type' => 'tour-rates',
@@ -142,6 +164,17 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             $merged['edges'] = self::default_edges();
         }
         return $merged;
+    }
+
+    public static function link_mode_catalog(): array {
+        return [
+            'jet_engine_relation' => 'Registered JetEngine relation in wp_jet_rel_default (e.g. Rel #223, #359, #360, #397).',
+            'postmeta_fk' => 'Direct scalar/serialized postmeta foreign key (e.g. trans_from_station_id, trans_train_line_id, _mad4b_shared_vehicle_line_id).',
+            'code_tax_query' => 'Programmatic PHP query combining post_type + taxonomy/tax_query (e.g. travel-visa via destinations=665).',
+            'code_direct_query' => 'Programmatic PHP lookup by post_type or contract (e.g. mad4b_hub_nile in 210-mad4b-tourism-source-view.php).',
+            'wpml_trid_parity' => 'WPML translation group link via wp_icl_translations.trid (e.g. tour-rates & JetEngine listings).',
+            'elementor_or_jet_query' => 'Presentation-layer binding via Elementor template or JetEngine Query Builder (Q#310/326/225/248/176/438).',
+        ];
     }
 
     public static function discover_relation_edges(): array {
@@ -185,6 +218,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             'train_line',
             'shared-vehicle-lines',
             'travel-visa',
+            'mad4b_hub_nile',
         ];
         $nodes = [];
         foreach ($core_cpts as $cpt) {
@@ -205,6 +239,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             'auto_refresh_alerts' => (bool)$cfg['auto_refresh_alerts'],
             'nodes' => $nodes,
             'edges' => $cfg['edges'],
+            'link_modes' => self::link_mode_catalog(),
             'discovered_jet_relations' => self::discover_relation_edges(),
             'last_reconcile' => get_option(self::STATE_OPT, []),
         ];
