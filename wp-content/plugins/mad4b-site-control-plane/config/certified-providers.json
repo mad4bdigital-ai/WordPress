@@ -431,7 +431,7 @@
       "critical_files": {
         "README.md": "e8fe9a6ccdc0b292fee72dd89e47d6ea57cb6d60c3ce66082399d1a004ccb79d",
         "config/private-cache.htaccess": "f2491782d5fedc101b12ccad743526adee9445946aaa0a0f0886f3dca4cd3892",
-        "includes/company-browser-html-policy.php": "fd6acb0ad575871ccddfdd794e9ab1d1805bbbb38ee762adbcda0c5da14e8b2b",
+        "includes/company-browser-html-policy.php": "92734aa209a2244cc3f2c8acb1dd5c73fa47e84b74bc587a6ccbd8403948f73b",
         "includes/control.php": "11263ed43c173e807c3aa1659c8e941eea183bf9f0b0f9e0122ae77ea4583312",
         "includes/generation-identity.php": "845e581ba76dcb6b3b881d4f2b980f182698a743d2332e11f1acebf2cebb9f21",
         "includes/litespeed-guest-error-handling.php": "bc16df471f29c0cae14acba6b3e293c99913d5fbe0a3ee24287541c8ffbd6728",

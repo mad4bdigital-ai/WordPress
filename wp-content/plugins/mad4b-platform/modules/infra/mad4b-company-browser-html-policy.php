@@ -234,7 +234,7 @@ final class MAD4B_Company_Browser_HTML_Policy {
         // copies remain TTL bounded; no live client purge is claimed.
         if (!isset($vary['cookie']))header('Vary: Cookie',false);
         if (!isset($vary['user-agent']))header('Vary: User-Agent',false);
-        header('Cache-Control: public, max-age='.$cfg['ttl_seconds'].', must-revalidate',true);
+        header('Cache-Control: public, max-age='.$cfg['ttl_seconds'].', stale-while-revalidate=300, stale-if-error=86400',true);
         header('X-MAD4B-Browser-HTML: public-default-v1',true);
         header('X-MAD4B-Browser-HTML-TTL: '.$cfg['ttl_seconds'],true);
     }

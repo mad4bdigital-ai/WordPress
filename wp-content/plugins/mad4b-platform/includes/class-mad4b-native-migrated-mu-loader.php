@@ -191,7 +191,7 @@ if (!function_exists('mad4b_boot_native_modules_platform')) {
         'modules/presentation/438-mad4b-adaptive-css-rum-v1.php',
         'modules/presentation/440-mad4b-elementor-css-unification-v1.php',
         'modules/presentation/445-mad4b-below-fold-lazy-grids-skeleton.php',
-        'modules/presentation/449-mad4b-native-nav-fragment-cache.php',
+        'modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php',
         'modules/presentation/452-mad4b-jetengine-term-css-isolation.php',
         'modules/presentation/mad4b-css-demand-gate.php',
         'modules/presentation/mad4b-destination-card-readiness.php',
