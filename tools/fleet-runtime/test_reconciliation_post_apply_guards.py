@@ -2482,3 +2482,42 @@ class TestWpmlTaxTermmetaAndAbilitiesGuards(unittest.TestCase):
         )
         self.assertTrue(fixed["ok"])
         self.assertFalse(fixed["clips_negative_margin_child"])
+
+    def test_jet_listing_term_card_parity(self):
+        templates = {
+            "almallah_43663_en": {
+                "heading_title_tag": "jet-object-property",
+                "heading_link_tag": "post-url",
+                "counter_source": "query_var",
+                "counter_filter_callback": "jet_engine_render_field_values_count",
+                "counter_post_object": "jet_engine_related_items_children_47",
+            },
+            "are_46980_en": {
+                "heading_title_tag": "jet-object-property",
+                "heading_link_tag": "jet-term-field",
+                "heading_link_taxonomy": "tour-types",
+                "counter_source": "query_var",
+                "counter_filter_callback": "",
+                "counter_post_object": "",
+                "jedv_query_id": "259",
+                "fallback_query_id": "255",
+            },
+            "ok_43663_ar": {
+                "heading_title_tag": "jet-object-property",
+                "heading_link_tag": "jet-term-field",
+                "heading_link_taxonomy": "tour-types",
+                "counter_source": "query_var",
+                "counter_filter_callback": "jet_engine_render_field_values_count",
+                "counter_post_object": "jet_engine_related_items_children_47",
+                "jedv_query_id": "259",
+                "fallback_query_id": "259",
+            },
+        }
+        res = guards.audit_jet_listing_term_card_parity(templates, expected_taxonomy="tour-types")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["drift_count"], 2)
+        by_tpl = {d["template"]: d["reasons"] for d in res["drifts"]}
+        self.assertIn("term_heading_uses_post_url_link", by_tpl["almallah_43663_en"])
+        self.assertIn("counter_missing_filter_callback", by_tpl["are_46980_en"])
+        self.assertIn("counter_missing_post_object", by_tpl["are_46980_en"])
+        self.assertIn("counter_query_id_mismatch:259!=255", by_tpl["are_46980_en"])

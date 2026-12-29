@@ -5454,3 +5454,46 @@ def audit_hero_container_negative_margin_clip(
         "has_css_hidden": has_css_hidden,
         "child_margin_bottom_px": int(child_margin_bottom_px),
     }
+
+
+def audit_jet_listing_term_card_parity(
+    templates: dict[str, dict[str, Any]],
+    expected_taxonomy: str | None = None,
+) -> dict[str, Any]:
+    """Detect JetEngine taxonomy-term listing cards that lose clickable links or counters.
+
+    Checks across all locales/templates:
+      1. heading widgets using jet-object-property title must not use post-url as link
+         (they should use jet-term-field with term_field=term_url).
+      2. query_var counter jet-listing-dynamic-field widgets must retain both
+         filter_callback and dynamic_field_post_object.
+      3. optional query_id parity between jedv_conditions and field_fallback.
+    """
+    drifts: list[dict[str, Any]] = []
+    for key, info in sorted(templates.items()):
+        reasons: list[str] = []
+        title_tag = str(info.get("heading_title_tag") or "")
+        link_tag = str(info.get("heading_link_tag") or "")
+        link_tax = str(info.get("heading_link_taxonomy") or "")
+        if "jet-object-property" in title_tag and "post-url" in link_tag:
+            reasons.append("term_heading_uses_post_url_link")
+        if "jet-object-property" in title_tag and not link_tag:
+            reasons.append("term_heading_missing_link_tag")
+        if expected_taxonomy and link_tax and link_tax != expected_taxonomy:
+            reasons.append(f"term_link_taxonomy_mismatch:{link_tax}!={expected_taxonomy}")
+        if info.get("counter_source") == "query_var":
+            if not str(info.get("counter_filter_callback") or "").strip():
+                reasons.append("counter_missing_filter_callback")
+            if not str(info.get("counter_post_object") or "").strip():
+                reasons.append("counter_missing_post_object")
+        jedv_qid = str(info.get("jedv_query_id") or "").strip()
+        fb_qid = str(info.get("fallback_query_id") or "").strip()
+        if jedv_qid and fb_qid and jedv_qid != fb_qid:
+            reasons.append(f"counter_query_id_mismatch:{jedv_qid}!={fb_qid}")
+        if reasons:
+            drifts.append({"template": key, "reasons": reasons})
+    return {
+        "ok": len(drifts) == 0,
+        "drift_count": len(drifts),
+        "drifts": drifts,
+    }
