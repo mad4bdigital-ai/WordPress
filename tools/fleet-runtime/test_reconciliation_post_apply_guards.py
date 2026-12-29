@@ -2542,3 +2542,15 @@ class TestWpmlTaxTermmetaAndAbilitiesGuards(unittest.TestCase):
         )
         self.assertTrue(ok["ok"])
         self.assertEqual(ok["collision_count"], 0)
+
+    def test_wpml_translation_freshness_drift(self):
+        src = {"post_id": 14962, "data_len": 12607, "post_modified": "2026-03-06 00:48:43"}
+        translations = {
+            "fr": {"post_id": 39900, "data_len": 13201, "post_modified": "2025-12-17 16:35:05"},
+            "es": {"post_id": 39884, "data_len": 12608, "post_modified": "2026-03-06 01:00:00"},
+        }
+        res = guards.audit_wpml_translation_freshness_drift(src, translations)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["drift_count"], 1)
+        self.assertEqual(res["drifts"][0]["lang"], "fr")
+        self.assertIn("elementor_data_len_drift:13201!=12607", res["drifts"][0]["reasons"])

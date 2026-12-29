@@ -141,16 +141,37 @@ if ($apply && !empty($needed)) {
                 wp_set_object_terms($new_id, $terms, $tax);
             }
         }
-        // Remove any auto-created icl_translations row for $new_id and bind exact trid
-        $etype = 'post_' . $src->post_type;
-        $wpdb->delete($icl, ['element_id' => $new_id, 'element_type' => $etype]);
-        $ok = $wpdb->insert($icl, [
-            'element_type' => $etype,
-            'element_id' => $new_id,
-            'trid' => $item['trid'],
-            'language_code' => $item['doc_lang'],
-            'source_language_code' => $item['src_lang'],
-        ]);
+        // Bind exact trid via native WPML hooks/events (fallback to raw SQL only if hook missing)
+        $etype = has_filter('wpml_element_type') ? apply_filters('wpml_element_type', $src->post_type) : ('post_' . $src->post_type);
+        $ok = false;
+        if (has_action('wpml_set_element_language_details') !== false) {
+            do_action('wpml_set_element_language_details', [
+                'element_id' => $new_id,
+                'element_type' => $etype,
+                'trid' => $item['trid'],
+                'language_code' => $item['doc_lang'],
+                'source_language_code' => $item['src_lang'],
+                'check_duplicates' => false,
+            ]);
+            $bound = $wpdb->get_var($wpdb->prepare(
+                "SELECT trid FROM $icl WHERE element_id=%d AND element_type=%s LIMIT 1",
+                $new_id, $etype
+            ));
+            $ok = ((int)$bound === (int)$item['trid']);
+        }
+        if (!$ok) {
+            $wpdb->delete($icl, ['element_id' => $new_id, 'element_type' => $etype]);
+            $ok = (bool)$wpdb->insert($icl, [
+                'element_type' => $etype,
+                'element_id' => $new_id,
+                'trid' => $item['trid'],
+                'language_code' => $item['doc_lang'],
+                'source_language_code' => $item['src_lang'],
+            ]);
+        }
+        if ($ok && has_action('wpml_after_save_post') !== false) {
+            do_action('wpml_after_save_post', $new_id, (int)$item['trid'], $item['doc_lang'], $item['src_lang']);
+        }
         if (!$ok) {
             $errors[] = ['ck' => $ck, 'new_id' => $new_id, 'err' => 'icl_insert_failed: ' . $wpdb->last_error];
             continue;

@@ -5529,3 +5529,30 @@ def audit_nested_template_duplicate_element_ids(
         "collision_count": len(collisions),
         "collisions": collisions,
     }
+
+
+def audit_wpml_translation_freshness_drift(
+    source_template: dict[str, Any],
+    translations: dict[str, dict[str, Any]],
+    max_len_delta_bytes: int = 250,
+) -> dict[str, Any]:
+    """Detect WPML sibling templates that lag behind an updated source template."""
+    src_len = int(source_template.get("data_len") or 0)
+    src_mod = str(source_template.get("post_modified") or "")
+    drifts: list[dict[str, Any]] = []
+    for lang, info in sorted(translations.items()):
+        t_len = int(info.get("data_len") or 0)
+        t_mod = str(info.get("post_modified") or "")
+        reasons: list[str] = []
+        if src_mod and t_mod and t_mod < src_mod:
+            reasons.append(f"stale_modified:{t_mod}<{src_mod}")
+        if src_len > 0 and abs(t_len - src_len) > max_len_delta_bytes:
+            reasons.append(f"elementor_data_len_drift:{t_len}!={src_len}")
+        if reasons:
+            drifts.append({"lang": lang, "post_id": info.get("post_id"), "reasons": reasons})
+    return {
+        "ok": len(drifts) == 0,
+        "source_post_id": source_template.get("post_id"),
+        "drift_count": len(drifts),
+        "drifts": drifts,
+    }
