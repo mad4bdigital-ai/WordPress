@@ -101,9 +101,15 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                     if (is_wp_error($nid) || (int) $nid <= 0) { continue; }
                     $nid = (int) $nid;
                     if (!empty($r['season']['term_id'])) { wp_set_object_terms($nid, [(int) $r['season']['term_id']], 'season', false); }
+                    if (!empty($r['package']['term_id'])) { wp_set_object_terms($nid, [(int) $r['package']['term_id']], 'package_levels', false); }
                     $sts = strtotime((string) $r['season']['start_date'] . ' 00:00:00 UTC');
                     $ets = strtotime((string) $r['season']['end_date'] . ' 00:00:00 UTC');
                     $expired = ($ets !== false && $ets < $today);
+                    $pkg_tid = (int) ($r['package']['term_id'] ?? 0);
+                    $unit_map = (array) ($tp['unit_pricing_by_package'] ?? []);
+                    if ($pkg_tid > 0 && isset($unit_map[$pkg_tid]) && (int) ($unit_map[$pkg_tid]['double_price'] ?? 0) > 0) {
+                        $r['pricing'] = array_merge($r['pricing'], $unit_map[$pkg_tid]);
+                    }
                     $dbl = (int) $r['pricing']['double_price'];
                     $stop = '0'; $guard = '';
                     if ($dbl <= 0) { $stop = '1'; $guard = 'missing_supplier_cost'; }
@@ -122,7 +128,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                         'unit_type' => 'per_person',
                         'avilabile_status' => $dbl > 0 ? '1' : '0',
                         'stop_sale' => $stop,
-                        'has_properties' => '0',
+                        'has_properties' => !empty($r['pricing']['has_property_units']) ? '1' : '0',
                         'has_allotment_inevntory' => '0',
                         'has_egyptians_price' => '0',
                         'is_on_sale' => '0',

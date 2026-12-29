@@ -55,6 +55,54 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
             return $en;
         }
 
+
+        /** Read real cabin `units` prices grouped by `package_levels` term_id (no fabrication). */
+        public static function resolve_unit_pricing_by_package(int $tour_id, float $markup_factor = 1.20): array {
+            global $wpdb;
+            $prop_id = 0;
+            if (class_exists('MAD4B_Nile_Board_Property_Inheritance_V1', false)) {
+                $prop_id = (int) MAD4B_Nile_Board_Property_Inheritance_V1::property($tour_id);
+            }
+            if ($prop_id <= 0) {
+                $prop_id = absint(get_post_meta($tour_id, 'related_property_id', true));
+            }
+            if ($prop_id <= 0) { return []; }
+            $unit_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("
+                SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_property_id'
+                WHERE p.post_type = 'units' AND p.post_status = 'publish'
+                  AND (p.post_parent = %d OR pm.meta_value = %d)
+            ", $prop_id, $prop_id)));
+            if (empty($unit_ids)) { return []; }
+            $out = [];
+            foreach ($unit_ids as $uid) {
+                $pkgs = wp_get_object_terms($uid, 'package_levels', ['fields' => 'ids']);
+                if (is_wp_error($pkgs) || empty($pkgs)) { continue; }
+                $dbl = (float) (get_post_meta($uid, 'double_price', true) ?: get_post_meta($uid, 'unit_price', true) ?: get_post_meta($uid, 'base_price', true));
+                if ($dbl <= 0) { continue; }
+                $sgl = (float) get_post_meta($uid, 'single_price', true);
+                $trp = (float) get_post_meta($uid, 'triple_price', true);
+                $dbl_m = (int) round($dbl * $markup_factor);
+                $sgl_m = $sgl > 0 ? (int) round($sgl * $markup_factor) : (int) round($dbl_m * 1.60);
+                $trp_m = $trp > 0 ? (int) round($trp * $markup_factor) : (int) max(0, $dbl_m - 40);
+                foreach ($pkgs as $pk_tid) {
+                    $pk_tid = (int) $pk_tid;
+                    if (!isset($out[$pk_tid]) || $dbl_m < $out[$pk_tid]['double_price']) {
+                        $out[$pk_tid] = [
+                            'unit_id' => $uid,
+                            'property_id' => $prop_id,
+                            'single_price' => $sgl_m,
+                            'double_price' => $dbl_m,
+                            'triple_price' => $trp_m,
+                            'has_property_units' => true,
+                            'basis' => 'property_unit:' . $uid . '_x_' . $markup_factor,
+                        ];
+                    }
+                }
+            }
+            return $out;
+        }
+
         public static function resolve_dimensions(int $tour_id, array $cfg = []): array {
             $cfg = !empty($cfg) ? $cfg : self::config();
             $excl = array_map('intval', (array) ($cfg['excluded_program_term_ids'] ?? [2351]));
@@ -166,6 +214,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                     empty($programs) ? 'programs' : '',
                     empty($packages) ? 'package_levels' : '',
                 ])),
+                'unit_pricing_by_package' => self::resolve_unit_pricing_by_package($tour_id, $f),
                 'pricing' => ['currency' => (string) $cfg['currency'], 'single_price' => $sgl, 'double_price' => $dbl, 'triple_price' => $trp, 'basis' => $basis, 'markup_factor' => $f],
             ];
         }
