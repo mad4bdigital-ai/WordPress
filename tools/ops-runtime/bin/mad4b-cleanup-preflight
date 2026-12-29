@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Read-only guard: merges protected paths from 4 sources:
+#  1) /etc/mad4b/protected-paths.conf
+#  2) Active Docker/Coolify container mounts
+#  3) Symlink targets under /usr/local/bin
+#  4) /opt/* and /data/* references in /etc/cron.d and /etc/systemd/system
+set -euo pipefail
+
+collect_protected() {
+  # Source 1: static policy file
+  if [ -f /etc/mad4b/protected-paths.conf ]; then
+    grep -vE '^\s*(#|$)' /etc/mad4b/protected-paths.conf || true
+  fi
+  # Source 2: live docker mounts
+  if command -v docker >/dev/null 2>&1; then
+    docker inspect $(docker ps -aq) --format '{{range .Mounts}}{{println .Source}}{{end}}' 2>/dev/null \
+      | grep -E '^/(opt|data|srv|home)/' | sed 's:/*$::' || true
+  fi
+  # Source 3: symlink targets in /usr/local/bin
+  find /usr/local/bin -maxdepth 1 -type l -exec readlink -f {} \; 2>/dev/null \
+    | grep -E '^/(opt|data|srv|home)/' || true
+  # Source 4: cron/systemd references
+  grep -rhoE '/(opt|data)/[a-zA-Z0-9._-]+' /etc/cron.d /etc/systemd/system 2>/dev/null || true
+}
+
+PROTECTED="$(collect_protected | sort -u)"
+
+if [ "${1:-}" = "--list" ] || [ $# -eq 0 ]; then
+  echo "$PROTECTED"
+  exit 0
+fi
+
+STATUS=0
+for raw in "$@"; do
+  target="$(readlink -m "$raw")"
+  matched=""
+  while IFS= read -r p; do
+    [ -z "$p" ] && continue
+    p_norm="$(readlink -m "$p")"
+    # Block if target is inside a protected path OR contains a protected path
+    if [ "$target" = "$p_norm" ] || [[ "$target" == "$p_norm/"* ]] || [[ "$p_norm" == "$target/"* ]]; then
+      matched="$p_norm"
+      break
+    fi
+  done <<< "$PROTECTED"
+  if [ -n "$matched" ]; then
+    echo "PROTECTED: $raw (matched $matched)"
+    STATUS=1
+  else
+    echo "SAFE: $raw"
+  fi
+done
+exit "$STATUS"
