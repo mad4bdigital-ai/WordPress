@@ -1815,12 +1815,22 @@
      cpInput.value=String(cp);
      const rem=Math.max(0,ad-(cp*2));
      const ep=(epSelect.value==='single')?'single':'shared';
-     const hasLoneExtra=(rem===1&&ad>=3);
+     const _uTiers=new Set();
+     document.querySelectorAll('.mad4b-tl-v2-card.is-selected .mad4b-tl-v13-ucard .mad4b-tl-v13-uradio').forEach(ur=>{
+      const lb=String(ur.dataset.unitLabel||'').toLowerCase();
+      if(/triple|3\s*(bed|pax|adult)|ثلاث/.test(lb))_uTiers.add('triple');
+      if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lb))_uTiers.add('double');
+      if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lb))_uTiers.add('single');
+     });
+     const hasTier=(t)=>_uTiers.size===0||_uTiers.has(t);
+     const hasLoneExtra=(rem===1);
      epWrap.hidden=!hasLoneExtra;
-     let dbl=cp, trp=0, sgl=0, sharedWithCouple=false;
+     let dbl=cp, trp=0, sgl=0, sharedWithCouple=false, sharedSolo=false;
      if(rem===1){
-      if(ad===1){sgl=1;}
-      else if(cp>0&&ep==='shared'){dbl=cp-1;trp=1;sharedWithCouple=true;}
+      if(ep==='single'){sgl=1;}
+      else if(cp>0&&hasTier('triple')){dbl=cp-1;trp=1;sharedWithCouple=true;}
+      else if(hasTier('triple')){trp+=1;sharedSolo=true;}
+      else if(hasTier('double')){dbl+=1;sharedSolo=true;}
       else{sgl=1;}
      }else if(rem===2){
       dbl+=1;
@@ -1835,24 +1845,17 @@
       else{trp=Math.floor(rem/3)-1;dbl+=2;}
      }
      const pref=(ad<=1)
-       ?'single'
+       ?((ep==='single')?'single':(hasTier('triple')?'triple':(hasTier('double')?'double':'single')))
        :(trp>0&&dbl===0)
          ?'triple'
          :(cp>0?'double':(trp>dbl?'triple':'double'));
-     const _uTiers=new Set();
-     document.querySelectorAll('.mad4b-tl-v2-card.is-selected .mad4b-tl-v13-ucard .mad4b-tl-v13-uradio').forEach(ur=>{
-      const lb=String(ur.dataset.unitLabel||'').toLowerCase();
-      if(/triple|3\s*(bed|pax|adult)|ثلاث/.test(lb))_uTiers.add('triple');
-      if(/double|twin|king|queen|2\s*(bed|pax|adult)|ثنائ|مزدو/.test(lb))_uTiers.add('double');
-      if(/single|solo|1\s*(bed|pax|adult)|مفرد/.test(lb))_uTiers.add('single');
-     });
-     const mix={adults:ad,couples:cp,remaining_adults:rem,extra_adult_pref:ep,shared_with_couple:sharedWithCouple,double_rooms:dbl,triple_rooms:trp,single_rooms:sgl,preferred_occupancy:pref,priority_chain:['shared_triple','shared_double','single'],unit_backed_tiers:[..._uTiers],allocation_basis:_uTiers.size>0?'property_units':'rate_tiers'};
+     const mix={adults:ad,couples:cp,remaining_adults:rem,extra_adult_pref:ep,shared_with_couple:sharedWithCouple,shared_solo:sharedSolo,double_rooms:dbl,triple_rooms:trp,single_rooms:sgl,preferred_occupancy:pref,priority_chain:['shared_triple','shared_double','single'],unit_backed_tiers:[..._uTiers],allocation_basis:_uTiers.size>0?'property_units':'rate_tiers'};
      setHidden('mad4b_couples_count',cp);
      setHidden('mad4b_extra_adult_pref',ep);
      setHidden('mad4b_room_mix_json',JSON.stringify(mix));
      const parts=[];
-     if(dbl>0)parts.push(dbl+'× Double');
-     if(trp>0)parts.push(trp+'× Triple'+(sharedWithCouple?' (Shared)':''));
+     if(dbl>0)parts.push(dbl+'× Double'+(sharedSolo&&trp===0?' (Shared)':''));
+     if(trp>0)parts.push(trp+'× Triple'+((sharedWithCouple||sharedSolo)?' (Shared)':''));
      if(sgl>0)parts.push(sgl+'× Single');
      cpHint.textContent=(parts.length?parts.join(' + '):'')+(cp>0?(' · '+rem+' '+ct.rem):' · '+ct.hint);
      if(!state.userPickedOccupancy){state.lastPricingRate=0;}

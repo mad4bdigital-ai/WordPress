@@ -17,6 +17,8 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_tour_rate_accommodation_not_ready',
         'integrity_transport_capacity_missing',
         'integrity_tour_rate_stages_parity_mismatch',
+        'integrity_tour_category_mixed_stage_mismatch',
+        'integrity_tour_package_missing_stage_service_modes',
     ];
 
     private static array $issued = [];
@@ -62,6 +64,8 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'transport_missing_seat_capacity' => 0,
             'transport_missing_luggage' => 0,
             'tour_rate_stages_parity_mismatches' => 0,
+            'tour_category_mixed_stage_mismatches' => 0,
+            'tour_packages_missing_stage_service_modes' => 0,
         ];
 
         // 1. EN published Nile Cruises (property-types term_id = 2150)
@@ -194,6 +198,65 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 sprintf('Translated Tour Rates with has_multiple_accommodation_stages parity drift: %d', count($mismatch_ids)),
                 count($mismatch_ids),
                 $mismatch_ids
+            );
+        }
+
+        // 5. Package tours with reconciled stages: category mismatch & missing stage service modes
+        $pkg_ids = array_map('intval', $wpdb->get_col("
+            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm
+                ON pm.post_id = p.ID AND pm.meta_key = '_mad4b_package_stage_reconciled_structure_v1'
+            WHERE p.post_type = 'tours' AND p.post_status = 'publish'
+            ORDER BY p.ID ASC
+        "));
+        $cat_mismatch = [];
+        $missing_modes = [];
+        foreach ($pkg_ids as $tid) {
+            $slugs = wp_get_object_terms($tid, 'tour_categories', ['fields' => 'slugs']);
+            if (is_wp_error($slugs)) {
+                $slugs = [];
+            }
+            $modes = get_post_meta($tid, '_mad4b_stage_service_modes_v1', true);
+            $has_group_stage = false;
+            if (is_array($modes) && !empty($modes['stages']) && is_array($modes['stages'])) {
+                foreach ($modes['stages'] as $s_key => $s_mode) {
+                    if ($s_mode === 'group' || preg_match('/cruise|sleeper_train|train|flight/i', (string)$s_key)) {
+                        $has_group_stage = true;
+                        break;
+                    }
+                }
+            } else {
+                $missing_modes[] = $tid;
+                $raw_struct = get_post_meta($tid, '_mad4b_package_stage_reconciled_structure_v1', true);
+                if (is_string($raw_struct) && preg_match('/cruise|sleeper_train|train|flight/i', $raw_struct)) {
+                    $has_group_stage = true;
+                } elseif (is_array($raw_struct) && preg_match('/cruise|sleeper_train|train|flight/i', wp_json_encode($raw_struct))) {
+                    $has_group_stage = true;
+                }
+            }
+            if ($has_group_stage && in_array('private-tour', $slugs, true) && !in_array('mixed', $slugs, true)) {
+                $cat_mismatch[] = $tid;
+            }
+        }
+        $summary['tour_category_mixed_stage_mismatches'] = count($cat_mismatch);
+        $summary['tour_packages_missing_stage_service_modes'] = count($missing_modes);
+
+        if ($cat_mismatch) {
+            $issues[] = self::make_issue(
+                'integrity_tour_category_mixed_stage_mismatch',
+                'high',
+                sprintf('Private-tagged package tours with group stages missing mixed category: %d of %d', count($cat_mismatch), count($pkg_ids)),
+                count($cat_mismatch),
+                $cat_mismatch
+            );
+        }
+        if ($missing_modes) {
+            $issues[] = self::make_issue(
+                'integrity_tour_package_missing_stage_service_modes',
+                'medium',
+                sprintf('Package tours missing _mad4b_stage_service_modes_v1: %d of %d', count($missing_modes), count($pkg_ids)),
+                count($missing_modes),
+                $missing_modes
             );
         }
 
