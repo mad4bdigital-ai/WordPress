@@ -114,15 +114,36 @@ final class MAD4B_Composite_Product_Configurator_Loader_V1 {
             add_filter('pre_option_mad4b_tl_query_registry_v1', $q_cb, 50);
         }
 
+        $show_delta = ($settings['show_delta_bar'] ?? 'yes') === 'yes' ? 'yes' : 'no';
+        $sync_ff    = ($settings['sync_fluent_forms'] ?? 'yes') === 'yes' ? 'yes' : 'no';
+        $fire_ev    = ($settings['fire_events'] ?? 'yes') === 'yes' ? 'yes' : 'no';
+
         $render_opts = [
-            'layout_mode'         => in_array($settings['layout_mode'] ?? 'slider', ['slider', 'grid', 'dropdown'], true) ? $settings['layout_mode'] : 'slider',
-            'adults'              => max(1, (int)($settings['adults'] ?? 2)),
-            'currency'            => strtoupper(trim((string)($settings['currency'] ?? 'USD'))) ?: 'USD',
-            'enable_radio_select' => ($settings['enable_radio_select'] ?? 'yes') === 'yes' ? 'yes' : 'no',
-            'show_delta_bar'      => ($settings['show_delta_bar'] ?? 'yes') === 'yes' ? 'yes' : 'no',
-            'sync_fluent_forms'   => ($settings['sync_fluent_forms'] ?? 'yes') === 'yes' ? 'yes' : 'no',
-            'fire_events'         => ($settings['fire_events'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'layout_mode'               => in_array($settings['layout_mode'] ?? 'slider', ['slider', 'grid', 'dropdown'], true) ? $settings['layout_mode'] : 'slider',
+            'adults'                    => max(1, (int)($settings['adults'] ?? 2)),
+            'currency'                  => strtoupper(trim((string)($settings['currency'] ?? 'USD'))) ?: 'USD',
+            'enable_radio_select'       => ($settings['enable_radio_select'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'inject_road_transfers'     => ($settings['inject_road_transfers'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'inject_services'           => ($settings['inject_services'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'enable_card_accordion'     => ($settings['enable_card_accordion'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'accordion_default_state'   => in_array($settings['accordion_default_state'] ?? 'closed', ['open', 'closed'], true) ? ($settings['accordion_default_state'] ?? 'closed') : 'closed',
+            'accordion_state_hotel'     => in_array($settings['accordion_state_hotel'] ?? 'closed', ['open', 'closed'], true) ? ($settings['accordion_state_hotel'] ?? 'closed') : 'closed',
+            'accordion_state_cruise'    => in_array($settings['accordion_state_cruise'] ?? 'open', ['open', 'closed'], true) ? ($settings['accordion_state_cruise'] ?? 'open') : 'open',
+            'accordion_state_transport' => in_array($settings['accordion_state_transport'] ?? 'closed', ['open', 'closed'], true) ? ($settings['accordion_state_transport'] ?? 'closed') : 'closed',
+            'accordion_mobile_collapse' => ($settings['accordion_mobile_collapse'] ?? 'yes') === 'yes' ? 'yes' : 'no',
+            'accordion_label'           => sanitize_text_field((string)($settings['accordion_label'] ?? 'Details, Specs & Schedule')) ?: 'Details, Specs & Schedule',
+            'accent_color'              => !empty($settings['accent_color']) ? (string)$settings['accent_color'] : '#0f2e4a',
+            'rail_color'                => !empty($settings['rail_color']) ? (string)$settings['rail_color'] : '#cbd5e1',
+            // Canonical render_interactive_html keys + backward-compatible aliases
+            'show_live_price_delta'     => $show_delta,
+            'show_delta_bar'            => $show_delta,
+            'sync_fluent_form'          => $sync_ff,
+            'sync_fluent_forms'         => $sync_ff,
+            'dispatch_custom_events'    => $fire_ev,
+            'fire_events'               => $fire_ev,
         ];
+
+        $assets = self::get_assets_once();
 
         try {
             $inner = MAD4B_Stage_Timeline_Addon_V1::render_interactive_html($tour_id, $rate_id, $render_opts);
@@ -135,9 +156,34 @@ final class MAD4B_Composite_Product_Configurator_Loader_V1 {
             }
         }
 
-        return '<div class="mad4b-composite-configurator-wrap" data-widget="mad4b_composite_product_configurator" data-tour-id="' . esc_attr((string)$tour_id) . '" data-rate-id="' . esc_attr((string)$rate_id) . '">'
+        return $assets
+            . '<div class="mad4b-composite-configurator-wrap" data-widget="mad4b_composite_product_configurator" data-tour-id="' . esc_attr((string)$tour_id) . '" data-rate-id="' . esc_attr((string)$rate_id) . '">'
             . $inner
             . '</div>';
+    }
+
+    /**
+     * Print configurator CSS + interactive JS once per PHP request,
+     * with a client-side guard so AJAX lazy-loaded accordions remain safe and idempotent.
+     */
+    public static function get_assets_once(): string {
+        static $printed = false;
+        if ($printed) {
+            return '';
+        }
+        $printed = true;
+        if (!class_exists('MAD4B_Stage_Timeline_Addon_V1') || !method_exists('MAD4B_Stage_Timeline_Addon_V1', 'get_inline_assets')) {
+            return '';
+        }
+        $raw = (string)MAD4B_Stage_Timeline_Addon_V1::get_inline_assets();
+        // Wrap inline JS listener registration with a window guard so AJAX re-renders never double-bind.
+        $raw = str_replace(
+            '<script id="mad4b-tl-v5-js">',
+            '<script id="mad4b-tl-v5-js">if(!window.__mad4bTlV5Bound){window.__mad4bTlV5Bound=true;',
+            $raw
+        );
+        $raw = str_replace('</script>', '}</script>', $raw);
+        return $raw;
     }
 
     public static function register_shortcode(): void {
