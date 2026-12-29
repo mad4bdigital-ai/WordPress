@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Self-Discovering Component Dependency Matrix & Alert Auto-Refresh
  * Description: Generalized, DB-configurable dependency matrix across Tours, Properties, Units, Transportations, Rates, and Taxonomies. Auto-triggers downstream rate/field reconciliation and auto-refreshes stale Content Readiness alerts.
- * Version: 1.1.0
+ * Version: 1.1.1
  */
 defined('ABSPATH') || exit;
 
@@ -98,6 +98,14 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
                 'description' => 'Meta FK: transportations.trans_train_line_id.',
             ],
             [
+                'id' => 'travel_visa_to_tours',
+                'enabled' => true,
+                'source_type' => 'travel-visa',
+                'target_type' => 'tours-and-activities',
+                'action' => 'alert_refresh_only',
+                'description' => 'Code/tax link: mad4b-package-ops-control-v1.php (destinations=665) & mad4b-booking-operations-order-v1.php.',
+            ],
+            [
                 'id' => 'shared_vehicle_lines_to_transport',
                 'enabled' => true,
                 'source_type' => 'shared-vehicle-lines',
@@ -176,6 +184,7 @@ final class MAD4B_Component_Dependency_Matrix_V1 {
             'stations',
             'train_line',
             'shared-vehicle-lines',
+            'travel-visa',
         ];
         $nodes = [];
         foreach ($core_cpts as $cpt) {
