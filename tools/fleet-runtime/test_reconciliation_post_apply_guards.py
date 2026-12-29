@@ -2807,3 +2807,52 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(res["drifted"][0]["missing_key"], "custom_query")
         self.assertEqual(res["drifted"][0]["expected_value"], "")
+
+
+    def test_taxonomy_hierarchy_wpml_parity_and_targeted_translation_expansion(self):
+        from reconciliation_post_apply_guards import audit_and_plan_taxonomy_hierarchy_wpml_parity
+
+        terms = [
+            # Africa (trid=211498): missing de/es/fr
+            {"term_id": 498, "trid": 211498, "language_code": "en", "parent": 0, "slug": "africa-containent"},
+            {"term_id": 903, "trid": 211498, "language_code": "ar", "parent": 0, "slug": "africa-ar"},
+            {"term_id": 907, "trid": 211498, "language_code": "it", "parent": 0, "slug": "africa-it"},
+            # Egypt (trid=211499): it:658 parent=0 instead of 907
+            {"term_id": 499, "trid": 211499, "language_code": "en", "parent": 498, "slug": "egypt"},
+            {"term_id": 659, "trid": 211499, "language_code": "ar", "parent": 903, "slug": "egypt-ar"},
+            {"term_id": 656, "trid": 211499, "language_code": "de", "parent": 0, "slug": "agypten"},
+            {"term_id": 657, "trid": 211499, "language_code": "es", "parent": 0, "slug": "egipto"},
+            {"term_id": 655, "trid": 211499, "language_code": "fr", "parent": 0, "slug": "egypte"},
+            {"term_id": 658, "trid": 211499, "language_code": "it", "parent": 0, "slug": "egitto"},
+            # Hurghada (trid=58532): it:905 parent=0 instead of 658
+            {"term_id": 500, "trid": 58532, "language_code": "en", "parent": 499, "slug": "hurghada"},
+            {"term_id": 905, "trid": 58532, "language_code": "it", "parent": 0, "slug": "hurghada-it"},
+        ]
+
+        # Targeting ONLY EN Egypt (499) MUST expand to all siblings + parent trid 211498
+        scoped = audit_and_plan_taxonomy_hierarchy_wpml_parity(
+            terms,
+            target_langs=["en", "ar", "de", "es", "fr", "it"],
+            target_term_ids=[499],
+        )
+        self.assertFalse(scoped["ok"])
+        self.assertEqual(scoped["expanded_scope_trids"], [211498, 211499])
+        self.assertIn(658, scoped["expanded_scope_term_ids"])
+        self.assertIn(907, scoped["expanded_scope_term_ids"])
+        self.assertEqual(
+            [(a["term_id"], a["expected_parent"]) for a in scoped["parent_repair_actions"]],
+            [(658, 907)],
+        )
+        self.assertEqual(
+            sorted(a["language"] for a in scoped["missing_translation_actions"]),
+            ["de", "es", "fr"],
+        )
+
+        # Full audit also catches Hurghada it:905 -> 658
+        full = audit_and_plan_taxonomy_hierarchy_wpml_parity(
+            terms,
+            target_langs=["en", "ar", "de", "es", "fr", "it"],
+        )
+        repairs = {(a["term_id"], a["expected_parent"]) for a in full["parent_repair_actions"]}
+        self.assertIn((658, 907), repairs)
+        self.assertIn((905, 658), repairs)

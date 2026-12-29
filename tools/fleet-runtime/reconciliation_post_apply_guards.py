@@ -7390,3 +7390,157 @@ def audit_jet_listing_custom_query_flag_parity(
         "drifted": drifted,
         "alerts": alerts,
     }
+
+
+def audit_and_plan_taxonomy_hierarchy_wpml_parity(
+    terms: list[dict[str, Any]],
+    *,
+    taxonomy: str = "destinations",
+    source_lang: str = "en",
+    target_langs: list[str] | None = None,
+    target_term_ids: list[int] | None = None,
+    target_trids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Audit and plan taxonomy parent/child & WPML sibling parity with automatic translation expansion.
+
+    When target_term_ids or target_trids are supplied to scope a partial run,
+    the function automatically expands the scope to ALL WPML translation siblings
+    sharing those TRIDs (plus their parent TRIDs' siblings) so translations are
+    never left stale or unlinked.
+    """
+    by_tid: dict[int, dict[str, Any]] = {}
+    by_trid: dict[int, dict[str, dict[str, Any]]] = {}
+    no_wpml_rows: list[dict[str, Any]] = []
+    all_langs: set[str] = set()
+
+    for row in terms:
+        tid = int(row["term_id"])
+        by_tid[tid] = row
+        trid = row.get("trid")
+        lang = str(row.get("language_code") or "").strip()
+        if lang:
+            all_langs.add(lang)
+        if trid is None or int(trid) <= 0 or not lang:
+            no_wpml_rows.append({"term_id": tid, "slug": row.get("slug"), "parent": int(row.get("parent") or 0)})
+            continue
+        by_trid.setdefault(int(trid), {})[lang] = row
+
+    expected_langs = sorted(set(target_langs) if target_langs else all_langs)
+
+    # Expand targeted scope to include ALL translation siblings + parent TRIDs
+    seed_trids: set[int] = set(int(t) for t in (target_trids or []) if int(t) > 0)
+    for raw_tid in (target_term_ids or []):
+        row = by_tid.get(int(raw_tid))
+        if row and row.get("trid") and int(row["trid"]) > 0:
+            seed_trids.add(int(row["trid"]))
+
+    if target_term_ids or target_trids:
+        expanded_trids = set(seed_trids)
+        queue = list(seed_trids)
+        while queue:
+            cur_trid = queue.pop()
+            for row in by_trid.get(cur_trid, {}).values():
+                pid = int(row.get("parent") or 0)
+                if pid > 0 and pid in by_tid:
+                    p_trid = by_tid[pid].get("trid")
+                    if p_trid and int(p_trid) > 0 and int(p_trid) not in expanded_trids:
+                        expanded_trids.add(int(p_trid))
+                        queue.append(int(p_trid))
+        scope_trids = sorted(expanded_trids)
+    else:
+        scope_trids = sorted(by_trid.keys())
+
+    expanded_term_ids = sorted(
+        int(row["term_id"])
+        for trid in scope_trids
+        for row in by_trid.get(trid, {}).values()
+    )
+
+    cross_lang_parents: list[dict[str, Any]] = []
+    parent_repair_actions: list[dict[str, Any]] = []
+    missing_translation_actions: list[dict[str, Any]] = []
+
+    for trid in scope_trids:
+        langs_map = by_trid.get(trid, {})
+        src = langs_map.get(source_lang)
+        if not src:
+            continue
+        src_parent = int(src.get("parent") or 0)
+        src_parent_trid = 0
+        if src_parent > 0 and src_parent in by_tid:
+            src_parent_trid = int(by_tid[src_parent].get("trid") or 0)
+
+        for lang in expected_langs:
+            if lang == source_lang:
+                continue
+            row = langs_map.get(lang)
+            if row is None:
+                missing_translation_actions.append({
+                    "action": "create_missing_term_translation",
+                    "taxonomy": taxonomy,
+                    "trid": trid,
+                    "language": lang,
+                    "source_term_id": int(src["term_id"]),
+                    "source_slug": src.get("slug"),
+                    "source_parent_trid": src_parent_trid,
+                })
+                continue
+
+            cur_parent = int(row.get("parent") or 0)
+            if cur_parent > 0 and cur_parent in by_tid:
+                p_lang = str(by_tid[cur_parent].get("language_code") or "")
+                if p_lang and p_lang != lang:
+                    cross_lang_parents.append({
+                        "trid": trid,
+                        "language": lang,
+                        "term_id": int(row["term_id"]),
+                        "slug": row.get("slug"),
+                        "current_parent": cur_parent,
+                        "current_parent_language": p_lang,
+                    })
+
+            expected_parent = 0
+            if src_parent_trid > 0:
+                p_sib = by_trid.get(src_parent_trid, {}).get(lang)
+                if p_sib is not None:
+                    expected_parent = int(p_sib["term_id"])
+
+            if cur_parent != expected_parent:
+                parent_repair_actions.append({
+                    "action": "update_term_parent",
+                    "taxonomy": taxonomy,
+                    "trid": trid,
+                    "language": lang,
+                    "term_id": int(row["term_id"]),
+                    "slug": row.get("slug"),
+                    "current_parent": cur_parent,
+                    "expected_parent": expected_parent,
+                    "source_parent_id": src_parent,
+                    "source_parent_trid": src_parent_trid,
+                })
+
+    alerts: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
+    if no_wpml_rows:
+        alerts.append({"code": "taxonomy_missing_wpml_binding", "severity": "high", "count": len(no_wpml_rows)})
+    if cross_lang_parents:
+        alerts.append({"code": "taxonomy_cross_language_parent", "severity": "high", "count": len(cross_lang_parents)})
+    if parent_repair_actions:
+        alerts.append({"code": "taxonomy_parent_trid_mismatch", "severity": "high", "count": len(parent_repair_actions)})
+        jobs.append({"kind": "taxonomy_job", "action": "repair_translated_term_parents", "count": len(parent_repair_actions)})
+    if missing_translation_actions:
+        alerts.append({"code": "taxonomy_missing_wpml_translation", "severity": "medium", "count": len(missing_translation_actions)})
+        jobs.append({"kind": "taxonomy_job", "action": "create_missing_taxonomy_translations", "count": len(missing_translation_actions)})
+
+    return {
+        "ok": not (no_wpml_rows or cross_lang_parents or parent_repair_actions or missing_translation_actions),
+        "taxonomy": taxonomy,
+        "expanded_scope_trids": scope_trids,
+        "expanded_scope_term_ids": expanded_term_ids,
+        "no_wpml_rows": no_wpml_rows,
+        "cross_lang_parents": cross_lang_parents,
+        "parent_repair_actions": parent_repair_actions,
+        "missing_translation_actions": missing_translation_actions,
+        "alerts": alerts,
+        "jobs": jobs,
+    }
