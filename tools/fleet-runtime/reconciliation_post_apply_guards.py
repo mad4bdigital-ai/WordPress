@@ -7544,3 +7544,198 @@ def audit_and_plan_taxonomy_hierarchy_wpml_parity(
         "alerts": alerts,
         "jobs": jobs,
     }
+
+
+JET_SMART_FILTER_HIERARCHY_META_KEYS = (
+    "_group_by_parent",
+    "_group_collapsible",
+    "_is_custom_query_var",
+    "_custom_query_var",
+    "_terms_relational_operator",
+)
+
+
+def audit_and_plan_jet_smart_filters_meta_parity(
+    source_filters: list[dict[str, Any]],
+    target_filters: list[dict[str, Any]],
+    *,
+    meta_keys: tuple[str, ...] = JET_SMART_FILTER_HIERARCHY_META_KEYS,
+    target_filter_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Compare JetSmartFilters meta keys against Central source across all WPML siblings.
+
+    Each row expects: {post_id, trid, language, query_var, meta: {key: value}}.
+    If target_filter_ids is supplied, scope automatically expands to every sibling
+    sharing the same WPML trid as any targeted filter.
+    """
+    src_by_trid: dict[int, dict[str, Any]] = {}
+    for row in source_filters:
+        trid = int(row.get("trid") or 0)
+        if trid > 0 and trid not in src_by_trid:
+            src_by_trid[trid] = row
+        elif trid > 0 and row.get("language") == "en":
+            src_by_trid[trid] = row
+
+    scope_trids: set[int] = set()
+    if target_filter_ids is not None:
+        id_set = {int(x) for x in target_filter_ids}
+        for row in target_filters:
+            if int(row.get("post_id") or 0) in id_set and int(row.get("trid") or 0) > 0:
+                scope_trids.add(int(row["trid"]))
+    else:
+        for row in target_filters:
+            if int(row.get("trid") or 0) > 0:
+                scope_trids.add(int(row["trid"]))
+
+    repair_actions: list[dict[str, Any]] = []
+    expanded_filter_ids: list[int] = []
+    for row in target_filters:
+        trid = int(row.get("trid") or 0)
+        if scope_trids and trid not in scope_trids:
+            continue
+        pid = int(row.get("post_id") or 0)
+        expanded_filter_ids.append(pid)
+        src = src_by_trid.get(trid)
+        if not src:
+            continue
+        src_meta = src.get("meta") or {}
+        tgt_meta = row.get("meta") or {}
+        updates: dict[str, Any] = {}
+        for k in meta_keys:
+            if k in src_meta and str(tgt_meta.get(k, "")) != str(src_meta.get(k, "")):
+                updates[k] = src_meta[k]
+        if updates:
+            repair_actions.append({
+                "action": "update_jet_smart_filter_meta",
+                "post_id": pid,
+                "trid": trid,
+                "language": row.get("language"),
+                "query_var": row.get("query_var"),
+                "updates": updates,
+                "previous": {k: tgt_meta.get(k, "") for k in updates},
+            })
+
+    alerts: list[dict[str, Any]] = []
+    if repair_actions:
+        alerts.append({
+            "code": "jet_smart_filter_meta_mismatch",
+            "severity": "high",
+            "count": len(repair_actions),
+        })
+
+    return {
+        "ok": not repair_actions,
+        "expanded_scope_trids": sorted(scope_trids),
+        "expanded_scope_filter_ids": sorted(set(expanded_filter_ids)),
+        "repair_actions": repair_actions,
+        "alerts": alerts,
+    }
+
+
+def _normalize_form_title(title: str) -> str:
+    import re as _re
+    return _re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+
+
+def audit_and_plan_fluentform_widget_id_parity(
+    source_forms: list[dict[str, Any]],
+    target_forms: list[dict[str, Any]],
+    target_templates: list[dict[str, Any]],
+    *,
+    target_template_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Detect missing Fluent Form IDs inside Elementor fluent-form-widget settings.
+
+    Maps each broken target form_list ID via normalized source->target form title
+    and automatically expands checks to every WPML sibling sharing the same trid.
+    Each form row expects: {id, title}.
+    Each template row expects: {post_id, trid, language, elements: list}.
+    """
+    src_title_by_id = {str(f["id"]): _normalize_form_title(str(f.get("title") or "")) for f in source_forms}
+    tgt_ids = {str(f["id"]) for f in target_forms}
+    tgt_id_by_title: dict[str, str] = {}
+    for f in target_forms:
+        nt = _normalize_form_title(str(f.get("title") or ""))
+        if nt and nt not in tgt_id_by_title:
+            tgt_id_by_title[nt] = str(f["id"])
+
+    scope_trids: set[int] = set()
+    if target_template_ids is not None:
+        id_set = {int(x) for x in target_template_ids}
+        for t in target_templates:
+            if int(t.get("post_id") or 0) in id_set and int(t.get("trid") or 0) > 0:
+                scope_trids.add(int(t["trid"]))
+    else:
+        for t in target_templates:
+            if int(t.get("trid") or 0) > 0:
+                scope_trids.add(int(t["trid"]))
+
+    def _collect_form_refs(els: list[dict[str, Any]], out: list[str]) -> None:
+        for el in els or []:
+            if not isinstance(el, dict):
+                continue
+            if el.get("widgetType") == "fluent-form-widget":
+                fid = str((el.get("settings") or {}).get("form_list") or "")
+                if fid:
+                    out.append(fid)
+            children = el.get("elements")
+            if isinstance(children, list):
+                _collect_form_refs(children, out)
+
+    repair_actions: list[dict[str, Any]] = []
+    unresolved_refs: list[dict[str, Any]] = []
+    expanded_template_ids: list[int] = []
+    for t in target_templates:
+        trid = int(t.get("trid") or 0)
+        if scope_trids and trid not in scope_trids:
+            continue
+        pid = int(t.get("post_id") or 0)
+        expanded_template_ids.append(pid)
+        refs: list[str] = []
+        _collect_form_refs(t.get("elements") or [], refs)
+        for fid in refs:
+            if fid in tgt_ids:
+                continue
+            nt = src_title_by_id.get(fid, "")
+            mapped = tgt_id_by_title.get(nt)
+            if mapped:
+                repair_actions.append({
+                    "action": "remap_fluentform_widget_id",
+                    "post_id": pid,
+                    "trid": trid,
+                    "language": t.get("language"),
+                    "from_form_id": fid,
+                    "to_form_id": mapped,
+                    "matched_title": nt,
+                })
+            else:
+                unresolved_refs.append({
+                    "post_id": pid,
+                    "trid": trid,
+                    "language": t.get("language"),
+                    "missing_form_id": fid,
+                    "source_title": nt,
+                })
+
+    alerts: list[dict[str, Any]] = []
+    if repair_actions:
+        alerts.append({
+            "code": "fluentform_widget_id_remapped",
+            "severity": "high",
+            "count": len(repair_actions),
+        })
+    if unresolved_refs:
+        alerts.append({
+            "code": "fluentform_widget_id_unresolved",
+            "severity": "high",
+            "count": len(unresolved_refs),
+        })
+
+    return {
+        "ok": not (repair_actions or unresolved_refs),
+        "expanded_scope_trids": sorted(scope_trids),
+        "expanded_scope_template_ids": sorted(set(expanded_template_ids)),
+        "repair_actions": repair_actions,
+        "unresolved_refs": unresolved_refs,
+        "alerts": alerts,
+    }

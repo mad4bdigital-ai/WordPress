@@ -820,6 +820,92 @@ class TestPerfLayersGuards(unittest.TestCase):
         self.assertTrue(audit_cls_sensitive_css_not_deferred('<link id="uael-frontend-css" media="all" />')["ok"])
         self.assertFalse(audit_cls_sensitive_css_not_deferred('<link id="uael-frontend-css" media="print" onload="x" />')["ok"])
 
+
+    def test_jet_smart_filters_meta_parity_expands_to_wpml_siblings(self):
+        from reconciliation_post_apply_guards import audit_and_plan_jet_smart_filters_meta_parity
+
+        source = [{
+            "post_id": 16204,
+            "trid": 103767,
+            "language": "en",
+            "query_var": "destinations",
+            "meta": {
+                "_group_by_parent": "1",
+                "_group_collapsible": "1",
+                "_is_custom_query_var": "1",
+                "_custom_query_var": "_tax_query::destinations",
+                "_terms_relational_operator": "AND",
+            },
+        }]
+        target = [
+            {
+                "post_id": 16204,
+                "trid": 103767,
+                "language": "en",
+                "query_var": "destinations",
+                "meta": {"_terms_relational_operator": "OR"},
+            },
+            {
+                "post_id": 41892,
+                "trid": 103767,
+                "language": "ar",
+                "query_var": "destinations",
+                "meta": {"_terms_relational_operator": "OR"},
+            },
+            {
+                "post_id": 69195,
+                "trid": 103767,
+                "language": "it",
+                "query_var": "destinations",
+                "meta": {
+                    "_group_by_parent": "1",
+                    "_group_collapsible": "1",
+                    "_is_custom_query_var": "1",
+                    "_custom_query_var": "_tax_query::destinations",
+                    "_terms_relational_operator": "AND",
+                },
+            },
+        ]
+        res = audit_and_plan_jet_smart_filters_meta_parity(
+            source, target, target_filter_ids=[16204]
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["expanded_scope_filter_ids"], [16204, 41892, 69195])
+        repaired_ids = [a["post_id"] for a in res["repair_actions"]]
+        self.assertEqual(repaired_ids, [16204, 41892])
+        self.assertEqual(res["repair_actions"][0]["updates"]["_group_by_parent"], "1")
+        self.assertEqual(res["repair_actions"][0]["updates"]["_terms_relational_operator"], "AND")
+
+    def test_fluentform_widget_id_parity_remaps_by_title_across_siblings(self):
+        from reconciliation_post_apply_guards import audit_and_plan_fluentform_widget_id_parity
+
+        source_forms = [{"id": 8, "title": "Tour Order Form (#8) no destination images"}]
+        target_forms = [{"id": 7, "title": "Tour Order Form #8 no destination images"}]
+        templates = [
+            {
+                "post_id": 30774,
+                "trid": 500,
+                "language": "en",
+                "elements": [{"widgetType": "fluent-form-widget", "settings": {"form_list": "8"}}],
+            },
+            {
+                "post_id": 40495,
+                "trid": 500,
+                "language": "ar",
+                "elements": [{"widgetType": "fluent-form-widget", "settings": {"form_list": "8"}}],
+            },
+        ]
+        res = audit_and_plan_fluentform_widget_id_parity(
+            source_forms, target_forms, templates, target_template_ids=[30774]
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["expanded_scope_template_ids"], [30774, 40495])
+        self.assertEqual(len(res["repair_actions"]), 2)
+        self.assertEqual(res["repair_actions"][0]["from_form_id"], "8")
+        self.assertEqual(res["repair_actions"][0]["to_form_id"], "7")
+        self.assertEqual(res["unresolved_refs"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
 
