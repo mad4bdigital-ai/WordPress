@@ -148,7 +148,7 @@
  function clearTierHint(scopeNode){
   (scopeNode||document).querySelectorAll?.('.mad4b-tier-date-hint').forEach(el=>el.remove());
  }
- function showTierHint(row,form,key){if(typeof document.createElement!=='function')return;
+ function showTierHint(row,form,key){
   clearTierHint(row.closest('.jet-listing-grid__item')||document);
   const hint=document.createElement('div');
   hint.className='mad4b-tier-date-hint';
@@ -173,10 +173,13 @@
      grp.style.borderRadius=prevRadius;
     },2500);
    }
-   const focusTarget=raw&&(raw.type!=='hidden'&&raw.offsetParent!==null)
-    ?raw:(grp?.querySelector('input:not([type="hidden"]),button,[tabindex="0"]')||null);
-   if(focusTarget&&typeof focusTarget.focus==='function'){
-    try{focusTarget.focus({preventScroll:true});}catch(_){}
+   // Only focus the date input if it is empty; focusing an already-populated Flatpickr input re-opens the calendar popup.
+   if(!iso(raw?.value)){
+    const focusTarget=raw&&(raw.type!=='hidden'&&raw.offsetParent!==null)
+     ?raw:(grp?.querySelector('input:not([type="hidden"]),button,[tabindex="0"]')||null);
+    if(focusTarget&&typeof focusTarget.focus==='function'){
+     try{focusTarget.focus({preventScroll:true});}catch(_){}
+    }
    }
   }
  }
@@ -334,9 +337,16 @@
   if(!date||date.context!=='single')return true;
   if(form.dataset.mad4bDateDraftInvalid==='1'||
      form.dataset.mad4bDatePending==='1')return false;
+  const fieldIso=iso(form.querySelector('[name="datetime"]')?.value);
   const intent=date.request;
-  return intent?.status==='valid'&&intent.mode==='fixed'&&
-    Boolean(intent.from)&&iso(form.querySelector('[name="datetime"]')?.value)===intent.from;
+  if(intent?.status==='valid'&&intent.mode==='fixed'&&Boolean(intent.from)&&fieldIso===intent.from)return true;
+  // Also accept an explicitly populated valid arrival date when the Flex radio is not selected
+  // and URL intent is missing/stale after a direct Flatpickr selection or reload.
+  if(fieldIso){
+   const flexChecked=!!form.querySelector('input[type="radio"][value="flex"]:checked,input[type="radio"][value="flexible"]:checked');
+   if(!flexChecked && (!intent || intent.mode!=='flex'))return true;
+  }
+  return false;
  }
 
  // Read the live JetEngine tour-rates query result rendered in the DOM
@@ -980,7 +990,7 @@
       stateObj.fxByCur=stateObj.fxByCur||{};
       if(Number(data.fx_usd_to_target)>0)stateObj.fxByCur[dispCur]=Number(data.fx_usd_to_target);
       const rateGrid=document.querySelector('.jet-listing-grid__items.jet-listing-grid--46402[data-queried-id="'+rateId+'|WP_Post"]');
-      const tplStagesHost=(cfg.stagesHostSelector?document.querySelector(String(cfg.stagesHostSelector)):null)||document.querySelector('#mad4b-tour-section-59e3135 .e-con-inner')||document.querySelector('#tour_rates_accordion');
+      const tplStagesHost=document.querySelector('#mad4b-tour-section-59e3135 .elementor-25183 .e-con-inner')||document.querySelector('.elementor-25183 .e-con-inner');
       if(tplStagesHost&&Array.isArray(data.stages)&&data.stages.length){
        let sbox=tplStagesHost.querySelector('.mad4b-accom-stages-box');
        if(!sbox){

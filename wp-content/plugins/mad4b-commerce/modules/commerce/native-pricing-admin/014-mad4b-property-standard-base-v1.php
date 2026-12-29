@@ -145,7 +145,8 @@ final class MAD4B_Property_Standard_Base_V1 {
 
  public static function hotel_alternatives_for_revised_cruise_itinerary():array {
   $origin=home_url();
-  $aswan=(int)apply_filters('mad4b_property_standard_base_reference_id',0,$origin);
+  $aswan=$origin==='https://tours.dev.mad4b.com'?71495:
+    ($origin==='https://wayfatours.com'?71980:0);
   $ids=['Aswan'=>[$aswan],'Luxor'=>[36142,36293]];
   $result=[];
   foreach($ids as $destination=>$properties){

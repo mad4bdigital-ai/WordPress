@@ -285,6 +285,10 @@ final class MAD4B_Tour_Highlights_V1 {
         if(self::$relatedGroupStack)array_pop(self::$relatedGroupStack);
     }
 
+    public static function is_inside_related_group():bool {
+        return !empty(self::$relatedGroupStack) && (bool)end(self::$relatedGroupStack);
+    }
+
     public static function localize_native_grid($widget):void {
         if(empty(self::$relatedGroupStack) || !end(self::$relatedGroupStack)
             || !is_object($widget)

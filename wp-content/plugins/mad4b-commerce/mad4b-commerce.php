@@ -6,6 +6,16 @@
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
+
+/* MAD4B_EARLY_NATIVE_OWNERSHIP_BOOT */
+if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php';
+}
+if (is_readable(__DIR__ . '/includes/class-mad4b-explicit-shim-registry.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-explicit-shim-registry.php';
+}
+
+
 // Read-only company capability inventory; never a booking/payment grant.
 if (is_readable(__DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php')) { require_once __DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php'; }
 // Commercial qualification and decisions are owned by MAD4B Commerce.
@@ -166,7 +176,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.78';
+ public const VERSION='0.1.76';
  public static function installed():bool {return true;}
 }
 
@@ -229,7 +239,8 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
 
-$mad4b_pkg_ops_ctl = __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php';
-if ( is_readable( $mad4b_pkg_ops_ctl ) ) {
-	require_once $mad4b_pkg_ops_ctl;
-}
+/* MAD4B_NATIVE_MIGRATED_MU_LOADER */
+if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) { require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php'; }
+
+/* MAD4B_EXPLICIT_SHIM_REGISTRY */
+if (is_readable(__DIR__ . '/includes/class-mad4b-explicit-shim-registry.php')) { require_once __DIR__ . '/includes/class-mad4b-explicit-shim-registry.php'; }

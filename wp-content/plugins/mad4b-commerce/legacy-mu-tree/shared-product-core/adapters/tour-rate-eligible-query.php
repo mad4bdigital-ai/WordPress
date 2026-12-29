@@ -38,9 +38,15 @@ function shared_product_eligible_tour_rate_ids_internal_v1($tour_id,?string $day
  // verify every candidate's WPML language before quoting the audience price.
  $ajax_language=class_exists('MAD4B_Tour_Rates_Native_Lazy_V1',false)
   ? MAD4B_Tour_Rates_Native_Lazy_V1::trusted_ajax_language($tour_id):'';
+ $tour_lang='';
+ if($ajax_language==='' && has_filter('wpml_post_language_details')){
+  $td=apply_filters('wpml_post_language_details',null,$tour_id);
+  if(is_array($td) && !empty($td['language_code']))$tour_lang=(string)$td['language_code'];
+ }
+ $lang_filter=$ajax_language!==''?$ajax_language:$tour_lang;
  $candidate_ids=get_posts([
   'post_type'=>'tour-rates','post_status'=>'publish','fields'=>'ids',
-  'posts_per_page'=>-1,'nopaging'=>true,'suppress_filters'=>$ajax_language!=='',
+  'posts_per_page'=>-1,'nopaging'=>true,'suppress_filters'=>$lang_filter!=='',
   'meta_query'=>[
     ['key'=>'related_tour_id','value'=>(string)$tour_id,'compare'=>'='],
     ['key'=>'avilabile_status','value'=>'1','compare'=>'=']
@@ -57,13 +63,13 @@ function shared_product_eligible_tour_rate_ids_internal_v1($tour_id,?string $day
      $geo=MAD4B_Package_Rate_Component_Contract_V1::ratePropertyScope($rate_id);
      if(($geo['status']??'')==='destination_mismatch')continue;
   }
-  if($ajax_language!==''){
+  if($lang_filter!==''){
    if((int)get_post_meta($rate_id,'related_tour_id',true)!==$tour_id
       || get_post_status($rate_id)!=='publish'
       || get_post_type($rate_id)!=='tour-rates')continue;
    $wpml_details=apply_filters('wpml_post_language_details',null,$rate_id);
    if(!is_array($wpml_details)
-      || (string)($wpml_details['language_code']??'')!==$ajax_language)continue;
+      || (string)($wpml_details['language_code']??'')!==$lang_filter)continue;
   }
   if(function_exists('shared_product_cruise_rate_program_valid_v1')
     && !shared_product_cruise_rate_program_valid_v1($tour_id,$rate_id))continue;

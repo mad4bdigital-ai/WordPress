@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -1408,7 +1408,7 @@ final class MAD4B_Package_Ops_Control_V1 {
 
  public static function wpml_parity_audit(): array {
   global $wpdb;
-  $copy_keys = ['prop_puplic','trans_is_puplic','unit_is_public','prop_use_in_tour_rate_generation','trans_use_in_tour_rate_generation','trans_available_status','unit_available','avilabile_status','stop_sale','_qa_disallow_public_checkout','_mad4b_slot_inventory_available','trans_cost_currency','trans_cost_basis','trans_cost_sync_status','trans_profit_override_mode','trans_service_kind','_mad4b_transport_rate_id','property_double_cost','property_single_cost','property_triple_cost','property_start_cost','unit_start_price','base_amount','currency'];
+  $copy_keys = ['prop_puplic','trans_is_puplic','unit_is_public','prop_use_in_tour_rate_generation','trans_use_in_tour_rate_generation','trans_available_status','unit_available','avilabile_status','stop_sale','_qa_disallow_public_checkout','_mad4b_slot_inventory_available','trans_cost_currency','trans_cost_basis','trans_cost_sync_status','trans_profit_override_mode','trans_service_kind','_mad4b_transport_rate_id','property_double_cost','property_single_cost','property_triple_cost','property_start_cost','unit_start_price','base_amount','currency','trans_cost_base','trans_start_price','trans_price','prop_start_price','property_price','unit_double_cost','unit_price','cost','is_public','_mad4b_canonical_key','_mad4b_direct_cost_source_v1','_mad4b_direct_price_source_v1','related_properties_id','package_levels','prices_list','tours_package_1_prices','package_1_prices','package_2_prices','package_3_prices'];
   $s = get_option('icl_sitepress_settings', []);
   $cft = (array)($s['translation-management']['custom_fields_translation'] ?? []);
   $drift = [];
@@ -2937,8 +2937,17 @@ final class MAD4B_Package_Ops_Control_V1 {
    ]);
   }
   $out = [];
+  $cur_lang = apply_filters('wpml_current_language', null);
+  $seen_trids = [];
   foreach ($ids as $id) {
    $id = (int)$id;
+   if ($cur_lang) {
+    $el_lang = apply_filters('wpml_element_language_code', null, ['element_id' => $id, 'element_type' => 'transportations']);
+    if ($el_lang && $el_lang !== $cur_lang) continue;
+    $trid = apply_filters('wpml_element_trid', null, $id, 'post_transportations');
+    if ($trid && isset($seen_trids[$trid])) continue;
+    if ($trid) $seen_trids[$trid] = true;
+   }
    $title = strtolower(html_entity_decode(get_the_title($id), ENT_QUOTES, 'UTF-8'));
    $rd = (string)get_post_meta($id, '_mad4b_route_direction', true);
    if ($rd === '') {
