@@ -906,6 +906,43 @@ class TestPerfLayersGuards(unittest.TestCase):
         self.assertEqual(res["unresolved_refs"], [])
 
 
+
+    def test_taxonomy_hierarchy_catches_all_siblings_matching_wrong_parent_vs_central(self):
+        from reconciliation_post_apply_guards import audit_and_plan_taxonomy_hierarchy_wpml_parity
+
+        source = [
+            {"term_id": 498, "trid": 211498, "language": "en", "slug": "africa-containent", "name": "Africa", "parent": 0},
+            {"term_id": 499, "trid": 211499, "language": "en", "slug": "egypt", "name": "Egypt", "parent": 498},
+            {"term_id": 320, "trid": 104789, "language": "en", "slug": "red-sea", "name": "Red Sea", "parent": 499},
+            {"term_id": 124, "trid": 58532, "language": "en", "slug": "hurghada", "name": "Hurghada", "parent": 320},
+            {"term_id": 319, "trid": 104788, "language": "en", "slug": "marsa-alam", "name": "Marsa Alam", "parent": 320},
+        ]
+        target = []
+        for lang, africa, egypt, redsea, hurg, marsa in [
+            ("en", 498, 499, 320, 124, 319),
+            ("ar", 903, 659, 668, 128, 904),
+            ("it", 907, 658, 667, 905, 906),
+        ]:
+            target.extend([
+                {"term_id": africa, "trid": 211498, "language": lang, "slug": f"africa-{lang}", "name": "Africa", "parent": 0},
+                {"term_id": egypt, "trid": 211499, "language": lang, "slug": f"egypt-{lang}", "name": "Egypt", "parent": africa},
+                {"term_id": redsea, "trid": 104789, "language": lang, "slug": f"red-sea-{lang}", "name": "Red Sea", "parent": egypt},
+                # All siblings wrongly point to Egypt instead of Red Sea
+                {"term_id": hurg, "trid": 58532, "language": lang, "slug": f"hurghada-{lang}", "name": "Hurghada", "parent": egypt},
+                {"term_id": marsa, "trid": 104788, "language": lang, "slug": f"marsa-alam-{lang}", "name": "Marsa Alam", "parent": egypt},
+            ])
+        res = audit_and_plan_taxonomy_hierarchy_wpml_parity(
+            "destinations", source, target,
+            target_languages=("en", "ar", "it"),
+            target_term_ids=[124, 319],
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["cross_lang_parents"], [])
+        self.assertEqual(len(res["parent_repair_actions"]), 6)
+        repaired_map = {a["term_id"]: a["expected_parent"] for a in res["parent_repair_actions"]}
+        self.assertEqual(repaired_map, {124: 320, 128: 668, 905: 667, 319: 320, 904: 668, 906: 667})
+
+
 if __name__ == "__main__":
     unittest.main()
 
