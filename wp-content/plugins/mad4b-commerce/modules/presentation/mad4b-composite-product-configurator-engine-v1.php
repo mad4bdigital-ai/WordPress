@@ -1172,23 +1172,50 @@ class MAD4B_Composite_Product_Configurator_Engine_V1 {
                     $tr_overflow = $rid > 0 ? strtolower(trim((string) get_post_meta($rid, 'mad4b_overflow_mode', true))) : 'separate_vehicle';
                     if (!in_array($tr_overflow, ['separate_vehicle', 'seat_swap'], true)) $tr_overflow = 'separate_vehicle';
                     $tr_bps = $rid > 0 ? max(1, (int) get_post_meta($rid, 'mad4b_bags_per_seat', true)) : 1;
-                    $tr_hay = strtolower($rtitle . " " . $rtype); $tr_mode = (strpos($tr_hay, "rail") !== false || strpos($tr_hay, "station") !== false || strpos($tr_hay, "train") !== false || strpos($tr_hay, "قطار") !== false || strpos($tr_hay, "محطة") !== false) ? "rail" : ((strpos($tr_hay, "airport") !== false || strpos($tr_hay, "flight") !== false || strpos($tr_hay, "مطار") !== false || strpos($tr_hay, "طيران") !== false) ? "airport" : "general"); $tr_fallback = "<div class=\"mad4b-tl-v11-addon-card is-transfer-card\" data-role=\"included_transfer_card\" data-transfer-id=\"" . $rid . "\" data-seat-capacity=\"" . esc_attr($tr_seats) . "\" data-luggage-capacity=\"" . esc_attr($tr_luggage) . "\" data-transfer-mode=\"" . esc_attr($tr_mode) . "\" data-overflow-mode=\"" . esc_attr($tr_overflow) . "\" data-bags-per-seat=\"" . esc_attr((string)$tr_bps) . "\" data-transfer-title=\"" . esc_attr($rtitle) . "\">"
+                    $tr_vt_terms = $rid > 0 ? wp_get_object_terms($rid, 'transport-vehicle-types', ['fields' => 'slugs']) : [];
+                    if (is_wp_error($tr_vt_terms)) $tr_vt_terms = [];
+                    $tr_pkg_terms = $rid > 0 ? wp_get_object_terms($rid, 'package_levels', ['fields' => 'slugs']) : [];
+                    if (is_wp_error($tr_pkg_terms)) $tr_pkg_terms = [];
+                    $is_gold_plus_tr = !empty(array_intersect(['gold-package', 'platinum-package', 'diamond-package'], (array)$tr_pkg_terms));
+                    $vt_order = $is_gold_plus_tr
+                        ? ['limousine' => 'Limousine', 'luxury-7-seats' => 'Luxury 7-Seats', 'hiace' => 'HiAce', 'coaster' => 'Coaster', 'bus' => 'Bus']
+                        : ['hiace' => 'HiAce', 'coaster' => 'Coaster', 'bus' => 'Bus', 'limousine' => 'Limousine', 'luxury-7-seats' => 'Luxury 7-Seats'];
+                    $vt_badges = '';
+                    foreach ($vt_order as $v_slug => $v_lbl) {
+                        if (in_array($v_slug, (array)$tr_vt_terms, true)) {
+                            $is_lux = in_array($v_slug, ['limousine', 'luxury-7-seats'], true);
+                            $vt_cls = ($is_lux && $is_gold_plus_tr) ? 'mad4b-tl-v8-ctx-badge is-transfer is-gold-vehicle' : 'mad4b-tl-v8-ctx-badge is-vehicle-chip';
+                            $vt_badges .= "<span class=\"" . $vt_cls . "\" data-vehicle-slug=\"" . esc_attr($v_slug) . "\">" . esc_html($v_lbl) . "</span>";
+                        }
+                    }
+                    $vt_row = $vt_badges !== '' ? "<div class=\"mad4b-tl-v11-vehicle-chips\" style=\"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px\">" . $vt_badges . "</div>" : "";
+                    $tr_vt_attr = esc_attr(implode(',', (array)$tr_vt_terms));
+                    $tr_pkg_attr = esc_attr(implode(',', (array)$tr_pkg_terms));
+                    $tr_hay = strtolower($rtitle . " " . $rtype); $tr_mode = (strpos($tr_hay, "rail") !== false || strpos($tr_hay, "station") !== false || strpos($tr_hay, "train") !== false || strpos($tr_hay, "قطار") !== false || strpos($tr_hay, "محطة") !== false) ? "rail" : ((strpos($tr_hay, "airport") !== false || strpos($tr_hay, "flight") !== false || strpos($tr_hay, "مطار") !== false || strpos($tr_hay, "طيران") !== false) ? "airport" : "general"); $tr_fallback = "<div class=\"mad4b-tl-v11-addon-card is-transfer-card\" data-role=\"included_transfer_card\" data-transfer-id=\"" . $rid . "\" data-seat-capacity=\"" . esc_attr($tr_seats) . "\" data-luggage-capacity=\"" . esc_attr($tr_luggage) . "\" data-transfer-mode=\"" . esc_attr($tr_mode) . "\" data-overflow-mode=\"" . esc_attr($tr_overflow) . "\" data-bags-per-seat=\"" . esc_attr((string)$tr_bps) . "\" data-vehicle-types=\"" . $tr_vt_attr . "\" data-package-levels=\"" . $tr_pkg_attr . "\" data-transfer-title=\"" . esc_attr($rtitle) . "\">"
                         . "<div class=\"mad4b-tl-v11-addon-media is-transfer\">{$tr_media}</div>"
                         . "<div class=\"mad4b-tl-v11-addon-body\">"
                         . "<div class=\"mad4b-tl-v11-addon-title\">" . esc_html($rtitle) . "</div>"
                         . "<div class=\"mad4b-tl-v11-addon-meta\"><span class=\"mad4b-tl-v8-ctx-badge is-transfer\">" . esc_html($tr_type_lbl) . "</span><span class=\"mad4b-tl-v8-ctx-badge is-included-badge\">✓ INCLUDED</span></div>"
+                        . $vt_row
                         . "</div></div>";
-                    $out .= self::render_card_from_jet_listing('mad4b_tl_transfer_card_listing_id', [
+                    $tr_rendered = self::render_card_from_jet_listing('mad4b_tl_transfer_card_listing_id', [
                         '{{TRANSFER_ID}}'      => (string)$rid,
                         '{{SEAT_CAPACITY}}'    => esc_attr($tr_seats),
                         '{{LUGGAGE_CAPACITY}}' => esc_attr($tr_luggage),
                         '{{TRANSFER_MODE}}'    => esc_attr($tr_mode),
                         '{{OVERFLOW_MODE}}'    => esc_attr($tr_overflow),
                         '{{BAGS_PER_SEAT}}'    => esc_attr((string)$tr_bps),
+                        '{{VEHICLE_TYPES}}'    => $tr_vt_attr,
+                        '{{PACKAGE_LEVELS}}'   => $tr_pkg_attr,
+                        '{{VEHICLE_CHIPS}}'    => $vt_row,
                         '{{MEDIA_HTML}}'       => $tr_media,
                         '{{TITLE}}'       => esc_html($rtitle),
                         '{{TYPE_LABEL}}'  => esc_html($tr_type_lbl),
                     ], $tr_fallback);
+                    if ($vt_row !== '' && strpos($tr_rendered, 'mad4b-tl-v11-vehicle-chips') === false) {
+                        $tr_rendered = preg_replace('/(<div class="mad4b-tl-v11-addon-body">.*?)(<\/div>\s*<\/div>\s*)$/s', '$1' . $vt_row . '$2', $tr_rendered, 1);
+                    }
+                    $out .= $tr_rendered;
                 }
                 $out .= "</div>";
             }
