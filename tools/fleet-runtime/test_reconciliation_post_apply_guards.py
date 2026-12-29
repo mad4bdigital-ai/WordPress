@@ -2436,3 +2436,49 @@ class TestWpmlTaxTermmetaAndAbilitiesGuards(unittest.TestCase):
         self.assertEqual(res["drift_count"], 2)
         fields = {d["field"] for d in res["drifts"]}
         self.assertEqual(fields, {"tour_origin_location_term", "destination_public_status"})
+
+    def test_template_post_type_collision_guard(self):
+        ok_res = guards.audit_template_post_type_collision_guard(
+            81527, "elementor_library", "post_elementor_library"
+        )
+        self.assertTrue(ok_res["ok"])
+        bad_res = guards.audit_template_post_type_collision_guard(
+            56127, "jet-smart-filters", "post_jet-smart-filters"
+        )
+        self.assertFalse(bad_res["ok"])
+        self.assertIn("post_type_mismatch:jet-smart-filters!=elementor_library", bad_res["issues"])
+        self.assertIn("icl_element_type_mismatch:post_jet-smart-filters!=post_elementor_library", bad_res["issues"])
+
+    def test_translated_hero_template_parity(self):
+        ref = {"template_id": 41727, "trid": 418257, "has_nested_tabs": True, "has_ajax_search": True}
+        translated = {
+            "ar": {"template_id": 47116, "trid": 418257, "post_type": "elementor_library", "has_nested_tabs": True, "has_ajax_search": True},
+            "de": {"template_id": 25966, "trid": 261792, "post_type": "elementor_library", "has_nested_tabs": False, "has_ajax_search": False},
+            "fr": {"template_id": 0, "trid": None, "post_type": None, "has_nested_tabs": False, "has_ajax_search": False},
+            "es": {"template_id": 56127, "trid": 418257, "post_type": "jet-smart-filters", "has_nested_tabs": True, "has_ajax_search": True},
+        }
+        res = guards.audit_translated_hero_template_parity(ref, translated, legacy_template_ids={25904, 25966, 25964, 40096})
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["drift_count"], 3)
+        by_lang = {d["lang"]: d["reasons"] for d in res["drifts"]}
+        self.assertIn("legacy_template_id:25966", by_lang["de"])
+        self.assertIn("trid_mismatch:261792!=418257", by_lang["de"])
+        self.assertIn("missing_nested_tabs_widget", by_lang["de"])
+        self.assertIn("missing_or_zero_template_id", by_lang["fr"])
+        self.assertIn("post_type_collision:jet-smart-filters", by_lang["es"])
+
+    def test_hero_container_negative_margin_clip(self):
+        clipped = guards.audit_hero_container_negative_margin_clip(
+            "hidden",
+            "selector { position: relative !important; overflow: hidden !important; }",
+            -80,
+        )
+        self.assertFalse(clipped["ok"])
+        self.assertTrue(clipped["clips_negative_margin_child"])
+        fixed = guards.audit_hero_container_negative_margin_clip(
+            "",
+            "selector { position: relative !important; overflow: visible !important; } selector > .elementor-background-video-container { overflow: hidden !important; }",
+            -80,
+        )
+        self.assertTrue(fixed["ok"])
+        self.assertFalse(fixed["clips_negative_margin_child"])

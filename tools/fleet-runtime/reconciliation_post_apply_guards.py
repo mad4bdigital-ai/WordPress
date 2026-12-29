@@ -5364,3 +5364,93 @@ def audit_wpml_field_translation_settings(
         "drift_count": len(drifts),
         "drifts": drifts[:200],
     }
+
+
+def audit_template_post_type_collision_guard(
+    post_id: int,
+    post_type: str,
+    icl_element_type: str | None = None,
+    expected_post_type: str = "elementor_library",
+) -> dict[str, Any]:
+    """Block Elementor template writes when a post ID belongs to a different post_type."""
+    issues: list[str] = []
+    if post_type != expected_post_type:
+        issues.append(f"post_type_mismatch:{post_type}!={expected_post_type}")
+    expected_icl = f"post_{expected_post_type}"
+    if icl_element_type is not None and icl_element_type != expected_icl:
+        issues.append(f"icl_element_type_mismatch:{icl_element_type}!={expected_icl}")
+    return {
+        "ok": len(issues) == 0,
+        "post_id": int(post_id),
+        "post_type": post_type,
+        "expected_post_type": expected_post_type,
+        "icl_element_type": icl_element_type,
+        "issues": issues,
+    }
+
+
+def audit_translated_hero_template_parity(
+    default_lang_hero: dict[str, Any],
+    translated_heroes: dict[str, dict[str, Any]],
+    legacy_template_ids: set[int] | None = None,
+) -> dict[str, Any]:
+    """Detect WPML-translated homepage hero templates that drift from the default language.
+
+    Checks for missing/zero template IDs, legacy template IDs, post_type collisions,
+    trid mismatch, and nested-tabs/ajax-search widget parity.
+    """
+    legacy_ids = set(legacy_template_ids or ())
+    ref_trid = default_lang_hero.get("trid")
+    ref_nested = bool(default_lang_hero.get("has_nested_tabs"))
+    ref_search = bool(default_lang_hero.get("has_ajax_search"))
+    drifts: list[dict[str, Any]] = []
+    for lang, info in sorted(translated_heroes.items()):
+        reasons: list[str] = []
+        tid = int(info.get("template_id") or 0)
+        if tid <= 0:
+            reasons.append("missing_or_zero_template_id")
+        elif tid in legacy_ids:
+            reasons.append(f"legacy_template_id:{tid}")
+        pt = info.get("post_type")
+        if pt is not None and pt != "elementor_library":
+            reasons.append(f"post_type_collision:{pt}")
+        trid = info.get("trid")
+        if ref_trid is not None and trid is not None and int(trid) != int(ref_trid):
+            reasons.append(f"trid_mismatch:{trid}!={ref_trid}")
+        if ref_nested and not bool(info.get("has_nested_tabs")):
+            reasons.append("missing_nested_tabs_widget")
+        if ref_search and not bool(info.get("has_ajax_search")):
+            reasons.append("missing_ajax_search_widget")
+        if reasons:
+            drifts.append({"lang": lang, "template_id": tid, "reasons": reasons})
+    return {
+        "ok": len(drifts) == 0,
+        "reference_trid": ref_trid,
+        "drift_count": len(drifts),
+        "drifts": drifts,
+    }
+
+
+def audit_hero_container_negative_margin_clip(
+    container_overflow: str,
+    custom_css: str,
+    child_margin_bottom_px: int,
+) -> dict[str, Any]:
+    """Flag hero outer containers that clip negative-margin search/tabs containers."""
+    has_css_hidden = "overflow: hidden" in (custom_css or "").lower() or "overflow:hidden" in (custom_css or "").lower()
+    # Only consider the container selector rule clipping if it does not restrict to video container only
+    selector_hidden = False
+    for block in (custom_css or "").split("}"):
+        if "overflow" in block.lower() and "hidden" in block.lower():
+            if "background-video-container" not in block.lower():
+                selector_hidden = True
+                break
+    overflow_clips = (container_overflow or "").strip().lower() == "hidden" or selector_hidden
+    clips_child = overflow_clips and int(child_margin_bottom_px) < 0
+    return {
+        "ok": not clips_child,
+        "clips_negative_margin_child": clips_child,
+        "overflow_clips": overflow_clips,
+        "has_css_hidden": has_css_hidden,
+        "child_margin_bottom_px": int(child_margin_bottom_px),
+    }
