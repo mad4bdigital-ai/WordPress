@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.230
+ * Version: 0.4.231
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -39,7 +39,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.230' );
+define( 'MAD4B_SCP_VERSION', '0.4.231' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -47,6 +47,8 @@ MAD4B_SCP_Runtime_Phase_Diagnostics::boot();
 // Lightweight, source-verified JetEngine Tour Highlights consumer.
 // Register before the optional fastpath return so Elementor/JetEngine AJAX works.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-tour-highlights-v1.php';
+// Additive, bounded ID->Title/Name enricher for MAD4B REST/MCP responses.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-entity-label-enricher-v1.php';
 define( 'MAD4B_SCP_BOOT_RUNTIME_FILE_SHA256', is_readable( __FILE__ ) ? hash_file( 'sha256', __FILE__ ) : '' );
 $mad4b_scp_boot_provenance_path = MAD4B_SCP_DIR . 'MAD4B-BUILD-PROVENANCE.json';
 define( 'MAD4B_SCP_BOOT_PROVENANCE_SHA256', is_readable( $mad4b_scp_boot_provenance_path ) ? hash_file( 'sha256', $mad4b_scp_boot_provenance_path ) : '' );
