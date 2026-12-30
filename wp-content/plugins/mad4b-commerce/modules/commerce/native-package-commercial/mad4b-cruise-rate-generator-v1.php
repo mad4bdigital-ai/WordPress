@@ -1462,7 +1462,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.11';
+        public const SCHEMA_VERSION = '20261230.12';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
         public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
         public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
@@ -1753,6 +1753,31 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                 'updated_at' => gmdate('c'),
             ];
             update_option(self::QUEUE_OPTION, $q, false);
+            if (class_exists('MAD4B_CP_Notifications', false)) {
+                $fp = substr(hash('sha256', 'central|unit_web_reference_fallback_active|' . $unit_id), 0, 32);
+                MAD4B_CP_Notifications::ingest_batch([
+                    'source' => 'mad4b-component-pricing-v1',
+                    'observed_at' => gmdate('c'),
+                    'overall_ok' => false,
+                    'notifications' => [[
+                        'fingerprint' => $fp,
+                        'source' => 'mad4b-component-pricing-v1',
+                        'site' => 'central',
+                        'domain' => 'tours.dev.mad4b.com',
+                        'code' => 'unit_web_reference_fallback_active',
+                        'severity' => 'medium',
+                        'title' => sprintf('[central] Unit #%d using %s pending Reservations cost (%s %s)', $unit_id, $res['price_source'], $res['amount'], $res['currency']),
+                        'count' => 1,
+                        'samples' => [[
+                            'unit_id' => $unit_id,
+                            'title' => (string) get_the_title($unit_id),
+                            'amount' => $res['amount'],
+                            'currency' => $res['currency'],
+                            'price_source' => $res['price_source'],
+                        ]],
+                    ]],
+                ]);
+            }
         }
 
         public static function audit_property(int $property_id, string $season = 'winter', string $occupancy = 'double', string $target_currency = ''): array
@@ -1996,6 +2021,166 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                 'published_rates_count' => count($rows),
                 'rates_would_change' => $would_change,
                 'sample_rows' => array_slice($rows, 0, 4),
+            ];
+        }
+
+        public static function emit_control_plane_notifications(array $notifications, bool $full_scan = false): array
+        {
+            if (!class_exists('MAD4B_CP_Notifications', false)) {
+                return ['ok' => false, 'reason' => 'MAD4B_CP_Notifications_unavailable'];
+            }
+            $batch = [
+                'source' => 'mad4b-component-pricing-v1',
+                'observed_at' => gmdate('c'),
+                'overall_ok' => empty($notifications),
+                'notifications' => array_values($notifications),
+            ];
+            if ($full_scan) {
+                $batch['sites_evaluated'] = ['central'];
+            }
+            return MAD4B_CP_Notifications::ingest_batch($batch);
+        }
+
+        public static function scan_and_notify_gaps(array $focus_tour_ids = [60617, 60437]): array
+        {
+            global $wpdb;
+            $domain = 'tours.dev.mad4b.com';
+            $src = 'mad4b-component-pricing-v1';
+            $notifs = [];
+            $mk = static function (string $code, string $key, string $severity, string $title, int $count, array $samples = []) use ($domain, $src): array {
+                return [
+                    'fingerprint' => substr(hash('sha256', "central|{$code}|{$key}"), 0, 32),
+                    'source' => $src,
+                    'site' => 'central',
+                    'domain' => $domain,
+                    'code' => $code,
+                    'severity' => $severity,
+                    'title' => $title,
+                    'count' => max(1, $count),
+                    'samples' => array_slice($samples, 0, 10),
+                ];
+            };
+
+            // 1. Units using web reference fallback (from review queue)
+            $q = get_option('mad4b_property_fallback_review_queue_v1', []);
+            if (is_array($q)) {
+                foreach ($q as $uid => $it) {
+                    $uid = (int) $uid;
+                    if ($uid <= 0) { continue; }
+                    $notifs[] = $mk(
+                        'unit_web_reference_fallback_active',
+                        (string) $uid,
+                        'medium',
+                        sprintf('[central] Unit #%d using %s pending Reservations cost (%s %s)', $uid, $it['price_source'] ?? 'web_reference_fallback', $it['sample_amount'] ?? 0, $it['currency'] ?? 'USD'),
+                        1,
+                        [$it]
+                    );
+                }
+            }
+
+            // 2. Focus tours: package mismatch + on-request units + unpriced child units
+            foreach (array_unique(array_map('intval', $focus_tour_ids)) as $tid) {
+                $props = self::resolve_tour_properties($tid);
+                $tour_pkgs = self::resolve_tour_package_terms($tid);
+                if ($tid === 60437 && empty($props)) {
+                    $props = [36140, 35943]; // proposed Cairo + Cruise candidate review
+                }
+                foreach ($props as $pid) {
+                    $p_pkgs = wp_get_object_terms($pid, 'package_levels', ['fields' => 'ids']);
+                    $p_pkgs = (!is_wp_error($p_pkgs) && is_array($p_pkgs)) ? array_map('intval', $p_pkgs) : [];
+                    if (!empty($tour_pkgs) && !empty($p_pkgs) && empty(array_intersect($tour_pkgs, $p_pkgs))) {
+                        $notifs[] = $mk(
+                            'tour_package_level_mismatch',
+                            "{$tid}:{$pid}",
+                            'high',
+                            sprintf('[central] Package mismatch: tour #%d (%s) vs property #%d (%s)', $tid, implode(',', $tour_pkgs), $pid, implode(',', $p_pkgs)),
+                            1,
+                            [['tour_id' => $tid, 'tour_pkgs' => $tour_pkgs, 'property_id' => $pid, 'property_pkgs' => $p_pkgs]]
+                        );
+                    }
+                    $p_start = (float) get_post_meta($pid, 'prop_start_price', true);
+                    if (class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
+                        $units = MAD4B_Unit_Tier_Pricing_Bridge_V1::units_for_property($pid, '', 'winter', 'USD', $tour_pkgs);
+                        $unpriced_units = [];
+                        foreach ($units as $u) {
+                            if ((float) ($u['costs']['double_cost'] ?? 0) <= 0) {
+                                $unpriced_units[] = ['unit_id' => (int) $u['unit_id'], 'title' => (string) $u['title'], 'reason' => (string) ($u['costs']['source'] ?? 'missing')];
+                            }
+                        }
+                        if ($p_start > 0 && count($units) > 0 && count($unpriced_units) === count($units)) {
+                            $notifs[] = $mk(
+                                'property_units_unpriced_with_start_price',
+                                (string) $pid,
+                                'medium',
+                                sprintf('[central] Property #%d has prop_start_price=%s USD but all %d child units are unpriced', $pid, $p_start, count($units)),
+                                count($units),
+                                $unpriced_units
+                            );
+                        } elseif ($p_start <= 0 && !empty($unpriced_units)) {
+                            foreach ($unpriced_units as $uu) {
+                                $notifs[] = $mk(
+                                    'unit_on_request_missing_price',
+                                    (string) $uu['unit_id'],
+                                    'low',
+                                    sprintf('[central] Unit #%d (%s) is on-request / missing tariff under property #%d', $uu['unit_id'], $uu['title'], $pid),
+                                    1,
+                                    [$uu]
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Published EN tour_mode=tour packages: unlinked components & start_price < tour_start_cost
+            $en_tours = $wpdb->get_results("
+                SELECT p.ID, p.post_title,
+                       MAX(CASE WHEN pm.meta_key='start_price' THEN CAST(pm.meta_value AS DECIMAL(10,2)) END) AS sp,
+                       MAX(CASE WHEN pm.meta_key='tour_start_cost' THEN CAST(pm.meta_value AS DECIMAL(10,2)) END) AS sc,
+                       MAX(CASE WHEN pm.meta_key='related_property_id' THEN pm.meta_value END) AS rp
+                FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->postmeta} tm ON tm.post_id = p.ID AND tm.meta_key = 'tour_mode' AND tm.meta_value = 'tour'
+                INNER JOIN {$wpdb->prefix}icl_translations icl ON icl.element_id = p.ID AND icl.element_type = 'post_tours-and-activities' AND icl.language_code = 'en'
+                LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+                WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
+                GROUP BY p.ID ORDER BY p.ID ASC
+            ");
+            $unlinked = [];
+            $underpriced = [];
+            foreach ((array) $en_tours as $t) {
+                if (empty($t->rp) || (int) $t->rp <= 0) {
+                    $unlinked[] = ['tour_id' => (int) $t->ID, 'title' => (string) $t->post_title];
+                }
+                if ((float) $t->sp > 0 && (float) $t->sc > 0 && (float) $t->sp < (float) $t->sc) {
+                    $underpriced[] = ['tour_id' => (int) $t->ID, 'title' => (string) $t->post_title, 'start_price' => (float) $t->sp, 'tour_start_cost' => (float) $t->sc];
+                }
+            }
+            if (!empty($unlinked)) {
+                $notifs[] = $mk(
+                    'tour_unlinked_components',
+                    'en_package_tours',
+                    'medium',
+                    sprintf('[central] %d published EN package tours lack linked properties/transports', count($unlinked)),
+                    count($unlinked),
+                    $unlinked
+                );
+            }
+            if (!empty($underpriced)) {
+                $notifs[] = $mk(
+                    'tour_start_price_below_cost',
+                    'en_package_tours',
+                    'high',
+                    sprintf('[central] %d published EN package tours have start_price below tour_start_cost', count($underpriced)),
+                    count($underpriced),
+                    $underpriced
+                );
+            }
+
+            $receipt = self::emit_control_plane_notifications($notifs, true);
+            return [
+                'notifications_prepared' => count($notifs),
+                'receipt' => $receipt,
+                'codes' => array_count_values(array_column($notifs, 'code')),
             ];
         }
     }
