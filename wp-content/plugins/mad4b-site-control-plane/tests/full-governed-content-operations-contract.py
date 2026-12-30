@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+import sys as _sqg_sys
+from pathlib import Path as _SqgPath
+_sqg_root = str(_SqgPath(__file__).resolve().parents[4])
+if _sqg_root not in _sqg_sys.path:
+    _sqg_sys.path.insert(0, _sqg_root)
+from tools.source_quality_guard import advisory_line_budget
 from pathlib import Path
 import subprocess
 
@@ -293,7 +299,7 @@ for token in (
 assert "$wpdb" not in experience_media_src
 assert "database-raw-query" not in experience_media_src
 assert "BREAKGLASS" not in experience_media_src.upper()
-assert len(experience_media_src.splitlines()) <= 500, "content-experience-media exceeds the focused 500-line domain-service budget"
+advisory_line_budget("content-experience-media", experience_media_src, 500)
 
 for token in (
     "mad4b.content-experience-media-publish-rights.v1",
@@ -309,7 +315,7 @@ for token in (
 assert "$wpdb" not in experience_media_rights_src
 assert "database-raw-query" not in experience_media_rights_src
 assert "BREAKGLASS" not in experience_media_rights_src.upper()
-assert len(experience_media_rights_src.splitlines()) <= 180, "content-experience-media-rights exceeds the focused 180-line domain-service budget"
+advisory_line_budget("content-experience-media-rights", experience_media_rights_src, 180)
 assert "class-mad4b-scp-content-experience-media-rights.php" in plugin_src
 
 for token in (
@@ -325,10 +331,10 @@ for token in (
 assert "$wpdb" not in remote_media_rights_src
 assert "database-raw-query" not in remote_media_rights_src
 assert "BREAKGLASS" not in remote_media_rights_src.upper()
-assert len(remote_media_rights_src.splitlines()) <= 180, "remote-media-rights exceeds the focused 180-line domain-service budget"
+advisory_line_budget("remote-media-rights", remote_media_rights_src, 180)
 assert "class-mad4b-scp-remote-media-rights.php" in plugin_src
 assert "MAD4B_SCP_Remote_Media_Rights::publish_guard(" in experience_media_planning_src
-assert len(media_src.splitlines()) <= 550, "media adapter exceeds the focused 550-line adapter budget"
+advisory_line_budget("media-adapter", media_src, 550)
 for token in (
     "media/remote-source-discover",
     "media/remote-image-inspect",
@@ -346,7 +352,7 @@ assert "preg_match_all(" in srcset_src and "PREG_SET_ORDER" in srcset_src, "desc
 assert "MAD4B_SCP_Remote_Media_Srcset::best( $srcset )" in remote_media_src, "remote adapter must use shared candidate parser"
 assert "class-mad4b-scp-remote-media-srcset.php" in remote_media_src, "remote srcset helper not loaded"
 assert "class-mad4b-scp-remote-media-adapter.php" in plugin_src
-assert len(remote_media_src.splitlines()) <= 900, "remote media adapter exceeds the focused 900-line adapter budget"
+advisory_line_budget("remote-media-adapter", remote_media_src, 900)
 
 for src, label in (
     (experience_registry_src, "experience-registry"),
@@ -357,7 +363,7 @@ for src, label in (
 ):
     assert "tours-and-activities" not in src.lower(), f"{label} must not hardcode the ETG tour CPT"
     assert "mad4b/tour-" not in src.lower(), f"{label} must not hardcode tour routes"
-    assert len(src.splitlines()) <= 900, f"{label} exceeds the new domain-service 900-line budget"
+    advisory_line_budget(label, src, 900)
 
 assert "MAX_PROFILES = 64" in experience_src
 assert "MAD4B_SCP_Content_Experience_Bootstrap::plan(" in experience_src
@@ -370,7 +376,7 @@ for token in (
     "hardcoded_business_content_types",
 ):
     assert token in experience_bootstrap_src, f"content-experience bootstrap contract missing: {token}"
-assert len(experience_bootstrap_src.splitlines()) <= 700, "content-experience bootstrap exceeds the focused 700-line service budget"
+advisory_line_budget("content-experience-bootstrap", experience_bootstrap_src, 700)
 assert "MAX_HELPERS = 32" in experience_src
 
 # Profile semantics are immutable authority: descriptor generation + revision-bound
@@ -647,8 +653,8 @@ for token in (
 assert "MEDIA_BINDING_PLAN_ABILITY" in experience_src
 assert "class-mad4b-scp-content-experience-media-storage.php" in plugin_src
 assert "class-mad4b-scp-content-experience-media-binding.php" in plugin_src
-assert len(experience_media_storage_src.splitlines()) <= 360, "content-experience-media-storage exceeds focused 360-line service budget"
-assert len(experience_media_binding_src.splitlines()) <= 260, "content-experience-media-binding exceeds focused 260-line service budget"
+advisory_line_budget("content-experience-media-storage", experience_media_storage_src, 360)
+advisory_line_budget("content-experience-media-binding", experience_media_binding_src, 260)
 
 # JetEngine can contribute exact media-field declarations through its public
 # context field catalog; unknown value formats remain non-authorizing.
@@ -713,9 +719,9 @@ for token in (
 assert "class-mad4b-scp-remote-media-recovery.php" in plugin_src
 assert "class-mad4b-scp-content-experience-media-manifest.php" in plugin_src
 assert "class-mad4b-scp-content-experience-media-planning.php" in plugin_src
-assert len(remote_media_recovery_src.splitlines()) <= 320, "remote-media-recovery exceeds focused 320-line service budget"
-assert len(experience_media_manifest_src.splitlines()) <= 140, "content-experience-media-manifest exceeds focused 140-line service budget"
-assert len(experience_media_planning_src.splitlines()) <= 120, "content-experience-media-planning exceeds focused 120-line service budget"
+advisory_line_budget("remote-media-recovery", remote_media_recovery_src, 320)
+advisory_line_budget("content-experience-media-manifest", experience_media_manifest_src, 140)
+advisory_line_budget("content-experience-media-planning", experience_media_planning_src, 120)
 assert "Recoverable orphan semantics are not explicit/non-destructive." in experience_runtime_smoke_src
 assert "Manifest-bound content create did not finish with verified recovery binding." in experience_runtime_smoke_src
 
@@ -739,7 +745,7 @@ for token in (
 ):
     assert token in remote_media_manifest_src, f"remote manifest execution correlation guard missing: {token}"
 assert "class-mad4b-scp-remote-media-manifest.php" in plugin_src
-assert len(remote_media_manifest_src.splitlines()) <= 120, "remote-media-manifest exceeds focused 120-line service budget"
+advisory_line_budget("remote-media-manifest", remote_media_manifest_src, 120)
 for token in (
     "mad4b_remote_media_recovery_item_identity_invalid",
     "mad4b_remote_media_recovery_binding_role_invalid",

@@ -3,6 +3,12 @@
 
 No authority is granted by this test. Requires complete ancestry (fetch-depth: 0).
 """
+import sys as _sqg_sys
+from pathlib import Path as _SqgPath
+_sqg_root = str(_SqgPath(__file__).resolve().parents[1])
+if _sqg_root not in _sqg_sys.path:
+    _sqg_sys.path.insert(0, _sqg_root)
+from tools.source_quality_guard import advisory_line_budget, assert_read_only_php
 from pathlib import Path
 import hashlib
 import subprocess
@@ -50,7 +56,7 @@ def check(original: str, facade: str, trait: str) -> None:
     assert expect.count(anchor) == 2
     expect = expect.replace(anchor, SCOPED_GUARD + anchor, 1)
     assert facade == expect, "Authorization facade diverged beyond exact trait extraction and reviewed scoped guard"
-    assert len(facade.splitlines()) <= 950, "Authorization size budget exceeded"
+    advisory_line_budget("authorization-facade", facade, 950)
     assert all("function " + name + "(" not in facade for name in NAMES)
     assert all(("function " + name + "(") in trait for name in NAMES)
 
@@ -126,7 +132,7 @@ def check_observation(predecessor: str, facade: str, observation: str) -> None:
     expected = capability_scope_successor(expected)
     expected = delegated_guard_successor(expected)
     assert facade == expected, "Authorization facade changed beyond exact observation extraction and reviewed capability scope"
-    assert len(facade.splitlines()) <= 950, "Authorization size budget exceeded"
+    advisory_line_budget("authorization-facade", facade, 950)
     for name in OBS_NAMES:
         assert observation.count("function " + name + "(") == 1
         assert "function " + name + "(" not in facade

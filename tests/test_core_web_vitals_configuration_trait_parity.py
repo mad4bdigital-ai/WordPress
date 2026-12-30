@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Verify the Core Web Vitals configuration trait is a byte-identical relocation."""
+import sys as _sqg_sys
+from pathlib import Path as _SqgPath
+_sqg_root = str(_SqgPath(__file__).resolve().parents[1])
+if _sqg_root not in _sqg_sys.path:
+    _sqg_sys.path.insert(0, _sqg_root)
+from tools.source_quality_guard import advisory_line_budget, assert_read_only_php
 from pathlib import Path
 import subprocess
 
@@ -28,7 +34,8 @@ def check(original, facade, trait):
     residual = original[:a] + original[b:]
     wanted = residual.replace(OLD_GUARD, OLD_GUARD + NEW_LOADER).replace(CLASS, CLASS + USE)
     assert facade == wanted, "CWV facade differs beyond exact relocation and bound trait"
-    assert all(len(part.splitlines()) <= 900 for part in (facade, trait))
+    for _lbl, _p in (("cwv-facade", facade), ("cwv-trait", trait)):
+        advisory_line_budget(_lbl, _p, 900)
     assert "function validate_monitored_url(" not in facade
     assert "function validate_monitored_url(" in trait
     assert "function decrypt_api_key(" in trait

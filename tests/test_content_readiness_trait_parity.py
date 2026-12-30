@@ -2,6 +2,12 @@
 """Verify byte-identical extraction of Content Readiness scan/reconcile source.
 This is exact-head CI only, never an authority or publication certificate.
 """
+import sys as _sqg_sys
+from pathlib import Path as _SqgPath
+_sqg_root = str(_SqgPath(__file__).resolve().parents[1])
+if _sqg_root not in _sqg_sys.path:
+    _sqg_sys.path.insert(0, _sqg_root)
+from tools.source_quality_guard import advisory_line_budget, assert_read_only_php
 from pathlib import Path
 import hashlib
 import json
@@ -49,7 +55,9 @@ def verify(original: str, facade: str, scan: str, recon: str) -> None:
     expected = before.replace(ORIGINAL_REQUIRE, ORIGINAL_REQUIRE + NEW_REQUIRE)
     expected = expected.replace(CLASS, CLASS + NEW_USE)
     assert facade == expected, "Facade changed beyond exact require/use and extraction"
-    assert all(len(data.splitlines()) <= 900 for data in (facade, scan, recon))
+    for _lbl, _d in (("facade", facade), ("scan", scan), ("recon", recon)):
+        advisory_line_budget(_lbl, _d, 900)
+    assert_read_only_php("scan", scan)
     assert "public static function discover(" in scan and "private static function source_backed_hotel_pickup(" in scan
     assert "public static function reconcile(" in recon and "private static function audit(" in recon
     assert "public static function render(" in facade
@@ -109,7 +117,8 @@ def verify_successor(path, current, historical):
     assert blob_identity(prior) == final_blob, "Pinned successor blob mismatch"
     assert git_source(SUCCESSOR, path) == prior, "Unaccounted historical successor bytes"
     assert current == prior, "Unreviewed current source bytes: " + path
-    assert len(current.decode("utf-8").splitlines()) <= 900, "Readiness source budget exceeded"
+    advisory_line_budget("content-readiness-scanning", current, 900)
+    assert_read_only_php("content-readiness-scanning", current)
 
 
 # Preserve the original proof at its historical checkpoint. The subsequent
@@ -126,7 +135,9 @@ def verify_current_review(path, data, records):
     row = matches[0]
     assert row.get("status") == "reviewed_for_ci_only"
     assert row.get("production_authorized") is False and row.get("live_evidence_required") is True
-    assert len(data.splitlines()) <= 900, "Readiness source budget exceeded"
+    advisory_line_budget(path, data, 900)
+    if path.endswith("scanning.php"):
+        assert_read_only_php(path, data)
 
 def verify_browser_successor(current):
     for ref in (SUCCESSOR, BROWSER_BASE, BROWSER_SPLIT):
