@@ -25,6 +25,15 @@
  };
  const language=String(document.documentElement.lang||'en').split(/[-_]/)[0].toLowerCase();
  const messages={"en":{"estimate":"Estimated price","adults":"Adult subtotal: ","unpriced":"Adults only · child/infant prices are not included · final total on request","calcAdults":"Calculating adult price…","final":"Final price to confirm","priceOnRequest":"Price on request","calculating":"Calculating…","chooseDate":"Select travel date","chooseRoom":"Select date & occupancy","room":"Room occupancy ","chooseOccupancy":"Choose occupancy","single":"Single","double":"Double","triple":"Triple","noPayment":"No payment required","extras":"Extra activities","transport":"Transport options","from":"From ","tourEstimate":"Tour estimate · subject to confirmation","estimateAvailability":"Estimate · subject to availability","included":"Included","inPackage":"In package","extraToConfirm":"Extras to confirm","noMatchingRates":"No matching rate for this selection · Price on request"},"fr":{"estimate":"Prix estimé","adults":"Sous-total adultes : ","unpriced":"Adultes uniquement · tarifs enfants/bébés non inclus · total définitif sur demande","calcAdults":"Calcul du prix adultes…","final":"Prix final à confirmer","priceOnRequest":"Prix sur demande","calculating":"Calcul en cours…","chooseDate":"Choisissez la date de voyage","chooseRoom":"Choisissez la date et l’occupation","room":"Occupation ","chooseOccupancy":"Choisir l’occupation","single":"Individuelle","double":"Double","triple":"Triple","noPayment":"Aucun paiement requis","extras":"Activités supplémentaires","transport":"Transports","from":"À partir de ","tourEstimate":"Prix indicatif du circuit · à confirmer","estimateAvailability":"Estimation · sous réserve de disponibilité","included":"Inclus","inPackage":"Dans le forfait","extraToConfirm":"Extras à confirmer","noMatchingRates":"Aucun tarif correspondant · Prix sur demande"},"de":{"estimate":"Geschätzter Preis","adults":"Zwischensumme Erwachsene: ","unpriced":"Nur Erwachsene · Kinder-/Babypreise nicht enthalten · Endpreis auf Anfrage","calcAdults":"Erwachsenenpreis wird berechnet…","final":"Endpreis muss bestätigt werden","priceOnRequest":"Preis auf Anfrage","calculating":"Berechnung läuft…","chooseDate":"Reisedatum wählen","chooseRoom":"Datum und Belegung wählen","room":"Zimmerbelegung ","chooseOccupancy":"Belegung wählen","single":"Einzel","double":"Doppel","triple":"Dreibett","noPayment":"Keine Zahlung erforderlich","extras":"Zusatzaktivitäten","transport":"Transportoptionen","from":"Ab ","tourEstimate":"Unverbindlicher Reisepreis · Bestätigung erforderlich","estimateAvailability":"Schätzung · vorbehaltlich Verfügbarkeit","included":"Inklusive","inPackage":"Im Paket","extraToConfirm":"Extras noch zu bestätigen","noMatchingRates":"Kein passender Tarif für diese Auswahl · Preis auf Anfrage"},"es":{"estimate":"Precio estimado","adults":"Subtotal de adultos: ","unpriced":"Solo adultos · no incluye precios de niños/bebés · total final a consultar","calcAdults":"Calculando precio de adultos…","final":"Precio final por confirmar","priceOnRequest":"Precio a consultar","calculating":"Calculando…","chooseDate":"Elige la fecha del viaje","chooseRoom":"Elige fecha y ocupación","room":"Ocupación ","chooseOccupancy":"Elegir ocupación","single":"Individual","double":"Doble","triple":"Triple","noPayment":"No se requiere pago","extras":"Actividades adicionales","transport":"Opciones de transporte","from":"Desde ","tourEstimate":"Precio orientativo · sujeto a confirmación","estimateAvailability":"Estimación · sujeta a disponibilidad","included":"Incluido","inPackage":"En el paquete","extraToConfirm":"Extras por confirmar","noMatchingRates":"No hay tarifa disponible para esta selección · Precio a consultar"},"it":{"estimate":"Prezzo stimato","adults":"Subtotale adulti: ","unpriced":"Solo adulti · prezzi bambini/neonati esclusi · totale finale su richiesta","calcAdults":"Calcolo del prezzo adulti…","final":"Prezzo finale da confermare","priceOnRequest":"Prezzo su richiesta","calculating":"Calcolo in corso…","chooseDate":"Seleziona la data di viaggio","chooseRoom":"Seleziona data e occupazione","room":"Occupazione ","chooseOccupancy":"Scegli occupazione","single":"Singola","double":"Doppia","triple":"Tripla","noPayment":"Nessun pagamento richiesto","extras":"Attività extra","transport":"Opzioni di trasporto","from":"Da ","tourEstimate":"Prezzo indicativo · soggetto a conferma","estimateAvailability":"Stima · soggetta a disponibilità","included":"Incluso","inPackage":"Nel pacchetto","extraToConfirm":"Extra da confermare","noMatchingRates":"Nessuna tariffa disponibile per questa selezione · Prezzo su richiesta"},"ar":{"estimate":"السعر التقديري","adults":"إجمالي البالغين المرجعي: ","unpriced":"البالغون فقط · أسعار الأطفال والرضع غير مشمولة · الإجمالي النهائي عند التأكيد","calcAdults":"جارٍ حساب سعر البالغين…","final":"السعر النهائي يحتاج تأكيدًا","priceOnRequest":"السعر عند الطلب","calculating":"جارٍ الحساب…","chooseDate":"اختر تاريخ الرحلة","chooseRoom":"اختر التاريخ والإشغال","room":"إشغال الغرفة ","chooseOccupancy":"اختر الإشغال","single":"فردية","double":"مزدوجة","triple":"ثلاثية","noPayment":"لا يلزم الدفع الآن","extras":"الأنشطة الإضافية","transport":"خيارات النقل","from":"يبدأ من ","tourEstimate":"سعر الرحلة تقديري ويحتاج تأكيدًا","estimateAvailability":"سعر تقديري حسب التوفر","included":"مشمول","inPackage":"ضمن الباقة","extraToConfirm":"إضافات تحتاج تأكيدًا","noMatchingRates":"لا يوجد سعر مطابق للاختيار الحالي · السعر عند الطلب"}};
+ const extraToggleLabels={
+   en:{remove:'Remove',restore:'Restore',removed:'Removed'},
+   ar:{remove:'إزالة',restore:'استرجاع',removed:'مُزال'},
+   fr:{remove:'Retirer',restore:'Restaurer',removed:'Retiré'},
+   de:{remove:'Entfernen',restore:'Wiederherstellen',removed:'Entfernt'},
+   es:{remove:'Quitar',restore:'Restaurar',removed:'Quitado'},
+   it:{remove:'Rimuovi',restore:'Ripristina',removed:'Rimosso'}
+ };
+ const extraLbl=k=>(extraToggleLabels[language]||extraToggleLabels.en)[k]||extraToggleLabels.en[k];
  const ageEstimateLabels={
    en:'Age-adjusted estimate · subject to confirmation',
    ar:'سعر تقديري يشمل قواعد أعمار الأطفال · يحتاج تأكيدًا',
@@ -1099,7 +1108,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
         c.classList.toggle('is-selected',Boolean(r&&r.checked));
       });
       for(const card of cards){
-        if(card.querySelector('.mad4b-hotel-acc-bar'))continue;
+        const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccCur===dispCur)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
         const inp=card.querySelector('input[type="radio"]');
         const labelTxt=(card.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
         const postId=card.dataset?card.dataset.postId:'';
@@ -1178,6 +1187,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
           });
           bar.append(toggle);
         }
+        bar.dataset.mad4bAccCur=dispCur;
         card.append(bar);
         if(panel)card.append(panel);
       }
@@ -1428,8 +1438,18 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   // The source registry validates the selection; allowed-but-unpicked items
   // are not customer order lines and must not appear in Fluent Form #6.
   const allowed=new Set((window.SharedPresentationSelectionConfigV1?.allowedExtraTourIds||[]).map(String));
-  const options=[...selectedIds].filter(id=>allowed.has(id)&&
+  if(!state.removedExtras)state.removedExtras=new Map();
+  // If an extra is re-selected externally, clear its removed marker.
+  for(const rid of [...state.removedExtras.keys()]){
+   if(selectedIds.has(rid))state.removedExtras.delete(rid);
+  }
+  const activeOptions=[...selectedIds].filter(id=>allowed.has(id)&&
     (cfg.extraDetails?.[id]||cfg.extraNames?.[id])).slice(0,30);
+  const removedOptions=[...state.removedExtras.keys()].filter(id=>allowed.has(id)&&
+    !selectedIds.has(id)&&(cfg.extraDetails?.[id]||cfg.extraNames?.[id]));
+  const combinedSet=new Set([...activeOptions,...removedOptions]);
+  const existingOrder=[...state.extras.keys()].filter(id=>combinedSet.has(id));
+  const options=[...new Set([...existingOrder,...activeOptions,...removedOptions])].slice(0,30);
   syncStayOptions(form,state,snapshot,adults);
   if(state.sourcePending){
    state.stayPicker.hidden=true;
@@ -1438,7 +1458,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   }
   renderTransports(state,snapshot);
   state.picker.hidden=options.length===0;
-  state.picker.dataset.selectedCount=String(options.length);
+  state.picker.dataset.selectedCount=String(activeOptions.length);
+  state.picker.dataset.removedCount=String(removedOptions.length);
   state.picker.classList.toggle('has-many-extras',options.length>=4);
   state.picker.classList.toggle('has-one-extra',options.length===1);
   for(const [id,field] of state.extras){
@@ -1500,23 +1521,86 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
      schedule(form);
     });
     field.addEventListener('input',()=>schedule(form));
+    const actions=document.createElement('div');actions.className='shared-extra-actions';
+    const toggleBtn=document.createElement('button');toggleBtn.type='button';
+    toggleBtn.className='shared-extra-toggle';
+    toggleBtn.dataset.extraTourId=key;
+    toggleBtn.textContent=extraLbl('remove');
+    toggleBtn.setAttribute('aria-label',extraLbl('remove')+' '+name);
+    toggleBtn.addEventListener('click',()=>{
+     const isRemoved=state.removedExtras.has(key);
+     const targetTourId=Number(window.SharedPresentationSelectionConfigV1?.tourId||0);
+     if(isRemoved){
+      const saved=state.removedExtras.get(key);
+      state.removedExtras.delete(key);
+      if(saved&&saved.qty>0){
+       field.value=String(Math.max(1,Math.min(Number(field.max)||1,saved.qty)));
+      }
+      if(targetTourId>0){
+       document.dispatchEvent(new CustomEvent('shared-extra-selection-change',{
+        detail:{tourId:targetTourId,extraTourId:Number(key),selected:true,source:'fluent-form-extra-restore'}
+       }));
+      }
+      row.classList.remove('is-removed');
+     }else{
+      const savedQty=asInt(field.value)??1;
+      state.removedExtras.set(key,{qty:savedQty});
+      if(targetTourId>0){
+       document.dispatchEvent(new CustomEvent('shared-extra-selection-change',{
+        detail:{tourId:targetTourId,extraTourId:Number(key),selected:false,source:'fluent-form-extra-remove'}
+       }));
+      }
+      row.classList.add('is-removed');
+      const priceEl=row.querySelector('.shared-extra-unit-price');
+      if(priceEl){
+       if(!priceEl.dataset.prevText)priceEl.dataset.prevText=priceEl.textContent||'';
+       priceEl.textContent=extraLbl('removed');
+      }
+     }
+     schedule(form);
+    });
+    actions.append(price,toggleBtn);
     controls.append(decrease,field,increase);
     content.append(title,controls);
-    row.append(media,content,price);
+    row.append(media,content,actions);
     state.extraWrap.append(row);state.extras.set(key,field);
    }
    const row=field.closest('.shared-extra-item');
    if(row&&state.extraWrap.lastElementChild!==row)state.extraWrap.append(row);
    field.max=String(maximum);
    const active=selectedIds.has(key);
+   const isRemoved=!active&&state.removedExtras.has(key);
    const current=asInt(field.value);
    const value=Math.max(1,Math.min(maximum,current&&current>0?current:maximum));
    if(field.value!==String(value))field.value=String(value);
    if(row){
     row.classList.toggle('is-selected',active);
+    row.classList.toggle('is-removed',isRemoved);
+    row.dataset.removed=isRemoved?'1':'0';
+    field.disabled=isRemoved;
+    const controlsWrap=row.querySelector('.shared-extra-counter');
+    if(controlsWrap)controlsWrap.hidden=isRemoved;
     const buttons=row.querySelectorAll('.shared-extra-counter button');
-    if(buttons[0])buttons[0].disabled=value<=1;
-    if(buttons[1])buttons[1].disabled=value>=maximum;
+    if(buttons[0])buttons[0].disabled=isRemoved||value<=1;
+    if(buttons[1])buttons[1].disabled=isRemoved||value>=maximum;
+    const priceEl=row.querySelector('.shared-extra-unit-price');
+    if(priceEl){
+     if(isRemoved){
+      if(!priceEl.dataset.prevText&&priceEl.textContent!==extraLbl('removed'))priceEl.dataset.prevText=priceEl.textContent||'';
+      priceEl.textContent=extraLbl('removed');
+     }else if(priceEl.dataset.prevText){
+      priceEl.textContent=priceEl.dataset.prevText;
+      delete priceEl.dataset.prevText;
+     }
+    }
+    const toggleBtn=row.querySelector('.shared-extra-toggle');
+    if(toggleBtn){
+     const labelText=isRemoved?extraLbl('restore'):extraLbl('remove');
+     toggleBtn.textContent=labelText;
+     toggleBtn.classList.toggle('is-restore',isRemoved);
+     toggleBtn.setAttribute('aria-pressed',isRemoved?'true':'false');
+     toggleBtn.setAttribute('aria-label',labelText+' '+name);
+    }
    }
   });
   // Editor-only Draft can customize Extras in the same original compact
@@ -2058,7 +2142,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     sourceDate:'',sourceContext:null,sourcePending:false,
     sourceNeedsApply:false,sourceRequestId:0,sourceController:null,
     roomContext:false,lastPricingRate:null,
-    panel,picker,extraWrap,extras:new Map(),
+    panel,picker,extraWrap,extras:new Map(),removedExtras:new Map(),
     transportPicker,transportWrap,transportIntent,transportFingerprint:'',
     stayPicker,stayChoiceWrap,stayWrap,stayChoices:new Map(),stayCatalog:new Map(),
     output,intent,paymentRate,paymentOccupancy,seq:0,controller:null,timer:null,
@@ -2187,7 +2271,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    if(!grids.length)return;
    const firstForm=[...forms][0]||null;
    const anyState=firstForm?states.get(firstForm):null;
-   const dispCur=String(anyState?.output?.dataset?.currency||activeUrlContext().wcmlc||cfg.displayCurrency||cfg.currency||'USD').toUpperCase();
+   const cookieCur=(document.cookie.match(/(?:^|;\s*)wcml_client_currency=([A-Z]{3})(?:;|$)/)||[])[1]||'';const selCur=(document.querySelector('.pricing-currency-select')?.value||'').toUpperCase();const dispCur=String(activeUrlContext().wcmlc||selCur||cookieCur||anyState?.output?.dataset?.currency||cfg.displayCurrency||cfg.currency||'USD').toUpperCase();
    const adultsInput=document.querySelector('input[name="adults"], input[name*="adults" i]');
    const adultsNum=Math.max(1,Number(adultsInput?.value||2)||2);
    for(const grid of grids){
@@ -2207,7 +2291,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       const fmtAmt=(val,cur)=>{try{return new Intl.NumberFormat(language==='ar'?'ar-EG':'en-US',{style:'currency',currency:cur||dispCur}).format(Number(val));}catch(_){return String(val)+' '+(cur||dispCur);}};
       const cards=[...grid.querySelectorAll('.jet-listing-grid__item')];
       for(const card of cards){
-       if(card.querySelector('.mad4b-hotel-acc-bar'))continue;
+       const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccCur===dispCur)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
        const postId=card.dataset?card.dataset.postId:'';
        const txt=(card.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
        let item=(postId&&byId.get(String(postId)))||byName.get(txt);
@@ -2273,6 +2357,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
         });
         bar.append(toggle);
        }
+       bar.dataset.mad4bAccCur=dispCur;
        card.append(bar);
        if(panel)card.append(panel);
       }
