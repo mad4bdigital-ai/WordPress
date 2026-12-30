@@ -42,7 +42,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
             }
             $ids = array_map('intval', (array) $wpdb->get_col("
                 SELECT DISTINCT p.ID FROM {$wpdb->posts} p
-                INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+                INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value IN ('cruise_tour','tour')
                 WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish' ORDER BY p.ID ASC
             "));
             $en = [];
@@ -583,7 +583,7 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             // 1. Backfill has_properties='1' on all tour_mode=cruise_tour posts & linked tour-rates.
             $tour_ids = $wpdb->get_col(
                 "SELECT p.ID FROM {$wpdb->posts} p
-                 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+                 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value IN ('cruise_tour','tour')
                  WHERE p.post_type = 'tours-and-activities'"
             );
             foreach ((array) $tour_ids as $tid) {
@@ -1370,14 +1370,68 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
             return $resolved;
         }
 
+        /**
+         * Verify whether a tour qualifies for default cruise optional extras:
+         * - Direct cruise_tour mode, OR
+         * - Package (tour_mode=tour) with verified DB cruise signal
+         *   (stage_service_modes cruise stage, vessel cruise flag, cruise tour-types term, or cruise_runs meta).
+         */
+        public static function cruise_eligibility(int $post_id): array
+        {
+            $mode = (string) get_post_meta($post_id, 'tour_mode', true);
+            if ($mode === 'cruise_tour') {
+                return ['eligible' => true, 'tour_mode' => $mode, 'reason' => 'tour_mode_cruise_tour'];
+            }
+            if ($mode !== 'tour') {
+                return ['eligible' => false, 'tour_mode' => $mode, 'reason' => 'mode_not_supported'];
+            }
+            $signals = [];
+            $stages_meta = get_post_meta($post_id, '_mad4b_stage_service_modes_v1', true);
+            if (is_array($stages_meta) && !empty($stages_meta['stages']) && is_array($stages_meta['stages'])) {
+                foreach (array_keys($stages_meta['stages']) as $stage_key) {
+                    if (stripos((string) $stage_key, 'cruise') !== false) {
+                        $signals[] = 'stage_service_modes_cruise';
+                        break;
+                    }
+                }
+            }
+            if ((string) get_post_meta($post_id, '_mad4b_is_specific_vessel_cruise', true) === '1') {
+                $signals[] = 'specific_vessel_cruise_flag';
+            }
+            if (trim((string) get_post_meta($post_id, 'cruise_runs', true)) !== '') {
+                $signals[] = 'cruise_runs_meta';
+            }
+            $terms = wp_get_post_terms($post_id, 'tour-types', ['fields' => 'slugs']);
+            if (!is_wp_error($terms) && is_array($terms)) {
+                foreach ($terms as $slug) {
+                    if (stripos((string) $slug, 'cruise') !== false) {
+                        $signals[] = 'tour_types_' . $slug;
+                        break;
+                    }
+                }
+            }
+            return [
+                'eligible' => !empty($signals),
+                'tour_mode' => $mode,
+                'reason' => !empty($signals) ? implode('+', $signals) : 'no_verified_cruise_signal',
+            ];
+        }
+
+        public static function is_cruise_eligible_tour(int $post_id): bool
+        {
+            $elig = self::cruise_eligibility($post_id);
+            return !empty($elig['eligible']);
+        }
+
         public static function apply_to_tour(int $post_id, ?array $cfg = null): array
         {
             $cfg = $cfg ?? self::get_config();
             if (empty($cfg['enabled'])) {
                 return ['post_id' => $post_id, 'status' => 'skipped_disabled'];
             }
-            if ((string) get_post_meta($post_id, 'tour_mode', true) !== 'cruise_tour') {
-                return ['post_id' => $post_id, 'status' => 'skipped_not_cruise_tour'];
+            $elig = self::cruise_eligibility($post_id);
+            if (empty($elig['eligible'])) {
+                return ['post_id' => $post_id, 'status' => 'skipped_not_cruise_eligible', 'eligibility' => $elig];
             }
             if ((string) get_post_meta($post_id, self::OPT_OUT_META, true) === '1') {
                 return ['post_id' => $post_id, 'status' => 'skipped_opt_out'];
@@ -1387,7 +1441,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
             $existing_ids = is_array($existing) ? array_values(array_unique(array_filter(array_map('intval', $existing)))) : [];
             $mode = (string) ($cfg['mode'] ?? 'merge_if_empty');
 
-            if ($mode === 'merge_if_empty' && !empty($existing_ids)) {
+            if ($mode === 'merge_if_empty' && empty($cfg['merge_existing_for_cruise_packages']) && !empty($existing_ids)) {
                 return ['post_id' => $post_id, 'status' => 'preserved_existing', 'ids' => $existing_ids];
             }
 
@@ -1407,7 +1461,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 return ['post_id' => $post_id, 'status' => 'skipped_no_published_defaults'];
             }
 
-            $final_ids = $mode === 'ensure_defaults'
+            $final_ids = ($mode === 'ensure_defaults' || !empty($cfg['merge_existing_for_cruise_packages']))
                 ? array_values(array_unique(array_merge($existing_ids, $localized)))
                 : $localized;
 
@@ -1419,7 +1473,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 self::$running = false;
             }
 
-            return ['post_id' => $post_id, 'status' => 'applied', 'ids' => $final_ids];
+            return ['post_id' => $post_id, 'status' => 'applied', 'ids' => $final_ids, 'eligibility' => $elig];
         }
 
         public static function apply_to_all_cruise_tours(): array
@@ -1429,7 +1483,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
             $ids = $wpdb->get_col("
                 SELECT DISTINCT p.ID
                 FROM {$wpdb->posts} p
-                JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+                JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value IN ('cruise_tour','tour')
                 WHERE p.post_type = 'tours-and-activities' AND p.post_status IN ('publish','draft')
                 ORDER BY p.ID ASC
             ");
