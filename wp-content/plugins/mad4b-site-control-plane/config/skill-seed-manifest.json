@@ -1,6 +1,6 @@
 {
     "contract": "mad4b.skill-seed-manifest.v1",
-    "seed_version": 34,
+    "seed_version": 35,
     "skills": [
         {
             "level": "site",
@@ -145,6 +145,12 @@
             "level": "workflow",
             "target": "cache-performance-governor",
             "name": "wordpress-cache-performance-governor",
+            "enabled": true
+        },
+        {
+            "level": "workflow",
+            "target": "tour-orchestration",
+            "name": "tour-orchestrate-lifecycle",
             "enabled": true
         }
     ]
