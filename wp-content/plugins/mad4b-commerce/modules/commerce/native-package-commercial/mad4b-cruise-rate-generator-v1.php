@@ -371,7 +371,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.2';
+        public const VERSION = '20261230.3';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
 
         public static function boot(): void
@@ -675,6 +675,41 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 }
             }
 
+            // 5. Seed editable global/guide profit policy (supports markup_percent & target_margin_percent, default 20%).
+            $gp_opt = get_option('mad4b_company_global_profit_policy_v1', null);
+            $report['global_profit_seeded'] = false;
+            if (!is_array($gp_opt) || !isset($gp_opt['percent'])) {
+                $seed = [
+                    'schema' => 1,
+                    'method' => 'markup_percent',
+                    'percent' => 20.0,
+                    'supported_methods' => ['markup_percent', 'target_margin_percent'],
+                    'component_defaults' => [
+                        'guide' => [
+                            'method' => 'markup_percent',
+                            'percent' => 20.0,
+                        ],
+                    ],
+                    'status' => 'active_editable_default',
+                ];
+                update_option('mad4b_company_global_profit_policy_v1', $seed, false);
+                $report['global_profit_seeded'] = true;
+            }
+            if (taxonomy_exists('guide-languages')) {
+                $gl_terms = get_terms(['taxonomy' => 'guide-languages', 'hide_empty' => false]);
+                if (!is_wp_error($gl_terms) && is_array($gl_terms)) {
+                    foreach ($gl_terms as $term) {
+                        if (!($term instanceof WP_Term) || str_starts_with((string) $term->slug, 'qa-')) {
+                            continue;
+                        }
+                        $tid = (int) $term->term_id;
+                        if ((string) get_term_meta($tid, 'profit_override_mode', true) === '') {
+                            update_term_meta($tid, 'profit_override_mode', 'inherit');
+                        }
+                    }
+                }
+            }
+
             if (function_exists('wp_cache_flush')) {
                 wp_cache_flush();
             }
@@ -682,4 +717,103 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
         }
     }
     MAD4B_Cruise_Parity_Self_Upgrade_V1::boot();
+}
+
+
+// MAD4B_GUIDE_MARKUP_POLICY_V1
+// Dynamic guide cost + profit policy helper supporting both:
+//   - markup_percent:        sell = cost * (1 + percent / 100)
+//   - target_margin_percent: sell = cost / (1 - percent / 100)
+if (!class_exists('MAD4B_Guide_Markup_Policy_V1', false)) {
+    final class MAD4B_Guide_Markup_Policy_V1
+    {
+        public const POLICY_OPTION = 'mad4b_company_global_profit_policy_v1';
+        public const DEFAULT_METHOD = 'markup_percent';
+        public const DEFAULT_PERCENT = 20.0;
+        public const SUPPORTED_METHODS = ['markup_percent', 'target_margin_percent'];
+
+        public static function normalize_method(string $method): string
+        {
+            $m = strtolower(trim($method));
+            return in_array($m, self::SUPPORTED_METHODS, true) ? $m : self::DEFAULT_METHOD;
+        }
+
+        public static function apply(float $cost, string $method, float $percent): array
+        {
+            $cost = max(0.0, round($cost, 2));
+            $method = self::normalize_method($method);
+            $percent = max(0.0, min(80.0, $percent));
+
+            if ($method === 'target_margin_percent') {
+                $sell = $percent < 100.0 ? round($cost / (1.0 - ($percent / 100.0)), 2) : $cost;
+            } else {
+                $sell = round($cost * (1.0 + ($percent / 100.0)), 2);
+            }
+
+            return [
+                'cost' => $cost,
+                'method' => $method,
+                'percent' => $percent,
+                'markup_amount' => round($sell - $cost, 2),
+                'sell_amount' => $sell,
+            ];
+        }
+
+        public static function resolve_for_term(int $term_id, ?string $method_override = null, ?float $percent_override = null): array
+        {
+            $locale = (string) get_term_meta($term_id, '_mad4b_guide_locale_code', true);
+            $raw_cost = get_term_meta($term_id, 'mad4b_guide_base_cost', true);
+            if (!is_numeric($raw_cost) || (float) $raw_cost <= 0) {
+                $raw_cost = get_term_meta($term_id, 'guide_daily_cost', true);
+            }
+            $currency = (string) get_term_meta($term_id, 'guide_cost_currency', true);
+            $cost_source = 'term_meta';
+
+            if (!is_numeric($raw_cost) || (float) $raw_cost <= 0) {
+                $base = get_option('mad4b_guide_daily_base_cost_v1', []);
+                $tier = in_array($locale, ['ar', 'en'], true) ? $locale : 'other';
+                $raw_cost = is_array($base) && isset($base['amounts'][$tier]) ? (float) $base['amounts'][$tier] : 0.0;
+                $currency = is_array($base) && !empty($base['currency']) ? (string) $base['currency'] : 'EGP';
+                $cost_source = 'option_fallback';
+            }
+            if ($currency === '') {
+                $currency = 'EGP';
+            }
+
+            $policy = get_option(self::POLICY_OPTION, []);
+            $term_mode = sanitize_key((string) get_term_meta($term_id, 'profit_override_mode', true));
+            $term_pct = get_term_meta($term_id, 'profit_override_percent', true);
+
+            if ($method_override !== null || $percent_override !== null) {
+                $method = self::normalize_method($method_override ?? (string) ($policy['component_defaults']['guide']['method'] ?? $policy['method'] ?? self::DEFAULT_METHOD));
+                $percent = $percent_override ?? (float) ($policy['component_defaults']['guide']['percent'] ?? $policy['percent'] ?? self::DEFAULT_PERCENT);
+                $policy_source = 'runtime_override';
+            } elseif ($term_mode === 'override' && is_numeric($term_pct)) {
+                $method = self::normalize_method((string) ($policy['component_defaults']['guide']['method'] ?? $policy['method'] ?? self::DEFAULT_METHOD));
+                $percent = (float) $term_pct;
+                $policy_source = 'term_override';
+            } elseif (is_array($policy) && isset($policy['component_defaults']['guide']['percent'])) {
+                $method = self::normalize_method((string) ($policy['component_defaults']['guide']['method'] ?? $policy['method'] ?? self::DEFAULT_METHOD));
+                $percent = (float) $policy['component_defaults']['guide']['percent'];
+                $policy_source = 'global_policy';
+            } elseif (is_array($policy) && isset($policy['percent'])) {
+                $method = self::normalize_method((string) ($policy['method'] ?? self::DEFAULT_METHOD));
+                $percent = (float) $policy['percent'];
+                $policy_source = 'global_policy';
+            } else {
+                $method = self::DEFAULT_METHOD;
+                $percent = self::DEFAULT_PERCENT;
+                $policy_source = 'default_fallback';
+            }
+
+            $calc = self::apply((float) $raw_cost, $method, $percent);
+            return array_merge($calc, [
+                'term_id' => $term_id,
+                'locale' => $locale,
+                'currency' => $currency,
+                'cost_source' => $cost_source,
+                'policy_source' => $policy_source,
+            ]);
+        }
+    }
 }
