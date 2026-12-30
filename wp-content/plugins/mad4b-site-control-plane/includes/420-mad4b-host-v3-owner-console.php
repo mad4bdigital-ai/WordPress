@@ -68,7 +68,7 @@ final class MAD4B_Host_V3_Owner_Console {
             '410-mad4b-original318-v3-readback.php' => self::LOADER_SHA,
             'class-mad4b-original318-host-v3-reader.php' => self::READER_SHA,
         ) as $relative=>$sha) {
-            $path = WPMU_PLUGIN_DIR . '/' . $relative;
+            $path = ($relative === '000-mad4b-host-v3-root-trust.php' ? __DIR__ : WPMU_PLUGIN_DIR) . '/' . $relative;
             if (is_link($path) || !is_file($path) || !is_readable($path) ||
                 !hash_equals($sha, (string)hash_file('sha256', $path))) return false;
         }
