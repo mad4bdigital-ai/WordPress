@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "0305e9fc5d117d17f1d644a2b18a86349a2d2cfbebe189415f6caf6bfdcad9b2",
+  "source_manifest_sha256": "ed89ce4f5c1fc446d86b15d381d588c1838bf7119874e3011ba29fcd5a0c100f",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
