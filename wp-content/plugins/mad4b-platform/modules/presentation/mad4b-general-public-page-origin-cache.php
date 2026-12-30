@@ -2,11 +2,25 @@
 /**
  * Plugin Name: MAD4B Canonical Public Page Origin Cache Gate
  * Description: Opt in already verified, non-personalized public pages to Nginx HTML cache.
- * Version: 1.1.1
+ * Version: 1.1.2
  */
 defined('ABSPATH') || exit;
 final class MAD4B_General_Public_Page_Origin_Cache {
     public static function ready(): bool {
+        // Only the anonymous, unmodified document may opt in to shared storage.
+        if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)
+            || (defined('DONOTCACHEPAGE') && DONOTCACHEPAGE)
+            || (defined('REST_REQUEST') && REST_REQUEST)
+            || is_user_logged_in() || wp_doing_ajax() || wp_doing_cron()
+            || is_preview() || is_customize_preview() || is_admin()
+            || !empty($_SERVER['QUERY_STRING']) || !empty($_GET)
+            || headers_sent() || http_response_code() !== 200) return false;
+        foreach (['HTTP_AUTHORIZATION','REDIRECT_HTTP_AUTHORIZATION','PHP_AUTH_USER',
+            'HTTP_X_WP_NONCE','HTTP_X_REQUESTED_WITH','HTTP_RANGE'] as $key) {
+            if (isset($_SERVER[$key])) return false;
+        }
+        if (function_exists('mad4b_render_query_has_untrusted_market_header')
+            && mad4b_render_query_has_untrusted_market_header()) return false;
         // The registered company/site profile, not a baked-in host or
         // environment string, owns admission. Unknown deployments fail closed.
         // Browser policy proves the current WPML route and WCML base-currency
@@ -53,6 +67,10 @@ final class MAD4B_General_Public_Page_Origin_Cache {
             return;
         }
         if ($mode!=='on')return;
+        if (isset($_SERVER['HTTP_X_MAD4B_BYPASS_CACHE'])
+            || isset($_SERVER['HTTP_X_MAD4B_PUBLIC_PAGE_AUDIT'])
+            || preg_match('/(?:no-store|no-cache|max-age\s*=\s*0)/i', (string) ($_SERVER['HTTP_CACHE_CONTROL'] ?? ''))
+            || stripos((string) ($_SERVER['HTTP_PRAGMA'] ?? ''), 'no-cache') !== false) return;
         header('X-MAD4B-Cache-Eligibility: public-static-v1',true);
         // Cache freshness is set by Nginx; the browser-policy plugin retains
         // per-route TTL and Vary handling. Not a shared cache policy for tours.

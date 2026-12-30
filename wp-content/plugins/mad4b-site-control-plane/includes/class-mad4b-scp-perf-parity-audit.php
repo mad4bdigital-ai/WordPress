@@ -1059,3 +1059,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 }
 
 MAD4B_SCP_Perf_Parity_Audit::boot();
+
+if (is_readable(__DIR__.'/class-mad4b-scp-grid-policy.php')) {
+    require_once __DIR__.'/class-mad4b-scp-grid-policy.php';
+}

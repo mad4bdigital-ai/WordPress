@@ -79,7 +79,7 @@
  // while expanded. Do not create another tier choice or calculate money here.
  const tierNames=['single','double','triple'];
 const MAD4B_OCC_POLICY_DEFAULT={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
-const MAD4B_OCC_POLICY=(function ensureMad4bFfNativeCss(){
+(function ensureMad4bFfNativeCss(){
  if(typeof document==='undefined'||document.getElementById('mad4b-ff-quote-native-css'))return;
  const st=document.createElement('style');
  st.id='mad4b-ff-quote-native-css';
@@ -95,7 +95,7 @@ const MAD4B_OCC_POLICY=(function ensureMad4bFfNativeCss(){
  ].join('\n');
  (document.head||document.documentElement).appendChild(st);
 })();
-(function(){const db=window.MAD4B_OCC_POLICY_FROM_DB;if(!db||typeof db!=='object')return MAD4B_OCC_POLICY_DEFAULT;return {schema:db.schema||MAD4B_OCC_POLICY_DEFAULT.schema,tie_breaker:db.tie_breaker||'double',shared_triple_requires_lower_price:(db.shared_triple_requires_lower_price!==false),weights:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.weights,db.weights||{}),bonuses:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.bonuses,db.bonuses||{})};})();
+const MAD4B_OCC_POLICY=(function(){const db=window.MAD4B_OCC_POLICY_FROM_DB;if(!db||typeof db!=='object')return MAD4B_OCC_POLICY_DEFAULT;return {schema:db.schema||MAD4B_OCC_POLICY_DEFAULT.schema,tie_breaker:db.tie_breaker||'double',shared_triple_requires_lower_price:(db.shared_triple_requires_lower_price!==false),weights:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.weights,db.weights||{}),bonuses:Object.assign({},MAD4B_OCC_POLICY_DEFAULT.bonuses,db.bonuses||{})};})();
 function readTierBasePrices(){
  const out={};
  for(const t of tierNames){
@@ -1979,7 +1979,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       if(soloHintEl){soloHintEl.hidden=true;soloHintEl.textContent='';}
       cpHint.textContent=summary+(cp>0?(' · '+rem+' '+ct.rem):' · '+ct.hint);
      }
-     if(!state.userPickedOccupancy){state.lastPricingRate=0;}
+     const mixState=states.get(form);if(mixState&&!mixState.userPickedOccupancy){mixState.lastPricingRate=0;}
      if(triggerQuote)schedule(form);
     };
     const bindStepperClicks=(grp,trigger)=>{
@@ -1997,7 +1997,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     updateCouplesMix(false);
    }
   }
-  occupancy.addEventListener('change',ev=>{if(ev&&ev.isTrusted)state.userPickedOccupancy=true;try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=asRateId(broker.getSnapshot().selectedRateId)||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
+  occupancy.addEventListener('change',ev=>{const state=states.get(form);if(!state)return;if(ev&&ev.isTrusted)state.userPickedOccupancy=true;try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=asRateId(broker.getSnapshot().selectedRateId)||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
   label.append(labelText,occupancy,helper);
   const picker=document.createElement('section');picker.className='shared-extra-picker';
   picker.hidden=true;picker.dataset.selectedCount='0';

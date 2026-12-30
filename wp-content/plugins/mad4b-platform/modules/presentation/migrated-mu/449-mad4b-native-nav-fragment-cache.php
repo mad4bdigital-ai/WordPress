@@ -62,6 +62,8 @@ final class MAD4B_Self_Classifying_Fragment_Cache_V3 {
             'p' => wp_cache_get_last_changed('posts'),
             't' => wp_cache_get_last_changed('terms'),
             'v' => '3.1.0',
+            'grid_renderer'=>defined('MAD4B_Below_Fold_Lazy_Grids_V1::VERSION') ? MAD4B_Below_Fold_Lazy_Grids_V1::VERSION : '',
+            'grid_shapes'=>is_file(__DIR__.'/mad4b-grid-shapes.php') ? filemtime(__DIR__.'/mad4b-grid-shapes.php') : 0,
         ];
         foreach ([
             'mad4b_render_query_data_generation',
@@ -71,6 +73,10 @@ final class MAD4B_Self_Classifying_Fragment_Cache_V3 {
             'service-activation',
             'destination-activation',
             'product_navigation_sources',
+            'mad4b_perf_lazy_grids_v1',
+            'mad4b_grid_skeleton_mode',
+            'mad4b_scp_grid_rules_v1',
+            'mad4b_grid_shapes_v1',
             'icl_sitepress_settings',
             'elementor_active_kit',
             'permalink_structure',
@@ -216,7 +222,10 @@ final class MAD4B_Self_Classifying_Fragment_Cache_V3 {
         $rev = self::revision();
         $device = (function_exists('wp_is_mobile') && wp_is_mobile()) ? 'mobile' : 'desktop';
         $wpml = (string)apply_filters('wpml_current_language', '');
-        $sig = hash('sha256', $widget_type . '|' . $el_id . '|' . hash('sha256', $attrs['data']));
+        $doc=class_exists('\Elementor\Plugin',false)?(\Elementor\Plugin::$instance->documents??null):null;
+        $current=$doc?$doc->get_current():null;
+        $document=$current?(int)$current->get_main_id():0;
+        $sig = hash('sha256', $document . '|' . $widget_type . '|' . $el_id . '|' . hash('sha256', $attrs['data']));
         $cls_key = 'cls_' . hash('sha256', $rev . '|' . $device . '|' . $wpml . '|' . $sig);
         $global_key = self::base_key($sig, $rev, $device, $wpml);
         $route = self::route_id();

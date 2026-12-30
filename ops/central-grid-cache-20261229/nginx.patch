@@ -1,0 +1,74 @@
+--- a/stack/nginx.conf
++++ b/stack/nginx.conf
+@@ -62,7 +62,7 @@
+ # END MAD4B TRUSTED EDGE HTTPS PROOF v1
+ # MAD4B_PUBLIC_HTML_GLOBAL_EPOCH_V1 BEGIN
+ map $host $mad4b_public_html_global_epoch {
+-    default "|g297c5deaeab8";
++    default "|g4a29dc819ef1";
+ }
+ # MAD4B_PUBLIC_HTML_GLOBAL_EPOCH_V1 END
+ # MAD4B Tour CSS Delivery: version-aware browser cache.
+@@ -198,7 +198,16 @@
+  "0|0" 0;
+  "0|1" 0;
+ }
+-map "$company_perf_wrong_host$mad4b_effective_cookie_unsafe_v2$company_perf_has_auth$company_perf_has_query$company_perf_unsafe_method$company_perf_has_context_headers$mad4b_market_html_block" $company_perf_skip { default 1; "0000000" 0; }
++# Explicit refresh and partial requests must reach the origin.
++map $http_cache_control $mad4b_explicit_refresh {
++    default 0;
++    ~*no-cache|no-store|max-age\s*=\s*0 1;
++}
++map "$http_range$http_x_mad4b_public_page_audit$http_pragma" $mad4b_partial_or_probe {
++    default 1;
++    "" 0;
++}
++map "$mad4b_explicit_refresh$mad4b_partial_or_probe$company_perf_wrong_host$mad4b_effective_cookie_unsafe_v2$company_perf_has_auth$company_perf_has_query$company_perf_unsafe_method$company_perf_has_context_headers$mad4b_market_html_block" $company_perf_skip { default 1; "000000000" 0; }
+ # END MAD4B COMPANY PERFORMANCE PRESET
+ # A/B browser policy: noncached native/canary responses, no shared browser cache.
+ # MAD4B HTML browser+origin TTL 1800s for verified public pages only; private fail-closed.
+@@ -391,7 +400,7 @@
+
+    add_header X-MAD4B-Cache-Device $mad4b_device_class always;
+    fastcgi_hide_header Vary;
+-   add_header Vary "User-Agent, Accept" always;
++   add_header Vary "User-Agent, Accept, Cookie" always;
+    add_header Cache-Control $mad4b_css_probe_no_store always;
+  }
+  # END MAD4B COMPANY PERFORMANCE PRESET
+@@ -447,7 +456,7 @@
+    add_header X-MAD4B-Preset-Cache $upstream_cache_status always;
+    add_header X-MAD4B-Cache-Device $mad4b_device_class always;
+    fastcgi_hide_header Vary;
+-   add_header Vary "User-Agent, Accept" always;
++   add_header Vary "User-Agent, Accept, Cookie" always;
+    fastcgi_hide_header Cache-Control;
+    add_header Cache-Control $mad4b_css_browser_policy always;
+    add_header X-MAD4B-CSS-Canary $mad4b_css_rollout_cohort always;
+@@ -500,7 +509,7 @@
+    add_header X-MAD4B-Preset-Cache $upstream_cache_status always;
+    add_header X-MAD4B-Cache-Device $mad4b_device_class always;
+    fastcgi_hide_header Vary;
+-   add_header Vary "User-Agent, Accept" always;
++   add_header Vary "User-Agent, Accept, Cookie" always;
+    fastcgi_hide_header Cache-Control;
+    add_header Cache-Control $mad4b_css_browser_policy always;
+    add_header X-MAD4B-CSS-Canary $mad4b_css_rollout_cohort always;
+@@ -555,7 +564,7 @@
+    add_header X-MAD4B-Preset-Cache $upstream_cache_status always;
+    add_header X-MAD4B-Cache-Device $mad4b_device_class always;
+    fastcgi_hide_header Vary;
+-   add_header Vary "User-Agent, Accept" always;
++   add_header Vary "User-Agent, Accept, Cookie" always;
+    fastcgi_hide_header Cache-Control;
+    add_header Cache-Control $mad4b_css_browser_policy always;
+    add_header X-MAD4B-CSS-Canary $mad4b_css_rollout_cohort always;
+@@ -697,7 +706,7 @@
+    add_header X-MAD4B-Preset-Cache $upstream_cache_status always;
+    add_header X-MAD4B-Cache-Device $mad4b_device_class always;
+    fastcgi_hide_header Vary;
+-   add_header Vary "User-Agent, Accept" always;
++   add_header Vary "User-Agent, Accept, Cookie" always;
+    fastcgi_hide_header Cache-Control;
+    add_header Cache-Control $mad4b_css_browser_policy always;
+    add_header X-MAD4B-CSS-Canary $mad4b_css_rollout_cohort always;
