@@ -46,7 +46,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                                         'matrix_key' => $key, 'title' => implode(' · ', $parts),
                                         'tour_id' => (int) $dims['tour_id'], 'season' => $s, 'program' => $pr,
                                         'package' => $pk, 'day' => $d, 'day_time' => $t, 'origin' => $o,
-                                        'pricing' => $dims['pricing'], 'program_source' => $dims['program_source'], 'mode' => $mode,
+                                        'pricing' => (isset($dims['unit_pricing_by_package'][(int) $pk['term_id']]) && (int) ($dims['unit_pricing_by_package'][(int) $pk['term_id']]['double_price'] ?? 0) > 0) ? array_merge($dims['pricing'], $dims['unit_pricing_by_package'][(int) $pk['term_id']]) : $dims['pricing'], 'program_source' => $dims['program_source'], 'mode' => $mode,
                                     ];
                                 }
                             }
@@ -62,26 +62,27 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
             $mode = in_array($mode, ['essential', 'advanced_schedule'], true) ? $mode : (string) ($cfg['mode'] ?? 'essential');
             $tids = MAD4B_Cruise_Rate_Generator_V1::get_en_cruise_tour_ids($tour_id);
             $ex_map = self::existing_map();
-            $tours = []; $exp = 0; $ex = 0; $miss = 0;
+            $tours = []; $exp = 0; $ex = 0; $miss = 0; $warn_total = 0;
             foreach ($tids as $tid) {
                 $dims = MAD4B_Cruise_Rate_Generator_V1::resolve_dimensions($tid, $cfg);
+                $gate = MAD4B_Cruise_Rate_Generator_V1::validate_package_tier_differentiation($dims);
                 $rows = self::build_rows($dims, $mode);
                 $t_ex = 0; $t_m = 0;
                 foreach ($rows as $r) { if (isset($ex_map[$r['matrix_key']])) { $t_ex++; } else { $t_m++; } }
-                $exp += count($rows); $ex += $t_ex; $miss += $t_m;
+                $exp += count($rows); $ex += $t_ex; $miss += $t_m; $warn_total += count((array) ($gate['warnings'] ?? []));
                 $tours[] = [
                     'tour_id' => $tid, 'title' => $dims['title'], 'program_source' => $dims['program_source'],
                     'seasons_count' => count($dims['seasons']), 'programs_count' => count($dims['programs']),
                     'packages_count' => count($dims['packages']), 'days_count' => count($dims['days']),
                     'day_times_count' => count($dims['day_times']), 'origins_count' => count($dims['origins']),
                     'expected_rates' => count($rows), 'existing_rates' => $t_ex, 'missing_rates' => $t_m,
-                    'pricing' => $dims['pricing'], 'rows' => $rows,
+                    'pricing' => $dims['pricing'], 'unit_pricing_by_package' => $dims['unit_pricing_by_package'], 'differentiation_gate' => $gate, 'rows' => $rows,
                 ];
             }
             return [
                 'contract' => 'mad4b.cruise-rate-generator-plan.v1', 'mode' => $mode,
                 'tours_count' => count($tids), 'expected_total' => $exp,
-                'existing_total' => $ex, 'missing_total' => $miss,
+                'existing_total' => $ex, 'missing_total' => $miss, 'differentiation_warnings_total' => $warn_total,
                 'tours' => $tours, 'generated_at' => gmdate('c'),
             ];
         }
@@ -92,12 +93,20 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
             if ($dry_run) { return $plan; }
             $ex_map = self::existing_map();
             $today = gmmktime(0, 0, 0, (int) gmdate('n'), (int) gmdate('j'), (int) gmdate('Y'));
-            $created = []; $skipped = 0;
+            $created = []; $skipped = 0; $held_tie = 0;
             foreach ($plan['tours'] as $tp) {
+                $diff_gate = (array) ($tp['differentiation_gate'] ?? []);
+                $suppressed_pkgs = array_map('intval', (array) ($diff_gate['suppressed_package_term_ids'] ?? []));
+                $tier_sig_map = [];
+                foreach ((array) ($diff_gate['tiers'] ?? []) as $gt) { $tier_sig_map[(int) ($gt['term_id'] ?? 0)] = (string) ($gt['service_signature'] ?? ''); }
                 foreach ($tp['rows'] as $r) {
                     $mk = (string) $r['matrix_key'];
                     if (isset($ex_map[$mk])) { $skipped++; continue; }
-                    $nid = wp_insert_post(['post_type' => 'tour-rates', 'post_status' => 'publish', 'post_title' => $r['title']], true);
+                    $pk_tid_check = (int) ($r['package']['term_id'] ?? 0);
+                    $is_suppressed_tie = ($pk_tid_check > 0 && in_array($pk_tid_check, $suppressed_pkgs, true));
+                    $target_status = $is_suppressed_tie ? 'draft' : 'publish';
+                    if ($is_suppressed_tie) { $held_tie++; }
+                    $nid = wp_insert_post(['post_type' => 'tour-rates', 'post_status' => $target_status, 'post_title' => $r['title']], true);
                     if (is_wp_error($nid) || (int) $nid <= 0) { continue; }
                     $nid = (int) $nid;
                     if (!empty($r['season']['term_id'])) { wp_set_object_terms($nid, [(int) $r['season']['term_id']], 'season', false); }
@@ -140,7 +149,9 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                         '_mad4b_program_source' => (string) $r['program_source'],
                         '_mad4b_pricing_basis' => (string) $r['pricing']['basis'],
                         '_mad4b_pricing_review_required' => '1',
-                        '_mad4b_booking_guard' => $guard,
+                        '_mad4b_booking_guard' => $is_suppressed_tie ? 'package_tier_price_tie_no_service_diff' : $guard,
+                        '_mad4b_tier_parity_warning' => $is_suppressed_tie ? '1' : (!empty($diff_gate['warnings']) ? 'advisory' : '0'),
+                        '_mad4b_included_services_signature' => (string) ($tier_sig_map[$pkg_tid] ?? ''),
                     ];
                     if (!empty($r['day']['term_id'])) { $meta['related_day_of_week_term_id'] = (int) $r['day']['term_id']; }
                     if (!empty($r['day_time']['term_id'])) { $meta['related_day_time_term_id'] = (int) $r['day_time']['term_id']; }
@@ -153,7 +164,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                     $created[] = $nid;
                 }
             }
-            $out = ['contract' => 'mad4b.cruise-rate-generator-result.v1', 'mode' => $plan['mode'], 'created_count' => count($created), 'skipped_existing_count' => $skipped, 'created_ids' => $created, 'generated_at' => gmdate('c')];
+            $out = ['contract' => 'mad4b.cruise-rate-generator-result.v1', 'mode' => $plan['mode'], 'created_count' => count($created), 'skipped_existing_count' => $skipped, 'held_tie_draft_count' => $held_tie, 'created_ids' => $created, 'generated_at' => gmdate('c')];
             if ($run_gate && count($created) > 0 && class_exists('MAD4B_Reactive_Rate_Cascade_V1')) {
                 $out['gate'] = MAD4B_Reactive_Rate_Cascade_V1::verification_gate(true, true);
             }

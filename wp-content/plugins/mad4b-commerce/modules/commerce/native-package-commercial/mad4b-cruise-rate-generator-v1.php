@@ -103,6 +103,117 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
             return $out;
         }
 
+        /** Validation gate: inspect real price, cabin-unit, and included-service differences across package tiers. */
+        public static function validate_package_tier_differentiation(array $dims): array {
+            $policy = get_option('mad4b_package_tier_parity_policy_v1', []);
+            if (!is_array($policy)) { $policy = []; }
+            $rank_map = is_array($policy['rank_order'] ?? null) ? $policy['rank_order'] : ['silver' => 10, 'gold' => 20, 'platinum' => 30, 'diamond' => 40];
+            $suppress_on_tie = !empty($policy['suppress_higher_on_tie']);
+
+            $packages = (array) ($dims['packages'] ?? []);
+            $unit_map = (array) ($dims['unit_pricing_by_package'] ?? []);
+            $fallback_dbl = (int) ($dims['pricing']['double_price'] ?? 0);
+
+            $tiers = [];
+            foreach ($packages as $pk) {
+                $tid = (int) ($pk['term_id'] ?? 0);
+                $slug = strtolower((string) ($pk['slug'] ?? ''));
+                $tier_key = '';
+                $rank = 999;
+                foreach ($rank_map as $rk => $rv) {
+                    if (strpos($slug, (string) $rk) !== false) {
+                        $tier_key = (string) $rk;
+                        $rank = (int) $rv;
+                        break;
+                    }
+                }
+                if ($tier_key === '') { $tier_key = $slug; }
+                $rules = get_term_meta($tid, 'mad4b_package_service_rules_v1', true);
+                if (!is_array($rules)) { $rules = []; }
+                $included = [];
+                foreach ($rules as $sk => $sv) {
+                    if (strtolower((string) $sv) === 'included') { $included[] = (string) $sk; }
+                }
+                sort($included);
+                $has_unit = ($tid > 0 && isset($unit_map[$tid]) && (int) ($unit_map[$tid]['double_price'] ?? 0) > 0);
+                $eff_dbl = $has_unit ? (int) $unit_map[$tid]['double_price'] : $fallback_dbl;
+                $tiers[] = [
+                    'term_id' => $tid,
+                    'slug' => $slug,
+                    'name' => (string) ($pk['name'] ?? ''),
+                    'tier' => $tier_key,
+                    'rank' => $rank,
+                    'double_price' => $eff_dbl,
+                    'has_unit_pricing' => $has_unit,
+                    'included_services' => $included,
+                    'service_signature' => implode(',', $included),
+                ];
+            }
+            usort($tiers, static fn($a, $b) => $a['rank'] <=> $b['rank']);
+
+            $warnings = [];
+            $suppressed_term_ids = [];
+            $has_any_unit_pricing = false;
+            foreach ($tiers as $t) {
+                if (!empty($t['has_unit_pricing'])) { $has_any_unit_pricing = true; break; }
+            }
+            if (!$has_any_unit_pricing && count($tiers) >= 2) {
+                $warnings[] = [
+                    'code' => 'cruise_property_units_missing',
+                    'severity' => 'medium',
+                    'message' => 'No linked cabin units with package-level pricing found; rates fall back to flat tour_start_cost.',
+                ];
+            }
+
+            $n = count($tiers);
+            for ($i = 0; $i < $n; $i++) {
+                for ($j = $i + 1; $j < $n; $j++) {
+                    $lo = $tiers[$i];
+                    $hi = $tiers[$j];
+                    if ($lo['double_price'] <= 0 || $hi['double_price'] <= 0) { continue; }
+                    if ($lo['double_price'] === $hi['double_price']) {
+                        $same_services = ($lo['service_signature'] === $hi['service_signature']);
+                        if ($same_services) {
+                            $warnings[] = [
+                                'code' => 'package_tier_price_tie_no_service_diff',
+                                'severity' => 'high',
+                                'lower_tier' => $lo['tier'],
+                                'higher_tier' => $hi['tier'],
+                                'lower_term_id' => $lo['term_id'],
+                                'higher_term_id' => $hi['term_id'],
+                                'double_price' => $lo['double_price'],
+                                'suppressed' => $suppress_on_tie,
+                            ];
+                            if ($suppress_on_tie && $hi['term_id'] > 0) {
+                                $suppressed_term_ids[$hi['term_id']] = true;
+                            }
+                        } else {
+                            $added = array_values(array_diff($hi['included_services'], $lo['included_services']));
+                            $warnings[] = [
+                                'code' => 'package_tier_price_tie_with_service_diff',
+                                'severity' => 'medium',
+                                'lower_tier' => $lo['tier'],
+                                'higher_tier' => $hi['tier'],
+                                'lower_term_id' => $lo['term_id'],
+                                'higher_term_id' => $hi['term_id'],
+                                'double_price' => $lo['double_price'],
+                                'added_services' => $added,
+                            ];
+                        }
+                    }
+                }
+            }
+
+            return [
+                'contract' => 'mad4b.rate-gen-differentiation-gate.v1',
+                'has_unit_pricing' => $has_any_unit_pricing,
+                'tiers' => $tiers,
+                'warnings' => $warnings,
+                'suppressed_package_term_ids' => array_map('intval', array_keys($suppressed_term_ids)),
+                'has_high_severity_warning' => count(array_filter($warnings, static fn($w) => ($w['severity'] ?? '') === 'high')) > 0,
+            ];
+        }
+
         public static function resolve_dimensions(int $tour_id, array $cfg = []): array {
             $cfg = !empty($cfg) ? $cfg : self::config();
             $excl = array_map('intval', (array) ($cfg['excluded_program_term_ids'] ?? [2351]));
