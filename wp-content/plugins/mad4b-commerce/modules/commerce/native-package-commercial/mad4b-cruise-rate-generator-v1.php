@@ -1077,3 +1077,176 @@ if (!class_exists('MAD4B_Itinerary_Guide_Integrity_Gate_V1', false)) {
     }
     MAD4B_Itinerary_Guide_Integrity_Gate_V1::boot();
 }
+
+
+if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
+    /**
+     * Automatically assigns localized default optional excursions (extra_trip)
+     * to any tours-and-activities post with tour_mode = cruise_tour.
+     *
+     * Editable policy stored in option: mad4b_cruise_default_optional_extras_v1
+     * Opt-out per tour via post meta: _mad4b_skip_default_optional_extras = '1'
+     */
+    final class MAD4B_Cruise_Default_Optional_Extras_V1
+    {
+        public const OPTION_KEY = 'mad4b_cruise_default_optional_extras_v1';
+        public const SCHEMA_OPTION = 'mad4b_cruise_default_optional_extras_schema_v1';
+        public const SCHEMA_VERSION = '20261230.6';
+        public const OPT_OUT_META = '_mad4b_skip_default_optional_extras';
+
+        private static bool $running = false;
+
+        public static function default_config(): array
+        {
+            return [
+                'enabled' => true,
+                'auto_apply_on_save' => true,
+                'mode' => 'merge_if_empty', // merge_if_empty | ensure_defaults
+                'default_en_post_ids' => [82876, 82883, 82890, 82897, 82904, 82920],
+                'updated_at' => gmdate('c'),
+            ];
+        }
+
+        public static function get_config(): array
+        {
+            $saved = get_option(self::OPTION_KEY, null);
+            if (!is_array($saved)) {
+                $cfg = self::default_config();
+                update_option(self::OPTION_KEY, $cfg, false);
+                return $cfg;
+            }
+            return array_merge(self::default_config(), $saved);
+        }
+
+        public static function boot(): void
+        {
+            add_action('init', [self::class, 'maybe_run_backfill'], 40);
+            add_action('save_post_tours-and-activities', [self::class, 'on_save_tour'], 35, 2);
+            add_action('added_post_meta', [self::class, 'on_tour_mode_meta'], 35, 4);
+            add_action('updated_post_meta', [self::class, 'on_tour_mode_meta'], 35, 4);
+        }
+
+        public static function maybe_run_backfill(): void
+        {
+            self::get_config();
+            if ((string) get_option(self::SCHEMA_OPTION, '') === self::SCHEMA_VERSION) {
+                return;
+            }
+            self::apply_to_all_cruise_tours();
+            update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, false);
+        }
+
+        public static function on_save_tour(int $post_id, $post = null): void
+        {
+            if (self::$running || $post_id <= 0 || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+                return;
+            }
+            $cfg = self::get_config();
+            if (empty($cfg['enabled']) || empty($cfg['auto_apply_on_save'])) {
+                return;
+            }
+            self::apply_to_tour($post_id, $cfg);
+        }
+
+        public static function on_tour_mode_meta($meta_id, int $object_id, string $meta_key, $meta_value): void
+        {
+            if (self::$running || $meta_key !== 'tour_mode' || (string) $meta_value !== 'cruise_tour') {
+                return;
+            }
+            if (get_post_type($object_id) !== 'tours-and-activities') {
+                return;
+            }
+            $cfg = self::get_config();
+            if (empty($cfg['enabled']) || empty($cfg['auto_apply_on_save'])) {
+                return;
+            }
+            self::apply_to_tour($object_id, $cfg);
+        }
+
+        public static function resolve_localized_ids(int $post_id, array $en_ids): array
+        {
+            $lang = '';
+            $details = apply_filters('wpml_element_language_details', null, [
+                'element_id' => $post_id,
+                'element_type' => 'post_tours-and-activities',
+            ]);
+            if (is_object($details) && !empty($details->language_code)) {
+                $lang = (string) $details->language_code;
+            }
+            $resolved = [];
+            foreach ($en_ids as $eid) {
+                $eid = (int) $eid;
+                if ($eid <= 0) {
+                    continue;
+                }
+                $target_id = $lang !== ''
+                    ? (int) apply_filters('wpml_object_id', $eid, 'tours-and-activities', true, $lang)
+                    : $eid;
+                if ($target_id > 0 && get_post_status($target_id) === 'publish' && !in_array($target_id, $resolved, true)) {
+                    $resolved[] = $target_id;
+                }
+            }
+            return $resolved;
+        }
+
+        public static function apply_to_tour(int $post_id, ?array $cfg = null): array
+        {
+            $cfg = $cfg ?? self::get_config();
+            if (empty($cfg['enabled'])) {
+                return ['post_id' => $post_id, 'status' => 'skipped_disabled'];
+            }
+            if ((string) get_post_meta($post_id, 'tour_mode', true) !== 'cruise_tour') {
+                return ['post_id' => $post_id, 'status' => 'skipped_not_cruise_tour'];
+            }
+            if ((string) get_post_meta($post_id, self::OPT_OUT_META, true) === '1') {
+                return ['post_id' => $post_id, 'status' => 'skipped_opt_out'];
+            }
+
+            $existing = get_post_meta($post_id, 'tour_optional_extras', true);
+            $existing_ids = is_array($existing) ? array_values(array_unique(array_filter(array_map('intval', $existing)))) : [];
+            $mode = (string) ($cfg['mode'] ?? 'merge_if_empty');
+
+            if ($mode === 'merge_if_empty' && !empty($existing_ids)) {
+                return ['post_id' => $post_id, 'status' => 'preserved_existing', 'ids' => $existing_ids];
+            }
+
+            $localized = self::resolve_localized_ids($post_id, (array) ($cfg['default_en_post_ids'] ?? []));
+            if (empty($localized)) {
+                return ['post_id' => $post_id, 'status' => 'skipped_no_published_defaults'];
+            }
+
+            $final_ids = $mode === 'ensure_defaults'
+                ? array_values(array_unique(array_merge($existing_ids, $localized)))
+                : $localized;
+
+            self::$running = true;
+            try {
+                update_post_meta($post_id, 'tour_optional_extras', $final_ids);
+                update_post_meta($post_id, 'tour_extras_status', '1');
+            } finally {
+                self::$running = false;
+            }
+
+            return ['post_id' => $post_id, 'status' => 'applied', 'ids' => $final_ids];
+        }
+
+        public static function apply_to_all_cruise_tours(): array
+        {
+            global $wpdb;
+            $cfg = self::get_config();
+            $ids = $wpdb->get_col("
+                SELECT DISTINCT p.ID
+                FROM {$wpdb->posts} p
+                JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+                WHERE p.post_type = 'tours-and-activities' AND p.post_status IN ('publish','draft')
+                ORDER BY p.ID ASC
+            ");
+            $report = [];
+            foreach ($ids as $id) {
+                $report[] = self::apply_to_tour((int) $id, $cfg);
+            }
+            return $report;
+        }
+    }
+    MAD4B_Cruise_Default_Optional_Extras_V1::boot();
+}
