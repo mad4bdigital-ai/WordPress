@@ -8,7 +8,8 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_Itinerary_Order_Orchestrator_V1 {
     public const OPTION_KEY = 'mad4b_itinerary_order_orchestrator_v1';
-    public const VERSION    = '1.0.0';
+    public const VERSION    = '1.1.0';
+    private const METABOX_ID = 'mad4b_itinerary_extensions_ops_v1';
 
     private static bool $booted = false;
     /** @var array<string,bool> */
@@ -22,6 +23,9 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
         add_action('fluentform_submission_inserted', [self::class, 'on_ff_submission_inserted'], 25, 3);
         add_action('woocommerce_order_status_changed', [self::class, 'on_wc_order_status_changed'], 25, 4);
         add_action('rest_api_init', [self::class, 'register_rest_routes']);
+        add_action('add_meta_boxes_shop_order', [self::class, 'register_order_metabox'], 92);
+        add_action('add_meta_boxes_woocommerce_page_wc-orders', [self::class, 'register_order_metabox'], 92);
+        add_action('wp_enqueue_scripts', [self::class, 'enqueue_frontend_bridge'], 40);
     }
 
     public static function get_config(): array {
@@ -43,6 +47,15 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
             'methods'             => 'GET',
             'permission_callback' => static fn() => current_user_can('edit_posts'),
             'callback'            => [self::class, 'rest_status'],
+        ]);
+        register_rest_route('mad4b-pricing/v1', '/public/itinerary-extension-plan', [
+            'methods'             => 'GET',
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'rest_public_extension_plan'],
+            'args' => [
+                'tour_id'   => ['required' => true, 'type' => 'integer', 'sanitize_callback' => 'absint'],
+                'extra_ids' => ['required' => false, 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
+            ],
         ]);
     }
 
@@ -373,5 +386,91 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
             "Overflow Extras: " . count($parsed['overflow_extras']),
         ];
         return implode("\n", $lines);
+    }
+
+    public static function rest_public_extension_plan(\WP_REST_Request $req): \WP_REST_Response {
+        $tour_id = absint($req->get_param('tour_id'));
+        $post = $tour_id > 0 ? get_post($tour_id) : null;
+        if (!$post || $post->post_type !== 'tours-and-activities' || $post->post_status !== 'publish') {
+            return new \WP_REST_Response(['ok' => false, 'error' => 'tour_not_available'], 404);
+        }
+        $extra_ids = array_slice(array_values(array_unique(array_filter(array_map('absint', explode(',', (string)$req->get_param('extra_ids')))))), 0, 40);
+        $plan = null;
+        if (class_exists('MAD4B_Itinerary_Extension_Planner_V1')) {
+            try { $plan = MAD4B_Itinerary_Extension_Planner_V1::plan($tour_id, ['extra_ids' => $extra_ids]); } catch (\Throwable $e) { $plan = null; }
+        }
+        $nights = is_array($plan) ? max(0, (int)($plan['required_extra_nights'] ?? 0)) : 0;
+        $placement = is_array($plan) ? sanitize_key((string)($plan['placement'] ?? 'in_program')) : 'in_program';
+        return new \WP_REST_Response([
+            'ok'                                  => true,
+            'tour_id'                             => $tour_id,
+            'selected_extra_ids'                  => $extra_ids,
+            'mad4b_extension_nights_count'        => $nights,
+            'mad4b_extension_placement'           => $placement,
+            'mad4b_extra_transfer_legs_json'      => is_array($plan['extra_transfer_legs'] ?? null) ? $plan['extra_transfer_legs'] : [],
+            'mad4b_accommodation_change_json'     => is_array($plan['accommodation_changes'] ?? null) ? $plan['accommodation_changes'] : [],
+            'mad4b_overflow_extras_json'          => is_array($plan['overflow_extras'] ?? null) ? $plan['overflow_extras'] : [],
+            'mad4b_itinerary_extension_plan_json' => [
+                'tour_id' => $tour_id,
+                'tour_title' => get_the_title($tour_id),
+                'required_extra_nights' => $nights,
+                'placement' => $placement,
+                'multi_country_border_check_required' => !empty($plan['multi_country_border_check_required']),
+                'counts' => $plan['counts'] ?? [],
+            ],
+        ], 200);
+    }
+
+    public static function enqueue_frontend_bridge(): void {
+        if (is_admin() || !is_singular('tours-and-activities')) return;
+        $cfg = self::get_config();
+        if (empty($cfg['enabled']) || !is_readable(__DIR__ . '/assets/ff6-extension-bridge-v1.js')) return;
+        wp_enqueue_script('mad4b-ff6-extension-bridge-v1', plugin_dir_url(__FILE__) . 'assets/ff6-extension-bridge-v1.js', [], self::VERSION, true);
+        wp_localize_script('mad4b-ff6-extension-bridge-v1', 'mad4bFF6ExtBridge', [
+            'restUrl' => esc_url_raw(rest_url('mad4b-pricing/v1/public/itinerary-extension-plan')),
+            'tourId'  => (int)get_queried_object_id(),
+            'formId'  => (int)$cfg['booking_form_id'],
+        ]);
+    }
+
+    public static function register_order_metabox(): void {
+        if (!current_user_can('manage_woocommerce')) return;
+        $hpos = class_exists('\Automattic\WooCommerce\Utilities\OrderUtil') && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+        add_meta_box(self::METABOX_ID, 'Itinerary Extensions, CRM & Boards', [self::class, 'render_order_metabox'], $hpos ? 'woocommerce_page_wc-orders' : 'shop_order', 'normal', 'default');
+    }
+
+    public static function render_order_metabox($post_or_order): void {
+        $order = ($post_or_order instanceof \WC_Order) ? $post_or_order : (function_exists('wc_get_order') ? wc_get_order($post_or_order->ID ?? 0) : null);
+        if (!$order instanceof \WC_Order) { echo '<p>Order context unavailable.</p>'; return; }
+        $toid = (int)$order->get_meta('_mad4b_tour_order_id', true);
+        $rd = static function (string $k) use ($order, $toid): string {
+            $v = (string)$order->get_meta($k, true);
+            return ($v === '' && $toid > 0) ? (string)get_post_meta($toid, $k, true) : $v;
+        };
+        $lifecycle = $rd('_mad4b_order_lifecycle_status') ?: 'pending_review';
+        $fc_id = (int)$rd('_mad4b_fc_contact_id');
+        $fbs_id = (int)$rd('_mad4b_fbs_task_id');
+        $ext = self::parse_extension_payload([
+            'mad4b_itinerary_extension_plan_json' => $rd('mad4b_itinerary_extension_plan_json'),
+            'mad4b_extension_nights_count'        => $rd('mad4b_extension_nights_count'),
+            'mad4b_extension_placement'           => $rd('mad4b_extension_placement'),
+            'mad4b_extra_transfer_legs_json'      => $rd('mad4b_extra_transfer_legs_json'),
+            'mad4b_accommodation_change_json'     => $rd('mad4b_accommodation_change_json'),
+            'mad4b_overflow_extras_json'          => $rd('mad4b_overflow_extras_json'),
+        ]);
+        echo '<p><strong>Lifecycle:</strong> ' . esc_html($lifecycle)
+            . ' &nbsp;|&nbsp; <strong>Extension Nights:</strong> ' . esc_html((string)$ext['nights']) . ' (' . esc_html($ext['placement']) . ')'
+            . ' &nbsp;|&nbsp; <strong>Transfers:</strong> ' . esc_html((string)count($ext['extra_transfers']))
+            . ' &nbsp;|&nbsp; <strong>Hotel Swaps:</strong> ' . esc_html((string)count($ext['accom_change']))
+            . ' &nbsp;|&nbsp; <strong>Overflow:</strong> ' . esc_html((string)count($ext['overflow_extras'])) . '</p>';
+        $links = [];
+        if ($toid > 0 && ($u = get_edit_post_link($toid))) $links[] = '<a href="' . esc_url($u) . '">Tour Order #' . $toid . '</a>';
+        if ($fc_id > 0) $links[] = '<a href="' . esc_url(admin_url('admin.php?page=fluentcrm-admin#/subscribers/' . $fc_id)) . '">FluentCRM #' . $fc_id . '</a>';
+        if ($fbs_id > 0) {
+            $t = self::resolve_board_and_stage('');
+            $links[] = '<a href="' . esc_url(admin_url($t['board_id'] > 0 ? 'admin.php?page=fluent-boards#/boards/' . $t['board_id'] . '/tasks/' . $fbs_id : 'admin.php?page=fluent-boards')) . '">FluentBoards Task #' . $fbs_id . '</a>';
+        }
+        echo '<p><strong>Links:</strong> ' . ($links ? implode(' | ', $links) : 'No linked CRM / Board / Tour Order yet.') . '</p>';
+        if (!empty($ext['addon_tags'])) echo '<p><strong>Tags:</strong> <code>' . esc_html(implode('</code> <code>', $ext['addon_tags'])) . '</code></p>';
     }
 }
