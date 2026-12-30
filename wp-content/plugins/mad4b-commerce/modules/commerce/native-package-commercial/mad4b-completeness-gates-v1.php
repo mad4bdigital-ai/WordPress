@@ -15,9 +15,6 @@ class MAD4B_Completeness_Gates_V1 {
         add_action("rest_api_init", [__CLASS__, "register_routes"]);
         add_action("add_meta_boxes", [__CLASS__, "register_metaboxes"]);
         add_action("admin_menu", [__CLASS__, "register_admin_page"]);
-        if (function_exists("get_option") && function_exists("update_option") && get_option(self::RULES_OPTION) === false) {
-            update_option(self::RULES_OPTION, self::default_rules(), false);
-        }
     }
 
     public static function default_rules() {

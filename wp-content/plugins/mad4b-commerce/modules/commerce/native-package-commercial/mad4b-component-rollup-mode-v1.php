@@ -19,9 +19,6 @@ class MAD4B_Component_Rollup_Mode_V1 {
     private static $reconciling = false;
 
     public static function boot() {
-        if (function_exists("get_option") && function_exists("update_option") && get_option(self::OPTION_KEY, null) === null) {
-            update_option(self::OPTION_KEY, self::default_config(), false);
-        }
         add_action("rest_api_init", [__CLASS__, "register_routes"]);
         add_action("mad4b/tour_rate/generated", [__CLASS__, "on_rate_generated"], 10, 2);
         add_action("mad4b/pricing/component-updated", [__CLASS__, "reconcile_rates_for_component"], 10, 2);
