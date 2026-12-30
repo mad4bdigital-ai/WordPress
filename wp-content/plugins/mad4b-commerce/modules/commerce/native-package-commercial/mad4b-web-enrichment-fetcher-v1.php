@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.3.1
+ * Version: 1.3.2
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.3.1';
+        const VERSION = '1.3.2';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -191,38 +191,45 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             if ($title === '') { $title = (string) get_the_title($post_id); }
             $query = trim($title . ' Egypt hotel photos');
             $images_url = 'https://www.google.com/search?tbm=isch&q=' . rawurlencode($query);
+            $source_page_url = '';
+            $prev = get_post_meta($post_id, '_mad4b_web_fetch_candidates_v1', true);
+            if (is_array($prev) && !empty($prev['urls'][0]) && self::is_safe_url((string) $prev['urls'][0])) {
+                $source_page_url = (string) $prev['urls'][0];
+            }
             $seed_type = 'none';
-            if ($seed_image_url !== '' && self::is_safe_url($seed_image_url)) {
-                $seed_type = 'explicit_seed';
+            $is_img = static fn(string $u): bool => ($u !== '' && self::is_safe_url($u) && (bool) preg_match('/\.(jpe?g|png|webp|gif)(\?|$)/i', $u));
+            if ($is_img($seed_image_url)) {
+                $seed_type = 'explicit_image_url';
             } else {
+                $seed_image_url = '';
                 $thumb_id = (int) get_post_meta($post_id, '_thumbnail_id', true);
                 if ($thumb_id > 0) {
-                    $seed_image_url = (string) wp_get_attachment_url($thumb_id);
-                    $seed_type = 'attachment_thumbnail';
+                    $tu = (string) wp_get_attachment_url($thumb_id);
+                    if ($is_img($tu)) { $seed_image_url = $tu; $seed_type = 'attachment_thumbnail'; }
                 }
             }
-            if ($seed_image_url === '') {
-                $prev = get_post_meta($post_id, '_mad4b_web_fetch_candidates_v1', true);
-                if (is_array($prev)) {
-                    if (!empty($prev['image_candidates'][0]['url']) && self::is_safe_url((string) $prev['image_candidates'][0]['url'])) {
-                        $seed_image_url = (string) $prev['image_candidates'][0]['url'];
-                        $seed_type = 'previous_candidate_image';
-                    } elseif (!empty($prev['urls'][0]) && self::is_safe_url((string) $prev['urls'][0])) {
-                        $seed_image_url = (string) $prev['urls'][0];
-                        $seed_type = 'protected_source_url';
-                    }
+            if ($seed_image_url === '' && is_array($prev) && !empty($prev['image_candidates'][0]['url'])) {
+                $cu = (string) $prev['image_candidates'][0]['url'];
+                if ($is_img($cu)) { $seed_image_url = $cu; $seed_type = 'previous_candidate_image'; }
+            }
+            $lens_url = ($seed_image_url !== '') ? 'https://lens.google.com/uploadbyurl?url=' . rawurlencode($seed_image_url) : '';
+            $site_images_url = '';
+            if ($source_page_url !== '') {
+                $host = (string) wp_parse_url($source_page_url, PHP_URL_HOST);
+                $host = preg_replace('/^www\./i', '', $host);
+                if ($host !== '') {
+                    $site_images_url = 'https://www.google.com/search?tbm=isch&q=' . rawurlencode('site:' . $host . ' ' . trim($title));
                 }
             }
-            $lens_url = ($seed_image_url !== '' && self::is_safe_url($seed_image_url))
-                ? 'https://lens.google.com/uploadbyurl?url=' . rawurlencode($seed_image_url)
-                : '';
             return [
                 'triggered' => true,
                 'reason' => 'primary_source_blocked_403_or_js_rendered',
                 'google_images_search_url' => $images_url,
+                'google_site_images_url' => $site_images_url,
+                'source_page_url' => $source_page_url,
                 'google_lens_url' => $lens_url,
                 'seed_image_url' => $seed_image_url,
-                'lens_seed_type' => $seed_type,
+                'lens_seed_type' => ($lens_url !== '') ? $seed_type : 'none_webpage_only_use_images_search',
                 'query' => $query,
                 'generated_at' => gmdate('c'),
             ];
