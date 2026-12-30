@@ -21,6 +21,10 @@
  let processed=0;
  let accordionRepairs=0;
  let nativeRetry=null;
+ let configRetries=0;
+ let configRetryTimer=null;
+ let jqBound=false;
+ const observedRegions=new WeakSet();
 
  // JetAccordion registers click.jetAccordion on first Elementor widget-ready.
  // JetEngine can inject Rate listing widgets AFTER Elementor's initial ready
@@ -82,7 +86,14 @@
  }
  function mountHeaderActions(root) {
   const eligible=eligibleRateIds();
-  if(!eligible.size)return;
+  if(!eligible.size){
+   if(root.querySelector(actionSelector)&&configRetries<20&&configRetryTimer===null){
+    configRetries++;
+    configRetryTimer=setTimeout(()=>{configRetryTimer=null;schedule();},200);
+   }
+   return;
+  }
+  configRetries=0;
   root.querySelectorAll(actionSelector).forEach(group=>{
    const id=String(group.querySelector('[data-rate-booking-rate-id]')?.dataset.rateBookingRateId||'');
    if(!eligible.has(id))return;
@@ -125,7 +136,27 @@
    button.textContent=active?captions[1]:captions[0];
   });
  }
+ function observeRateRegions() {
+  if(typeof MutationObserver!=='function')return;
+  document.querySelectorAll(rateRegionSelector).forEach(region=>{
+   if(observedRegions.has(region))return;
+   observedRegions.add(region);
+   let timer=null;
+   new MutationObserver(recs=>{
+    if(timer)return;
+    for(const r of recs){
+     for(const n of r.addedNodes){
+      if(n.nodeType===1&&(n.matches?.(actionSelector)||n.querySelector?.(actionSelector))){
+       timer=setTimeout(()=>{timer=null;schedule();retryNativeAccordions();},80);
+       return;
+      }
+     }
+    }
+   }).observe(region,{childList:true,subtree:true});
+  });
+ }
  function hydrate() {
+  observeRateRegions();
   const root=scope();
   if(!root)return;
   restoreNativeAccordions(root);
