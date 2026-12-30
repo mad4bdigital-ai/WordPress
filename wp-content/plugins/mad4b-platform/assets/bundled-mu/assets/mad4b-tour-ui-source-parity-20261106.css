@@ -77,12 +77,6 @@ body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > 
 }
 
 /* MAD4B: Remove redundant outer groove/nested section borders on single tours */
-body.single-tours-and-activities .elementor-48317 .elementor-element.elementor-element-060f497 {
-  border: 0 !important;
-  border-style: none !important;
-  border-width: 0 !important;
-  box-shadow: none !important;
-}
 body.single-tours-and-activities .mad4b-tour-section-anchor {
   border: 0 !important;
   box-shadow: none !important;
