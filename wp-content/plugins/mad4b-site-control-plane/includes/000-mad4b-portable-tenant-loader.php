@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Portable Tenant MU Loader
+ * Module Name: MAD4B Portable Tenant MU Loader
  * Description: Separate per-company UI behavior from the Central WordPress authority.
  * Version: 1.0.0
  */

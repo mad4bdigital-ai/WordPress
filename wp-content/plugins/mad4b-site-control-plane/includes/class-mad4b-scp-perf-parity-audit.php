@@ -455,7 +455,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$max_html_bytes  = isset( $budget_cfg['max_html_bytes'] ) ? max( 300000, (int) $budget_cfg['max_html_bytes'] ) : 1250000;
 		$max_style_bytes = isset( $budget_cfg['max_style_bytes'] ) ? max( 50000, (int) $budget_cfg['max_style_bytes'] ) : 250000;
 		$req_versions    = array(
-			'jsf_css_guarantee'      => array( 'path' => $wp_content_dir . '/mu-plugins/mad4b-jsf-css-guarantee.php', 'min' => '1.1.0' ),
+			'jsf_css_guarantee'      => array( 'path' => $wp_content_dir . '/plugins/mad4b-site-control-plane/includes/mad4b-jsf-css-guarantee.php', 'min' => '1.1.0' ),
 			'archive_price_compat'   => array( 'path' => $wp_content_dir . '/plugins/mad4b-platform/modules/compat/342-mad4b-archive-compact-hero-price.php', 'min' => '0.2.0' ),
 			'head_lcp_optimizer'     => array( 'path' => $wp_content_dir . '/plugins/mad4b-platform/modules/presentation/mad4b-head-lcp-and-render-optimizer-v1.php', 'min' => '1.37.0' ),
 			'atf_elementor_css'      => array( 'path' => $wp_content_dir . '/plugins/mad4b-platform/modules/presentation/mad4b-atf-elementor-css-v1.php', 'min' => '1.3.3' ),
