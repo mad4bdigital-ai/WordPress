@@ -219,9 +219,11 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 				'enabled'             => true,
 				'fields'              => self::DEFAULT_SEO_FIELDS,
 				'aliases'             => array(),
-				'score_field'         => 'rank_math_seo_score',
-				'min_score'           => 70,
-				'excluded_post_types' => array( 'tour-rates' ),
+				'score_field'          => 'rank_math_seo_score',
+				'min_score'            => 70,
+				'policy_fields_key'    => 'seo_fields',
+				'policy_min_score_key' => 'min_seo_score',
+				'excluded_post_types'  => array( 'tour-rates' ),
 			),
 			'media' => array(
 				'id'                  => 'media',
@@ -242,11 +244,17 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 				'label'               => 'WPML Translation Parity',
 				'mode'                => 'languages',
 				'enabled'             => true,
-				'fields'              => self::DEFAULT_WPML_LANGS,
-				'aliases'             => array(),
-				'score_field'         => '',
-				'min_score'           => 0,
-				'excluded_post_types' => array( 'tour-rates' ),
+				'fields'               => self::DEFAULT_WPML_LANGS,
+				'aliases'              => array(),
+				'score_field'          => '',
+				'min_score'            => 0,
+				'policy_fields_key'    => 'expected_languages',
+				'policy_min_score_key' => '',
+				'language_sources'     => array(
+					array( 'key' => 'wpml_languages', 'type' => 'values' ),
+					array( 'key' => 'translations', 'type' => 'keys' ),
+				),
+				'excluded_post_types'  => array( 'tour-rates' ),
 			),
 		);
 	}
@@ -275,8 +283,11 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			'fields'              => self::parse_field_list( $input['fields'] ?? array() ),
 			'aliases'             => isset( $input['aliases'] ) && is_array( $input['aliases'] ) ? $input['aliases'] : array(),
 			'score_field'         => sanitize_key( (string) ( $input['score_field'] ?? '' ) ),
-			'min_score'           => max( 0, min( 100, (int) ( $input['min_score'] ?? 0 ) ) ),
-			'excluded_post_types' => self::parse_field_list( $input['excluded_post_types'] ?? array() ),
+			'min_score'            => max( 0, min( 100, (int) ( $input['min_score'] ?? 0 ) ) ),
+			'policy_fields_key'    => sanitize_key( (string) ( $input['policy_fields_key'] ?? '' ) ),
+			'policy_min_score_key' => sanitize_key( (string) ( $input['policy_min_score_key'] ?? '' ) ),
+			'language_sources'     => isset( $input['language_sources'] ) && is_array( $input['language_sources'] ) ? array_values( $input['language_sources'] ) : array(),
+			'excluded_post_types'  => self::parse_field_list( $input['excluded_post_types'] ?? array() ),
 		);
 		$tracks        = self::get_quality_tracks();
 		$tracks[ $id ] = $track;
@@ -310,26 +321,30 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			}
 			$items = (array) ( $tr['fields'] ?? array() );
 			$mode  = (string) ( $tr['mode'] ?? 'fields' );
-			$min_s = (int) ( $tr['min_score'] ?? 0 );
-			if ( $tid === 'seo' && isset( $policy['min_seo_score'] ) ) {
-				$min_s = (int) $policy['min_seo_score'];
+			$min_s       = (int) ( $tr['min_score'] ?? 0 );
+			$p_score_key = sanitize_key( (string) ( $tr['policy_min_score_key'] ?? '' ) );
+			if ( $p_score_key !== '' && isset( $policy[ $p_score_key ] ) ) {
+				$min_s = (int) $policy[ $p_score_key ];
 			}
-			if ( $tid === 'seo' && isset( $policy['seo_fields'] ) && is_array( $policy['seo_fields'] ) ) {
-				$items = $policy['seo_fields'];
-			}
-			if ( $tid === 'wpml' && isset( $policy['expected_languages'] ) && is_array( $policy['expected_languages'] ) ) {
-				$items = $policy['expected_languages'];
+			$p_fields_key = sanitize_key( (string) ( $tr['policy_fields_key'] ?? '' ) );
+			if ( $p_fields_key !== '' && isset( $policy[ $p_fields_key ] ) && is_array( $policy[ $p_fields_key ] ) ) {
+				$items = $policy[ $p_fields_key ];
 			}
 			if ( empty( $items ) ) {
 				$out[ $tid ] = array( 'status' => 'NOT_APPLICABLE', 'met' => 0, 'total' => 0, 'missing' => array(), 'score' => null, 'min_score' => 0 );
 				continue;
 			}
 			if ( $mode === 'languages' ) {
-				$present_l = array();
-				if ( isset( $data['wpml_languages'] ) && is_array( $data['wpml_languages'] ) ) {
-					$present_l = array_values( array_unique( array_map( 'strtolower', array_map( 'strval', $data['wpml_languages'] ) ) ) );
-				} elseif ( isset( $data['translations'] ) && is_array( $data['translations'] ) ) {
-					$present_l = array_values( array_unique( array_map( 'strtolower', array_keys( $data['translations'] ) ) ) );
+				$present_l   = array();
+				$lang_srcs   = isset( $tr['language_sources'] ) && is_array( $tr['language_sources'] ) ? $tr['language_sources'] : array();
+				foreach ( $lang_srcs as $ls ) {
+					$lkey  = is_array( $ls ) ? (string) ( $ls['key'] ?? '' ) : (string) $ls;
+					$ltype = is_array( $ls ) ? (string) ( $ls['type'] ?? 'values' ) : 'values';
+					if ( $lkey !== '' && isset( $data[ $lkey ] ) && is_array( $data[ $lkey ] ) ) {
+						$vals      = ( $ltype === 'keys' ) ? array_keys( $data[ $lkey ] ) : $data[ $lkey ];
+						$present_l = array_values( array_unique( array_map( 'strtolower', array_map( 'strval', $vals ) ) ) );
+						break;
+					}
 				}
 				$miss = array();
 				foreach ( $items as $lg ) {
