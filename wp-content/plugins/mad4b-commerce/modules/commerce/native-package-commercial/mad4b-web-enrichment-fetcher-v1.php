@@ -2,12 +2,17 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.10.0
+ * Version: 1.11.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.10.0';
+        const VERSION = '1.11.0';
+        const TTL_OPT = 'mad4b_scp_direct_price_ttl_days_v1';
+        const DEFAULT_PRICE_TTL_DAYS = 7;
+        const SOURCE_OVERRIDE_META = '_mad4b_direct_price_source_override_v1';
+        const EXPIRES_META = '_mad4b_direct_price_expires_at_v1';
+        const LIFECYCLE_META = '_mad4b_direct_price_lifecycle_v1';
         const PRICE_MAP_FILTER = 'mad4b_scp_direct_price_field_map';
         const RESOLVERS_FILTER = 'mad4b_scp_live_field_resolvers';
         const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
@@ -303,6 +308,38 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             ];
             update_post_meta($post_id, '_mad4b_direct_price_occupancy_policy_v1', $occ_policy);
             update_post_meta($post_id, '_mad4b_direct_price_fx_policy_v1', $fx_policy);
+            $ov = get_post_meta($post_id, self::SOURCE_OVERRIDE_META, true);
+            $ov = is_array($ov) ? $ov : [];
+            $ttl_days = (int) ($ov['ttl_days'] ?? 0);
+            if ($ttl_days <= 0) {
+                $ttl_days = max(1, (int) get_option(self::TTL_OPT, self::DEFAULT_PRICE_TTL_DAYS));
+            }
+            $now_ts = time();
+            $fetched_at = gmdate('c', $now_ts);
+            $expires_at = gmdate('c', $now_ts + ($ttl_days * 86400));
+            $primary_url = (string) ($ov['source_url'] ?? ($cands[0]['url'] ?? ''));
+            $primary_name = (string) ($ov['source_name'] ?? ($cands[0]['source'] ?? ''));
+            $prev_lc = get_post_meta($post_id, self::LIFECYCLE_META, true);
+            $hist = (is_array($prev_lc) && is_array($prev_lc['recheck_history'] ?? null)) ? $prev_lc['recheck_history'] : [];
+            $hist[] = ['at' => $fetched_at, 'event' => 'price_synced', 'price' => $price_str, 'currency' => $currency, 'source_url' => $primary_url];
+            $hist = array_slice($hist, -10);
+            $lifecycle = [
+                'contract' => 'mad4b.direct-price-lifecycle.v1',
+                'post_id' => $post_id,
+                'post_type' => $pt,
+                'ttl_days' => $ttl_days,
+                'fetched_at' => $fetched_at,
+                'last_rechecked_at' => $fetched_at,
+                'expires_at' => $expires_at,
+                'source_url' => $primary_url,
+                'source_name' => $primary_name,
+                'source_overridden' => !empty($ov['source_url']),
+                'source_locked' => !empty($ov['locked']),
+                'recheck_status' => 'fresh',
+                'recheck_history' => $hist,
+            ];
+            update_post_meta($post_id, self::EXPIRES_META, $expires_at);
+            update_post_meta($post_id, self::LIFECYCLE_META, $lifecycle);
             return [
                 'ok' => true,
                 'post_id' => $post_id,
@@ -316,6 +353,129 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 'markup_applied' => false,
                 'is_cost' => false,
                 'source_kind' => 'web_retail_direct_price_default',
+            ];
+        }
+
+
+        public static function set_direct_price_source_override(int $post_id, string $new_url, string $source_name = '', int $ttl_days = 0, bool $lock = false, bool $recheck_now = false): array {
+            $post = get_post($post_id);
+            if (!$post) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'post_not_found']; }
+            if ($new_url !== '' && !self::is_safe_url($new_url)) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'unsafe_or_invalid_url'];
+            }
+            $now = gmdate('c');
+            $eff_ttl = $ttl_days > 0 ? $ttl_days : max(1, (int) get_option(self::TTL_OPT, self::DEFAULT_PRICE_TTL_DAYS));
+            $user_id = function_exists('get_current_user_id') ? (int) get_current_user_id() : 0;
+            $ov = [
+                'source_url' => $new_url,
+                'source_name' => trim($source_name),
+                'ttl_days' => $eff_ttl,
+                'locked' => $lock,
+                'updated_by' => $user_id,
+                'updated_at' => $now,
+            ];
+            update_post_meta($post_id, self::SOURCE_OVERRIDE_META, $ov);
+            $lc = get_post_meta($post_id, self::LIFECYCLE_META, true);
+            $lc = is_array($lc) ? $lc : ['contract' => 'mad4b.direct-price-lifecycle.v1', 'post_id' => $post_id, 'post_type' => (string) $post->post_type, 'recheck_history' => []];
+            $lc['source_url'] = $new_url;
+            if ($source_name !== '') { $lc['source_name'] = trim($source_name); }
+            $lc['ttl_days'] = $eff_ttl;
+            $lc['source_overridden'] = true;
+            $lc['source_locked'] = $lock;
+            $lc['recheck_status'] = $lock ? 'source_locked' : 'due_for_recheck';
+            $lc['recheck_history'][] = ['at' => $now, 'event' => 'ops_source_override', 'source_url' => $new_url, 'ttl_days' => $eff_ttl, 'locked' => $lock, 'by' => $user_id];
+            $lc['recheck_history'] = array_slice($lc['recheck_history'], -10);
+            update_post_meta($post_id, self::LIFECYCLE_META, $lc);
+            if (!$lock) { update_post_meta($post_id, self::EXPIRES_META, $now); }
+            $recheck = ($recheck_now && !$lock && $new_url !== '') ? self::recheck_direct_price_for_post($post_id) : null;
+            return ['ok' => true, 'post_id' => $post_id, 'override' => $ov, 'recheck' => $recheck];
+        }
+
+        public static function recheck_direct_price_for_post(int $post_id): array {
+            $lc = get_post_meta($post_id, self::LIFECYCLE_META, true);
+            if (!is_array($lc)) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'no_lifecycle_meta']; }
+            if (!empty($lc['source_locked'])) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'source_locked_by_ops']; }
+            $url = (string) ($lc['source_url'] ?? '');
+            if ($url === '' || !self::is_safe_url($url)) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'missing_or_unsafe_source_url'];
+            }
+            $now_ts = time();
+            $now = gmdate('c', $now_ts);
+            $ttl_days = max(1, (int) ($lc['ttl_days'] ?? get_option(self::TTL_OPT, self::DEFAULT_PRICE_TTL_DAYS)));
+            $r = self::fetch_and_extract($url);
+            $ok = !empty($r['ok']);
+            $hints = (array) ($r['price_range_hints'] ?? []);
+            $lc['last_rechecked_at'] = $now;
+            $lc['recheck_status'] = $ok ? 'fresh' : 'recheck_failed';
+            if ($ok) {
+                $new_exp = gmdate('c', $now_ts + ($ttl_days * 86400));
+                $lc['expires_at'] = $new_exp;
+                update_post_meta($post_id, self::EXPIRES_META, $new_exp);
+            }
+            $lc['recheck_history'][] = [
+                'at' => $now,
+                'event' => $ok ? 'auto_recheck_ok' : 'auto_recheck_failed',
+                'http_code' => (int) ($r['http_code'] ?? 0),
+                'source_url' => $url,
+                'price_hints_count' => count($hints),
+            ];
+            $lc['recheck_history'] = array_slice($lc['recheck_history'], -10);
+            update_post_meta($post_id, self::LIFECYCLE_META, $lc);
+            return ['ok' => $ok, 'post_id' => $post_id, 'http_code' => (int) ($r['http_code'] ?? 0), 'expires_at' => $lc['expires_at'] ?? '', 'price_hints' => array_slice($hints, 0, 5)];
+        }
+
+        public static function recheck_expired_direct_prices(int $limit = 20): array {
+            $now = gmdate('c');
+            $q = get_posts([
+                'post_type' => array_keys(self::direct_price_field_map()),
+                'post_status' => 'any',
+                'posts_per_page' => max(1, $limit),
+                'fields' => 'ids',
+                'meta_query' => [
+                    ['key' => '_mad4b_direct_price_source_v1', 'value' => 'web_retail_direct_price_default', 'compare' => '='],
+                    ['key' => self::EXPIRES_META, 'value' => $now, 'compare' => '<=', 'type' => 'CHAR'],
+                ],
+            ]);
+            $checked = [];
+            foreach ($q as $pid) { $checked[] = self::recheck_direct_price_for_post((int) $pid); }
+            return ['ok' => true, 'due_found' => count($q), 'checked' => $checked, 'at' => $now];
+        }
+
+        public static function direct_price_status_report(): array {
+            $now = gmdate('c');
+            $ids = get_posts([
+                'post_type' => array_keys(self::direct_price_field_map()),
+                'post_status' => 'any',
+                'posts_per_page' => 200,
+                'fields' => 'ids',
+                'meta_key' => '_mad4b_direct_price_source_v1',
+                'meta_value' => 'web_retail_direct_price_default',
+            ]);
+            $items = []; $due = 0; $locked = 0; $fresh = 0;
+            foreach ($ids as $pid) {
+                $lc = get_post_meta((int) $pid, self::LIFECYCLE_META, true);
+                $lc = is_array($lc) ? $lc : [];
+                $exp = (string) ($lc['expires_at'] ?? get_post_meta((int) $pid, self::EXPIRES_META, true));
+                $is_locked = !empty($lc['source_locked']);
+                $is_due = (!$is_locked && $exp !== '' && $exp <= $now);
+                if ($is_locked) { $locked++; } elseif ($is_due) { $due++; } else { $fresh++; }
+                $items[] = [
+                    'post_id' => (int) $pid,
+                    'post_type' => (string) get_post_type((int) $pid),
+                    'ttl_days' => (int) ($lc['ttl_days'] ?? self::DEFAULT_PRICE_TTL_DAYS),
+                    'expires_at' => $exp,
+                    'source_url' => (string) ($lc['source_url'] ?? ''),
+                    'source_overridden' => !empty($lc['source_overridden']),
+                    'source_locked' => $is_locked,
+                    'recheck_status' => (string) ($lc['recheck_status'] ?? 'unknown'),
+                ];
+            }
+            return [
+                'ok' => true,
+                'default_ttl_days' => max(1, (int) get_option(self::TTL_OPT, self::DEFAULT_PRICE_TTL_DAYS)),
+                'total_managed' => count($items),
+                'fresh' => $fresh, 'due_for_recheck' => $due, 'locked' => $locked,
+                'items' => $items,
             ];
         }
 
@@ -972,6 +1132,9 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/direct-price-status', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(self::direct_price_status_report(), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/direct-price-source', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::set_direct_price_source_override((int) $r->get_param('post_id'), (string) $r->get_param('source_url'), (string) ($r->get_param('source_name') ?: ''), (int) ($r->get_param('ttl_days') ?: 0), filter_var($r->get_param('locked'), FILTER_VALIDATE_BOOLEAN), filter_var($r->get_param('recheck_now'), FILTER_VALIDATE_BOOLEAN)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/direct-price-recheck', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::recheck_direct_price_for_post((int) $r->get_param('post_id')) : self::recheck_expired_direct_prices($r->get_param('limit') ? (int) $r->get_param('limit') : 20), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/direct-price-map', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::apply_direct_price_dynamic_mapping((int) $r->get_param('post_id'), (array) $r->get_param('candidate')) : self::apply_all_candidate_ready_direct_prices(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/reconcile', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(self::reconcile_queue_against_live_state(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/auto-research-trigger', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::run_auto_research_trigger((int) $r->get_param('post_id')), 200)]);
@@ -982,6 +1145,21 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'direct-price-status') {
+                WP_CLI::line(wp_json_encode(self::direct_price_status_report(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
+            if ($sub === 'direct-price-recheck') {
+                $target = $args[1] ?? 'all';
+                $res = ($target !== 'all' && ctype_digit((string) $target)) ? self::recheck_direct_price_for_post((int) $target) : self::recheck_expired_direct_prices(isset($assoc_args['limit']) ? (int) $assoc_args['limit'] : 20);
+                WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
+            if ($sub === 'direct-price-source' && count($args) >= 3) {
+                $res = self::set_direct_price_source_override((int) $args[1], (string) $args[2], (string) ($assoc_args['name'] ?? ''), isset($assoc_args['ttl']) ? (int) $assoc_args['ttl'] : 0, isset($assoc_args['lock']), isset($assoc_args['recheck']));
+                WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             if ($sub === 'direct-price') {
                 WP_CLI::line(wp_json_encode(self::apply_all_candidate_ready_direct_prices(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
                 return;
@@ -1023,6 +1201,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function boot(): void {
             add_action('rest_api_init', [self::class, 'register_routes']);
             add_action('mad4b_scp_enrichment_sweep', [self::class, 'run_auto_research_trigger']);
+            add_action('mad4b_scp_enrichment_sweep', [self::class, 'recheck_expired_direct_prices']);
             if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) { WP_CLI::add_command('mad4b enrichment-fetch', [self::class, 'cli']); }
         }
     }
