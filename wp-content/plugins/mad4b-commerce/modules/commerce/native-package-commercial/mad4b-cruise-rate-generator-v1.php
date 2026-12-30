@@ -371,7 +371,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.4';
+        public const VERSION = '20261230.5';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
 
         public static function boot(): void
@@ -721,6 +721,11 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 ], false);
             }
 
+            // 7. Run permanent itinerary guide/transfer integrity gate audit across Nile programs.
+            if (class_exists('MAD4B_Itinerary_Guide_Integrity_Gate_V1', false)) {
+                $report['itinerary_integrity'] = MAD4B_Itinerary_Guide_Integrity_Gate_V1::audit_all_programs(true);
+            }
+
             if (function_exists('wp_cache_flush')) {
                 wp_cache_flush();
             }
@@ -912,4 +917,163 @@ if (!class_exists('MAD4B_Guide_Markup_Policy_V1', false)) {
             ]);
         }
     }
+}
+
+
+// MAD4B_ITINERARY_GUIDE_INTEGRITY_GATE_V1
+// Permanent integrity gate validating itinerary days across programs taxonomy:
+//   1. guide_requires_included_sightseeing: no full_day/half_day guide on leisure/departure/optional-only days
+//   2. transfer_requires_included_sightseeing: no included hotel->sights transfer on leisure/departure/optional-only days
+//   3. no_duplicate_checkin: flags repeated check-in across multiple days of the same program
+//   4. departure_day_no_overnight: final departure/check-out day must have overnight_kind='none' & destination='none'
+if (!class_exists('MAD4B_Itinerary_Guide_Integrity_Gate_V1', false)) {
+    final class MAD4B_Itinerary_Guide_Integrity_Gate_V1
+    {
+        public const REPORT_OPTION = 'mad4b_itinerary_integrity_report_v1';
+
+        private const SIGHTSEEING_RE = '/\b(temple|karnak|luxor temple|philae|kom ombo|edfu|horus|high dam|lake nasser|valley of the kings|hatshepsut|colossi of memnon|west bank|east bank|crocodile museum|avenue of sphinxes|pyramids|sphinx|museum|citadel|saqqara|memphis|sightseeing)\b/i';
+        private const DEPARTURE_RE   = '/\b(departure|check-?out|disembark|free time|leisure day)\b/i';
+
+        public static function boot(): void
+        {
+            add_action('updated_term_meta', [self::class, 'on_term_meta_change'], 30, 4);
+            add_action('added_term_meta', [self::class, 'on_term_meta_change'], 30, 4);
+        }
+
+        public static function on_term_meta_change($meta_id, $object_id, $meta_key, $meta_value): void
+        {
+            if ($meta_key !== 'program_itinerary') {
+                return;
+            }
+            $tid = (int) $object_id;
+            if ($tid <= 0 || !is_array($meta_value)) {
+                return;
+            }
+            $res = self::audit_rows($meta_value, 'programs', $tid);
+            $all = get_option(self::REPORT_OPTION, []);
+            if (!is_array($all)) {
+                $all = [];
+            }
+            $all[(string) $tid] = $res;
+            update_option(self::REPORT_OPTION, $all, false);
+        }
+
+        private static function strip_optional_lines(string $text): string
+        {
+            $lines = preg_split('/\r?\n/', html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $kept = [];
+            foreach ((array) $lines as $line) {
+                $l = trim((string) $line);
+                if ($l === '') {
+                    continue;
+                }
+                if (preg_match('/\(optional\)/i', $l) || preg_match('/\bno repeated\b/i', $l)) {
+                    continue;
+                }
+                $kept[] = $l;
+            }
+            return implode(' ', $kept);
+        }
+
+        public static function audit_rows(array $rows, string $scope = 'programs', int $entity_id = 0): array
+        {
+            $violations = [];
+            $check_in_days = [];
+            $vals = array_values($rows);
+            $total = count($vals);
+
+            foreach ($vals as $idx => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $day = $idx + 1;
+                $is_last = ($day === $total);
+                $title = html_entity_decode(wp_strip_all_tags((string) ($row['title'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $desc_included = self::strip_optional_lines((string) ($row['description'] ?? ''));
+                $included_text = trim($title . ' ' . $desc_included);
+
+                $has_included_sightseeing = (bool) preg_match(self::SIGHTSEEING_RE, $included_text);
+                $is_departure_or_leisure  = (bool) preg_match(self::DEPARTURE_RE, $title) || (bool) preg_match('/\b(check-?out|disembark)\b/i', $desc_included);
+                $has_checkin = (bool) preg_match('/\bcheck-?in\b/i', $desc_included);
+
+                $guide = (string) ($row['mad4b_guide_day'] ?? '');
+                $xfer  = (string) ($row['mad4b_hotel_to_sights_transfer'] ?? '');
+                $okind = (string) ($row['mad4b_overnight_kind'] ?? '');
+                $odest = (string) ($row['mad4b_overnight_destination'] ?? '');
+
+                if (in_array($guide, ['full_day', 'half_day'], true) && !$has_included_sightseeing) {
+                    $violations[] = [
+                        'rule' => 'guide_requires_included_sightseeing',
+                        'day' => $day,
+                        'value' => $guide,
+                        'title' => $title,
+                    ];
+                }
+                if ($xfer === 'included' && !$has_included_sightseeing) {
+                    $violations[] = [
+                        'rule' => 'transfer_requires_included_sightseeing',
+                        'day' => $day,
+                        'value' => $xfer,
+                        'title' => $title,
+                    ];
+                }
+                if ($has_checkin) {
+                    $check_in_days[] = $day;
+                }
+                if ($is_last && $is_departure_or_leisure && ($okind !== 'none' || $odest !== 'none')) {
+                    $violations[] = [
+                        'rule' => 'departure_day_no_overnight',
+                        'day' => $day,
+                        'value' => $okind . '/' . $odest,
+                        'title' => $title,
+                    ];
+                }
+            }
+
+            if (count($check_in_days) > 1) {
+                $violations[] = [
+                    'rule' => 'no_duplicate_checkin',
+                    'days' => $check_in_days,
+                    'value' => 'multiple_checkins',
+                ];
+            }
+
+            return [
+                'scope' => $scope,
+                'entity_id' => $entity_id,
+                'days' => $total,
+                'violations_count' => count($violations),
+                'status' => count($violations) === 0 ? 'pass' : 'fail',
+                'violations' => $violations,
+                'checked_at' => gmdate('c'),
+            ];
+        }
+
+        public static function audit_all_programs(bool $persist = true): array
+        {
+            $results = [];
+            if (!taxonomy_exists('programs')) {
+                return $results;
+            }
+            $terms = get_terms(['taxonomy' => 'programs', 'hide_empty' => false]);
+            if (is_wp_error($terms) || !is_array($terms)) {
+                return $results;
+            }
+            foreach ($terms as $t) {
+                if (!($t instanceof WP_Term)) {
+                    continue;
+                }
+                $pit = get_term_meta((int) $t->term_id, 'program_itinerary', true);
+                if (!is_array($pit) || empty($pit)) {
+                    continue;
+                }
+                $results[(string) $t->term_id] = self::audit_rows($pit, 'programs', (int) $t->term_id);
+            }
+            if ($persist) {
+                update_option(self::REPORT_OPTION, $results, false);
+            }
+            return $results;
+        }
+    }
+    MAD4B_Itinerary_Guide_Integrity_Gate_V1::boot();
 }
