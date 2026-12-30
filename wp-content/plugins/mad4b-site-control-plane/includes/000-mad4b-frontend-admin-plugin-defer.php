@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Self-Classifying Frontend Admin-Only Plugin Defer
+ * Module Name: MAD4B Self-Classifying Frontend Admin-Only Plugin Defer
  * Version: 2.0.0
  * Description: Defers strictly admin/import/backup/dev plugins on anonymous frontend GET/HEAD requests.
  *              Combines a verified baseline with automatic fail-closed static classification for any newly
