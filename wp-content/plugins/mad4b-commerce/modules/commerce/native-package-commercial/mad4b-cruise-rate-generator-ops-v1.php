@@ -184,11 +184,156 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
             ];
         }
 
+        public static function sync_package_levels(int $tour_id, string $mode = 'replace', bool $dry_run = true): array {
+            if ($tour_id <= 0 || get_post_type($tour_id) !== 'tours-and-activities') {
+                return ['ok' => false, 'error' => 'invalid_tour_id', 'tour_id' => $tour_id];
+            }
+            $tour_mode = (string) get_post_meta($tour_id, 'tour_mode', true);
+            $prop_id = (int) get_post_meta($tour_id, 'related_property_id', true);
+            if ($prop_id <= 0) {
+                return ['ok' => false, 'error' => 'missing_related_property_id', 'tour_id' => $tour_id, 'tour_title' => get_the_title($tour_id)];
+            }
+            $prop_terms = wp_get_object_terms($prop_id, 'package_levels', ['fields' => 'ids']);
+            $prop_ids = (!is_wp_error($prop_terms) && is_array($prop_terms)) ? array_values(array_unique(array_map('intval', $prop_terms))) : [];
+            sort($prop_ids);
+            if (empty($prop_ids)) {
+                return ['ok' => false, 'error' => 'property_has_no_package_levels', 'tour_id' => $tour_id, 'property_id' => $prop_id, 'property_title' => get_the_title($prop_id)];
+            }
+            $cur_terms = wp_get_object_terms($tour_id, 'package_levels', ['fields' => 'ids']);
+            $cur_ids = (!is_wp_error($cur_terms) && is_array($cur_terms)) ? array_values(array_unique(array_map('intval', $cur_terms))) : [];
+            sort($cur_ids);
+
+            // For cruise_tour, strict equality is enforced (replace mode).
+            $effective_mode = ($tour_mode === 'cruise_tour' || $mode !== 'append') ? 'replace' : 'append';
+            $target_ids = ($effective_mode === 'append') ? array_values(array_unique(array_merge($cur_ids, $prop_ids))) : $prop_ids;
+            sort($target_ids);
+            $removed_ids = array_values(array_diff($cur_ids, $target_ids));
+            $added_ids = array_values(array_diff($target_ids, $cur_ids));
+            $label_terms = static function (array $ids): array {
+                $out = [];
+                foreach ($ids as $id) {
+                    $t = get_term((int) $id, 'package_levels');
+                    $out[] = ['term_id' => (int) $id, 'name' => (!is_wp_error($t) && $t) ? (string) $t->name : ''];
+                }
+                return $out;
+            };
+            if (!$dry_run && ($cur_ids !== $target_ids)) {
+                wp_set_object_terms($tour_id, $target_ids, 'package_levels', false);
+            }
+            return [
+                'ok' => true,
+                'contract' => 'mad4b.cruise-package-sync.v1',
+                'dry_run' => $dry_run,
+                'tour_id' => $tour_id,
+                'tour_title' => trim(html_entity_decode((string) get_the_title($tour_id), ENT_QUOTES, 'UTF-8')),
+                'tour_mode' => $tour_mode,
+                'property_id' => $prop_id,
+                'property_title' => trim(html_entity_decode((string) get_the_title($prop_id), ENT_QUOTES, 'UTF-8')),
+                'effective_mode' => $effective_mode,
+                'changed' => ($cur_ids !== $target_ids),
+                'before_terms' => $label_terms($cur_ids),
+                'after_terms' => $label_terms($target_ids),
+                'added_terms' => $label_terms($added_ids),
+                'removed_terms' => $label_terms($removed_ids),
+            ];
+        }
+
+        public static function prune_stale_rates(int $tour_id, string $action = 'trash', bool $dry_run = true): array {
+            global $wpdb;
+            if ($tour_id <= 0 || get_post_type($tour_id) !== 'tours-and-activities') {
+                return ['ok' => false, 'error' => 'invalid_tour_id', 'tour_id' => $tour_id];
+            }
+            $action = in_array($action, ['trash', 'draft'], true) ? $action : 'trash';
+            $valid_terms = wp_get_object_terms($tour_id, 'package_levels', ['fields' => 'ids']);
+            $valid_ids = (!is_wp_error($valid_terms) && is_array($valid_terms)) ? array_values(array_unique(array_map('intval', $valid_terms))) : [];
+            $rate_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} r ON r.post_id = p.ID
+                 WHERE p.post_type = 'tour-rates'
+                   AND p.post_status IN ('publish','draft','pending','private')
+                   AND r.meta_key IN ('tour_id','related_tour_id','parent_tour_id')
+                   AND r.meta_value = %s
+                 ORDER BY p.ID ASC",
+                (string) $tour_id
+            ));
+            $matched = [];
+            $kept = 0;
+            foreach (array_map('intval', $rate_ids) as $rid) {
+                $rterms = wp_get_object_terms($rid, 'package_levels', ['fields' => 'ids']);
+                $rids = (!is_wp_error($rterms) && is_array($rterms)) ? array_values(array_unique(array_map('intval', $rterms))) : [];
+                $is_stale = !empty($valid_ids) && (empty($rids) || empty(array_intersect($rids, $valid_ids)));
+                if (!$is_stale) {
+                    $kept++;
+                    continue;
+                }
+                $old_status = (string) get_post_status($rid);
+                $term_names = [];
+                foreach ($rids as $tid) {
+                    $t = get_term($tid, 'package_levels');
+                    $term_names[] = ['term_id' => $tid, 'name' => (!is_wp_error($t) && $t) ? (string) $t->name : ''];
+                }
+                if (!$dry_run) {
+                    if ($action === 'trash') {
+                        wp_trash_post($rid);
+                    } else {
+                        wp_update_post(['ID' => $rid, 'post_status' => 'draft']);
+                    }
+                }
+                $matched[] = [
+                    'rate_id' => $rid,
+                    'rate_title' => trim(html_entity_decode((string) get_the_title($rid), ENT_QUOTES, 'UTF-8')),
+                    'old_status' => $old_status,
+                    'new_status' => $dry_run ? $old_status : $action,
+                    'package_terms' => $term_names,
+                ];
+            }
+            return [
+                'ok' => true,
+                'contract' => 'mad4b.cruise-stale-rates-prune.v1',
+                'dry_run' => $dry_run,
+                'action' => $action,
+                'tour_id' => $tour_id,
+                'tour_title' => trim(html_entity_decode((string) get_the_title($tour_id), ENT_QUOTES, 'UTF-8')),
+                'valid_package_term_ids' => $valid_ids,
+                'total_checked' => count($rate_ids),
+                'kept_count' => $kept,
+                'stale_count' => count($matched),
+                'stale_rates' => array_slice($matched, 0, 100),
+            ];
+        }
+
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/ops/cruise-rate-generator/status', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(self::coverage(), 200)]);
             register_rest_route(self::REST_NS, '/ops/cruise-rate-generator/plan', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::plan(absint($r->get_param('tour_id')), sanitize_key((string) $r->get_param('mode'))), 200)]);
             register_rest_route(self::REST_NS, '/ops/cruise-rate-generator/apply', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::apply(absint($r->get_param('tour_id')), sanitize_key((string) $r->get_param('mode')), filter_var($r->get_param('dry_run'), FILTER_VALIDATE_BOOLEAN), true), 200)]);
+            register_rest_route(self::REST_NS, '/ops/cruise-rate-generator/sync-package-levels', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static function (WP_REST_Request $r): WP_REST_Response {
+                $dry = $r->get_param('dry_run');
+                $dry_run = ($dry === null) ? true : filter_var($dry, FILTER_VALIDATE_BOOLEAN);
+                return new WP_REST_Response(self::sync_package_levels(absint($r->get_param('tour_id')), sanitize_key((string) ($r->get_param('mode') ?: 'replace')), $dry_run), 200);
+            }]);
+            register_rest_route(self::REST_NS, '/ops/cruise-rate-generator/prune-stale-rates', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static function (WP_REST_Request $r): WP_REST_Response {
+                $dry = $r->get_param('dry_run');
+                $dry_run = ($dry === null) ? true : filter_var($dry, FILTER_VALIDATE_BOOLEAN);
+                return new WP_REST_Response(self::prune_stale_rates(absint($r->get_param('tour_id')), sanitize_key((string) ($r->get_param('action') ?: 'trash')), $dry_run), 200);
+            }]);
+            register_rest_route(self::REST_NS, '/ops/component-rate-engine/preview', ['methods' => ['GET', 'POST'], 'permission_callback' => $perm, 'callback' => static function (WP_REST_Request $r): WP_REST_Response {
+                if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1')) {
+                    return new WP_REST_Response(['ok' => false, 'error' => 'engine_unavailable'], 500);
+                }
+                $tid = absint($r->get_param('tour_id'));
+                $season = sanitize_key((string) ($r->get_param('season') ?: 'winter'));
+                $curr = strtoupper(sanitize_text_field((string) ($r->get_param('currency') ?: 'USD')));
+                return new WP_REST_Response(MAD4B_Tour_Component_Rate_Engine_V1::preview_rate_generation($tid, $season, $curr), 200);
+            }]);
+            register_rest_route(self::REST_NS, '/ops/component-rate-engine/scan-and-notify', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static function (WP_REST_Request $r): WP_REST_Response {
+                if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1')) {
+                    return new WP_REST_Response(['ok' => false, 'error' => 'engine_unavailable'], 500);
+                }
+                $raw = $r->get_param('tour_ids');
+                $ids = is_array($raw) ? array_values(array_filter(array_map('absint', $raw))) : [60617, 60437];
+                return new WP_REST_Response(MAD4B_Tour_Component_Rate_Engine_V1::scan_and_notify_gaps($ids), 200);
+            }]);
         }
     }
     MAD4B_Cruise_Rate_Generator_Ops_V1::boot();

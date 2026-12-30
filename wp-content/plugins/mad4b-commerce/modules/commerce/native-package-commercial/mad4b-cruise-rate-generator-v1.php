@@ -1462,7 +1462,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.13';
+        public const SCHEMA_VERSION = '20261230.14';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
         public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
         public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
@@ -2109,7 +2109,13 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                 foreach ($props as $pid) {
                     $p_pkgs = wp_get_object_terms($pid, 'package_levels', ['fields' => 'ids']);
                     $p_pkgs = (!is_wp_error($p_pkgs) && is_array($p_pkgs)) ? array_map('intval', $p_pkgs) : [];
-                    if (!empty($tour_pkgs) && !empty($p_pkgs) && empty(array_intersect($tour_pkgs, $p_pkgs))) {
+                    $tour_mode = (string) get_post_meta($tid, 'tour_mode', true);
+                    $t_sorted = $tour_pkgs; sort($t_sorted);
+                    $p_sorted = $p_pkgs; sort($p_sorted);
+                    $is_mismatch = ($tour_mode === 'cruise_tour')
+                        ? (!empty($p_sorted) && $t_sorted !== $p_sorted)
+                        : (!empty($t_sorted) && !empty($p_sorted) && empty(array_intersect($t_sorted, $p_sorted)));
+                    if ($is_mismatch) {
                         $notifs[] = $mk(
                             'tour_package_level_mismatch',
                             "{$tid}:{$pid}",
