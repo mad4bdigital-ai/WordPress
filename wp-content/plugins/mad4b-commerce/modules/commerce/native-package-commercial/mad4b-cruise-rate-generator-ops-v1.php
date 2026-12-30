@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__ . '/mad4b-automation-policy-v1.php';
 
 if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
     final class MAD4B_Cruise_Rate_Generator_Ops_V1 {
