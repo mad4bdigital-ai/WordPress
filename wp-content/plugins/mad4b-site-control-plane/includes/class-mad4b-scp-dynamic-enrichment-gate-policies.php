@@ -13,6 +13,8 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 	const NONCE_ACTION = 'mad4b_scp_gate_policy_action';
 	const DEFAULT_BLOCKED = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
 	const DEFAULT_SEO_FIELDS = array( 'rank_math_focus_keyword', 'rank_math_title', 'rank_math_description', 'rank_math_seo_score' );
+	const DEFAULT_MEDIA_FIELDS = array( 'featured_image', 'featured_image_alt' );
+	const DEFAULT_WPML_LANGS   = array( 'en', 'ar', 'es', 'it', 'de', 'fr' );
 
 	public static function register() {
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
@@ -273,6 +275,35 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		} else {
 			$seo_status = 'PARTIAL';
 		}
+		// Independent Media / Alt Text Quality Gate (non-blocking).
+		$media_fields = isset( $policy['media_fields'] ) && is_array( $policy['media_fields'] ) ? $policy['media_fields'] : self::DEFAULT_MEDIA_FIELDS;
+		$media_met    = 0;
+		$media_miss   = array();
+		foreach ( $media_fields as $mf ) {
+			$present = self::field_is_present( $data, $mf );
+			if ( ! $present && $mf === 'featured_image' ) {
+				$present = self::field_is_present( $data, '_thumbnail_id' ) || self::field_is_present( $data, 'gallery' );
+			} elseif ( ! $present && $mf === 'featured_image_alt' ) {
+				$present = self::field_is_present( $data, 'image_alt' ) || self::field_is_present( $data, 'alt_text' );
+			}
+			if ( $present ) { $media_met++; } else { $media_miss[] = $mf; }
+		}
+		$media_status = empty( $media_fields ) ? 'NOT_APPLICABLE' : ( $media_met === count( $media_fields ) ? 'PASS' : ( $media_met === 0 ? 'NOT_EVALUATED' : 'PARTIAL' ) );
+
+		// Independent WPML Translation Parity Gate (non-blocking).
+		$expected_langs = isset( $policy['expected_languages'] ) && is_array( $policy['expected_languages'] ) ? $policy['expected_languages'] : self::DEFAULT_WPML_LANGS;
+		$present_langs  = array();
+		if ( isset( $data['wpml_languages'] ) && is_array( $data['wpml_languages'] ) ) {
+			$present_langs = array_values( array_unique( array_map( 'strtolower', array_map( 'strval', $data['wpml_languages'] ) ) ) );
+		} elseif ( isset( $data['translations'] ) && is_array( $data['translations'] ) ) {
+			$present_langs = array_values( array_unique( array_map( 'strtolower', array_keys( $data['translations'] ) ) ) );
+		}
+		$wpml_miss = array();
+		foreach ( $expected_langs as $lg ) {
+			if ( ! in_array( strtolower( (string) $lg ), $present_langs, true ) ) { $wpml_miss[] = strtolower( (string) $lg ); }
+		}
+		$wpml_status = empty( $present_langs ) ? 'NOT_EVALUATED' : ( empty( $wpml_miss ) ? 'PASS' : 'PARTIAL' );
+
 		return array(
 			'policy_post_type'     => $policy['post_type'],
 			'gate_status'          => $status,
@@ -294,6 +325,14 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			'seo_missing_fields'   => $seo_miss,
 			'min_seo_score'        => $min_seo,
 			'reported_seo_score'   => $rm_score,
+			'media_status'         => $media_status,
+			'media_fields_met'     => $media_met,
+			'media_fields_total'   => count( $media_fields ),
+			'media_missing_fields' => $media_miss,
+			'wpml_status'          => $wpml_status,
+			'wpml_langs_present'   => $present_langs,
+			'wpml_langs_expected'  => $expected_langs,
+			'wpml_missing_langs'   => $wpml_miss,
 		);
 	}
 
