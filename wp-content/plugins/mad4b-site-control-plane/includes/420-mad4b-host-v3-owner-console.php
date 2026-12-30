@@ -15,7 +15,7 @@ final class MAD4B_Host_V3_Owner_Console {
     const SITE = 'e5e64bca-ed62-48d2-b2b3-dff693cd702a';
     const ORIGIN = '';
     const DEPLOYMENT_BINDING = '32749c43cd77b0b070d6987815a627e9221df74ea859ff4580b23f175ccd05d0';
-    const TRUST_SHA = '325b954c9c1059ad37371b170c2cc82c1f64f3bce4bf851c45e5d9bea610a538';
+    const TRUST_SHA = '1ed39034f8301a24a4408cccb004928c7302c8e7fe3f2fc9d84354fff3f202e6';
     const LOADER_SHA = '3698c03ec6f6ec45b2849cc9a59377f0edc70f2f3a9b8303d19e2cf7d56ac339';
     const READER_SHA = 'fc865e27306cf5c40a184e847b7bd863fd93beb25a5602c41cb721f64bc024e6';
     const SOURCE_HEAD = '0f25e3337c8fc921aaa59b9696475dc01d98220d';

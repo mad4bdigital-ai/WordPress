@@ -20,7 +20,7 @@ define("MAD4B_HOST_V3_PINNED_BINDINGS",array(
         "ssh_principal" => "root@hostinger-primary",
         "host_key_sha256" => "9af6f46c3af330d9e5d60cfb911bef9460b9b39b3b76cc208308fe7bc42986b4",
         "policy_sha256" => "b1618ae617daec19b822fc7e10642775d77c222362465d413ed27270ec523e6a",
-        "origin" => "https://tours.dev.mad4b.com"
+        "origin" => ""
     ),
 ));
 define("MAD4B_HOST_V3_ORIGINAL312_PUBLIC_B64","OEUZJFoDrSmMFW+kwdcXgsl9MhPdmSI1mm75BRtpJI8=");
