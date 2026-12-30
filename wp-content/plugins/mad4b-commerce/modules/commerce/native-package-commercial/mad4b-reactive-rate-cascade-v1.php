@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 require_once __DIR__ . '/mad4b-cruise-rate-generator-v1.php';
+require_once __DIR__ . '/mad4b-unit-tier-pricing-bridge-v1.php';
 require_once __DIR__ . '/mad4b-cruise-rate-generator-ops-v1.php';
 require_once __DIR__ . '/mad4b-ff6-rate-context-bridge-v1.php';
 require_once __DIR__ . '/mad4b-season-policy-v1.php';
