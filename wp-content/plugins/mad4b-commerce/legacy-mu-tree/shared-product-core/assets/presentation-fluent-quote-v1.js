@@ -1915,7 +1915,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
      if(String(cpInput.value)!==String(cp))cpInput.value=String(cp);
      // Smart state-driven visibility: hide No. of Couples completely for solo traveler (adults < 2)
      cpGroup.hidden=isSolo;
-     cpGroup.style.display=isSolo?'none':'';
+     cpGroup.style.display=isSolo?'none':'block';
      cpGroup.setAttribute('aria-hidden',isSolo?'true':'false');
      const rem=Math.max(0,ad-(cp*2));
      const ep=(epSelect.value==='single')?'single':'shared';

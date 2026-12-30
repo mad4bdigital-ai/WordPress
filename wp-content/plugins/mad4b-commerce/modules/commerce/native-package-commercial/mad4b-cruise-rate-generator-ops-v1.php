@@ -159,6 +159,8 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                         'avilabile_status' => $dbl > 0 ? '1' : '0',
                         'stop_sale' => $stop,
                         'has_properties' => '1', // Always 1 for tour_mode=cruise_tour (depends on cruise property).
+                        'related_properties_id' => ((int) ($tp['property_id'] ?? get_post_meta((int) $r['tour_id'], 'related_property_id', true)) > 0) ? [(string) ((int) ($tp['property_id'] ?? get_post_meta((int) $r['tour_id'], 'related_property_id', true)))] : '',
+                        '_mad4b_cruise_stage_property_ids_v1' => ((int) ($tp['property_id'] ?? get_post_meta((int) $r['tour_id'], 'related_property_id', true)) > 0) ? [(string) ((int) ($tp['property_id'] ?? get_post_meta((int) $r['tour_id'], 'related_property_id', true)))] : '',
                         'has_allotment_inevntory' => '0',
                         'has_egyptians_price' => '0',
                         'is_on_sale' => '0',
