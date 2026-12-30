@@ -39,7 +39,7 @@ function shared_product_eligible_tour_rate_ids_internal_v1($tour_id,?string $day
  $ajax_language=class_exists('MAD4B_Tour_Rates_Native_Lazy_V1',false)
   ? MAD4B_Tour_Rates_Native_Lazy_V1::trusted_ajax_language($tour_id):'';
  $tour_lang='';
- if($ajax_language==='' && has_filter('wpml_post_language_details')){
+ if($ajax_language==='' && function_exists('has_filter') && has_filter('wpml_post_language_details')){
   $td=apply_filters('wpml_post_language_details',null,$tour_id);
   if(is_array($td) && !empty($td['language_code']))$tour_lang=(string)$td['language_code'];
  }
