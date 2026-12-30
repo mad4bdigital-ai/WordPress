@@ -144,9 +144,9 @@ final class MAD4B_Grid_Shapes {
 [dir=rtl] [id="tour_rates_accordion"] .m4-parts[data-shape=accordion]>.m4-part b{background-position:right top,right bottom}
 }
 .m4-parts>.m4-part[hidden]{display:none!important}
-.jet-listing-grid>.m4-retry{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;width:auto;min-height:2.25rem;margin:.75rem 0;padding:.45rem 1rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.9rem;font-weight:600;line-height:1.2;cursor:pointer;opacity:.88;transition:opacity .15s ease}
-.jet-listing-grid>.m4-retry:hover,.jet-listing-grid>.m4-retry:focus,.jet-listing-grid>.m4-retry:focus-visible{opacity:1;background:transparent!important;color:inherit!important;outline:2px solid currentColor;outline-offset:2px}
-.jet-listing-grid>.m4-retry[hidden]{display:none!important}
+:is(.jet-listing-grid,.elementor-widget-container)>.m4-retry{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;width:auto;min-height:2.25rem;margin:.75rem 0;padding:.45rem 1rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.9rem;font-weight:600;line-height:1.2;cursor:pointer;opacity:.88;transition:opacity .15s ease}
+:is(.jet-listing-grid,.elementor-widget-container)>.m4-retry:hover,:is(.jet-listing-grid,.elementor-widget-container)>.m4-retry:focus,:is(.jet-listing-grid,.elementor-widget-container)>.m4-retry:focus-visible{opacity:1;background:transparent!important;color:inherit!important;outline:2px solid currentColor;outline-offset:2px}
+:is(.jet-listing-grid,.elementor-widget-container)>.m4-retry[hidden]{display:none!important}
 </style>
 <?php
     }
@@ -252,9 +252,18 @@ function observeGrid(grid){
   const je=window.JetEngine;
   grid.classList.remove('jet-listing-grid-loading');
   grid.querySelector(':scope > .m4-retry')?.remove();
-  if(!res||res.success===false||!hasContent()){
+  const containerEl=$container[0]||widget;
+  const renderedContent=hasContent()||!!(containerEl&&containerEl.querySelector('.jet-listing-grid__items,.jet-listing-not-found'));
+  if(!res||res.success===false||!renderedContent){
    if(je)je.lazyLoading=false;
-   offer();
+   if(grid.isConnected){
+    offer();
+   }else if(containerEl&&!containerEl.querySelector(':scope > .m4-retry')){
+    const button=document.createElement('button');button.type='button';button.className='m4-retry';
+    button.textContent=({ar:'إعادة تحميل هذا القسم',fr:'Recharger cette section',es:'Volver a cargar esta sección',it:'Ricarica questa sezione',de:'Abschnitt erneut laden'})[document.documentElement.lang.split('-')[0]]||'Reload this section';
+    button.addEventListener('click',()=>retry(true));
+    containerEl.append(button);
+   }
    return;
   }
   let $scope=$container.closest('.elementor-widget');
@@ -281,13 +290,13 @@ function observeGrid(grid){
    }
   }
   if(reinit&&window.JetSmartFilters?.reinitFilters)window.JetSmartFilters.reinitFilters();
-  $(document).trigger('jet-engine/listing-grid/after-lazy-load',[opts,res,$scope]);
+  $(document).trigger('jet-engine/listing-grid/after-lazy-load',[Object.assign({},opts,{container:$container}),res,$scope]);
   monitor.disconnect();
  }
  function retry(isManual){
   if(inFlight.has(grid))return;
   if(!isManual && !failed())return;
-  if(!grid.isConnected||hasContent()){clearTimer();monitor.disconnect();return;}
+  if((!isManual&&!grid.isConnected)||!widget.isConnected||hasContent()){clearTimer();monitor.disconnect();return;}
   const $=window.jQuery;
   const je=window.JetEngine;
   if(!$||(!je?.ajaxGetListing&&!je?.widgetListingGrid)){offer();return;}
