@@ -371,7 +371,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.3';
+        public const VERSION = '20261230.4';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
 
         public static function boot(): void
@@ -710,6 +710,17 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 }
             }
 
+            // 6. Seed editable public FX fallback table (used only if pricing_public_fx_rate is unavailable).
+            if (!is_array(get_option('mad4b_fx_reference_rates_v1', null))) {
+                update_option('mad4b_fx_reference_rates_v1', [
+                    'as_of' => '2026-12-30',
+                    'source' => 'google_public_reference',
+                    'pairs' => [
+                        'USD_EGP' => 53.7889,
+                    ],
+                ], false);
+            }
+
             if (function_exists('wp_cache_flush')) {
                 wp_cache_flush();
             }
@@ -813,6 +824,91 @@ if (!class_exists('MAD4B_Guide_Markup_Policy_V1', false)) {
                 'currency' => $currency,
                 'cost_source' => $cost_source,
                 'policy_source' => $policy_source,
+            ]);
+        }
+
+        /**
+         * Dynamic currency converter for any component whose currency differs from tour-rate base_currency.
+         * Precedence: same_currency -> pricing_public_fx_rate() -> editable mad4b_fx_reference_rates_v1 fallback.
+         */
+        public static function convert_amount(float $amount, string $from, string $to): array
+        {
+            $from = strtoupper(trim($from));
+            $to   = strtoupper(trim($to));
+            if ($from === '' || $to === '' || $from === $to) {
+                return [
+                    'source_amount' => round($amount, 2),
+                    'source_currency' => $from ?: $to,
+                    'target_currency' => $to ?: $from,
+                    'fx_rate' => 1.0,
+                    'fx_source' => 'same_currency',
+                    'target_amount' => round($amount, 2),
+                ];
+            }
+            $rate = null;
+            $source = 'fx_unavailable';
+            if (function_exists('pricing_public_fx_rate')) {
+                $live = pricing_public_fx_rate($from, $to);
+                if (is_numeric($live) && (float) $live > 0) {
+                    $rate = (float) $live;
+                    $source = 'pricing_public_fx_rate';
+                }
+            }
+            if ($rate === null) {
+                $opt = get_option('mad4b_fx_reference_rates_v1', []);
+                $pairs = is_array($opt) && isset($opt['pairs']) && is_array($opt['pairs']) ? $opt['pairs'] : [];
+                $direct = $from . '_' . $to;
+                $inverse = $to . '_' . $from;
+                if (isset($pairs[$direct]) && is_numeric($pairs[$direct]) && (float) $pairs[$direct] > 0) {
+                    $rate = (float) $pairs[$direct];
+                    $source = 'option_fx_reference_direct';
+                } elseif (isset($pairs[$inverse]) && is_numeric($pairs[$inverse]) && (float) $pairs[$inverse] > 0) {
+                    $rate = 1.0 / (float) $pairs[$inverse];
+                    $source = 'option_fx_reference_inverse';
+                }
+            }
+            return [
+                'source_amount' => round($amount, 2),
+                'source_currency' => $from,
+                'target_currency' => $to,
+                'fx_rate' => $rate !== null ? round($rate, 6) : null,
+                'fx_source' => $source,
+                'target_amount' => $rate !== null ? round($amount * $rate, 2) : null,
+            ];
+        }
+
+        /**
+         * Resolve guide sell price for a Fluent Form selected guide_language (term ID or slug)
+         * converted dynamically into the target tour-rate base_currency.
+         */
+        public static function resolve_for_fluent_form(string|int $language, string $target_currency = 'USD', float $effective_days = 1.0, ?string $method_override = null, ?float $percent_override = null): array
+        {
+            $term_id = 0;
+            if (is_int($language) || ctype_digit((string) $language)) {
+                $term_id = (int) $language;
+            } elseif (taxonomy_exists('guide-languages')) {
+                $term = get_term_by('slug', sanitize_title((string) $language), 'guide-languages');
+                if ($term instanceof WP_Term) {
+                    $term_id = (int) $term->term_id;
+                }
+            }
+            if ($term_id <= 0 && taxonomy_exists('guide-languages')) {
+                // Fallback to English term only if Fluent Form supplied no value
+                $en = get_term_by('slug', 'english', 'guide-languages');
+                if ($en instanceof WP_Term) {
+                    $term_id = (int) $en->term_id;
+                }
+            }
+            $base = self::resolve_for_term($term_id, $method_override, $percent_override);
+            $effective_days = max(0.0, $effective_days);
+            $total_cost = round((float) $base['cost'] * $effective_days, 2);
+            $total_sell = round((float) $base['sell_amount'] * $effective_days, 2);
+            $fx = self::convert_amount($total_sell, (string) $base['currency'], $target_currency);
+            return array_merge($base, [
+                'effective_days' => $effective_days,
+                'total_cost_source_currency' => $total_cost,
+                'total_sell_source_currency' => $total_sell,
+                'fx' => $fx,
             ]);
         }
     }
