@@ -1062,3 +1062,6 @@ MAD4B_SCP_Agentic_Discovery_Alerts::register();
 
 require_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-rules.php';
 MAD4B_SCP_Dynamic_Enrichment_Rules::register();
+
+require_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php';
+MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::register();

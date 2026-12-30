@@ -778,7 +778,19 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 			return new WP_Error( 'group_not_found', 'Research group not found.' );
 		}
 
-		$payload = array_merge( array( 'execution_mode' => self::global_ai_route()['mode'], 'guardrail' => 'evidence_only', 'submitted_at' => gmdate( 'c' ) ), $data );
+		$gate_eval = null;
+		if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Gate_Policies' ) ) {
+			$eff_pid = $post_id;
+			if ( $eff_pid <= 0 ) {
+				$tk = (string) $wpdb->get_var( $wpdb->prepare( "SELECT task_key FROM {$groups_table} WHERE id = %d LIMIT 1", $group_id ) );
+				$tp = explode( ':', $tk ); $eff_pid = isset( $tp[2] ) ? (int) $tp[2] : 0;
+			}
+			$eff_pt = $eff_pid > 0 ? (string) get_post_type( $eff_pid ) : 'default';
+			$gate_eval = MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::evaluate_evidence( $eff_pt, $data, $source_url );
+			if ( $gate_eval['gate_status'] === 'BLOCKED' ) return new WP_Error( 'gate_policy_blocked', 'Blocked by post-type gate policy.', $gate_eval );
+			if ( ! empty( $gate_eval['strict_mode'] ) && $gate_eval['gate_status'] !== 'PASS' ) return new WP_Error( 'gate_policy_incomplete', 'Incomplete submission under strict gate policy.', $gate_eval );
+		}
+		$payload = array_merge( array( 'execution_mode' => self::global_ai_route()['mode'], 'guardrail' => 'evidence_only', 'submitted_at' => gmdate( 'c' ), '_gate_evaluation' => $gate_eval ), $data );
 		$json = wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( ! is_string( $json ) || strlen( $json ) > 65536 ) {
 			return new WP_Error( 'evidence_too_large', 'Encoded evidence exceeds 64KB limit.' );
@@ -806,7 +818,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		if ( ! $ok ) {
 			return new WP_Error( 'evidence_insert_failed', 'Failed to persist evidence record.' );
 		}
-		return array( 'status' => 'created', 'group_id' => $group_id, 'record_id' => (int) $wpdb->insert_id, 'source_sha256' => $sha );
+		return array( 'status' => 'created', 'group_id' => $group_id, 'record_id' => (int) $wpdb->insert_id, 'source_sha256' => $sha, 'gate_evaluation' => $gate_eval );
 	}
 
 	public static function register_abilities() {
