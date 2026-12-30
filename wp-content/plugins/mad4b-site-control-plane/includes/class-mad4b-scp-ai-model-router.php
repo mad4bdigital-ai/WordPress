@@ -229,6 +229,7 @@ final class MAD4B_SCP_AI_Model_Router {
         }
         if(empty($config['enabled']))return new WP_Error('mad4b_ai_router_disabled','MAD4B AI inference is disabled by site configuration.');
         $mode=$config['mode'];
+        if($mode==='mcp_chat_session')return new WP_Error('mad4b_ai_delegated_to_mcp','Active AI route is mcp_chat_session: execute via MCP chat session tools (no server API key required).',array('mode'=>'mcp_chat_session','delegated'=>true));
         $model=(string)$config['model'];
         if($model!=='' && (strlen($model)>128 || !preg_match('#^[A-Za-z0-9./:_-]+$#D',$model)))
             return new WP_Error('mad4b_ai_model_invalid','Invalid model name.');
