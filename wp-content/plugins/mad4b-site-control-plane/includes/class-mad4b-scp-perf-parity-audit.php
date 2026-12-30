@@ -838,24 +838,32 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			$op_countries = ( is_array( $sa_opt ) && isset( $sa_opt['operating_country_ids'] ) && is_array( $sa_opt['operating_country_ids'] ) )
 				? array_values( array_unique( array_filter( array_map( 'intval', $sa_opt['operating_country_ids'] ) ) ) )
 				: array();
-			$combined_ids = get_posts( array(
-				'post_type'        => 'tours-and-activities',
+			$scope_pt = ( is_array( $sa_opt ) && ! empty( $sa_opt['combined_item_post_type'] ) ) ? (string) $sa_opt['combined_item_post_type'] : '';
+			$scope_tx = ( is_array( $sa_opt ) && ! empty( $sa_opt['combined_item_taxonomy'] ) ) ? (string) $sa_opt['combined_item_taxonomy'] : '';
+			$scope_tm = ( is_array( $sa_opt ) && ! empty( $sa_opt['combined_item_term'] ) ) ? (string) $sa_opt['combined_item_term'] : '';
+			if ( function_exists( 'apply_filters' ) ) {
+				$scope_pt = (string) apply_filters( 'mad4b_scp_combined_scope_post_type', $scope_pt );
+				$scope_tx = (string) apply_filters( 'mad4b_scp_combined_scope_taxonomy', $scope_tx );
+				$scope_tm = (string) apply_filters( 'mad4b_scp_combined_scope_term', $scope_tm );
+			}
+			$combined_ids = ( $scope_pt !== '' && $scope_tx !== '' && $scope_tm !== '' ) ? get_posts( array(
+				'post_type'        => $scope_pt,
 				'post_status'      => 'publish',
 				'numberposts'      => -1,
 				'fields'           => 'ids',
 				'suppress_filters' => true,
 				'tax_query'        => array(
 					array(
-						'taxonomy' => 'tour-types',
+						'taxonomy' => $scope_tx,
 						'field'    => 'slug',
-						'terms'    => 'combined-tours',
+						'terms'    => $scope_tm,
 					),
 				),
-			) );
+			) ) : array();
 			if ( is_array( $combined_ids ) ) {
 				foreach ( $combined_ids as $cid ) {
 					$cid = (int) $cid;
-					$en_id = function_exists( 'apply_filters' ) ? (int) apply_filters( 'wpml_object_id', $cid, 'tours-and-activities', false, 'en' ) : $cid;
+					$en_id = ( $scope_pt !== '' && function_exists( 'apply_filters' ) ) ? (int) apply_filters( 'wpml_object_id', $cid, $scope_pt, false, 'en' ) : $cid;
 					$source_id = $en_id > 0 ? $en_id : $cid;
 					$req_meta = get_post_meta( $source_id, '_mad4b_required_country_ids_v1', true );
 					$req_ids = is_array( $req_meta ) ? array_values( array_unique( array_filter( array_map( 'intval', $req_meta ) ) ) ) : array();
