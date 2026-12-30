@@ -2,12 +2,13 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.5.0
+ * Version: 1.6.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.5.0';
+        const VERSION = '1.6.0';
+        const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
         const VEH_CAP_META = '_mad4b_vehicle_capacities_web_ref_v1';
         const MAPS_META = '_mad4b_maps_disambiguation_v1';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
@@ -190,6 +191,132 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
 
 
+
+
+        public static function build_auto_research_plan(int $post_id, array $gaps = []): array {
+            $post = get_post($post_id);
+            $title = $post ? (string) $post->post_title : '';
+            $ptype = $post ? (string) $post->post_type : '';
+            $norm_gaps = [];
+            foreach ($gaps as $g) {
+                $k = strtolower(trim((string) $g));
+                if ($k !== '') { $norm_gaps[$k] = true; }
+            }
+            if ($post) {
+                if ((int) get_post_thumbnail_id($post_id) <= 0) { $norm_gaps['missing_media'] = true; }
+                if ($ptype === 'properties') {
+                    $am = wp_get_object_terms($post_id, 'amenities', ['fields' => 'ids']);
+                    if (!is_array($am) || empty($am)) { $norm_gaps['missing_amenities'] = true; }
+                }
+                if ($ptype === 'transportations') {
+                    $cap = get_post_meta($post_id, self::VEH_CAP_META, true);
+                    if (!is_array($cap) || empty($cap['vehicles'])) { $norm_gaps['missing_vehicle_capacity'] = true; }
+                }
+                $maps = get_post_meta($post_id, self::MAPS_META, true);
+                if (!is_array($maps) || empty($maps['city_verified'])) {
+                    if ($ptype === 'properties') { $norm_gaps['missing_identity'] = true; }
+                }
+            }
+            $gap_list = array_keys($norm_gaps);
+            $routes = [];
+            foreach ($gap_list as $g) {
+                if (strpos($g, 'cost') !== false || strpos($g, 'price') !== false) {
+                    $routes[$g] = [
+                        'tool' => 'web_offer_reference_search',
+                        'mode' => 'hint_only_human_confirm',
+                        'query' => trim($title . ' Egypt price rate'),
+                        'search_url' => 'https://www.google.com/search?q=' . rawurlencode(trim($title . ' Egypt price rate')),
+                    ];
+                } elseif (strpos($g, 'media') !== false || strpos($g, 'thumb') !== false || strpos($g, 'gallery') !== false) {
+                    $routes[$g] = [
+                        'tool' => 'google_images_and_web_fetcher',
+                        'mode' => 'non_blocking_direct_publish',
+                        'query' => trim($title . ' Egypt photos'),
+                        'search_url' => 'https://www.google.com/search?tbm=isch&q=' . rawurlencode(trim($title . ' Egypt photos')),
+                    ];
+                } elseif (strpos($g, 'capacity') !== false || strpos($g, 'vehicle') !== false) {
+                    $routes[$g] = [
+                        'tool' => 'vehicle_capacity_web_defaults',
+                        'mode' => 'web_verified_reference',
+                        'query' => trim($title . ' Egypt vehicle seating capacity'),
+                        'search_url' => 'https://www.google.com/search?q=' . rawurlencode(trim($title . ' Egypt vehicle seating capacity')),
+                    ];
+                } elseif (strpos($g, 'identity') !== false || strpos($g, 'address') !== false || strpos($g, 'city') !== false) {
+                    $routes[$g] = [
+                        'tool' => 'google_maps_disambiguation',
+                        'mode' => 'require_city_address_match_before_ingest',
+                        'query' => trim($title . ' Egypt'),
+                        'search_url' => 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode(trim($title . ' Egypt')),
+                    ];
+                } else {
+                    $routes[$g] = [
+                        'tool' => 'general_web_search',
+                        'mode' => 'auto_discover',
+                        'query' => trim($title . ' ' . str_replace('_', ' ', $g) . ' Egypt'),
+                        'search_url' => 'https://www.google.com/search?q=' . rawurlencode(trim($title . ' ' . str_replace('_', ' ', $g) . ' Egypt')),
+                    ];
+                }
+            }
+            return [
+                'contract' => 'mad4b.auto-research-trigger.v1',
+                'post_id' => $post_id,
+                'post_type' => $ptype,
+                'title' => $title,
+                'gaps_detected' => $gap_list,
+                'routes' => $routes,
+                'price_policy' => 'hint_only_never_fabricate',
+                'generated_at' => gmdate('c'),
+            ];
+        }
+
+        public static function run_auto_research_trigger(int $target_post_id = 0): array {
+            $scp = get_option(self::JOBS_OPT, []);
+            if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
+                return ['ok' => false, 'reason' => 'no_jobs_option'];
+            }
+            $now = gmdate('c'); $triggered = 0; $auto_resolved = 0; $by_tool = [];
+            foreach ($scp['jobs'] as $i => $j) {
+                if (!is_array($j)) { continue; }
+                $status = (string) ($j['status'] ?? '');
+                if ($status === 'resolved') { continue; }
+                $pid = (int) ($j['entity_id'] ?? ($j['post_id'] ?? 0));
+                if ($pid <= 0) { continue; }
+                if ($target_post_id > 0 && $pid !== $target_post_id) { continue; }
+                $raw_gaps = (array) ($j['gaps'] ?? ($j['missing_fields'] ?? []));
+                $plan = self::build_auto_research_plan($pid, $raw_gaps);
+                if (empty($plan['gaps_detected'])) { continue; }
+                foreach ($plan['routes'] as $rt) {
+                    $tn = (string) ($rt['tool'] ?? 'general_web_search');
+                    $by_tool[$tn] = ($by_tool[$tn] ?? 0) + 1;
+                }
+                if (isset($plan['routes']['missing_vehicle_capacity']) || in_array('missing_capacity', $plan['gaps_detected'], true)) {
+                    $vr = self::enrich_vehicle_capacities_for_post($pid);
+                    if (!empty($vr['ok'])) {
+                        $scp['jobs'][$i]['status'] = 'completed_web_capacity_enriched';
+                        $scp['jobs'][$i]['capacity_source'] = 'web_verified_reference';
+                        $auto_resolved++;
+                    }
+                }
+                $scp['jobs'][$i]['auto_research_status'] = 'trigger_dispatched';
+                $scp['jobs'][$i]['auto_research_plan'] = $plan;
+                $scp['jobs'][$i]['auto_research_at'] = $now;
+                update_post_meta($pid, '_mad4b_auto_research_plan_v1', $plan);
+                do_action(self::AUTO_RESEARCH_HOOK, $pid, $plan['gaps_detected'], $plan);
+                $triggered++;
+            }
+            if ($triggered > 0) {
+                $scp['updated_at'] = $now;
+                $scp['last_auto_research_trigger'] = [
+                    'at' => $now, 'triggered_jobs' => $triggered,
+                    'auto_resolved' => $auto_resolved, 'by_tool' => $by_tool,
+                ];
+                update_option(self::JOBS_OPT, $scp, false);
+            }
+            return [
+                'ok' => true, 'triggered_jobs' => $triggered,
+                'auto_resolved' => $auto_resolved, 'by_tool' => $by_tool, 'at' => $now,
+            ];
+        }
 
         public static function vehicle_capacity_web_defaults(): array {
             return [
@@ -491,6 +618,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/auto-research-trigger', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::run_auto_research_trigger((int) $r->get_param('post_id')), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/vehicle-capacities', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::enrich_vehicle_capacities_for_post((int) $r->get_param('post_id')) : self::enrich_all_pending_vehicle_jobs(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/maps-disambiguate', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::build_maps_disambiguation((int) $r->get_param('post_id'), (string) ($r->get_param('title') ?: ''), ['city' => (string) $r->get_param('city'), 'place_id' => (string) $r->get_param('place_id'), 'address' => (string) $r->get_param('address'), 'phone' => (string) $r->get_param('phone'), 'official_url' => (string) $r->get_param('official_url'), 'rating_note' => (string) $r->get_param('rating_note'), 'city_verified' => filter_var($r->get_param('city_verified'), FILTER_VALIDATE_BOOLEAN)]), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/web-fetch', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::stage_for_post((int) $r->get_param('post_id'), (array) $r->get_param('urls'), $r->get_param('apply_amenities') === null ? true : filter_var($r->get_param('apply_amenities'), FILTER_VALIDATE_BOOLEAN), $r->get_param('apply_media') === null ? true : filter_var($r->get_param('apply_media'), FILTER_VALIDATE_BOOLEAN), $r->get_param('max_images') ? (int) $r->get_param('max_images') : 6), 200)]);
@@ -498,6 +626,13 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'trigger') {
+                $target = $args[1] ?? 'all';
+                $pid = ($target !== 'all' && ctype_digit((string) $target)) ? (int) $target : 0;
+                $res = self::run_auto_research_trigger($pid);
+                WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             if ($sub === 'vehicles') {
                 $target = $args[1] ?? 'all';
                 $res = ($target !== 'all' && ctype_digit((string) $target)) ? self::enrich_vehicle_capacities_for_post((int) $target) : self::enrich_all_pending_vehicle_jobs();
@@ -523,6 +658,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         public static function boot(): void {
             add_action('rest_api_init', [self::class, 'register_routes']);
+            add_action('mad4b_scp_enrichment_sweep', [self::class, 'run_auto_research_trigger']);
             if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) { WP_CLI::add_command('mad4b enrichment-fetch', [self::class, 'cli']); }
         }
     }
