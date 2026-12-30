@@ -212,6 +212,12 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 if(class_exists('MAD4B_Package_Notes_Dynamic_Sync_V1',false))MAD4B_Package_Notes_Dynamic_Sync_V1::boot();
                 return true;
             },
+            'MAD4B_Itinerary_Order_Orchestrator_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php';
+                if(class_exists('MAD4B_Itinerary_Order_Orchestrator_V1',false))MAD4B_Itinerary_Order_Orchestrator_V1::boot();
+                return true;
+            },
             'MAD4B_Role_Gated_Staff_Notes_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-role-gated-staff-notes-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-role-gated-staff-notes-v1.php';
