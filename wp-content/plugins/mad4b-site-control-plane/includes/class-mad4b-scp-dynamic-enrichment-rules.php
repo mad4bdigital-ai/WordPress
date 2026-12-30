@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class MAD4B_SCP_Dynamic_Enrichment_Rules {
+final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 
 	const OPTION_KEY = 'mad4b_scp_dynamic_enrichment_rules_v1';
 	const MENU_SLUG  = 'mad4b-scp-dynamic-enrichment';
