@@ -10,7 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 
 	const OPTION_KEY   = 'mad4b_scp_enrichment_gate_policies_v1';
-	const TRACKS_OPTION_KEY = 'mad4b_scp_enrichment_quality_tracks_v1';
+	const TRACKS_OPTION_KEY  = 'mad4b_scp_enrichment_quality_tracks_v1';
+	const ALIASES_OPTION_KEY = 'mad4b_scp_enrichment_field_aliases_v1';
 	const NONCE_ACTION = 'mad4b_scp_gate_policy_action';
 	const DEFAULT_BLOCKED = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
 	const DEFAULT_SEO_FIELDS = array( 'rank_math_focus_keyword', 'rank_math_title', 'rank_math_description', 'rank_math_seo_score' );
@@ -363,10 +364,78 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		return $defaults;
 	}
 
+	public static function default_field_aliases() {
+		return array(
+			'reported_stars' => array(
+				'reported_stars_eta',
+				'agency_reported_stars',
+				'reported_stars_agency',
+				'official_site_stars',
+				'official_eha_grade_reported',
+			),
+		);
+	}
+
+	public static function get_field_aliases() {
+		$raw = get_option( self::ALIASES_OPTION_KEY, null );
+		if ( ! is_array( $raw ) ) {
+			$raw = self::default_field_aliases();
+			update_option( self::ALIASES_OPTION_KEY, $raw, false );
+		}
+		$out = array();
+		foreach ( $raw as $field => $aliases ) {
+			$k = sanitize_key( (string) $field );
+			if ( $k === '' || ! is_array( $aliases ) ) {
+				continue;
+			}
+			$clean = array();
+			foreach ( $aliases as $a ) {
+				$ak = sanitize_key( (string) $a );
+				if ( $ak !== '' && $ak !== $k && ! in_array( $ak, $clean, true ) ) {
+					$clean[] = $ak;
+				}
+			}
+			$out[ $k ] = $clean;
+		}
+		return $out;
+	}
+
+	public static function upsert_field_alias( $field, array $aliases ) {
+		$k = sanitize_key( (string) $field );
+		if ( $k === '' ) {
+			return new WP_Error( 'invalid_field', 'Field key is required.' );
+		}
+		$all = self::get_field_aliases();
+		$clean = array();
+		foreach ( $aliases as $a ) {
+			$ak = sanitize_key( (string) $a );
+			if ( $ak !== '' && $ak !== $k && ! in_array( $ak, $clean, true ) ) {
+				$clean[] = $ak;
+			}
+		}
+		$all[ $k ] = $clean;
+		update_option( self::ALIASES_OPTION_KEY, $all, false );
+		return $all;
+	}
+
+	public static function delete_field_alias( $field ) {
+		$k   = sanitize_key( (string) $field );
+		$all = self::get_field_aliases();
+		unset( $all[ $k ] );
+		update_option( self::ALIASES_OPTION_KEY, $all, false );
+		return $all;
+	}
+
 	private static function field_is_present( array $data, $field ) {
-		$candidates = array( $field );
-		if ( $field === 'reported_stars' ) {
-			$candidates = array( 'reported_stars', 'reported_stars_eta', 'agency_reported_stars', 'reported_stars_agency', 'official_site_stars', 'official_eha_grade_reported' );
+		$key        = (string) $field;
+		$candidates = array( $key );
+		$alias_map  = self::get_field_aliases();
+		if ( isset( $alias_map[ $key ] ) && is_array( $alias_map[ $key ] ) ) {
+			foreach ( $alias_map[ $key ] as $alias ) {
+				if ( ! in_array( $alias, $candidates, true ) ) {
+					$candidates[] = $alias;
+				}
+			}
 		}
 		foreach ( $candidates as $k ) {
 			if ( array_key_exists( $k, $data ) ) {
