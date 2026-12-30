@@ -31,15 +31,11 @@ class MAD4B_Tour_Architecture_Policy_V1 {
                     'requires_tour_rates'          => true,
                 ),
                 'combined_tour' => array(
-                    'label'                        => 'Combined Tour (Layered Rate Stages)',
-                    'architecture_pattern'         => 'layered_rate_stages',
-                    'monotonicity_family'          => 'room_occupancy',
-                    'tour_modes'                   => array(),
-                    'tour_type_slugs'              => array( 'combined-tours' ),
-                    'required_rate_meta'           => array( 'related_properties_id' ),
-                    'forbidden_rate_meta'          => array(),
-                    'discouraged_legacy_tour_meta' => array( 'related_properties', 'train_transport_services' ),
-                    'requires_tour_rates'          => true,
+                    'extends'                => 'package_tour',
+                    'label'                  => 'Combined Tour (Multi-Country Package)',
+                    'tour_modes'             => array(),
+                    'tour_type_slugs'        => array( 'combined-tours' ),
+                    'min_distinct_countries' => 2,
                 ),
                 'package_tour' => array(
                     'label'                        => 'Package Tour (Layered Rate Stages)',
@@ -81,14 +77,20 @@ class MAD4B_Tour_Architecture_Policy_V1 {
     public static function get_policy() {
         $saved = get_option( self::OPTION_KEY );
         $def   = self::defaults();
-        if ( ! is_array( $saved ) || empty( $saved['profiles'] ) || ! is_array( $saved['profiles'] ) ) {
-            return $def;
-        }
         $merged = $def;
-        if ( ! empty( $saved['version'] ) ) { $merged['version'] = (string) $saved['version']; }
-        foreach ( $saved['profiles'] as $k => $v ) {
-            if ( isset( $merged['profiles'][ $k ] ) && is_array( $v ) ) {
-                $merged['profiles'][ $k ] = array_merge( $merged['profiles'][ $k ], $v );
+        if ( is_array( $saved ) && ! empty( $saved['profiles'] ) && is_array( $saved['profiles'] ) ) {
+            if ( ! empty( $saved['version'] ) ) { $merged['version'] = (string) $saved['version']; }
+            foreach ( $saved['profiles'] as $k => $v ) {
+                if ( isset( $merged['profiles'][ $k ] ) && is_array( $v ) ) {
+                    $merged['profiles'][ $k ] = array_merge( $merged['profiles'][ $k ], $v );
+                }
+            }
+        }
+        foreach ( $merged['profiles'] as $k => $prof ) {
+            if ( ! empty( $prof['extends'] ) && isset( $merged['profiles'][ $prof['extends'] ] ) ) {
+                $parent = $merged['profiles'][ $prof['extends'] ];
+                unset( $parent['extends'] );
+                $merged['profiles'][ $k ] = array_merge( $parent, $prof );
             }
         }
         return $merged;
@@ -123,6 +125,13 @@ class MAD4B_Tour_Architecture_Policy_V1 {
         $terms  = wp_get_post_terms( $tour_id, 'tour-types', array( 'fields' => 'slugs' ) );
         $slugs  = is_array( $terms ) ? array_map( 'strval', $terms ) : array();
         $order  = array( 'cruise_tour', 'combined_tour', 'package_tour', 'extra_trip', 'activity_day_tour' );
+        // Specialized tour_types override generic tour_mode=tour when a profile declares extends.
+        foreach ( $order as $key ) {
+            $p = isset( $policy['profiles'][ $key ] ) ? $policy['profiles'][ $key ] : null;
+            if ( $p && ! empty( $p['extends'] ) && ! empty( $slugs ) && ! empty( $p['tour_type_slugs'] ) && count( array_intersect( $slugs, (array) $p['tour_type_slugs'] ) ) > 0 ) {
+                return array( 'key' => $key, 'profile' => $p, 'tour_mode' => $mode, 'tour_types' => $slugs, 'matched_by' => 'tour_types_override' );
+            }
+        }
         foreach ( $order as $key ) {
             $p = isset( $policy['profiles'][ $key ] ) ? $policy['profiles'][ $key ] : null;
             if ( $p && $mode !== '' && ! empty( $p['tour_modes'] ) && in_array( $mode, (array) $p['tour_modes'], true ) ) {
@@ -170,6 +179,28 @@ class MAD4B_Tour_Architecture_Policy_V1 {
         foreach ( (array) $p['discouraged_legacy_tour_meta'] as $mk ) {
             if ( self::meta_has_value( $tour_id, $mk ) ) {
                 $warns[] = array( 'code' => 'legacy_direct_tour_meta_present', 'meta_key' => $mk, 'post_id' => $tour_id, 'message' => "Legacy single-level field '{$mk}' is populated on tour #{$tour_id}; prefer layered rate-stage fields." );
+            }
+        }
+        if ( ! empty( $p['min_distinct_countries'] ) && taxonomy_exists( 'destinations' ) ) {
+            $dest_terms = wp_get_post_terms( $tour_id, 'destinations', array( 'fields' => 'all' ) );
+            $countries  = array();
+            if ( is_array( $dest_terms ) ) {
+                foreach ( $dest_terms as $dt ) {
+                    if ( ! ( $dt instanceof WP_Term ) || $dt->parent <= 0 ) { continue; }
+                    $parent = get_term( $dt->parent, 'destinations' );
+                    if ( $parent instanceof WP_Term && ! is_wp_error( $parent ) && $parent->parent === 0 ) {
+                        $countries[ (int) $dt->term_id ] = $dt->name;
+                    }
+                }
+            }
+            if ( count( $countries ) < (int) $p['min_distinct_countries'] ) {
+                $warns[] = array(
+                    'code'      => 'combined_tour_insufficient_countries',
+                    'post_id'   => $tour_id,
+                    'found'     => array_values( $countries ),
+                    'required'  => (int) $p['min_distinct_countries'],
+                    'message'   => "Combined tour #{$tour_id} links " . count( $countries ) . " country term(s); expected at least " . (int) $p['min_distinct_countries'] . ".",
+                );
             }
         }
         if ( ! empty( $p['requires_tour_rates'] ) && empty( $rates ) ) {
