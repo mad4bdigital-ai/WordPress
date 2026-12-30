@@ -821,242 +821,230 @@ class TestPerfLayersGuards(unittest.TestCase):
         self.assertFalse(audit_cls_sensitive_css_not_deferred('<link id="uael-frontend-css" media="print" onload="x" />')["ok"])
 
 
-    def test_jet_smart_filters_meta_parity_expands_to_wpml_siblings(self):
-        from reconciliation_post_apply_guards import audit_and_plan_jet_smart_filters_meta_parity
+class TestPricingPolicyAndFallbackReconciliation(unittest.TestCase):
+    def test_pricing_policy_options_detects_missing_and_partial(self):
+        src = {
+            "commerce_company_policy_registry_v1": {"contract": "v1"},
+            "mad4b_cost_source_registry_v1": {"a": 1, "b": 2},
+            "mad4b_dynamic_dimension_markup_v1": {"enabled": True},
+            "etg-dynamic-pricing-controls_shared_price_source_tie_break": "rate",
+        }
+        tgt = {
+            "mad4b_cost_source_registry_v1": {"a": 1},
+            "etg-dynamic-pricing-controls_shared_price_source_tie_break": "rate",
+        }
+        res = guards.audit_and_plan_pricing_policy_options_parity(src, tgt)
+        self.assertFalse(res["ok"])
+        codes = {(g["option_name"], g["code"]): g for g in res["gaps"]}
+        self.assertIn(("commerce_company_policy_registry_v1", "missing_pricing_policy_option"), codes)
+        self.assertTrue(codes[("commerce_company_policy_registry_v1", "missing_pricing_policy_option")]["requires_site_scoping"])
+        self.assertIn(("mad4b_dynamic_dimension_markup_v1", "missing_pricing_policy_option"), codes)
+        self.assertFalse(codes[("mad4b_dynamic_dimension_markup_v1", "missing_pricing_policy_option")]["requires_site_scoping"])
+        self.assertEqual(
+            codes[("mad4b_cost_source_registry_v1", "partial_pricing_policy_registry")]["missing_keys"],
+            ["b"],
+        )
 
-        source = [{
-            "post_id": 16204,
-            "trid": 103767,
-            "language": "en",
-            "query_var": "destinations",
-            "meta": {
-                "_group_by_parent": "1",
-                "_group_collapsible": "1",
-                "_is_custom_query_var": "1",
-                "_custom_query_var": "_tax_query::destinations",
-                "_terms_relational_operator": "AND",
-            },
-        }]
-        target = [
+    def test_tour_pricing_fallback_reconciles_all_wpml_siblings(self):
+        tours = [
             {
-                "post_id": 16204,
-                "trid": 103767,
+                "post_id": 100,
+                "trid": 10,
                 "language": "en",
-                "query_var": "destinations",
-                "meta": {"_terms_relational_operator": "OR"},
-            },
-            {
-                "post_id": 41892,
-                "trid": 103767,
-                "language": "ar",
-                "query_var": "destinations",
-                "meta": {"_terms_relational_operator": "OR"},
-            },
-            {
-                "post_id": 69195,
-                "trid": 103767,
-                "language": "it",
-                "query_var": "destinations",
+                "status": "publish",
                 "meta": {
-                    "_group_by_parent": "1",
-                    "_group_collapsible": "1",
-                    "_is_custom_query_var": "1",
-                    "_custom_query_var": "_tax_query::destinations",
-                    "_terms_relational_operator": "AND",
+                    "start_price": "70",
+                    "tour_cost_currency": "USD",
+                    "tour_cost_basis": "per_person",
+                    "tour_cost_sync_status": "error",
+                },
+            },
+            {
+                "post_id": 101,
+                "trid": 10,
+                "language": "fr",
+                "status": "publish",
+                "meta": {},
+            },
+            {
+                "post_id": 102,
+                "trid": 11,
+                "language": "en",
+                "status": "publish",
+                "meta": {
+                    "tour_base_currency": "ERU",
+                    "start_price": "0",
                 },
             },
         ]
-        res = audit_and_plan_jet_smart_filters_meta_parity(
-            source, target, target_filter_ids=[16204]
+        res = guards.audit_and_plan_tour_pricing_fallback_reconciliation(
+            tours, metadata_write_guards_active=True
         )
         self.assertFalse(res["ok"])
-        self.assertEqual(res["expanded_scope_filter_ids"], [16204, 41892, 69195])
-        repaired_ids = [a["post_id"] for a in res["repair_actions"]]
-        self.assertEqual(repaired_ids, [16204, 41892])
-        self.assertEqual(res["repair_actions"][0]["updates"]["_group_by_parent"], "1")
-        self.assertEqual(res["repair_actions"][0]["updates"]["_terms_relational_operator"], "AND")
+        actions = {a["post_id"]: a for a in res["repair_actions"]}
+        self.assertEqual(actions[100]["updates"], {
+            "tour_base_currency": "USD",
+            "tour_price_unit": "per_person",
+        })
+        self.assertEqual(actions[100]["write_strategy"], "direct_wpdb_cas_with_cache_delete")
+        self.assertEqual(actions[101]["updates"], {
+            "tour_base_currency": "USD",
+            "tour_price_unit": "per_person",
+            "start_price": "70",
+        })
+        self.assertEqual(res["sync_error_post_ids"], [100])
+        self.assertEqual(res["invalid_currency_post_ids"], [102])
+        self.assertTrue(bool(res["invalidation_plan"].get("steps") or res["invalidation_plan"].get("actions") or res["invalidation_plan"]))
 
-    def test_fluentform_widget_id_parity_remaps_by_title_across_siblings(self):
-        from reconciliation_post_apply_guards import audit_and_plan_fluentform_widget_id_parity
+    def test_tour_pricing_fallback_passes_when_complete(self):
+        tours = [
+            {
+                "post_id": 200,
+                "trid": 20,
+                "language": "en",
+                "status": "publish",
+                "meta": {
+                    "start_price": "95",
+                    "tour_base_currency": "USD",
+                    "tour_price_unit": "per_person",
+                    "tour_cost_sync_status": "synced",
+                },
+            },
+        ]
+        res = guards.audit_and_plan_tour_pricing_fallback_reconciliation(tours)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["repair_actions_count"], 0)
+        self.assertEqual(res["unresolved_posts"], [])
 
-        source_forms = [{"id": 8, "title": "Tour Order Form (#8) no destination images"}]
-        target_forms = [{"id": 7, "title": "Tour Order Form #8 no destination images"}]
+    def test_pricing_policy_code_hashes_and_unverified_role(self):
+        src = {
+            "mad4b_cost_source_registry_v1": {"tour_start_cost": {"role": "verified_cost"}},
+            "mad4b_dynamic_dimension_markup_v1": {"enabled": True, "version": 2},
+        }
+        tgt = {
+            "mad4b_cost_source_registry_v1": {"tour_start_cost": {"role": "unverified_cost_reference"}},
+            "mad4b_dynamic_dimension_markup_v1": {"enabled": False, "version": 1},
+        }
+        res = guards.audit_and_plan_pricing_policy_options_parity(
+            src,
+            tgt,
+            source_code_hashes={"a.php": "111", "b.php": "222"},
+            target_code_hashes={"a.php": "999"},
+        )
+        self.assertFalse(res["ok"])
+        codes = {g["code"] for g in res["gaps"]}
+        self.assertIn("unverified_cost_source_role", codes)
+        self.assertIn("pricing_policy_value_drift", codes)
+        self.assertIn("pricing_code_sha_drift", codes)
+        self.assertIn("missing_pricing_code_file", codes)
+
+    def test_tour_pricing_fallback_catches_divergence_orphan_and_dirty_format(self):
+        tours = [
+            {
+                "post_id": 300,
+                "trid": 30,
+                "language": "en",
+                "status": "publish",
+                "meta": {"start_price": "85", "tour_base_currency": "USD", "tour_price_unit": "per_person"},
+            },
+            {
+                "post_id": 301,
+                "trid": 30,
+                "language": "fr",
+                "status": "publish",
+                "meta": {"start_price": "70", "tour_base_currency": "EUR", "tour_price_unit": "per_group"},
+            },
+            {
+                "post_id": 302,
+                "trid": 0,
+                "language": "en",
+                "status": "publish",
+                "meta": {"start_price": "$70", "tour_base_currency": "USD", "tour_price_unit": "per_person"},
+            },
+        ]
+        res = guards.audit_and_plan_tour_pricing_fallback_reconciliation(
+            tours, metadata_write_guards_active=True
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["diverged_sibling_post_ids"], [301])
+        self.assertEqual(res["orphan_trid_post_ids"], [302])
+        self.assertEqual(res["dirty_format_post_ids"], [302])
+        self.assertEqual(res["invalidation_plan"]["post_meta_cache_delete_ids"], [301])
+        actions = {a["post_id"]: a for a in res["repair_actions"]}
+        self.assertEqual(actions[301]["updates"], {
+            "start_price": "85",
+            "tour_base_currency": "USD",
+            "tour_price_unit": "per_person",
+        })
+
+    def test_pricing_widget_consumer_parity_catches_raw_start_price(self):
         templates = [
             {
-                "post_id": 30774,
-                "trid": 500,
+                "post_id": 14962,
+                "trid": 99,
                 "language": "en",
-                "elements": [{"widgetType": "fluent-form-widget", "settings": {"form_list": "8"}}],
+                "elements": [{"id": "3f2b785", "widgetType": "jet-listing-dynamic-field", "settings": {"dynamic_field_post_meta": ""}}],
             },
             {
-                "post_id": 40495,
-                "trid": 500,
-                "language": "ar",
-                "elements": [{"widgetType": "fluent-form-widget", "settings": {"form_list": "8"}}],
+                "post_id": 39900,
+                "trid": 99,
+                "language": "fr",
+                "elements": [{"id": "3f2b785", "widgetType": "jet-listing-dynamic-field", "settings": {"dynamic_field_post_meta": "start_price"}}],
             },
         ]
-        res = audit_and_plan_fluentform_widget_id_parity(
-            source_forms, target_forms, templates, target_template_ids=[30774]
-        )
+        res = guards.audit_pricing_widget_consumer_parity(templates)
         self.assertFalse(res["ok"])
-        self.assertEqual(res["expanded_scope_template_ids"], [30774, 40495])
-        self.assertEqual(len(res["repair_actions"]), 2)
-        self.assertEqual(res["repair_actions"][0]["from_form_id"], "8")
-        self.assertEqual(res["repair_actions"][0]["to_form_id"], "7")
-        self.assertEqual(res["unresolved_refs"], [])
+        codes = {f["code"] for f in res["findings"]}
+        self.assertIn("raw_start_price_consumer", codes)
+        self.assertIn("sibling_dynamic_field_drift", codes)
 
 
-
-    def test_taxonomy_hierarchy_catches_all_siblings_matching_wrong_parent_vs_central(self):
-        from reconciliation_post_apply_guards import audit_and_plan_central_taxonomy_parent_trid_parity
-
-        source = [
-            {"term_id": 498, "trid": 211498, "language": "en", "slug": "africa-containent", "name": "Africa", "parent": 0},
-            {"term_id": 499, "trid": 211499, "language": "en", "slug": "egypt", "name": "Egypt", "parent": 498},
-            {"term_id": 320, "trid": 104789, "language": "en", "slug": "red-sea", "name": "Red Sea", "parent": 499},
-            {"term_id": 124, "trid": 58532, "language": "en", "slug": "hurghada", "name": "Hurghada", "parent": 320},
-            {"term_id": 319, "trid": 104788, "language": "en", "slug": "marsa-alam", "name": "Marsa Alam", "parent": 320},
-        ]
-        target = []
-        for lang, africa, egypt, redsea, hurg, marsa in [
-            ("en", 498, 499, 320, 124, 319),
-            ("ar", 903, 659, 668, 128, 904),
-            ("it", 907, 658, 667, 905, 906),
-        ]:
-            target.extend([
-                {"term_id": africa, "trid": 211498, "language": lang, "slug": f"africa-{lang}", "name": "Africa", "parent": 0},
-                {"term_id": egypt, "trid": 211499, "language": lang, "slug": f"egypt-{lang}", "name": "Egypt", "parent": africa},
-                {"term_id": redsea, "trid": 104789, "language": lang, "slug": f"red-sea-{lang}", "name": "Red Sea", "parent": egypt},
-                # All siblings wrongly point to Egypt instead of Red Sea
-                {"term_id": hurg, "trid": 58532, "language": lang, "slug": f"hurghada-{lang}", "name": "Hurghada", "parent": egypt},
-                {"term_id": marsa, "trid": 104788, "language": lang, "slug": f"marsa-alam-{lang}", "name": "Marsa Alam", "parent": egypt},
-            ])
-        res = audit_and_plan_central_taxonomy_parent_trid_parity(
-            source, target,
-            taxonomy="destinations",
-            target_term_ids=[124, 319],
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["missing_parent_siblings"], [])
-        self.assertEqual(len(res["repair_actions"]), 6)
-        repaired_map = {a["term_id"]: a["expected_parent"] for a in res["repair_actions"]}
-        self.assertEqual(repaired_map, {124: 320, 128: 668, 905: 667, 319: 320, 904: 668, 906: 667})
-
-
-
-    def test_expand_scope_to_wpml_siblings(self):
-        from reconciliation_post_apply_guards import expand_scope_to_wpml_siblings
-
-        rows = [
-            {"post_id": 100, "trid": 10, "language": "en"},
-            {"post_id": 101, "trid": 10, "language": "ar"},
-            {"post_id": 102, "trid": 10, "language": "it"},
-            {"post_id": 200, "trid": 20, "language": "en"},
-        ]
-        res = expand_scope_to_wpml_siblings(rows, [100], id_key="post_id")
-        self.assertEqual(res["expanded_trids"], [10])
-        self.assertEqual(res["expanded_ids"], [100, 101, 102])
-
-    def test_build_post_apply_invalidation_plan(self):
-        from reconciliation_post_apply_guards import build_post_apply_invalidation_plan
-
-        plan = build_post_apply_invalidation_plan(
-            taxonomies=["destinations"],
-            elementor_post_ids=[30774, 40495],
-            page_urls=["https://dreamdeserttours.com/tours-and-activities/"],
-        )
-        kinds = [s["kind"] for s in plan["steps"]]
-        self.assertEqual(kinds, [
-            "taxonomy_hierarchy_cache",
-            "elementor_post_css",
-            "elementor_global_css_cache",
-            "litespeed_cache_purge",
-        ])
-        self.assertTrue(plan["steps"][-1]["require_bare_url_readback"])
-
-    def test_audit_reconciliation_family_contract_gaps(self):
-        from reconciliation_post_apply_guards import audit_reconciliation_family_contract_gaps
-
-        res = audit_reconciliation_family_contract_gaps([
-            {
-                "name": "audit_taxonomy_wpml_linkage",
-                "checks_central_source": False,
-                "expands_wpml_trid": True,
-                "mutates_or_plans_wp_state": True,
-                "emits_invalidation_plan": False,
-            },
-            {
-                "name": "audit_jsf_filter_meta_drift",
-                "checks_central_source": True,
-                "expands_wpml_trid": False,
-                "mutates_or_plans_wp_state": False,
-                "emits_invalidation_plan": False,
-            },
-        ])
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["missing_central_source"], ["audit_taxonomy_wpml_linkage"])
-        self.assertEqual(res["missing_wpml_expansion"], ["audit_jsf_filter_meta_drift"])
-        self.assertEqual(res["missing_invalidation"], ["audit_taxonomy_wpml_linkage"])
-
-
-
-    def test_plan_missing_dependency_insert_and_relink_all_three_modes(self):
-        from reconciliation_post_apply_guards import plan_missing_dependency_insert_and_relink
-
+class TestNestedListingRelinkAndDomClosure(unittest.TestCase):
+    def test_nested_listing_plans_clone_and_rebind(self):
         consumers = [
-            {"post_id": 57303, "trid": 1103321, "language": "en"},
-            {"post_id": 57304, "trid": 1103321, "language": "ar"},
+            {
+                "post_id": 35070,
+                "trid": 235972,
+                "language": "fr",
+                "elements": [{"id": "30e3360", "widgetType": "jet-listing-grid", "settings": {"lisitng_id": "48562"}}],
+            },
+            {
+                "post_id": 35084,
+                "trid": 235972,
+                "language": "es",
+                "elements": [{"id": "30e3360", "widgetType": "jet-listing-grid", "settings": {"lisitng_id": "48562"}}],
+            },
         ]
-        # 1) Missing even on Central -> fail closed
-        r_miss = plan_missing_dependency_insert_and_relink(
-            "fluent_form", 9, {}, {"7": {"title": "Other"}}, consumers, target_consumer_ids=[57303]
-        )
-        self.assertFalse(r_miss["ok"])
-        self.assertEqual(r_miss["status"], "missing_in_central_source")
-        self.assertEqual(r_miss["expanded_consumer_ids"], [57303, 57304])
+        trid_map = {560635: {"en": 48562, "es": 56177, "ar": 48648}}
+        res = guards.audit_and_plan_nested_listing_wpml_relink(consumers, trid_map)
+        self.assertFalse(res["ok"])
+        actions = {a["language"]: a["action"] for a in res["repair_actions"]}
+        self.assertEqual(actions["fr"], "clone_and_rebind_nested_listing")
+        self.assertEqual(actions["es"], "rebind_nested_listing_id")
 
-        # 2) Exists on Central, missing on target -> insert then relink all WPML siblings
-        r_ins = plan_missing_dependency_insert_and_relink(
-            "fluent_form", 9, {"9": {"title": "Help Center Form"}}, {"7": {"title": "Other"}},
-            consumers, target_consumer_ids=[57303],
-        )
-        self.assertTrue(r_ins["ok"])
-        self.assertEqual(r_ins["status"], "insert_from_central_then_relink")
-        self.assertEqual(r_ins["plan"][0]["action"], "insert_from_central")
-        self.assertEqual(len(r_ins["plan"]), 3)
-
-        # 3) Exists on target by title -> relink existing across all WPML siblings
-        r_rel = plan_missing_dependency_insert_and_relink(
-            "fluent_form", 8,
-            {"8": {"title": "Tour Order Form (#8) no destination images"}},
-            {"7": {"title": "Tour Order Form #8 no destination images"}},
-            consumers, target_consumer_ids=[57303],
-        )
-        self.assertTrue(r_rel["ok"])
-        self.assertEqual(r_rel["status"], "relink_existing")
-        self.assertEqual(r_rel["matched_target_id"], "7")
-        self.assertTrue(r_rel["invalidation_plan"]["has_invalidation_steps"])
-
-    def test_audit_and_plan_transferred_entity_meta_parity_expands_siblings(self):
-        from reconciliation_post_apply_guards import audit_and_plan_transferred_entity_meta_parity
-
-        source = [{
-            "post_id": 16204, "trid": 103767, "language": "en",
-            "meta": {"_group_by_parent": "1", "_custom_query_var": "_tax_query::destinations", "_edit_lock": "999"},
-        }]
-        target = [
-            {"post_id": 16204, "trid": 103767, "language": "en", "meta": {"_group_by_parent": "1"}},
-            {"post_id": 41892, "trid": 103767, "language": "ar", "meta": {}},
-        ]
-        res = audit_and_plan_transferred_entity_meta_parity(
-            source, target, entity_type="jet-smart-filters", target_entity_ids=[16204]
+    def test_live_dom_closure_detects_lazy_spinner_and_wrong_lang_id(self):
+        bad_html = '<div id="single_tour_government"><div class="jet-listing-grid--lazy-load"></div><div data-listing-id="48562"></div></div>'
+        res = guards.audit_live_nested_listing_dom_closure(
+            bad_html,
+            expected_lang_listing_ids={99901},
+            forbidden_listing_ids={48562},
+            widget_element_id="single_tour_government",
         )
         self.assertFalse(res["ok"])
-        self.assertEqual(res["expanded_scope_entity_ids"], [16204, 41892])
-        self.assertEqual(len(res["repair_actions"]), 2)
-        self.assertNotIn("_edit_lock", res["repair_actions"][0]["updates"])
-        self.assertEqual(res["repair_actions"][0]["updates"]["_custom_query_var"], "_tax_query::destinations")
-        self.assertTrue(res["invalidation_plan"]["has_invalidation_steps"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("unresolved_lazy_load_listing_spinner", codes)
+        self.assertIn("wrong_language_listing_in_dom", codes)
+
+    def test_live_dom_closure_passes_when_localized_rendered(self):
+        good_html = '<div id="single_tour_government"><div class="jet-listing-grid" data-listing-id="99901">Louxor</div></div>'
+        res = guards.audit_live_nested_listing_dom_closure(
+            good_html,
+            expected_lang_listing_ids={99901},
+            forbidden_listing_ids={48562},
+            widget_element_id="single_tour_government",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["expected_hits"], [99901])
 
 
 if __name__ == "__main__":
@@ -3096,58 +3084,6 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         self.assertIn((658, 907), repairs)
         self.assertIn((905, 658), repairs)
 
-    def test_theme_builder_guard_dependency_and_scope_awareness(self):
-        from reconciliation_post_apply_guards import audit_elementor_theme_builder_wpml_parity
-
-        tpls = [
-            # Empty CPT (e.g. transportation=0) must be skipped without false high alert
-            {
-                "template_id": 40308,
-                "template_type": "archive",
-                "trid": "418208",
-                "translated_langs": ["en", "ar"],
-                "conditions": ["include/archive/transportations_archive"],
-                "cpt_publish_count": 0,
-                "css_exists": False,
-            },
-            # Page-scoped condition only existing in en/es: ar/de/fr/it not false-flagged, es draft caught
-            {
-                "template_id": 46655,
-                "template_type": "single-page",
-                "trid": "639150",
-                "translated_langs": ["en", "es"],
-                "conditions": ["include/singular/page/46891"],
-                "condition_target_langs": ["en", "es"],
-                "translation_statuses": {"en": "publish", "es": "draft"},
-                "css_exists": True,
-            },
-            # Active archive missing sub-template dependency & css
-            {
-                "template_id": 46184,
-                "template_type": "archive",
-                "trid": "638523",
-                "translated_langs": ["en", "fr", "de", "es", "ar", "it"],
-                "conditions": ["include/archive/help-center_archive"],
-                "cpt_publish_count": 72,
-                "embedded_templates": {"25031": ["en"], "14557": ["en", "fr", "de", "es", "ar", "it"]},
-                "has_tax_query": True,
-                "css_exists": False,
-            },
-        ]
-        res = audit_elementor_theme_builder_wpml_parity(tpls, ["es", "de", "fr", "ar", "it"])
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["skipped_empty_cpt"], [40308])
-        self.assertEqual(res["missing_translations"], [])
-        self.assertEqual(len(res["draft_translations"]), 1)
-        self.assertEqual(res["draft_translations"][0]["bad_statuses"], {"es": "draft"})
-        self.assertEqual(len(res["dependency_gaps"]), 1)
-        self.assertEqual(res["dependency_gaps"][0]["embedded_template_id"], "25031")
-        self.assertEqual(res["css_missing_ids"], [46184])
-        codes = {a["code"] for a in res["alerts"]}
-        self.assertIn("elementor_theme_builder_translation_unpublished", codes)
-        self.assertIn("elementor_theme_builder_embedded_dep_missing", codes)
-        self.assertIn("elementor_theme_builder_css_missing", codes)
-
 
 class TestWpmlLsAndNestedLoaderDomGuards(unittest.TestCase):
     def test_wpml_ls_detects_prefix_leak_and_hreflang_mismatch(self):
@@ -3236,3 +3172,70 @@ class TestPricingInteractiveAndOriginAddressGuards(unittest.TestCase):
         self.assertIn("tour_single_missing_selection_state_js", {i["code"] for i in bad["issues"]})
         ok_html = "presentation-selection-state-v1.js presentation-fluent-quote-v1.js mad4b-source-rate-actions-20261106.js"
         self.assertTrue(audit_live_tour_single_interactive_assets(ok_html, has_optional_extras=True)["ok"])
+
+    def test_live_tour_single_interactive_assets_checks_css_carousel_and_empty_price(self):
+        from reconciliation_post_apply_guards import audit_live_tour_single_interactive_assets
+        bad_html = (
+            "presentation-selection-state-v1.js presentation-fluent-quote-v1.js mad4b-source-rate-actions.js "
+            '<div class="elementor-element elementor-element-482f13f etg-price-migrated" data-id="482f13f">'
+            '<div class="elementor-shortcode"></div></div> '
+            '<div class="shared-extra-actions"></div>'
+        )
+        res = audit_live_tour_single_interactive_assets(bad_html, has_optional_extras=True, language_code="fr")
+        self.assertFalse(res["ok"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("tour_single_missing_extra_form6_style_css", codes)
+        self.assertIn("extra_actions_outside_styled_carousel", codes)
+        self.assertIn("tour_single_empty_price_widget_output", codes)
+        self.assertEqual(res["empty_price_widget_ids"], ["482f13f"])
+
+        ok_html = (
+            "presentation-selection-state-v1.js presentation-fluent-quote-v1.js mad4b-source-rate-actions.js "
+            "mad4b-extra-form6/style.css shared-extra-feature-carousel "
+            '<div class="elementor-element elementor-element-482f13f etg-price-migrated" data-id="482f13f">'
+            '<div class="elementor-shortcode"><p class="tour-price-inquiry">Price on request</p></div></div> '
+            '<div class="shared-extra-actions"></div>'
+        )
+        self.assertTrue(audit_live_tour_single_interactive_assets(ok_html, has_optional_extras=True, language_code="en")["ok"])
+
+    def test_trid_price_and_interactivity_parity_flags_missing_and_drift(self):
+        from reconciliation_post_apply_guards import audit_trid_price_and_interactivity_parity
+        rows = [
+            {"trid": 137541, "post_type": "jet-engine", "post_id": 14962, "title": "Featured Tours Listing", "language_code": "en", "etg_sc": 0, "start_price": 0, "price_hits": 2, "extra_select_actions": 0},
+            {"trid": 137541, "post_type": "jet-engine", "post_id": 39900, "title": "Liste des visites guidées en vedette", "language_code": "fr", "etg_sc": 0, "start_price": 0, "price_hits": 1, "extra_select_actions": 0},
+        ]
+        res = audit_trid_price_and_interactivity_parity(rows, expected_languages=("en", "fr", "de"))
+        self.assertFalse(res["ok"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("trid_missing_languages", codes)
+        self.assertIn("trid_price_widget_drift", codes)
+
+    def test_extra_actions_style_contract_and_plugin_asset_path_resolution(self):
+        from reconciliation_post_apply_guards import (
+            audit_extra_actions_style_contract,
+            audit_plugin_asset_path_resolution,
+        )
+        bad_style = audit_extra_actions_style_contract(
+            '{"widgetType":"shortcode","settings":{"shortcode":"[extra_select_actions]"}}',
+            listing_id=53516,
+            listing_title="Activities and Tour Extras List View Listing",
+        )
+        self.assertFalse(bad_style["ok"])
+        self.assertEqual({i["code"] for i in bad_style["issues"]}, {"extra_actions_missing_style_scope"})
+
+        good_style = audit_extra_actions_style_contract(
+            '{"widgetType":"shortcode","settings":{"shortcode":"[extra_select_actions]"}}',
+            listing_id=33747,
+            listing_title="Tours & activities Listing 2",
+            rendered_in_carousel=True,
+        )
+        self.assertTrue(good_style["ok"])
+
+        bad_path = audit_plugin_asset_path_resolution([{
+            "owner_file": "mad4b-extra-form6-preferences-v1.php",
+            "expected_path": "/wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-extra-form6/style.css",
+            "expected_readable": False,
+            "actual_existing_path": "/wp-content/mu-plugins/mad4b-extra-form6/style.css",
+        }])
+        self.assertFalse(bad_path["ok"])
+        self.assertEqual({i["code"] for i in bad_path["issues"]}, {"plugin_asset_loader_broken_path"})

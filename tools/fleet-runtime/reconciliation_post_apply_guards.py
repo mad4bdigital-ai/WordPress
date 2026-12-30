@@ -8150,6 +8150,599 @@ def audit_and_plan_transferred_entity_meta_parity(
     }
 
 
+PRICING_POLICY_REQUIRED_OPTIONS: tuple[str, ...] = (
+    "commerce_company_policy_registry_v1",
+    "mad4b_cost_source_registry_v1",
+    "mad4b_dynamic_dimension_markup_v1",
+    "mad4b_tour_cost_composition_v1",
+    "mad4b_sheet_sync_config_v1",
+    "mad4b_tour_card_price_source_fingerprint_v1",
+)
+
+SITE_SCOPED_POLICY_OPTIONS: frozenset[str] = frozenset({
+    "commerce_company_policy_registry_v1",
+    "mad4b_sheet_sync_config_v1",
+    "mad4b_tour_card_price_source_fingerprint_v1",
+})
+
+
+def _parse_numeric_price(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    raw = str(value).strip().replace(",", "")
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def _is_positive_price(value: Any) -> bool:
+    num = _parse_numeric_price(value)
+    return num is not None and num > 0.0
+
+
+def _is_dirty_price_format(value: Any) -> bool:
+    if value is None or isinstance(value, bool):
+        return False
+    raw = str(value).strip()
+    if not raw:
+        return False
+    return _parse_numeric_price(raw) is None and any(ch.isdigit() for ch in raw)
+
+
+def audit_and_plan_pricing_policy_options_parity(
+    source_options: dict[str, Any],
+    target_options: dict[str, Any],
+    *,
+    required_options: tuple[str, ...] = PRICING_POLICY_REQUIRED_OPTIONS,
+    site_scoped_options: frozenset[str] = SITE_SCOPED_POLICY_OPTIONS,
+    source_code_hashes: dict[str, str] | None = None,
+    target_code_hashes: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Compare pricing/policy wp_options AND optional PHP code hashes between Central and target.
+
+    Detects:
+      - missing_pricing_policy_option (present on Central, missing/empty on target)
+      - partial_pricing_policy_registry (fewer entries in dict option vs Central)
+      - unverified_cost_source_role (entry with role == 'unverified_cost_reference')
+      - pricing_policy_value_drift (non-site-scoped option value differs from Central)
+      - missing_pricing_code_file / pricing_code_sha_drift (when code hashes provided)
+    """
+    src = source_options or {}
+    tgt = target_options or {}
+    keys = list(dict.fromkeys(list(required_options) + [
+        k for k in src.keys()
+        if str(k).startswith("etg-dynamic-pricing-controls_shared_price_source_")
+    ]))
+    gaps: list[dict[str, Any]] = []
+    repair_actions: list[dict[str, Any]] = []
+
+    for key in keys:
+        if key not in src or src.get(key) in (None, "", "__MISSING__"):
+            continue
+        sv = src.get(key)
+        tv = tgt.get(key, "__MISSING__")
+        site_scoped = key in site_scoped_options
+        if tv in (None, "", "__MISSING__"):
+            gaps.append({
+                "code": "missing_pricing_policy_option",
+                "option_name": key,
+                "severity": "high",
+                "requires_site_scoping": site_scoped,
+            })
+            repair_actions.append({
+                "action": "review_and_provision_option" if site_scoped else "sync_option_from_central",
+                "option_name": key,
+                "requires_site_scoping": site_scoped,
+                "source_present": True,
+            })
+            continue
+        if isinstance(sv, dict) and isinstance(tv, dict):
+            missing_entries = sorted(set(sv.keys()) - set(tv.keys()))
+            if missing_entries:
+                gaps.append({
+                    "code": "partial_pricing_policy_registry",
+                    "option_name": key,
+                    "severity": "medium",
+                    "source_count": len(sv),
+                    "target_count": len(tv),
+                    "missing_keys": missing_entries,
+                    "requires_site_scoping": site_scoped,
+                })
+                repair_actions.append({
+                    "action": "merge_missing_registry_entries",
+                    "option_name": key,
+                    "missing_keys": missing_entries,
+                    "requires_site_scoping": site_scoped,
+                })
+            if key == "mad4b_cost_source_registry_v1":
+                unverified = sorted(
+                    ek for ek, ev in tv.items()
+                    if isinstance(ev, dict) and str(ev.get("role") or "") == "unverified_cost_reference"
+                )
+                if unverified:
+                    gaps.append({
+                        "code": "unverified_cost_source_role",
+                        "option_name": key,
+                        "severity": "high",
+                        "unverified_keys": unverified,
+                        "requires_site_scoping": True,
+                    })
+            elif not site_scoped and sv != tv:
+                gaps.append({
+                    "code": "pricing_policy_value_drift",
+                    "option_name": key,
+                    "severity": "medium",
+                    "requires_site_scoping": False,
+                })
+                repair_actions.append({
+                    "action": "review_and_sync_option_drift",
+                    "option_name": key,
+                    "requires_site_scoping": False,
+                })
+        elif not site_scoped and str(sv) != str(tv):
+            gaps.append({
+                "code": "pricing_policy_value_drift",
+                "option_name": key,
+                "severity": "medium",
+                "requires_site_scoping": False,
+            })
+            repair_actions.append({
+                "action": "review_and_sync_option_drift",
+                "option_name": key,
+                "requires_site_scoping": False,
+            })
+
+    code_gaps: list[dict[str, Any]] = []
+    if source_code_hashes is not None and target_code_hashes is not None:
+        for rel_path, s_sha in sorted(source_code_hashes.items()):
+            t_sha = target_code_hashes.get(rel_path)
+            if not t_sha:
+                code_gaps.append({
+                    "code": "missing_pricing_code_file",
+                    "path": rel_path,
+                    "severity": "high",
+                    "source_sha": s_sha,
+                })
+                repair_actions.append({
+                    "action": "sync_pricing_code_file_from_central",
+                    "path": rel_path,
+                    "source_sha": s_sha,
+                })
+            elif t_sha != s_sha:
+                code_gaps.append({
+                    "code": "pricing_code_sha_drift",
+                    "path": rel_path,
+                    "severity": "high",
+                    "source_sha": s_sha,
+                    "target_sha": t_sha,
+                })
+                repair_actions.append({
+                    "action": "review_pricing_code_sha_drift",
+                    "path": rel_path,
+                    "source_sha": s_sha,
+                    "target_sha": t_sha,
+                })
+        gaps.extend(code_gaps)
+
+    return {
+        "ok": not gaps,
+        "checked_options": len(keys),
+        "gaps_count": len(gaps),
+        "gaps": gaps,
+        "code_gaps": code_gaps,
+        "repair_actions": repair_actions,
+    }
+
+
+def audit_and_plan_tour_pricing_fallback_reconciliation(
+    tours: list[dict[str, Any]],
+    *,
+    default_lang: str = "en",
+    allowed_currencies: frozenset[str] = ISO_4217_TOUR_CURRENCIES,
+    metadata_write_guards_active: bool = False,
+    sync_diverged_siblings: bool = True,
+) -> dict[str, Any]:
+    """Audit & plan per-post pricing fallback meta repair across all WPML siblings.
+
+    Covers:
+      - Missing tour_base_currency / tour_price_unit / start_price backfill
+      - Dirty price format detection (e.g. "$70" / "70 USD")
+      - WPML sibling divergence on start_price / currency / unit vs canonical lang
+      - Orphan posts with trid <= 0 (cannot propagate from canonical sibling)
+      - Invalid ISO-4217 currencies and tour_cost_sync_status == 'error'
+      - Post-meta cache invalidation hint for direct DB writes
+    """
+    canonical_by_trid: dict[int, dict[str, Any]] = {}
+    for row in tours or []:
+        if str(row.get("status") or "publish") != "publish":
+            continue
+        trid = int(row.get("trid") or 0)
+        if trid <= 0:
+            continue
+        lang = str(row.get("language") or "").strip().lower()
+        if trid not in canonical_by_trid or lang == default_lang.lower():
+            canonical_by_trid[trid] = row
+
+    repair_actions: list[dict[str, Any]] = []
+    unresolved_posts: list[dict[str, Any]] = []
+    alerts: list[dict[str, Any]] = []
+    sync_error_ids: list[int] = []
+    invalid_currency_ids: list[int] = []
+    orphan_trid_ids: list[int] = []
+    diverged_sibling_ids: list[int] = []
+    dirty_format_ids: list[int] = []
+    affected_ids: list[int] = []
+    total_publish = 0
+
+    for row in tours or []:
+        if str(row.get("status") or "publish") != "publish":
+            continue
+        total_publish += 1
+        pid = int(row["post_id"])
+        trid = int(row.get("trid") or 0)
+        lang = str(row.get("language") or "").strip().lower()
+        meta = row.get("meta") or {}
+        canon_row = canonical_by_trid.get(trid) or {}
+        canon_meta = canon_row.get("meta") or {}
+        is_canonical = trid > 0 and int(canon_row.get("post_id") or 0) == pid
+
+        if trid <= 0:
+            orphan_trid_ids.append(pid)
+
+        sync_status = str(meta.get("tour_cost_sync_status") or "").strip().lower()
+        if sync_status == "error":
+            sync_error_ids.append(pid)
+
+        updates: dict[str, Any] = {}
+        previous: dict[str, Any] = {}
+        missing_reasons: list[str] = []
+
+        # 1. tour_base_currency
+        cur = str(meta.get("tour_base_currency") or "").strip().upper()
+        canon_cur = str(canon_meta.get("tour_base_currency") or canon_meta.get("tour_cost_currency") or "").strip().upper()
+        if cur and cur not in allowed_currencies:
+            invalid_currency_ids.append(pid)
+            missing_reasons.append(f"invalid_tour_base_currency:{cur}")
+        elif not cur:
+            candidate_cur = ""
+            for src_val in (
+                meta.get("tour_cost_currency"),
+                canon_meta.get("tour_base_currency"),
+                canon_meta.get("tour_cost_currency"),
+            ):
+                c = str(src_val or "").strip().upper()
+                if c and c in allowed_currencies:
+                    candidate_cur = c
+                    break
+            if candidate_cur:
+                updates["tour_base_currency"] = candidate_cur
+                previous["tour_base_currency"] = meta.get("tour_base_currency")
+            else:
+                missing_reasons.append("missing_tour_base_currency")
+        elif sync_diverged_siblings and not is_canonical and canon_cur and canon_cur in allowed_currencies and cur != canon_cur:
+            diverged_sibling_ids.append(pid)
+            updates["tour_base_currency"] = canon_cur
+            previous["tour_base_currency"] = meta.get("tour_base_currency")
+
+        # 2. tour_price_unit
+        unit = str(meta.get("tour_price_unit") or "").strip()
+        canon_unit = str(canon_meta.get("tour_price_unit") or canon_meta.get("tour_cost_basis") or "").strip()
+        if not unit:
+            candidate_unit = ""
+            for src_val in (
+                meta.get("tour_cost_basis"),
+                canon_meta.get("tour_price_unit"),
+                canon_meta.get("tour_cost_basis"),
+            ):
+                u = str(src_val or "").strip()
+                if u:
+                    candidate_unit = u
+                    break
+            if candidate_unit:
+                updates["tour_price_unit"] = candidate_unit
+                previous["tour_price_unit"] = meta.get("tour_price_unit")
+            else:
+                missing_reasons.append("missing_tour_price_unit")
+        elif sync_diverged_siblings and not is_canonical and canon_unit and unit != canon_unit:
+            if pid not in diverged_sibling_ids:
+                diverged_sibling_ids.append(pid)
+            updates["tour_price_unit"] = canon_unit
+            previous["tour_price_unit"] = meta.get("tour_price_unit")
+
+        # 3. start_price
+        sp = meta.get("start_price")
+        canon_sp = canon_meta.get("start_price")
+        if _is_dirty_price_format(sp):
+            dirty_format_ids.append(pid)
+            missing_reasons.append(f"dirty_price_format:{str(sp).strip()}")
+        elif not _is_positive_price(sp):
+            if _is_positive_price(canon_sp):
+                updates["start_price"] = str(canon_sp).strip()
+                previous["start_price"] = sp
+            else:
+                missing_reasons.append("missing_start_price")
+        elif sync_diverged_siblings and not is_canonical and _is_positive_price(canon_sp):
+            sp_num = _parse_numeric_price(sp)
+            canon_num = _parse_numeric_price(canon_sp)
+            if sp_num is not None and canon_num is not None and abs(sp_num - canon_num) > 1e-6:
+                if pid not in diverged_sibling_ids:
+                    diverged_sibling_ids.append(pid)
+                updates["start_price"] = str(canon_sp).strip()
+                previous["start_price"] = sp
+
+        if updates:
+            affected_ids.append(pid)
+            repair_actions.append({
+                "action": "reconcile_tour_pricing_fallback_meta",
+                "post_id": pid,
+                "trid": trid,
+                "language": lang,
+                "updates": updates,
+                "previous": previous,
+                "write_strategy": "direct_wpdb_cas_with_cache_delete" if metadata_write_guards_active else "wp_meta_api_with_readback",
+            })
+        if missing_reasons:
+            unresolved_posts.append({
+                "post_id": pid,
+                "trid": trid,
+                "language": lang,
+                "reasons": missing_reasons,
+            })
+
+    if repair_actions:
+        alerts.append({
+            "code": "tour_pricing_fallback_meta_missing_or_diverged",
+            "severity": "high",
+            "count": len(repair_actions),
+        })
+    if sync_error_ids:
+        alerts.append({
+            "code": "tour_cost_sync_error",
+            "severity": "high",
+            "count": len(sync_error_ids),
+            "post_ids": sorted(sync_error_ids),
+        })
+    if invalid_currency_ids:
+        alerts.append({
+            "code": "invalid_tour_base_currency",
+            "severity": "high",
+            "count": len(invalid_currency_ids),
+            "post_ids": sorted(invalid_currency_ids),
+        })
+    if orphan_trid_ids:
+        alerts.append({
+            "code": "missing_wpml_trid",
+            "severity": "medium",
+            "count": len(orphan_trid_ids),
+            "post_ids": sorted(orphan_trid_ids),
+        })
+    if dirty_format_ids:
+        alerts.append({
+            "code": "dirty_price_format",
+            "severity": "high",
+            "count": len(dirty_format_ids),
+            "post_ids": sorted(dirty_format_ids),
+        })
+    if diverged_sibling_ids:
+        alerts.append({
+            "code": "wpml_sibling_price_divergence",
+            "severity": "high",
+            "count": len(diverged_sibling_ids),
+            "post_ids": sorted(diverged_sibling_ids),
+        })
+
+    invalidation = build_post_apply_invalidation_plan(
+        elementor_post_ids=(),
+        clear_elementor_css=False,
+        purge_litespeed=bool(affected_ids),
+    )
+    if metadata_write_guards_active and affected_ids:
+        invalidation["post_meta_cache_delete_ids"] = sorted(affected_ids)
+        invalidation["steps"].append({
+            "kind": "wp_cache_delete_post_meta",
+            "post_ids": sorted(affected_ids),
+            "actions": ["wp_cache_delete($post_id, 'post_meta')"],
+        })
+
+    ok = (
+        not repair_actions
+        and not unresolved_posts
+        and not sync_error_ids
+        and not invalid_currency_ids
+        and not orphan_trid_ids
+        and not dirty_format_ids
+    )
+    return {
+        "ok": ok,
+        "total_publish_posts": total_publish,
+        "repair_actions_count": len(repair_actions),
+        "repair_actions": repair_actions,
+        "unresolved_posts": unresolved_posts,
+        "sync_error_post_ids": sorted(sync_error_ids),
+        "invalid_currency_post_ids": sorted(invalid_currency_ids),
+        "orphan_trid_post_ids": sorted(orphan_trid_ids),
+        "dirty_format_post_ids": sorted(dirty_format_ids),
+        "diverged_sibling_post_ids": sorted(diverged_sibling_ids),
+        "alerts": alerts,
+        "invalidation_plan": invalidation,
+    }
+
+
+def audit_pricing_widget_consumer_parity(
+    templates: list[dict[str, Any]],
+    *,
+    default_lang: str = "en",
+) -> dict[str, Any]:
+    """Audit Elementor/JetEngine listing widgets that display tour prices across WPML siblings.
+
+    Each template expects: {post_id, trid, language, elements}.
+    Flags:
+      - raw_start_price_consumer: jet-listing-dynamic-field directly reading start_price
+      - sibling_dynamic_field_drift: inconsistent dynamic_field_post_meta across WPML siblings
+    """
+    findings: list[dict[str, Any]] = []
+    by_trid: dict[int, list[dict[str, Any]]] = {}
+
+    for tpl in templates or []:
+        pid = int(tpl["post_id"])
+        trid = int(tpl.get("trid") or 0)
+        lang = str(tpl.get("language") or "").strip().lower()
+        widgets_meta: dict[str, str] = {}
+        for node in _iter_nodes(tpl.get("elements")):
+            if str(node.get("widgetType") or "") != "jet-listing-dynamic-field":
+                continue
+            settings = node.get("settings") or {}
+            wid = str(node.get("id") or "")
+            mk = str(settings.get("dynamic_field_post_meta") or "").strip()
+            widgets_meta[wid] = mk
+            if mk == "start_price":
+                findings.append({
+                    "code": "raw_start_price_consumer",
+                    "post_id": pid,
+                    "trid": trid,
+                    "language": lang,
+                    "widget_id": wid,
+                    "meta_key": mk,
+                    "severity": "high",
+                })
+        if trid > 0:
+            by_trid.setdefault(trid, []).append({
+                "post_id": pid,
+                "language": lang,
+                "widgets_meta": widgets_meta,
+            })
+
+    for trid, siblings in by_trid.items():
+        all_wids: set[str] = set()
+        for s in siblings:
+            all_wids.update(s["widgets_meta"].keys())
+        for wid in sorted(all_wids):
+            vals = {s["language"]: s["widgets_meta"].get(wid, "") for s in siblings if wid in s["widgets_meta"]}
+            if len(set(vals.values())) > 1:
+                findings.append({
+                    "code": "sibling_dynamic_field_drift",
+                    "trid": trid,
+                    "widget_id": wid,
+                    "values_by_lang": vals,
+                    "severity": "high",
+                })
+
+    return {
+        "ok": not findings,
+        "findings_count": len(findings),
+        "findings": findings,
+    }
+
+
+def audit_and_plan_nested_listing_wpml_relink(
+    consumer_templates: list[dict[str, Any]],
+    listing_trid_map: dict[int, dict[str, int]],
+    *,
+    default_lang: str = "en",
+) -> dict[str, Any]:
+    """Audit nested jet-listing-grid widgets inside WPML-translated templates and plan self-healing relinks.
+
+    consumer_templates: [{post_id, trid, language, elements}]
+    listing_trid_map:   {listing_trid: {lang: listing_post_id}}
+
+    Detects:
+      - nested_listing_missing_locale: target language has no translated listing post in that trid
+        -> plans clone_and_link_listing_translation + rebind_nested_listing_id
+      - nested_listing_cross_lang_ref: target language already has a translated listing post in that trid,
+        but the widget still points to another language's listing ID (e.g. EN)
+        -> plans rebind_nested_listing_id
+    """
+    id_to_trid_lang: dict[int, tuple[int, str]] = {}
+    for ltrid, by_lang in (listing_trid_map or {}).items():
+        for lang, lid in (by_lang or {}).items():
+            id_to_trid_lang[int(lid)] = (int(ltrid), str(lang).strip().lower())
+
+    findings: list[dict[str, Any]] = []
+    repair_actions: list[dict[str, Any]] = []
+    affected_consumer_ids: set[int] = set()
+
+    for tpl in consumer_templates or []:
+        cid = int(tpl["post_id"])
+        clang = str(tpl.get("language") or "").strip().lower()
+        if not clang:
+            continue
+        for node in _iter_nodes(tpl.get("elements")):
+            if str(node.get("widgetType") or "") != "jet-listing-grid":
+                continue
+            settings = node.get("settings") or {}
+            raw_lid = settings.get("lisitng_id") or settings.get("listing_id") or ""
+            try:
+                lid = int(str(raw_lid).strip())
+            except (TypeError, ValueError):
+                continue
+            if lid not in id_to_trid_lang:
+                continue
+            ltrid, llang = id_to_trid_lang[lid]
+            if llang == clang:
+                continue
+            siblings = listing_trid_map.get(ltrid) or {}
+            wid = str(node.get("id") or "")
+            affected_consumer_ids.add(cid)
+            if clang in siblings:
+                target_lid = int(siblings[clang])
+                findings.append({
+                    "code": "nested_listing_cross_lang_ref",
+                    "consumer_post_id": cid,
+                    "language": clang,
+                    "widget_id": wid,
+                    "listing_trid": ltrid,
+                    "current_listing_id": lid,
+                    "current_listing_lang": llang,
+                    "expected_listing_id": target_lid,
+                    "severity": "high",
+                })
+                repair_actions.append({
+                    "action": "rebind_nested_listing_id",
+                    "consumer_post_id": cid,
+                    "widget_id": wid,
+                    "language": clang,
+                    "from_listing_id": lid,
+                    "to_listing_id": target_lid,
+                })
+            else:
+                src_lid = int(siblings.get(default_lang.lower()) or lid)
+                findings.append({
+                    "code": "nested_listing_missing_locale",
+                    "consumer_post_id": cid,
+                    "language": clang,
+                    "widget_id": wid,
+                    "listing_trid": ltrid,
+                    "source_listing_id": src_lid,
+                    "current_listing_id": lid,
+                    "severity": "high",
+                })
+                repair_actions.append({
+                    "action": "clone_and_rebind_nested_listing",
+                    "consumer_post_id": cid,
+                    "widget_id": wid,
+                    "language": clang,
+                    "listing_trid": ltrid,
+                    "source_listing_id": src_lid,
+                })
+
+    invalidation = build_post_apply_invalidation_plan(
+        elementor_post_ids=sorted(affected_consumer_ids),
+        clear_elementor_css=bool(affected_consumer_ids),
+        purge_litespeed=bool(affected_consumer_ids),
+    )
+
+    return {
+        "ok": not findings,
+        "findings_count": len(findings),
+        "findings": findings,
+        "repair_actions": repair_actions,
+        "invalidation_plan": invalidation,
+    }
+
+
 def audit_live_nested_listing_dom_closure(
     html: str,
     *,
@@ -8395,12 +8988,37 @@ def audit_live_tour_single_interactive_assets(
     html: str,
     *,
     has_optional_extras: bool = False,
+    language_code: str = "",
+    require_extra_style_css: bool = False,
+    check_price_widget_output: bool = True,
 ) -> dict[str, Any]:
-    """Verify live single-tour HTML loads required interactive selection and quote assets."""
+    """Verify live single-tour HTML loads required interactive JS/CSS and renders non-empty price widgets."""
+    import re
     text = html or ""
-    has_sel = "presentation-selection-state" in text
+    has_sel = ("presentation-selection-state" in text) or ("extra-selection-ui" in text)
     has_quote = "presentation-fluent-quote" in text
     has_rate_ui = "mad4b-source-rate-actions" in text
+    has_extra_css = ("mad4b-extra-form6/style.css" in text) or ("mad4b-extra-form6-style" in text) or ("mad4b-extra-form6-bridge-js" in text)
+    shared_actions_count = len(re.findall(r"\bshared-extra-actions\b", text))
+    has_carousel_wrapper = "shared-extra-feature-carousel" in text
+
+    empty_price_widget_ids: list[str] = []
+    if check_price_widget_output:
+        for m in re.finditer(
+            r'<div[^>]*class="[^"]*\betg-price-migrated\b[^"]*"[^>]*data-id="([^"]+)"[^>]*>\s*<div\s+class="elementor-shortcode">\s*</div>',
+            text,
+            flags=re.I | re.S,
+        ):
+            empty_price_widget_ids.append(m.group(1))
+        if not empty_price_widget_ids:
+            # Fallback if data-id precedes class attribute
+            for m in re.finditer(
+                r'<div[^>]*data-id="([^"]+)"[^>]*class="[^"]*\betg-price-migrated\b[^"]*"[^>]*>\s*<div\s+class="elementor-shortcode">\s*</div>',
+                text,
+                flags=re.I | re.S,
+            ):
+                empty_price_widget_ids.append(m.group(1))
+
     issues: list[dict[str, Any]] = []
     if has_optional_extras and not has_sel:
         issues.append({"code": "tour_single_missing_selection_state_js", "severity": "high"})
@@ -8408,10 +9026,193 @@ def audit_live_tour_single_interactive_assets(
         issues.append({"code": "tour_single_missing_fluent_quote_js", "severity": "high"})
     if not has_rate_ui:
         issues.append({"code": "tour_single_missing_rate_actions_js", "severity": "medium"})
+    if (require_extra_style_css or shared_actions_count > 0) and not has_extra_css:
+        issues.append({"code": "tour_single_missing_extra_form6_style_css", "severity": "high"})
+    if shared_actions_count > 0 and not has_carousel_wrapper:
+        issues.append({
+            "code": "extra_actions_outside_styled_carousel",
+            "shared_extra_actions_count": shared_actions_count,
+            "severity": "high",
+        })
+    if empty_price_widget_ids:
+        issues.append({
+            "code": "tour_single_empty_price_widget_output",
+            "language_code": language_code or None,
+            "widget_ids": sorted(set(empty_price_widget_ids)),
+            "severity": "high",
+        })
     return {
         "ok": not issues,
+        "language_code": language_code or None,
         "has_selection_state_js": has_sel,
         "has_fluent_quote_js": has_quote,
         "has_source_rate_actions_js": has_rate_ui,
+        "has_extra_form6_style_css": has_extra_css,
+        "shared_extra_actions_count": shared_actions_count,
+        "has_carousel_wrapper": has_carousel_wrapper,
+        "empty_price_widget_ids": sorted(set(empty_price_widget_ids)),
+        "issues": issues,
+    }
+
+
+def audit_trid_price_and_interactivity_parity(
+    trid_rows: list[dict[str, Any]],
+    *,
+    expected_languages: tuple[str, ...] = ("en", "ar", "de", "es", "fr", "it"),
+) -> dict[str, Any]:
+    """Detect missing translations and price/interactivity widget count drift across WPML TRIDs."""
+    grouped: dict[str, dict[str, Any]] = {}
+    exp = [str(l).strip().lower() for l in expected_languages if str(l).strip()]
+    for r in trid_rows or []:
+        trid = str(r.get("trid") or r.get("post_id") or "")
+        if not trid:
+            continue
+        lang = str(r.get("language_code") or "").strip().lower() or "?"
+        bucket = grouped.setdefault(trid, {
+            "trid": trid,
+            "post_type": str(r.get("post_type") or ""),
+            "title": str(r.get("title") or ""),
+            "langs": {},
+        })
+        if lang == "en" or not bucket["title"]:
+            bucket["title"] = str(r.get("title") or bucket["title"])
+        bucket["langs"][lang] = {
+            "post_id": r.get("post_id"),
+            "title": str(r.get("title") or ""),
+            "etg_sc": int(r.get("etg_sc") or 0),
+            "start_price": int(r.get("start_price") or 0),
+            "price_hits": int(r.get("price_hits") or 0),
+            "extra_select_actions": int(r.get("extra_select_actions") or 0),
+            "fluentform": int(r.get("fluentform") or 0),
+        }
+
+    issues: list[dict[str, Any]] = []
+    trid_reports: list[dict[str, Any]] = []
+    for trid, info in grouped.items():
+        present = set(info["langs"].keys())
+        missing = [l for l in exp if l not in present]
+        sc_vals = {d["etg_sc"] for d in info["langs"].values()}
+        sp_vals = {d["start_price"] for d in info["langs"].values()}
+        price_vals = {d["price_hits"] for d in info["langs"].values()}
+        ext_vals = {d["extra_select_actions"] for d in info["langs"].values()}
+        local_issues: list[str] = []
+        if missing:
+            local_issues.append("trid_missing_languages")
+            issues.append({
+                "code": "trid_missing_languages",
+                "trid": trid,
+                "post_type": info["post_type"],
+                "title": info["title"],
+                "missing_languages": missing,
+                "severity": "high",
+            })
+        if len(sc_vals) > 1:
+            local_issues.append("trid_shortcode_migration_drift")
+            issues.append({
+                "code": "trid_shortcode_migration_drift",
+                "trid": trid,
+                "post_type": info["post_type"],
+                "title": info["title"],
+                "counts_by_lang": {l: d["etg_sc"] for l, d in info["langs"].items()},
+                "severity": "high",
+            })
+        if len(sp_vals) > 1 or len(price_vals) > 1:
+            local_issues.append("trid_price_widget_drift")
+            issues.append({
+                "code": "trid_price_widget_drift",
+                "trid": trid,
+                "post_type": info["post_type"],
+                "title": info["title"],
+                "start_price_by_lang": {l: d["start_price"] for l, d in info["langs"].items()},
+                "price_hits_by_lang": {l: d["price_hits"] for l, d in info["langs"].items()},
+                "severity": "high",
+            })
+        if len(ext_vals) > 1:
+            local_issues.append("trid_extra_action_drift")
+            issues.append({
+                "code": "trid_extra_action_drift",
+                "trid": trid,
+                "post_type": info["post_type"],
+                "title": info["title"],
+                "counts_by_lang": {l: d["extra_select_actions"] for l, d in info["langs"].items()},
+                "severity": "high",
+            })
+        trid_reports.append({
+            "trid": trid,
+            "post_type": info["post_type"],
+            "title": info["title"],
+            "missing_languages": missing,
+            "issues": local_issues,
+            "ok": not local_issues,
+        })
+
+    return {
+        "ok": not issues,
+        "checked_trids": len(grouped),
+        "drifted_trids": sum(1 for r in trid_reports if not r["ok"]),
+        "trids": trid_reports,
+        "issues": issues,
+    }
+
+
+def audit_extra_actions_style_contract(
+    elementor_data: str,
+    *,
+    listing_id: int | None = None,
+    listing_title: str = "",
+    rendered_in_carousel: bool = False,
+    has_global_extra_style_css: bool = False,
+) -> dict[str, Any]:
+    """Verify listings with extra_select_actions carry or inherit active styling rules."""
+    import re
+    text = elementor_data or ""
+    has_action = bool(re.search(r"extra_select_actions|shared-extra-actions", text, flags=re.I))
+    has_inline_css = bool(re.search(r"shared-extra-actions|data-extra-select", text, flags=re.I)) and ("custom_css" in text)
+    has_carousel_class = "shared-extra-feature-carousel" in text
+    covered = rendered_in_carousel or has_carousel_class or has_inline_css or has_global_extra_style_css
+    issues: list[dict[str, Any]] = []
+    if has_action and not covered:
+        issues.append({
+            "code": "extra_actions_missing_style_scope",
+            "listing_id": listing_id,
+            "listing_title": listing_title,
+            "severity": "high",
+        })
+    return {
+        "ok": not issues,
+        "listing_id": listing_id,
+        "listing_title": listing_title,
+        "has_action": has_action,
+        "has_inline_css": has_inline_css,
+        "has_carousel_class": has_carousel_class,
+        "rendered_in_carousel": rendered_in_carousel,
+        "has_global_extra_style_css": has_global_extra_style_css,
+        "issues": issues,
+    }
+
+
+def audit_plugin_asset_path_resolution(
+    checks: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Verify plugin asset loaders resolve to readable files on disk (catching __DIR__ vs WPMU_PLUGIN_DIR bugs)."""
+    broken: list[dict[str, Any]] = []
+    issues: list[dict[str, Any]] = []
+    for c in checks or []:
+        if not c.get("expected_readable", False):
+            entry = {
+                "owner_file": str(c.get("owner_file") or ""),
+                "expected_path": str(c.get("expected_path") or ""),
+                "actual_existing_path": str(c.get("actual_existing_path") or ""),
+            }
+            broken.append(entry)
+            issues.append({
+                "code": "plugin_asset_loader_broken_path",
+                **entry,
+                "severity": "high",
+            })
+    return {
+        "ok": not issues,
+        "checked_count": len(checks or []),
+        "broken": broken,
         "issues": issues,
     }

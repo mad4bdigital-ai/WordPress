@@ -19,7 +19,7 @@ final class MAD4B_Tenant_Presentation_Adapter_Loader_V1 {
             || !in_array($environment,['staging','production'],true)
             || wp_get_environment_type()!==$environment
             || wp_parse_url($origin,PHP_URL_SCHEME)!=='https'
-            || $origin!==rtrim((string)home_url('/'),'/'))return false;
+            || $origin!==rtrim((string)get_option('home'),'/'))return false;
         // A configured site-owned identity must match exactly. The tenant
         // wp-config hint alone cannot authorize loading a cross-site module.
         return class_exists('MAD4B_SCP_Site_Profile',false)

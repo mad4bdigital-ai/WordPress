@@ -215,7 +215,7 @@ add_filter('do_shortcode_tag',static function($output,$tag){
  $tour=(int)$tour_post->ID;
  if(!$tour)return $output;
  $context=shared_tour_presentation_scenario_v2($tour);
- if(($context['scenario']??'')==='inquiry')
+ if(($context['scenario']??'')==='inquiry' || (trim((string)$output)==='' && get_post_status($tour)==='publish'))
   return '<p class="tour-price-inquiry">'.esc_html__('Price on request','woocommerce').'</p>';
  return $output;
 },25,2);
