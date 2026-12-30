@@ -91,7 +91,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             if (!self::is_safe_url($url)) { return ['url' => $url, 'ok' => false, 'error' => 'unsafe_or_invalid_url']; }
             $resp = wp_safe_remote_get($url, [
                 'timeout' => 15, 'redirection' => 3,
-                'user-agent' => 'MAD4B-Enrichment-Bot/1.1 (+https://tours.dev.mad4b.com)',
+                'user-agent' => 'MAD4B-Enrichment-Bot/1.1 (+' . (function_exists('home_url') ? home_url('/') : 'https://localhost/') . ')',
                 'headers' => ['Accept' => 'text/html,application/xhtml+xml'],
             ]);
             if (is_wp_error($resp)) { return ['url' => $url, 'ok' => false, 'error' => $resp->get_error_message()]; }
