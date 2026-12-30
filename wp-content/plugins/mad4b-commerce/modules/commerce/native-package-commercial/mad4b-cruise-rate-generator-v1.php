@@ -1520,7 +1520,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                     'auto_apply_on_save' => true,
                     'target_tour_types' => ['packages', 'combined-tours'],
                     'candidate_tour_modes' => ['extra_trip', 'activity'],
-                    'max_extras_per_tour' => 6,
+                    'max_extras_per_tour' => 0, // 0 = unlimited; overflow carried to extra days beyond program
                     'preserve_existing' => true,
                     'require_destination_match' => true,
                     'require_country_fence' => true,
@@ -1707,9 +1707,9 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 }
                 $existing = get_post_meta($post_id, 'tour_optional_extras', true);
                 $existing_ids = is_array($existing) ? array_values(array_unique(array_filter(array_map('intval', $existing)))) : [];
-                $max = max(1, (int) ($cfg['max_extras_per_tour'] ?? 6));
+                $max = max(0, (int) ($cfg['max_extras_per_tour'] ?? 0)); // 0 = unlimited
 
-                if (!empty($cfg['preserve_existing']) && count($existing_ids) >= $max) {
+                if ($max > 0 && !empty($cfg['preserve_existing']) && count($existing_ids) >= $max) {
                     return ['post_id' => $post_id, 'status' => 'preserved_at_or_above_cap', 'ids' => $existing_ids, 'eligibility' => $elig];
                 }
 
@@ -1726,7 +1726,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 $final_ids = !empty($cfg['preserve_existing']) ? $existing_ids : [];
                 $added = [];
                 foreach ($localized as $lid) {
-                    if (count($final_ids) >= $max) {
+                    if ($max > 0 && count($final_ids) >= $max) {
                         break;
                     }
                     if (!in_array($lid, $final_ids, true)) {
@@ -1748,6 +1748,50 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 return ['post_id' => $post_id, 'status' => 'applied', 'added' => $added, 'ids' => $final_ids, 'eligibility' => $elig];
             }
 
+            /**
+             * Evaluate itinerary day capacity vs. linked optional extras.
+             * Read-only: detects when extras exceed the tour's defined program days
+             * so schedulers/UI can offer extra-day extension slots above the program.
+             */
+            public static function evaluate_overflow_plan(int $post_id, ?array $extra_ids = null): array
+            {
+                $ids = $extra_ids ?? array_values(array_unique(array_filter(array_map('intval', (array) get_post_meta($post_id, 'tour_optional_extras', true)))));
+                $program_days = 0;
+                $terms = wp_get_post_terms($post_id, 'duration-options', ['fields' => 'all']);
+                if (!is_wp_error($terms) && is_array($terms)) {
+                    foreach ($terms as $t) {
+                        if (preg_match('/(\d+)\s*day/i', $t->name . ' ' . $t->slug, $m)) {
+                            $program_days = max($program_days, (int) $m[1]);
+                        }
+                    }
+                }
+                if ($program_days <= 0) {
+                    $meta_days = (int) get_post_meta($post_id, 'tour_days', true);
+                    $program_days = $meta_days > 0 ? $meta_days : 0;
+                }
+                $total = count($ids);
+                $extra_trip_count = 0;
+                $activity_count = 0;
+                foreach ($ids as $eid) {
+                    $em = (string) get_post_meta((int) $eid, 'tour_mode', true);
+                    if ($em === 'extra_trip') $extra_trip_count++;
+                    else $activity_count++;
+                }
+                // Reserve up to program_days for in-program slots; overflow activities spill into extra days (1-2 per extra day)
+                $in_program_capacity = $program_days > 0 ? $program_days : $total;
+                $overflow_count = max(0, $activity_count - $in_program_capacity);
+                $overflow_extra_days = $overflow_count > 0 ? (int) ceil($overflow_count / 2) : 0;
+                return [
+                    'post_id' => $post_id,
+                    'program_days' => $program_days,
+                    'total_linked_extras' => $total,
+                    'extra_trip_count' => $extra_trip_count,
+                    'activity_count' => $activity_count,
+                    'in_program_capacity' => $in_program_capacity,
+                    'overflow_extras_count' => $overflow_count,
+                    'recommended_extra_days' => $overflow_extra_days,
+                ];
+            }
             public static function apply_to_all_packages(): array
             {
                 global $wpdb;
