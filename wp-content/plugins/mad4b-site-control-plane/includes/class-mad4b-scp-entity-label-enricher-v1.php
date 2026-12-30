@@ -48,7 +48,9 @@ if ( ! class_exists( 'MAD4B_SCP_Entity_Label_Enricher_V1', false ) ) {
         ];
 
         public static function boot(): void {
-            add_filter( 'rest_post_dispatch', [ __CLASS__, 'filter_rest_response' ], 50, 3 );
+            if ( function_exists( 'add_filter' ) ) {
+                add_filter( 'rest_post_dispatch', [ __CLASS__, 'filter_rest_response' ], 50, 3 );
+            }
         }
 
         public static function should_enrich_route( string $route ): bool {

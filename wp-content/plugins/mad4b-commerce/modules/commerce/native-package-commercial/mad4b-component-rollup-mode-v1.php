@@ -19,7 +19,7 @@ class MAD4B_Component_Rollup_Mode_V1 {
     private static $reconciling = false;
 
     public static function boot() {
-        if (get_option(self::OPTION_KEY, null) === null) {
+        if (function_exists("get_option") && function_exists("update_option") && get_option(self::OPTION_KEY, null) === null) {
             update_option(self::OPTION_KEY, self::default_config(), false);
         }
         add_action("rest_api_init", [__CLASS__, "register_routes"]);
@@ -29,7 +29,7 @@ class MAD4B_Component_Rollup_Mode_V1 {
         add_action("save_post_transportations", [__CLASS__, "on_component_saved"], 20, 2);
         add_action("updated_post_meta", [__CLASS__, "on_pricing_meta_updated"], 20, 4);
         add_action(self::CRON_HOOK, [__CLASS__, "run_audit_and_persist_alerts"]);
-        if (!wp_next_scheduled(self::CRON_HOOK)) {
+        if (function_exists("wp_next_scheduled") && function_exists("wp_schedule_event") && !wp_next_scheduled(self::CRON_HOOK)) {
             wp_schedule_event(time() + 300, "daily", self::CRON_HOOK);
         }
     }
