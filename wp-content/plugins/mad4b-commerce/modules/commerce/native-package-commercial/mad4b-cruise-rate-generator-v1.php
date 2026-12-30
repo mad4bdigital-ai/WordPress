@@ -1495,6 +1495,279 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
         }
     }
     MAD4B_Cruise_Default_Optional_Extras_V1::boot();
+
+    /**
+     * Auto-assignment policy for Package & Combined Tours (tour_mode = tour with
+     * tour-types in ['packages', 'combined-tours']).
+     *
+     * Editable policy stored in option: mad4b_package_default_optional_extras_v1
+     * - Prioritizes published extra_trip posts, then matching activity posts
+     * - Multi-country fence respects _mad4b_required_country_ids_v1 for combined-tours
+     * - Sub-country destination tree match excludes continent/country roots
+     * - Strictly non-destructive: preserves all existing tour_optional_extras
+     * - Caps total additions up to max_extras_per_tour (default 6)
+     */
+    if (!class_exists('MAD4B_Package_Default_Optional_Extras_V1', false)) {
+        final class MAD4B_Package_Default_Optional_Extras_V1
+        {
+            public const OPTION_KEY = 'mad4b_package_default_optional_extras_v1';
+            private static bool $running = false;
+
+            public static function defaults(): array
+            {
+                return [
+                    'enabled' => true,
+                    'auto_apply_on_save' => true,
+                    'target_tour_types' => ['packages', 'combined-tours'],
+                    'candidate_tour_modes' => ['extra_trip', 'activity'],
+                    'max_extras_per_tour' => 6,
+                    'preserve_existing' => true,
+                    'require_destination_match' => true,
+                    'require_country_fence' => true,
+                    'respect_required_country_ids' => true,
+                    'excluded_root_slugs' => [
+                        'africa-containent', 'africa',
+                        'asia-containent', 'asia',
+                        'egypt', 'jordan', 'saudi-arabia', 'uae',
+                    ],
+                    'updated_at' => gmdate('c'),
+                ];
+            }
+
+            public static function get_config(): array
+            {
+                $raw = get_option(self::OPTION_KEY, []);
+                if (!is_array($raw)) {
+                    $raw = [];
+                }
+                return array_merge(self::defaults(), $raw);
+            }
+
+            public static function boot(): void
+            {
+                add_action('save_post_tours-and-activities', [self::class, 'on_save'], 66, 3);
+            }
+
+            public static function on_save(int $post_id, $post, bool $update): void
+            {
+                if (self::$running || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+                    return;
+                }
+                $cfg = self::get_config();
+                if (empty($cfg['enabled']) || empty($cfg['auto_apply_on_save'])) {
+                    return;
+                }
+                self::apply_to_tour($post_id, $cfg);
+            }
+
+            public static function is_eligible_package(int $post_id, array $cfg): array
+            {
+                $mode = (string) get_post_meta($post_id, 'tour_mode', true);
+                if ($mode !== 'tour') {
+                    return ['eligible' => false, 'reason' => 'not_tour_mode'];
+                }
+                $target_types = array_map('strtolower', (array) ($cfg['target_tour_types'] ?? ['packages', 'combined-tours']));
+                $terms = wp_get_post_terms($post_id, 'tour-types', ['fields' => 'slugs']);
+                $matched = [];
+                if (!is_wp_error($terms) && is_array($terms)) {
+                    foreach ($terms as $slug) {
+                        $ls = strtolower((string) $slug);
+                        if (in_array($ls, $target_types, true)) {
+                            $matched[] = $ls;
+                        }
+                    }
+                }
+                return [
+                    'eligible' => !empty($matched),
+                    'matched_types' => $matched,
+                    'reason' => !empty($matched) ? 'tour_types_' . implode('+', $matched) : 'not_target_tour_type',
+                ];
+            }
+
+            private static function allowed_country_term_ids(int $post_id, array $cfg): array
+            {
+                $ids = [];
+                if (!empty($cfg['respect_required_country_ids'])) {
+                    $req = get_post_meta($post_id, '_mad4b_required_country_ids_v1', true);
+                    if (is_array($req)) {
+                        $ids = array_values(array_unique(array_filter(array_map('intval', $req))));
+                    }
+                }
+                if (empty($ids)) {
+                    $terms = wp_get_post_terms($post_id, 'destinations', ['fields' => 'all']);
+                    if (!is_wp_error($terms) && is_array($terms)) {
+                        foreach ($terms as $t) {
+                            if (in_array(strtolower((string) $t->slug), ['egypt', 'jordan', 'saudi-arabia', 'uae'], true)) {
+                                $ids[] = (int) $t->term_id;
+                            }
+                        }
+                    }
+                }
+                return array_values(array_unique(array_filter($ids)));
+            }
+
+            private static function non_root_dest_ids(int $post_id, array $excluded_slugs): array
+            {
+                $terms = wp_get_post_terms($post_id, 'destinations', ['fields' => 'all']);
+                $out = [];
+                if (!is_wp_error($terms) && is_array($terms)) {
+                    foreach ($terms as $t) {
+                        if (!in_array(strtolower((string) $t->slug), $excluded_slugs, true)) {
+                            $out[] = (int) $t->term_id;
+                        }
+                    }
+                }
+                return array_values(array_unique($out));
+            }
+
+            public static function find_matching_candidates(int $post_id, array $cfg): array
+            {
+                global $wpdb;
+                $excluded = array_map('strtolower', (array) ($cfg['excluded_root_slugs'] ?? []));
+                $tour_dests = self::non_root_dest_ids($post_id, $excluded);
+                if (empty($tour_dests)) {
+                    return [];
+                }
+                $tour_dest_map = array_fill_keys($tour_dests, true);
+                $allowed_countries = !empty($cfg['require_country_fence'])
+                    ? self::allowed_country_term_ids($post_id, $cfg)
+                    : [];
+                $country_map = array_fill_keys($allowed_countries, true);
+
+                $modes = (array) ($cfg['candidate_tour_modes'] ?? ['extra_trip', 'activity']);
+                $placeholders = implode(',', array_fill(0, count($modes), '%s'));
+                $sql = $wpdb->prepare(
+                    "SELECT DISTINCT p.ID, pm.meta_value AS tour_mode
+                     FROM {$wpdb->posts} p
+                     JOIN {$wpdb->prefix}icl_translations t
+                       ON t.element_id = p.ID
+                      AND t.element_type = 'post_tours-and-activities'
+                      AND t.language_code = 'en'
+                     JOIN {$wpdb->postmeta} pm
+                       ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode'
+                     WHERE p.post_type = 'tours-and-activities'
+                       AND p.post_status = 'publish'
+                       AND p.ID != %d
+                       AND pm.meta_value IN ($placeholders)
+                     ORDER BY p.ID ASC",
+                    array_merge([$post_id], $modes)
+                );
+                $cands = $wpdb->get_results($sql, ARRAY_A);
+                $scored = [];
+                foreach ((array) $cands as $c) {
+                    $cid = (int) $c['ID'];
+                    if (!empty($country_map)) {
+                        $all_c_terms = wp_get_post_terms($cid, 'destinations', ['fields' => 'ids']);
+                        $country_ok = false;
+                        if (!is_wp_error($all_c_terms) && is_array($all_c_terms)) {
+                            foreach ($all_c_terms as $tid) {
+                                if (isset($country_map[(int) $tid])) {
+                                    $country_ok = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!$country_ok) {
+                            continue;
+                        }
+                    }
+                    $c_dests = self::non_root_dest_ids($cid, $excluded);
+                    $overlap = 0;
+                    foreach ($c_dests as $dt) {
+                        if (isset($tour_dest_map[$dt])) {
+                            $overlap++;
+                        }
+                    }
+                    if ($overlap === 0) {
+                        continue;
+                    }
+                    $prio = ($c['tour_mode'] === 'extra_trip') ? 1 : 0;
+                    $scored[] = ['id' => $cid, 'prio' => $prio, 'overlap' => $overlap];
+                }
+                usort($scored, static function ($a, $b) {
+                    if ($a['prio'] !== $b['prio']) return $b['prio'] <=> $a['prio'];
+                    if ($a['overlap'] !== $b['overlap']) return $b['overlap'] <=> $a['overlap'];
+                    return $a['id'] <=> $b['id'];
+                });
+                return array_column($scored, 'id');
+            }
+
+            public static function apply_to_tour(int $post_id, ?array $cfg = null): array
+            {
+                $cfg = $cfg ?? self::get_config();
+                if (empty($cfg['enabled'])) {
+                    return ['post_id' => $post_id, 'status' => 'skipped_disabled'];
+                }
+                $elig = self::is_eligible_package($post_id, $cfg);
+                if (empty($elig['eligible'])) {
+                    return ['post_id' => $post_id, 'status' => 'skipped_not_package_eligible'];
+                }
+                if ((string) get_post_meta($post_id, MAD4B_Cruise_Default_Optional_Extras_V1::OPT_OUT_META, true) === '1') {
+                    return ['post_id' => $post_id, 'status' => 'skipped_opt_out'];
+                }
+                $existing = get_post_meta($post_id, 'tour_optional_extras', true);
+                $existing_ids = is_array($existing) ? array_values(array_unique(array_filter(array_map('intval', $existing)))) : [];
+                $max = max(1, (int) ($cfg['max_extras_per_tour'] ?? 6));
+
+                if (!empty($cfg['preserve_existing']) && count($existing_ids) >= $max) {
+                    return ['post_id' => $post_id, 'status' => 'preserved_at_or_above_cap', 'ids' => $existing_ids, 'eligibility' => $elig];
+                }
+
+                $cand_en = self::find_matching_candidates($post_id, $cfg);
+                if (empty($cand_en)) {
+                    return ['post_id' => $post_id, 'status' => 'skipped_no_destination_match', 'eligibility' => $elig];
+                }
+
+                $localized = MAD4B_Cruise_Default_Optional_Extras_V1::resolve_localized_ids($post_id, $cand_en);
+                if (empty($localized)) {
+                    return ['post_id' => $post_id, 'status' => 'skipped_no_published_matches', 'eligibility' => $elig];
+                }
+
+                $final_ids = !empty($cfg['preserve_existing']) ? $existing_ids : [];
+                $added = [];
+                foreach ($localized as $lid) {
+                    if (count($final_ids) >= $max) {
+                        break;
+                    }
+                    if (!in_array($lid, $final_ids, true)) {
+                        $final_ids[] = $lid;
+                        $added[] = $lid;
+                    }
+                }
+                if (empty($added)) {
+                    return ['post_id' => $post_id, 'status' => 'preserved_no_new_matches', 'ids' => $final_ids, 'eligibility' => $elig];
+                }
+
+                self::$running = true;
+                try {
+                    update_post_meta($post_id, 'tour_optional_extras', $final_ids);
+                    update_post_meta($post_id, 'tour_extras_status', '1');
+                } finally {
+                    self::$running = false;
+                }
+                return ['post_id' => $post_id, 'status' => 'applied', 'added' => $added, 'ids' => $final_ids, 'eligibility' => $elig];
+            }
+
+            public static function apply_to_all_packages(): array
+            {
+                global $wpdb;
+                $cfg = self::get_config();
+                $ids = $wpdb->get_col("
+                    SELECT DISTINCT p.ID
+                    FROM {$wpdb->posts} p
+                    JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'tour'
+                    WHERE p.post_type = 'tours-and-activities' AND p.post_status IN ('publish','draft')
+                    ORDER BY p.ID ASC
+                ");
+                $report = [];
+                foreach ($ids as $id) {
+                    $report[] = self::apply_to_tour((int) $id, $cfg);
+                }
+                return $report;
+            }
+        }
+        MAD4B_Package_Default_Optional_Extras_V1::boot();
+    }
 }
 
 
