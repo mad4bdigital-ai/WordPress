@@ -80,7 +80,7 @@
  const tierNames=['single','double','triple'];
 const MAD4B_OCC_POLICY_DEFAULT={schema:'mad4b.occupancy-priority-policy.v1',tie_breaker:'double',shared_triple_requires_lower_price:true,weights:{double:100,triple:100,single:10},bonuses:{triple_lower_than_double:25,triple_higher_than_double:-25,unit_backed_bonus:15,explicit_single_pref_boost:200}};
 (function ensureMad4bFfNativeCss(){
- if(typeof document==='undefined'||document.getElementById('mad4b-ff-quote-native-css'))return;
+ if(typeof document==='undefined'||typeof document.getElementById!=='function'||document.getElementById('mad4b-ff-quote-native-css'))return;
  const st=document.createElement('style');
  st.id='mad4b-ff-quote-native-css';
  st.textContent=[
