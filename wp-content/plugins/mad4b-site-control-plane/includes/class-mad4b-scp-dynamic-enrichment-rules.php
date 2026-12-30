@@ -12,17 +12,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class MAD4B_SCP_Dynamic_Enrichment_Rules {
+class MAD4B_SCP_Dynamic_Enrichment_Rules {
 
 	const OPTION_KEY = 'mad4b_scp_dynamic_enrichment_rules_v1';
-	const PAGE_SLUG  = 'mad4b-scp-dynamic-enrichment';
-	const MENU_SLUG  = self::PAGE_SLUG;
+	const MENU_SLUG  = 'mad4b-scp-dynamic-enrichment';
 	const PARENT_SLUG = 'mad4b-control-plane';
 	const NONCE_ACTION = 'mad4b_scp_dyn_enrich_action';
 
 	public static function register() {
-		MAD4B_SCP_Admin_Route_Registry::register( self::PAGE_SLUG, 'manage_options' );
-		MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ), 60 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 60 );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
@@ -534,18 +532,35 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		$editing    = $edit_id && isset( $rules[ $edit_id ] ) ? $rules[ $edit_id ] : array();
 		$notice     = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
 		$detail     = isset( $_GET['detail'] ) ? sanitize_text_field( wp_unslash( $_GET['detail'] ) ) : '';
+		$active_tab = ( isset( $_GET['tab'] ) && $_GET['tab'] === 'gate-policies' ) ? 'gate-policies' : 'rules';
+		$base_url   = add_query_arg( 'page', self::MENU_SLUG, admin_url( 'admin.php' ) );
 		?>
 		<div class="wrap">
-			<h1><?php echo esc_html__( 'Dynamic Enrichment Rules', 'mad4b-scp' ); ?></h1>
-			<div class="notice notice-warning inline">
-				<p><strong><?php echo esc_html__( 'Commercial Guardrail:', 'mad4b-scp' ); ?></strong>
-				<?php echo esc_html__( 'Rules stage missing-data gaps as evidence-only records inside wp_mad4b_research_groups / wp_mad4b_research_records. Supplier costs, FX rates, markups, and unverified package_levels are never fabricated or auto-assigned.', 'mad4b-scp' ); ?></p>
-			</div>
+			<h1><?php echo esc_html__( 'Dynamic Enrichment', 'mad4b-scp' ); ?></h1>
+			<nav class="nav-tab-wrapper" style="margin-bottom:16px;" aria-label="<?php echo esc_attr__( 'Dynamic Enrichment sections', 'mad4b-scp' ); ?>">
+				<a class="nav-tab<?php echo $active_tab === 'rules' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'rules' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'rules', $base_url ) ); ?>"><?php echo esc_html__( 'Enrichment Rules & Queue', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab<?php echo $active_tab === 'gate-policies' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'gate-policies' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'gate-policies', $base_url ) ); ?>"><?php echo esc_html__( 'Gate Policies (Per Post Type)', 'mad4b-scp' ); ?></a>
+			</nav>
 			<?php if ( $notice ) : ?>
 				<div class="notice notice-<?php echo $notice === 'error' ? 'error' : 'success'; ?> is-dismissible">
 					<p><?php echo esc_html( strtoupper( $notice ) . ( $detail ? ': ' . $detail : '' ) ); ?></p>
 				</div>
 			<?php endif; ?>
+			<?php
+			if ( $active_tab === 'gate-policies' ) {
+				if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Gate_Policies' ) ) {
+					MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::render_admin_tab( self::MENU_SLUG );
+				} else {
+					echo '<div class="notice notice-error inline"><p>Gate Policies module not loaded.</p></div>';
+				}
+				echo '</div>';
+				return;
+			}
+			?>
+			<div class="notice notice-warning inline">
+				<p><strong><?php echo esc_html__( 'Commercial Guardrail:', 'mad4b-scp' ); ?></strong>
+				<?php echo esc_html__( 'Rules stage missing-data gaps as evidence-only records inside wp_mad4b_research_groups / wp_mad4b_research_records. Supplier costs, FX rates, markups, and unverified package_levels are never fabricated or auto-assigned.', 'mad4b-scp' ); ?></p>
+			</div>
 
 			<?php self::render_ai_connector_panel(); ?>
 			<table class="widefat striped" style="margin-top:16px;">

@@ -9,11 +9,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 
-	const OPTION_KEY = 'mad4b_scp_enrichment_gate_policies_v1';
+	const OPTION_KEY   = 'mad4b_scp_enrichment_gate_policies_v1';
+	const NONCE_ACTION = 'mad4b_scp_gate_policy_action';
 	const DEFAULT_BLOCKED = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
 
 	public static function register() {
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
+		add_action( 'admin_post_mad4b_scp_gate_policy_save', array( __CLASS__, 'handle_save' ) );
+		add_action( 'admin_post_mad4b_scp_gate_policy_delete', array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_post_mad4b_scp_gate_policy_reset', array( __CLASS__, 'handle_reset' ) );
 	}
 
 	public static function default_policies() {
@@ -88,6 +92,73 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			return $policies[ $pt ];
 		}
 		return isset( $policies['default'] ) ? $policies['default'] : self::default_policies()['default'];
+	}
+
+	public static function parse_field_list( $raw ) {
+		if ( is_array( $raw ) ) {
+			$parts = $raw;
+		} else {
+			$parts = preg_split( '/[\r\n,;]+/', (string) $raw );
+		}
+		$out = array();
+		foreach ( (array) $parts as $p ) {
+			$k = strtolower( preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $p ) ) );
+			if ( $k !== '' && ! in_array( $k, $out, true ) ) {
+				$out[] = $k;
+			}
+		}
+		return $out;
+	}
+
+	public static function upsert_policy( array $input ) {
+		$pt = sanitize_key( (string) ( $input['post_type'] ?? '' ) );
+		if ( $pt === '' ) {
+			return new WP_Error( 'invalid_post_type', 'Post type key is required.' );
+		}
+		$req = self::parse_field_list( $input['required_fields'] ?? array() );
+		if ( empty( $req ) ) {
+			return new WP_Error( 'empty_required_fields', 'At least one required field is needed.' );
+		}
+		$rec = self::parse_field_list( $input['recommended_fields'] ?? array() );
+		$blk = self::parse_field_list( $input['blocked_fields'] ?? array() );
+		foreach ( self::DEFAULT_BLOCKED as $guard ) {
+			if ( ! in_array( $guard, $blk, true ) ) {
+				$blk[] = $guard;
+			}
+		}
+		$policy = array(
+			'post_type'            => $pt,
+			'label'                => sanitize_text_field( (string) ( $input['label'] ?? $pt ) ),
+			'required_fields'      => $req,
+			'recommended_fields'   => $rec,
+			'blocked_fields'       => $blk,
+			'min_sources'          => max( 1, min( 5, (int) ( $input['min_sources'] ?? 1 ) ) ),
+			'min_completeness_pct' => max( 0, min( 100, (int) ( $input['min_completeness_pct'] ?? 70 ) ) ),
+			'strict_mode'          => ! empty( $input['strict_mode'] ),
+		);
+		$policies        = self::get_policies();
+		$policies[ $pt ] = $policy;
+		update_option( self::OPTION_KEY, $policies, false );
+		return $policy;
+	}
+
+	public static function delete_policy( $post_type ) {
+		$pt = sanitize_key( (string) $post_type );
+		if ( $pt === '' || $pt === 'default' ) {
+			return new WP_Error( 'cannot_delete_default', 'The default fallback policy cannot be deleted.' );
+		}
+		$policies = self::get_policies();
+		if ( isset( $policies[ $pt ] ) ) {
+			unset( $policies[ $pt ] );
+			update_option( self::OPTION_KEY, $policies, false );
+		}
+		return true;
+	}
+
+	public static function reset_policies() {
+		$defaults = self::default_policies();
+		update_option( self::OPTION_KEY, $defaults, false );
+		return $defaults;
 	}
 
 	private static function field_is_present( array $data, $field ) {
@@ -170,6 +241,205 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		}
 		arsort( $mf );
 		return array( 'total_audited' => count( $items ), 'counts' => $counts, 'avg_completeness_pct' => count( $items ) ? round( $pct_sum / count( $items ), 1 ) : 0, 'top_missing_required' => $mf, 'items' => $items );
+	}
+
+	private static function verify_admin_request() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'mad4b-scp' ) );
+		}
+		check_admin_referer( self::NONCE_ACTION );
+	}
+
+	private static function redirect_with_notice( $code, $msg = '' ) {
+		$menu_slug = class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ? MAD4B_SCP_Dynamic_Enrichment_Rules::MENU_SLUG : 'mad4b-scp-dynamic-enrichment';
+		$url = add_query_arg(
+			array(
+				'page'   => $menu_slug,
+				'tab'    => 'gate-policies',
+				'notice' => sanitize_key( $code ),
+				'detail' => rawurlencode( substr( (string) $msg, 0, 180 ) ),
+			),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	public static function handle_save() {
+		self::verify_admin_request();
+		$custom_pt = isset( $_POST['custom_post_type'] ) ? trim( (string) wp_unslash( $_POST['custom_post_type'] ) ) : '';
+		$pt        = $custom_pt !== '' ? $custom_pt : ( isset( $_POST['post_type'] ) ? wp_unslash( $_POST['post_type'] ) : '' );
+		$res = self::upsert_policy(
+			array(
+				'post_type'            => $pt,
+				'label'                => isset( $_POST['label'] ) ? wp_unslash( $_POST['label'] ) : '',
+				'required_fields'      => isset( $_POST['required_fields'] ) ? wp_unslash( $_POST['required_fields'] ) : '',
+				'recommended_fields'   => isset( $_POST['recommended_fields'] ) ? wp_unslash( $_POST['recommended_fields'] ) : '',
+				'blocked_fields'       => isset( $_POST['blocked_fields'] ) ? wp_unslash( $_POST['blocked_fields'] ) : '',
+				'min_sources'          => isset( $_POST['min_sources'] ) ? (int) $_POST['min_sources'] : 1,
+				'min_completeness_pct' => isset( $_POST['min_completeness_pct'] ) ? (int) $_POST['min_completeness_pct'] : 70,
+				'strict_mode'          => ! empty( $_POST['strict_mode'] ),
+			)
+		);
+		if ( is_wp_error( $res ) ) {
+			self::redirect_with_notice( 'error', $res->get_error_message() );
+		}
+		self::redirect_with_notice( 'policy_saved', $res['post_type'] );
+	}
+
+	public static function handle_delete() {
+		self::verify_admin_request();
+		$pt  = isset( $_POST['post_type'] ) ? wp_unslash( $_POST['post_type'] ) : '';
+		$res = self::delete_policy( $pt );
+		if ( is_wp_error( $res ) ) {
+			self::redirect_with_notice( 'error', $res->get_error_message() );
+		}
+		self::redirect_with_notice( 'policy_deleted', $pt );
+	}
+
+	public static function handle_reset() {
+		self::verify_admin_request();
+		self::reset_policies();
+		self::redirect_with_notice( 'policies_reset', 'default_policies_restored' );
+	}
+
+	public static function render_admin_tab( $menu_slug = 'mad4b-scp-dynamic-enrichment' ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$policies   = self::get_policies();
+		$post_types = get_post_types( array(), 'objects' );
+		$edit_pt    = isset( $_GET['edit_policy'] ) ? sanitize_key( wp_unslash( $_GET['edit_policy'] ) ) : '';
+		$editing    = ( $edit_pt && isset( $policies[ $edit_pt ] ) ) ? $policies[ $edit_pt ] : array();
+		$rules      = class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ? MAD4B_SCP_Dynamic_Enrichment_Rules::get_rules() : array();
+		$audit_rule = isset( $_GET['audit_rule'] ) ? sanitize_title( wp_unslash( $_GET['audit_rule'] ) ) : '';
+		$audit_res  = $audit_rule !== '' ? self::audit_existing_records( $audit_rule, 200 ) : null;
+		$edit_url_base = add_query_arg( array( 'page' => $menu_slug, 'tab' => 'gate-policies' ), admin_url( 'admin.php' ) );
+		?>
+		<div class="notice notice-info inline" style="margin-top:12px;">
+			<p><strong><?php echo esc_html__( 'Extraction Gate Guardrail:', 'mad4b-scp' ); ?></strong>
+			<?php echo esc_html__( 'Every MCP / AI evidence submission is evaluated against its post-type Gate Policy. Core commercial keys', 'mad4b-scp' ); ?>
+			<code><?php echo esc_html( implode( ', ', self::DEFAULT_BLOCKED ) ); ?></code>
+			<?php echo esc_html__( 'are permanently protected and cannot be removed from blocked_fields.', 'mad4b-scp' ); ?></p>
+		</div>
+
+		<div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;">
+			<h2 style="margin:0;"><?php echo esc_html__( 'Configured Gate Policies', 'mad4b-scp' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Reset all Gate Policies to defaults?');">
+				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+				<input type="hidden" name="action" value="mad4b_scp_gate_policy_reset">
+				<button type="submit" class="button"><?php echo esc_html__( 'Reset to Defaults', 'mad4b-scp' ); ?></button>
+			</form>
+		</div>
+
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th>Post Type</th>
+					<th>Label</th>
+					<th>Required Fields</th>
+					<th>Recommended</th>
+					<th>Threshold</th>
+					<th>Mode</th>
+					<th>Blocked Keys</th>
+					<th>Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+			<?php foreach ( $policies as $pt => $p ) :
+				$req = (array) ( $p['required_fields'] ?? array() );
+				$rec = (array) ( $p['recommended_fields'] ?? array() );
+				$blk = (array) ( $p['blocked_fields'] ?? self::DEFAULT_BLOCKED );
+				?>
+				<tr>
+					<td><code><?php echo esc_html( $pt ); ?></code></td>
+					<td><?php echo esc_html( (string) ( $p['label'] ?? $pt ) ); ?></td>
+					<td><strong><?php echo count( $req ); ?></strong><br><small><?php echo esc_html( implode( ', ', $req ) ); ?></small></td>
+					<td><?php echo count( $rec ); ?></td>
+					<td>&ge; <?php echo (int) ( $p['min_completeness_pct'] ?? 70 ); ?>% / <?php echo (int) ( $p['min_sources'] ?? 1 ); ?> src</td>
+					<td><?php echo ! empty( $p['strict_mode'] ) ? '<strong style="color:#b32d2e;">Strict</strong>' : 'Advisory'; ?></td>
+					<td><?php echo count( $blk ); ?></td>
+					<td>
+						<a class="button button-small" href="<?php echo esc_url( add_query_arg( 'edit_policy', $pt, $edit_url_base ) ); ?>">Edit</a>
+						<?php if ( $pt !== 'default' ) : ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;" onsubmit="return confirm('Delete gate policy for <?php echo esc_js( $pt ); ?>?');">
+								<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+								<input type="hidden" name="action" value="mad4b_scp_gate_policy_delete">
+								<input type="hidden" name="post_type" value="<?php echo esc_attr( $pt ); ?>">
+								<button type="submit" class="button button-small">Delete</button>
+							</form>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+
+		<h2 style="margin-top:24px;"><?php echo $editing ? esc_html( 'Edit Gate Policy: ' . $editing['post_type'] ) : esc_html__( 'Add / Override Gate Policy', 'mad4b-scp' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+			<input type="hidden" name="action" value="mad4b_scp_gate_policy_save">
+			<table class="form-table">
+				<tr>
+					<th><label for="gp_post_type">Post Type</label></th>
+					<td>
+						<select id="gp_post_type" name="post_type">
+							<option value="default" <?php selected( $editing['post_type'] ?? '', 'default' ); ?>>default — Fallback for all other post types</option>
+							<?php foreach ( $post_types as $pt_key => $pt_obj ) : ?>
+								<option value="<?php echo esc_attr( $pt_key ); ?>" <?php selected( $editing['post_type'] ?? 'properties', $pt_key ); ?>><?php echo esc_html( $pt_key . ' — ' . $pt_obj->label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<input name="custom_post_type" type="text" placeholder="or custom key" class="regular-text" style="max-width:180px;">
+					</td>
+				</tr>
+				<tr><th><label for="gp_label">Label</label></th><td><input id="gp_label" name="label" type="text" class="regular-text" required value="<?php echo esc_attr( $editing['label'] ?? '' ); ?>"></td></tr>
+				<tr><th><label for="gp_req">Required Fields</label></th><td><textarea id="gp_req" name="required_fields" rows="3" class="large-text" required placeholder="comma or newline separated"><?php echo esc_textarea( implode( ', ', (array) ( $editing['required_fields'] ?? array() ) ) ); ?></textarea><p class="description">Comma or newline separated field keys required for <code>PASS</code>.</p></td></tr>
+				<tr><th><label for="gp_rec">Recommended Fields</label></th><td><textarea id="gp_rec" name="recommended_fields" rows="3" class="large-text" placeholder="comma or newline separated"><?php echo esc_textarea( implode( ', ', (array) ( $editing['recommended_fields'] ?? array() ) ) ); ?></textarea></td></tr>
+				<tr><th><label for="gp_blk">Blocked Commercial Fields</label></th><td><textarea id="gp_blk" name="blocked_fields" rows="2" class="large-text"><?php echo esc_textarea( implode( ', ', (array) ( $editing['blocked_fields'] ?? self::DEFAULT_BLOCKED ) ) ); ?></textarea><p class="description">Default protected keys are always enforced automatically.</p></td></tr>
+				<tr><th><label for="gp_pct">Min Completeness (%)</label></th><td><input id="gp_pct" name="min_completeness_pct" type="number" min="0" max="100" value="<?php echo esc_attr( (string) ( $editing['min_completeness_pct'] ?? 75 ) ); ?>"></td></tr>
+				<tr><th><label for="gp_src">Min Valid Sources</label></th><td><input id="gp_src" name="min_sources" type="number" min="1" max="5" value="<?php echo esc_attr( (string) ( $editing['min_sources'] ?? 1 ) ); ?>"></td></tr>
+				<tr><th>Strict Mode</th><td><label><input type="checkbox" name="strict_mode" value="1" <?php checked( ! empty( $editing['strict_mode'] ) ); ?>> Reject incomplete submissions instead of storing as <code>PARTIAL</code></label></td></tr>
+			</table>
+			<?php submit_button( $editing ? 'Update Gate Policy' : 'Save Gate Policy' ); ?>
+		</form>
+
+		<div style="background:#fff;border:1px solid #c3c4c7;padding:14px 16px;margin-top:24px;">
+			<h2 style="margin-top:0;"><?php echo esc_html__( 'Live Gate Audit (Existing Research Records)', 'mad4b-scp' ); ?></h2>
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+				<input type="hidden" name="page" value="<?php echo esc_attr( $menu_slug ); ?>">
+				<input type="hidden" name="tab" value="gate-policies">
+				<select name="audit_rule">
+					<?php foreach ( $rules as $rid => $r ) : ?>
+						<option value="<?php echo esc_attr( $rid ); ?>" <?php selected( $audit_rule, $rid ); ?>><?php echo esc_html( $rid . ' — ' . ( $r['label'] ?? '' ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit" class="button button-primary">Run Live Gate Audit</button>
+			</form>
+			<?php if ( is_array( $audit_res ) ) : ?>
+				<p style="margin:12px 0 6px;">
+					Audited: <strong><?php echo (int) $audit_res['total_audited']; ?></strong> |
+					PASS: <strong style="color:#00a32a;"><?php echo (int) $audit_res['counts']['PASS']; ?></strong> |
+					PARTIAL: <strong style="color:#dba617;"><?php echo (int) $audit_res['counts']['PARTIAL']; ?></strong> |
+					BLOCKED: <strong style="color:#b32d2e;"><?php echo (int) $audit_res['counts']['BLOCKED']; ?></strong> |
+					Avg Completeness: <strong><?php echo esc_html( (string) $audit_res['avg_completeness_pct'] ); ?>%</strong>
+				</p>
+				<?php if ( ! empty( $audit_res['top_missing_required'] ) ) : ?>
+					<p style="margin:0;"><strong>Top Missing Required Fields:</strong>
+					<?php
+					$miss_parts = array();
+					foreach ( $audit_res['top_missing_required'] as $mk => $mv ) {
+						$miss_parts[] = $mk . ' (' . (int) $mv . ')';
+					}
+					echo esc_html( implode( ', ', $miss_parts ) );
+					?>
+					</p>
+				<?php endif; ?>
+			<?php endif; ?>
+			<p style="margin:10px 0 0;color:#555;">
+				MCP Abilities: <code>mad4b/enrichment-gate-policy-get</code>, <code>mad4b/enrichment-gate-audit-existing</code>
+			</p>
+		</div>
+		<?php
 	}
 
 	public static function register_abilities() {
