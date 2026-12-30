@@ -137,7 +137,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                         'unit_type' => 'per_person',
                         'avilabile_status' => $dbl > 0 ? '1' : '0',
                         'stop_sale' => $stop,
-                        'has_properties' => !empty($r['pricing']['has_property_units']) ? '1' : '0',
+                        'has_properties' => '1', // Always 1 for tour_mode=cruise_tour (depends on cruise property).
                         'has_allotment_inevntory' => '0',
                         'has_egyptians_price' => '0',
                         'is_on_sale' => '0',

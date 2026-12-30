@@ -362,3 +362,260 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
         }
     }
 }
+
+
+// MAD4B_CRUISE_PARITY_SELF_UPGRADE_V1
+// Idempotent self-upgrade enforcing:
+// 1. tour_mode=cruise_tour always sets has_properties='1' on the tour and all its tour-rates.
+// 2. JetEngine itinerary repeater parity between tours-and-activities (itinerary_item) and programs (program_itinerary).
+if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
+    final class MAD4B_Cruise_Parity_Self_Upgrade_V1
+    {
+        public const VERSION = '20261230.1';
+        public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
+
+        public static function boot(): void
+        {
+            add_action('init', [self::class, 'maybe_upgrade'], 45);
+            add_action('save_post_tours-and-activities', [self::class, 'on_save_tour'], 30, 1);
+            add_action('save_post_tour-rates', [self::class, 'on_save_rate'], 30, 1);
+        }
+
+        public static function maybe_upgrade(): void
+        {
+            if (wp_installing()) {
+                return;
+            }
+            if ((string) get_option(self::OPTION_KEY, '') === self::VERSION) {
+                return;
+            }
+            $res = self::run_upgrade();
+            if (!empty($res['ok'])) {
+                update_option(self::OPTION_KEY, self::VERSION, false);
+            }
+        }
+
+        public static function on_save_tour(int $post_id): void
+        {
+            if ($post_id <= 0 || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+                return;
+            }
+            if ((string) get_post_meta($post_id, 'tour_mode', true) !== 'cruise_tour') {
+                return;
+            }
+            if ((string) get_post_meta($post_id, 'has_properties', true) !== '1') {
+                update_post_meta($post_id, 'has_properties', '1');
+            }
+            self::enforce_rates_for_tour($post_id);
+        }
+
+        public static function on_save_rate(int $rate_id): void
+        {
+            if ($rate_id <= 0 || wp_is_post_revision($rate_id) || wp_is_post_autosave($rate_id)) {
+                return;
+            }
+            $tour_id = (int) get_post_meta($rate_id, 'related_tour_id', true);
+            if ($tour_id <= 0) {
+                return;
+            }
+            if ((string) get_post_meta($tour_id, 'tour_mode', true) === 'cruise_tour'
+                && (string) get_post_meta($rate_id, 'has_properties', true) !== '1') {
+                update_post_meta($rate_id, 'has_properties', '1');
+            }
+        }
+
+        public static function enforce_rates_for_tour(int $tour_id): int
+        {
+            global $wpdb;
+            $rate_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT p.ID FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_tour_id' AND pm.meta_value = %s
+                 WHERE p.post_type = 'tour-rates'",
+                (string) $tour_id
+            ));
+            $updated = 0;
+            foreach ((array) $rate_ids as $rid) {
+                $rid = (int) $rid;
+                if ($rid > 0 && (string) get_post_meta($rid, 'has_properties', true) !== '1') {
+                    update_post_meta($rid, 'has_properties', '1');
+                    $updated++;
+                }
+            }
+            return $updated;
+        }
+
+        public static function parity_subfields(bool $include_overnight): array
+        {
+            $fields = [];
+            if ($include_overnight) {
+                $fields[] = [
+                    'title' => 'Overnight accommodation type · Night after this day',
+                    'name' => 'mad4b_overnight_kind',
+                    'type' => 'select',
+                    'options_source' => 'manual',
+                    'options' => [
+                        ['key' => '', 'value' => 'Choose accommodation type'],
+                        ['key' => 'hotel', 'value' => 'Hotel'],
+                        ['key' => 'resort', 'value' => 'Resort'],
+                        ['key' => 'cruise', 'value' => 'Nile cruise'],
+                        ['key' => 'sleeper_train', 'value' => 'Sleeper train'],
+                        ['key' => 'none', 'value' => 'No overnight / Departure day'],
+                    ],
+                    'id' => 2026123001,
+                    'width' => '50%',
+                    'description' => 'Authoritative overnight type for this program day (parity with tours-and-activities itinerary_item).',
+                ];
+                $fields[] = [
+                    'title' => 'Overnight destination · Night after this day',
+                    'name' => 'mad4b_overnight_destination',
+                    'type' => 'select',
+                    'options_source' => 'manual',
+                    'options' => [
+                        ['key' => '', 'value' => 'Choose overnight destination'],
+                        ['key' => 'cairo', 'value' => 'Cairo / Giza metro'],
+                        ['key' => 'luxor', 'value' => 'Luxor'],
+                        ['key' => 'aswan', 'value' => 'Aswan City'],
+                        ['key' => 'sharm', 'value' => 'Sharm El Sheikh'],
+                        ['key' => 'hurghada', 'value' => 'Hurghada'],
+                        ['key' => 'nile_cruise', 'value' => 'Nile cruise sailing'],
+                        ['key' => 'train', 'value' => 'Sleeper train'],
+                        ['key' => 'none', 'value' => 'None on departure day'],
+                    ],
+                    'id' => 2026123002,
+                    'width' => '50%',
+                    'description' => 'Night-time stay destination for this program day (parity with tours-and-activities itinerary_item).',
+                    'conditional_logic' => true,
+                    'conditional_relation' => 'AND',
+                    'conditions' => [
+                        ['field' => 'mad4b_overnight_kind', 'operator' => 'not_equal', 'value' => '', 'values' => [], 'id' => 2026123011],
+                        ['field' => 'mad4b_overnight_kind', 'operator' => 'not_equal', 'value' => 'none', 'values' => [], 'id' => 2026123012],
+                    ],
+                ];
+            }
+            $fields[] = [
+                'title' => 'Guide Day Coverage',
+                'name' => 'mad4b_guide_day',
+                'type' => 'select',
+                'options_source' => 'manual',
+                'options' => [
+                    ['key' => '', 'value' => 'Default / Inherit'],
+                    ['key' => 'full_day', 'value' => 'Full Day Guide'],
+                    ['key' => 'half_day', 'value' => 'Half Day Guide'],
+                    ['key' => 'none', 'value' => 'No Guide'],
+                ],
+                'id' => $include_overnight ? 2026123003 : 2026123023,
+                'width' => '50%',
+                'description' => 'Guide assignment for this itinerary day; tour field overrides program term default.',
+            ];
+            $fields[] = [
+                'title' => 'Hotel to Sightseeing Transfer',
+                'name' => 'mad4b_hotel_to_sights_transfer',
+                'type' => 'select',
+                'options_source' => 'manual',
+                'options' => [
+                    ['key' => '', 'value' => 'Default / Inherit'],
+                    ['key' => 'included', 'value' => 'Included (Private/Shared)'],
+                    ['key' => 'optional', 'value' => 'Optional Add-on'],
+                    ['key' => 'none', 'value' => 'Not Included'],
+                ],
+                'id' => $include_overnight ? 2026123004 : 2026123024,
+                'width' => '50%',
+                'description' => 'Local transfers from hotel/vessel to attractions for this itinerary day; tour field overrides program term default.',
+            ];
+            return $fields;
+        }
+
+        private static function merge_repeater_fields(array $meta_fields, string $repeater_name, array $to_add): array
+        {
+            $added = 0;
+            foreach ($meta_fields as $idx => $field) {
+                if (!is_array($field) || ($field['name'] ?? '') !== $repeater_name) {
+                    continue;
+                }
+                $subs = isset($field['repeater-fields']) && is_array($field['repeater-fields'])
+                    ? $field['repeater-fields']
+                    : [];
+                $existing = [];
+                foreach ($subs as $sub) {
+                    if (is_array($sub) && !empty($sub['name'])) {
+                        $existing[(string) $sub['name']] = true;
+                    }
+                }
+                foreach ($to_add as $cand) {
+                    if (empty($existing[$cand['name']])) {
+                        $subs[] = $cand;
+                        $existing[$cand['name']] = true;
+                        $added++;
+                    }
+                }
+                $meta_fields[$idx]['repeater-fields'] = array_values($subs);
+                break;
+            }
+            return [$meta_fields, $added];
+        }
+
+        public static function run_upgrade(): array
+        {
+            global $wpdb;
+            $report = [
+                'ok' => true,
+                'tours_updated' => 0,
+                'rates_updated' => 0,
+                'pt_fields_added' => 0,
+                'tx_fields_added' => 0,
+            ];
+
+            // 1. Backfill has_properties='1' on all tour_mode=cruise_tour posts & linked tour-rates.
+            $tour_ids = $wpdb->get_col(
+                "SELECT p.ID FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'tour_mode' AND pm.meta_value = 'cruise_tour'
+                 WHERE p.post_type = 'tours-and-activities'"
+            );
+            foreach ((array) $tour_ids as $tid) {
+                $tid = (int) $tid;
+                if ($tid <= 0) {
+                    continue;
+                }
+                if ((string) get_post_meta($tid, 'has_properties', true) !== '1') {
+                    update_post_meta($tid, 'has_properties', '1');
+                    $report['tours_updated']++;
+                }
+                $report['rates_updated'] += self::enforce_rates_for_tour($tid);
+            }
+
+            // 2. Ensure JetEngine repeater parity on tours-and-activities (itinerary_item).
+            $pt_table = $wpdb->prefix . 'jet_post_types';
+            $pt_raw = $wpdb->get_var("SELECT meta_fields FROM {$pt_table} WHERE slug = 'tours-and-activities'");
+            if (is_string($pt_raw) && $pt_raw !== '') {
+                $pt_fields = maybe_unserialize($pt_raw);
+                if (is_array($pt_fields)) {
+                    [$pt_fields, $added] = self::merge_repeater_fields($pt_fields, 'itinerary_item', self::parity_subfields(false));
+                    if ($added > 0) {
+                        $wpdb->update($pt_table, ['meta_fields' => maybe_serialize($pt_fields)], ['slug' => 'tours-and-activities']);
+                        $report['pt_fields_added'] = $added;
+                    }
+                }
+            }
+
+            // 3. Ensure JetEngine repeater parity on programs taxonomy (program_itinerary).
+            $tx_table = $wpdb->prefix . 'jet_taxonomies';
+            $tx_raw = $wpdb->get_var("SELECT meta_fields FROM {$tx_table} WHERE slug = 'programs'");
+            if (is_string($tx_raw) && $tx_raw !== '') {
+                $tx_fields = maybe_unserialize($tx_raw);
+                if (is_array($tx_fields)) {
+                    [$tx_fields, $added] = self::merge_repeater_fields($tx_fields, 'program_itinerary', self::parity_subfields(true));
+                    if ($added > 0) {
+                        $wpdb->update($tx_table, ['meta_fields' => maybe_serialize($tx_fields)], ['slug' => 'programs']);
+                        $report['tx_fields_added'] = $added;
+                    }
+                }
+            }
+
+            if (function_exists('wp_cache_flush')) {
+                wp_cache_flush();
+            }
+            return $report;
+        }
+    }
+    MAD4B_Cruise_Parity_Self_Upgrade_V1::boot();
+}
