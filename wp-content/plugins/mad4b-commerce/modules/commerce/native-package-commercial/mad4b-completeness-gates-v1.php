@@ -184,6 +184,127 @@ class MAD4B_Completeness_Gates_V1 {
         return ["ok" => $ok, "actual_count" => $ok ? 1 : 0, "min_count" => $min];
     }
 
+
+    public static function resolve_occupancy_mode($post_id, $mode = null) {
+        if (is_string($mode) && trim($mode) !== "") {
+            $m = strtolower(trim($mode));
+        } else {
+            $pid = (int)$post_id;
+            $pt = $pid > 0 ? get_post_type($pid) : "";
+            $m = "";
+            if ($pt === "tour-rates") {
+                $tour_id = (int)get_post_meta($pid, "related_tour_id", true);
+                if ($tour_id > 0) {
+                    $m = strtolower(trim((string)get_post_meta($tour_id, "tour_mode", true)));
+                }
+                if ($m === "") {
+                    $m = strtolower(trim((string)get_post_meta($pid, "tour_mode", true)));
+                }
+            } elseif ($pt === "tours-and-activities") {
+                $m = strtolower(trim((string)get_post_meta($pid, "tour_mode", true)));
+            } else {
+                $m = $pt ?: "package";
+            }
+        }
+        $pax_modes = ["day_tour", "day-tour", "activity", "excursion", "transfer", "pax_tier"];
+        if (in_array($m, $pax_modes, true)) {
+            return ["raw" => $m, "family" => "pax_tier"];
+        }
+        return ["raw" => ($m !== "" ? $m : "package"), "family" => "room_occupancy"];
+    }
+
+    public static function check_occupancy_monotonicity_values(array $values, $mode = "room_occupancy") {
+        $family = (strtolower((string)$mode) === "pax_tier") ? "pax_tier" : "room_occupancy";
+        $sgl = isset($values["single_price"]) && is_numeric($values["single_price"]) ? (float)$values["single_price"] : 0.0;
+        $dbl = isset($values["double_price"]) && is_numeric($values["double_price"]) ? (float)$values["double_price"] : 0.0;
+        $trp = isset($values["triple_price"]) && is_numeric($values["triple_price"]) ? (float)$values["triple_price"] : 0.0;
+        $adt = isset($values["adult_price"]) && is_numeric($values["adult_price"]) ? (float)$values["adult_price"] : 0.0;
+        $chd = isset($values["child_price"]) && is_numeric($values["child_price"]) ? (float)$values["child_price"] : 0.0;
+        $inf = isset($values["infant_price"]) && is_numeric($values["infant_price"]) ? (float)$values["infant_price"] : 0.0;
+
+        $has_room = ($sgl > 0 || $dbl > 0 || $trp > 0);
+        $has_pax = ($adt > 0 || $chd > 0 || $inf > 0);
+        $violations = [];
+        $checked = "none";
+
+        if ($has_room) {
+            $checked = "room_occupancy";
+            if ($sgl > 0 && $dbl > 0 && $sgl < $dbl) {
+                $violations[] = "single_below_double";
+            }
+            if ($dbl > 0 && $trp > 0 && $trp > $dbl) {
+                $violations[] = "triple_above_double";
+            }
+            if ($sgl > 0 && $trp > 0 && $trp > $sgl) {
+                $violations[] = "triple_above_single";
+            }
+        }
+        if ($family === "pax_tier" || $has_pax) {
+            if ($has_pax) {
+                $checked = $has_room ? "both" : "pax_tier";
+                if ($adt > 0 && $chd > 0 && $chd > $adt) {
+                    $violations[] = "child_above_adult";
+                }
+                if ($chd > 0 && $inf > 0 && $inf > $chd) {
+                    $violations[] = "infant_above_child";
+                }
+                if ($adt > 0 && $inf > 0 && $inf > $adt) {
+                    $violations[] = "infant_above_adult";
+                }
+            }
+        }
+
+        return [
+            "ok" => empty($violations),
+            "guard" => empty($violations) ? "" : "occupancy_monotonicity_violation",
+            "mode_family" => $family,
+            "rule_checked" => $checked,
+            "values" => [
+                "single_price" => $sgl,
+                "double_price" => $dbl,
+                "triple_price" => $trp,
+                "adult_price" => $adt,
+                "child_price" => $chd,
+                "infant_price" => $inf,
+            ],
+            "violations" => $violations,
+            "severity" => empty($violations) ? null : "P0",
+        ];
+    }
+
+    public static function check_occupancy_monotonicity($post_id, $prices = null, $mode = null) {
+        $pid = (int)$post_id;
+        $resolved = self::resolve_occupancy_mode($pid, $mode);
+        if (is_array($prices)) {
+            $vals = $prices;
+        } else {
+            $vals = [
+                "single_price" => get_post_meta($pid, "single_price", true),
+                "double_price" => get_post_meta($pid, "double_price", true),
+                "triple_price" => get_post_meta($pid, "triple_price", true),
+                "adult_price" => get_post_meta($pid, "adult_price", true),
+                "child_price" => get_post_meta($pid, "child_price", true),
+                "infant_price" => get_post_meta($pid, "infant_price", true),
+            ];
+            if (!is_numeric($vals["adult_price"])) {
+                $alt = get_post_meta($pid, "price_per_adult", true);
+                if (is_numeric($alt)) $vals["adult_price"] = $alt;
+            }
+            if (!is_numeric($vals["child_price"])) {
+                $alt = get_post_meta($pid, "price_per_child", true);
+                if (is_numeric($alt)) $vals["child_price"] = $alt;
+            }
+            if (!is_numeric($vals["infant_price"])) {
+                $alt = get_post_meta($pid, "price_per_infant", true);
+                if (is_numeric($alt)) $vals["infant_price"] = $alt;
+            }
+        }
+        $res = self::check_occupancy_monotonicity_values($vals, $resolved["family"]);
+        $res["post_id"] = $pid;
+        $res["tour_mode"] = $resolved["raw"];
+        return $res;
+    }
+
     public static function evaluate_post($post_id) {
         $post = get_post((int)$post_id);
         if (!$post) {
@@ -224,6 +345,22 @@ class MAD4B_Completeness_Gates_V1 {
             ];
         }
 
+        $occ = null;
+        if (in_array($post->post_type, ["tour-rates", "tours-and-activities"], true)) {
+            $occ = self::check_occupancy_monotonicity($post->ID);
+            if (!$occ["ok"]) {
+                $missing[] = [
+                    "type" => "integrity",
+                    "key" => "occupancy_monotonicity_gate",
+                    "label" => "Occupancy Monotonicity Gate (" . implode(", ", $occ["violations"]) . ")",
+                    "rule_id" => "occupancy_monotonicity_gate",
+                    "severity" => "P0",
+                    "ok" => false,
+                ];
+                $highest_severity = "P0";
+            }
+        }
+
         return [
             "post_id" => $post->ID,
             "post_type" => $post->post_type,
@@ -232,6 +369,7 @@ class MAD4B_Completeness_Gates_V1 {
             "highest_severity" => $highest_severity,
             "matched_rules" => $matched,
             "missing" => $missing,
+            "occupancy_monotonicity_gate" => $occ,
         ];
     }
 
@@ -372,6 +510,14 @@ class MAD4B_Completeness_Gates_V1 {
             "methods" => "GET",
             "permission_callback" => function() { return current_user_can("manage_options"); },
             "callback" => [__CLASS__, "rest_discover"],
+        ]);
+        register_rest_route("mad4b-pricing/v1", "/ops/completeness-gates/occupancy-check/(?P<id>\d+)", [
+            "methods" => "GET",
+            "permission_callback" => function() { return current_user_can("edit_posts"); },
+            "callback" => function(WP_REST_Request $req) {
+                $mode = $req->get_param("mode") ? sanitize_key($req->get_param("mode")) : null;
+                return new WP_REST_Response(self::check_occupancy_monotonicity((int)$req["id"], null, $mode), 200);
+            },
         ]);
     }
 

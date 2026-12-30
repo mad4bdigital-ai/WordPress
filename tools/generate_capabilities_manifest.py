@@ -7,7 +7,7 @@ TARGETS = [
     ROOT / "wp-content/plugins/mad4b-site-control-plane",
 ]
 
-route_re = re.compile(r"register_rest_route\([^,]+,\s*'([^']+)'")
+route_re = re.compile(r"register_rest_route\([^,]+,\s*['\"]([^'\"]+)['\"]")
 cron_re = re.compile(r"wp_schedule_event\([^,]+,\s*'[^']+',\s*'([^']+)'")
 opt_re = re.compile(r"'(mad4b_(?:ops|automation|component_pricing|property_reference)[a-z0-9_]*)'")
 

@@ -407,7 +407,28 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         }
 
 
-        $out['status']=$joined['source_errors']?'source_stage_join_review_required':
+        if(class_exists('MAD4B_Completeness_Gates_V1',false)&&method_exists('MAD4B_Completeness_Gates_V1','check_occupancy_monotonicity')){
+            $mq=['post_type'=>'tour-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>30,'orderby'=>'ID','order'=>'DESC','meta_query'=>[['key'=>'related_tour_id','value'=>$tour]]];
+            if($tier>0)$mq['meta_query'][]=['key'=>'related_package_term_id','value'=>$tier];
+            $rateIds=get_posts($mq);
+            $occViolations=[];
+            foreach((array)$rateIds as $rid){
+                $chk=MAD4B_Completeness_Gates_V1::check_occupancy_monotonicity((int)$rid);
+                if(!$chk['ok'])$occViolations[]=$chk;
+            }
+            $out['occupancy_monotonicity_gate']=[
+                'status'=>empty($occViolations)?(empty($rateIds)?'no_rates_checked':'pass'):'violation',
+                'checked_count'=>count((array)$rateIds),
+                'violation_count'=>count($occViolations),
+                'violations'=>array_slice($occViolations,0,10),
+            ];
+            if(!empty($occViolations)&&!in_array('occupancy_monotonicity_violation',$out['source_errors'],true)){
+                $out['source_errors'][]='occupancy_monotonicity_violation';
+            }
+        }else{
+            $out['occupancy_monotonicity_gate']=['status'=>'provider_unavailable','checked_count'=>0,'violation_count'=>0,'violations'=>[]];
+        }
+        $out['status']=!empty($out['source_errors'])?(in_array('occupancy_monotonicity_violation',$out['source_errors'],true)&&empty($joined['source_errors'])?'occupancy_monotonicity_review_required':'source_stage_join_review_required'):
             ($out['start_date']===null?'travel_date_required':
             'preliminary_references_only_commercial_cost_missing');
         // A hotel-only reference is NEVER a full Package cost. Profit preview
