@@ -2,12 +2,13 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.3.2
+ * Version: 1.4.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.3.2';
+        const VERSION = '1.4.0';
+        const MAPS_META = '_mad4b_maps_disambiguation_v1';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -187,6 +188,75 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         }
 
 
+
+        public static function build_maps_disambiguation(int $post_id, string $title = '', array $meta = []): array {
+            if ($title === '') { $title = (string) get_the_title($post_id); }
+            $prev = get_post_meta($post_id, self::MAPS_META, true);
+            $prev = is_array($prev) ? $prev : [];
+            $city = trim((string) ($meta['city'] ?? ($prev['city'] ?? '')));
+            if ($city === '') {
+                $taxes = get_object_taxonomies((string) get_post_type($post_id));
+                foreach ($taxes as $tx) {
+                    if ($tx === 'amenities' || strpos($tx, 'lang') !== false) { continue; }
+                    $terms = wp_get_object_terms($post_id, $tx, ['fields' => 'names']);
+                    if (!is_array($terms)) { continue; }
+                    foreach ($terms as $tn) {
+                        $t = trim((string) $tn);
+                        if ($t === '' || preg_match('/^(?:\d+\s*star|hotel|resort|africa|egypt|cruise|villa|apartment|hostel)$/i', $t)) { continue; }
+                        $city = $t;
+                        break 2;
+                    }
+                }
+            }
+            $query = trim($title . ($city !== '' ? ' ' . $city : '') . ' Egypt');
+            $maps_search_url = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($query);
+            $official_url = (string) ($meta['official_url'] ?? ($prev['official_url'] ?? ''));
+            if ($official_url !== '' && !self::is_safe_url($official_url)) { $official_url = ''; }
+            $place_id = trim((string) ($meta['place_id'] ?? ($prev['place_id'] ?? '')));
+            $address  = trim((string) ($meta['address'] ?? ($prev['address'] ?? '')));
+            $phone    = trim((string) ($meta['phone'] ?? ($prev['phone'] ?? '')));
+            $note     = trim((string) ($meta['rating_note'] ?? ($prev['rating_note'] ?? '')));
+            $verified = !empty($meta['city_verified']) || ($place_id !== '' && $address !== '');
+            $rec = [
+                'contract' => 'mad4b.maps-disambiguation.v1',
+                'disambiguation_rule' => 'require_city_address_match_before_ingest',
+                'post_id' => $post_id,
+                'title' => $title,
+                'city' => $city,
+                'query' => $query,
+                'google_maps_search_url' => $maps_search_url,
+                'place_id' => $place_id,
+                'address' => $address,
+                'phone' => $phone,
+                'official_url' => $official_url,
+                'rating_note' => $note,
+                'city_verified' => $verified,
+                'updated_at' => gmdate('c'),
+            ];
+            if (!empty($meta) || empty($prev)) {
+                update_post_meta($post_id, self::MAPS_META, $rec);
+            }
+            if (!empty($meta)) {
+                $scp = get_option(self::JOBS_OPT, []);
+                if (is_array($scp) && is_array($scp['jobs'] ?? null)) {
+                    $changed = false; $now = gmdate('c');
+                    foreach ($scp['jobs'] as $i => $j) {
+                        if ((int) ($j['entity_id'] ?? ($j['post_id'] ?? 0)) === $post_id) {
+                            $scp['jobs'][$i]['maps_disambiguation'] = $rec;
+                            $scp['jobs'][$i]['audit_trail'][] = [
+                                'stage' => 'maps_disambiguation_recorded',
+                                'at' => $now,
+                                'note' => sprintf('Maps identity pinned: city=%s verified=%s place_id=%s url=%s', $city, $verified ? 'yes' : 'no', $place_id, $official_url),
+                            ];
+                            $changed = true;
+                        }
+                    }
+                    if ($changed) { $scp['updated_at'] = $now; update_option(self::JOBS_OPT, $scp, false); }
+                }
+            }
+            return $rec;
+        }
+
         public static function build_visual_fallback(int $post_id, string $title = '', string $seed_image_url = ''): array {
             if ($title === '') { $title = (string) get_the_title($post_id); }
             $query = trim($title . ' Egypt hotel photos');
@@ -231,6 +301,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 'seed_image_url' => $seed_image_url,
                 'lens_seed_type' => ($lens_url !== '') ? $seed_type : 'none_webpage_only_use_images_search',
                 'query' => $query,
+                'maps_disambiguation' => self::build_maps_disambiguation($post_id, $title),
                 'generated_at' => gmdate('c'),
             ];
         }
@@ -302,11 +373,25 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/maps-disambiguate', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::build_maps_disambiguation((int) $r->get_param('post_id'), (string) ($r->get_param('title') ?: ''), ['city' => (string) $r->get_param('city'), 'place_id' => (string) $r->get_param('place_id'), 'address' => (string) $r->get_param('address'), 'phone' => (string) $r->get_param('phone'), 'official_url' => (string) $r->get_param('official_url'), 'rating_note' => (string) $r->get_param('rating_note'), 'city_verified' => filter_var($r->get_param('city_verified'), FILTER_VALIDATE_BOOLEAN)]), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/web-fetch', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::stage_for_post((int) $r->get_param('post_id'), (array) $r->get_param('urls'), $r->get_param('apply_amenities') === null ? true : filter_var($r->get_param('apply_amenities'), FILTER_VALIDATE_BOOLEAN), $r->get_param('apply_media') === null ? true : filter_var($r->get_param('apply_media'), FILTER_VALIDATE_BOOLEAN), $r->get_param('max_images') ? (int) $r->get_param('max_images') : 6), 200)]);
         }
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'maps' && count($args) >= 2) {
+                $res = self::build_maps_disambiguation((int) $args[1], '', [
+                    'city' => (string) ($assoc_args['city'] ?? ''),
+                    'place_id' => (string) ($assoc_args['place-id'] ?? ''),
+                    'address' => (string) ($assoc_args['address'] ?? ''),
+                    'phone' => (string) ($assoc_args['phone'] ?? ''),
+                    'official_url' => (string) ($assoc_args['url'] ?? ''),
+                    'rating_note' => (string) ($assoc_args['note'] ?? ''),
+                    'city_verified' => isset($assoc_args['verified']),
+                ]);
+                WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             $res = ($sub === 'url' && count($args) >= 3) ? self::stage_for_post((int) $args[1], array_slice($args, 2), !isset($assoc_args['no-apply-amenities']), !isset($assoc_args['no-apply-media']), isset($assoc_args['max-images']) ? max(1, (int) $assoc_args['max-images']) : 6) : self::queue_manifest(isset($assoc_args['limit']) ? (int) $assoc_args['limit'] : 20);
             WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         }
