@@ -192,13 +192,23 @@
   'jet-engine/listing-grid/after-lazy-load',
   'jet-engine/listing/ajax-get-listing/done'
  ].forEach(event=>document.addEventListener(event,schedule));
+ // Bridge jQuery-only JetSmartFilters/JetEngine listing events to native DOM events once.
+ let _bridgingNative=false;
+ const dispatchNativeListingEvent=(evName)=>{
+  if(_bridgingNative)return;
+  _bridgingNative=true;
+  try{document.dispatchEvent(new CustomEvent(evName,{detail:{source:'mad4b-jquery-bridge'}}));}
+  catch(_){}
+  finally{_bridgingNative=false;}
+ };
  // JetEngine and JetSmartFilters dispatch listing events through jQuery.
  function bindJQueryListeners(){
   if(jqBound||!window.jQuery)return;
   jqBound=true;
   window.jQuery(document).on(
    'jet-filter-content-rendered.mad4bRateUI jet-engine/listing-grid/after-lazy-load.mad4bRateUI jet-engine/listing/ajax-get-listing/done.mad4bRateUI',
-   ()=>{
+   (ev)=>{
+    if(ev&&ev.type)dispatchNativeListingEvent(ev.type);
     schedule();
     retryNativeAccordions();
    }
