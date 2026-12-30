@@ -1812,6 +1812,269 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
         }
         MAD4B_Package_Default_Optional_Extras_V1::boot();
     }
+
+    /**
+     * Comprehensive, read-only Travel Itinerary Extension & Delta Planner
+     * (contract: mad4b.itinerary-extension-plan.v1).
+     *
+     * Evaluates realistic traveler coordination scenarios for any tour or
+     * tour_orders record with custom itinerary requests or selected addons:
+     *  - in_program: fits inside existing itinerary day slots & destination
+     *  - stay_extension: extra hotel night(s) in an existing itinerary city
+     *  - pre_or_post_cruise_extension: locked cruise sailing window; route before/after
+     *  - new_transfer_and_stay: extra in a destination outside current stops -> transfer + optional night
+     *  - accommodation_change: explicit property/tier swap -> check-out/in handoff transfer + night delta
+     */
+    if (!class_exists('MAD4B_Itinerary_Extension_Planner_V1', false)) {
+        final class MAD4B_Itinerary_Extension_Planner_V1
+        {
+            public const CONTRACT = 'mad4b.itinerary-extension-plan.v1';
+            private const EXCLUDED_ROOTS = [
+                'africa-containent', 'africa',
+                'asia-containent', 'asia',
+                'egypt', 'jordan', 'saudi-arabia', 'uae',
+            ];
+
+            private static function city_terms(int $post_id): array
+            {
+                $terms = wp_get_post_terms($post_id, 'destinations', ['fields' => 'all']);
+                $out = [];
+                if (!is_wp_error($terms) && is_array($terms)) {
+                    foreach ($terms as $t) {
+                        $slug = strtolower((string) $t->slug);
+                        if (in_array($slug, self::EXCLUDED_ROOTS, true)) {
+                            continue;
+                        }
+                        $out[(int) $t->term_id] = [
+                            'term_id' => (int) $t->term_id,
+                            'slug' => $slug,
+                            'name' => (string) $t->name,
+                        ];
+                    }
+                }
+                return $out;
+            }
+
+            private static function db_transport_matches(string $dest_slug): int
+            {
+                global $wpdb;
+                return (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID)
+                     FROM {$wpdb->posts} p
+                     JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                     JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'destinations'
+                     JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+                     WHERE p.post_type = 'transportations'
+                       AND p.post_status = 'publish'
+                       AND t.slug = %s",
+                    $dest_slug
+                ));
+            }
+
+            private static function db_property_matches(string $dest_slug): array
+            {
+                global $wpdb;
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT DISTINCT p.ID, p.post_title
+                     FROM {$wpdb->posts} p
+                     JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+                     JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'destinations'
+                     JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+                     WHERE p.post_type = 'properties'
+                       AND p.post_status = 'publish'
+                       AND t.slug = %s
+                     ORDER BY p.ID ASC
+                     LIMIT 3",
+                    $dest_slug
+                ), ARRAY_A);
+                $out = [];
+                foreach ((array) $rows as $r) {
+                    $out[] = ['id' => (int) $r['ID'], 'title' => (string) $r['post_title']];
+                }
+                return $out;
+            }
+
+            public static function plan(int $tour_id, array $selected_extra_ids = [], array $overrides = []): array
+            {
+                $tour_post = get_post($tour_id);
+                if (!($tour_post instanceof WP_Post)) {
+                    return ['contract' => self::CONTRACT, 'ok' => false, 'error' => 'tour_not_found', 'tour_id' => $tour_id];
+                }
+
+                $selected = !empty($selected_extra_ids)
+                    ? array_values(array_unique(array_filter(array_map('intval', $selected_extra_ids))))
+                    : array_values(array_unique(array_filter(array_map('intval', (array) get_post_meta($tour_id, 'tour_optional_extras', true)))));
+
+                $base_plan = MAD4B_Package_Default_Optional_Extras_V1::evaluate_overflow_plan($tour_id, $selected);
+                $program_days = (int) $base_plan['program_days'];
+                $tour_mode = (string) get_post_meta($tour_id, 'tour_mode', true);
+                $has_cruise_lock = ($tour_mode === 'cruise_tour') || trim((string) get_post_meta($tour_id, 'cruise_runs', true)) !== '';
+                $req_countries = get_post_meta($tour_id, '_mad4b_required_country_ids_v1', true);
+                $is_multi_country = is_array($req_countries) && count(array_unique(array_filter(array_map('intval', $req_countries)))) > 1;
+
+                $base_cities = self::city_terms($tour_id);
+                $remaining_slots = $program_days > 0 ? $program_days : count($selected);
+
+                $actions = [];
+                $required_transfers = [];
+                $property_options = [];
+                $warnings = [];
+                $extra_nights = 0;
+
+                if ($has_cruise_lock) {
+                    $warnings[] = 'fixed_departure_cruise_lock';
+                }
+                if ($is_multi_country) {
+                    $warnings[] = 'multi_country_border_check_required';
+                }
+
+                foreach ($selected as $eid) {
+                    $ep = get_post($eid);
+                    if (!($ep instanceof WP_Post) || $ep->post_status !== 'publish') {
+                        continue;
+                    }
+                    $ecities = self::city_terms($eid);
+                    $shared_ids = array_intersect_key($ecities, $base_cities);
+                    $primary_city = !empty($shared_ids) ? reset($shared_ids) : (!empty($ecities) ? reset($ecities) : null);
+                    $city_slug = $primary_city ? $primary_city['slug'] : '';
+                    $city_name = $primary_city ? $primary_city['name'] : '';
+                    $em = (string) get_post_meta($eid, 'tour_mode', true);
+
+                    if (empty($shared_ids) && $primary_city !== null) {
+                        // Outside base itinerary stops -> needs new transfer + optional overnight stay
+                        $t_count = self::db_transport_matches($city_slug);
+                        $props = self::db_property_matches($city_slug);
+                        $actions[] = [
+                            'extra_id' => $eid,
+                            'extra_title' => $ep->post_title,
+                            'extra_mode' => $em,
+                            'action' => 'new_transfer_and_stay',
+                            'placement' => $has_cruise_lock ? 'pre_or_post_cruise' : 'extension_block',
+                            'destination' => $city_name,
+                            'transport_matches_in_db' => $t_count,
+                        ];
+                        $required_transfers[] = [
+                            'reason' => 'new_destination_addon',
+                            'extra_id' => $eid,
+                            'destination' => $city_name,
+                            'slug' => $city_slug,
+                            'transport_matches_in_db' => $t_count,
+                        ];
+                        if (!empty($props)) {
+                            $property_options[$city_slug] = $props;
+                        }
+                        $extra_nights++;
+                    } elseif ($remaining_slots > 0) {
+                        $remaining_slots--;
+                        $actions[] = [
+                            'extra_id' => $eid,
+                            'extra_title' => $ep->post_title,
+                            'extra_mode' => $em,
+                            'action' => 'in_program',
+                            'placement' => 'existing_program_slot',
+                            'destination' => $city_name,
+                        ];
+                    } else {
+                        // Fits destination, but program day slots are full -> stay extension (pre/post cruise if locked)
+                        $placement = $has_cruise_lock ? 'pre_or_post_cruise' : 'post_program_extension';
+                        $action_code = $has_cruise_lock ? 'pre_or_post_cruise_extension' : 'stay_extension';
+                        $actions[] = [
+                            'extra_id' => $eid,
+                            'extra_title' => $ep->post_title,
+                            'extra_mode' => $em,
+                            'action' => $action_code,
+                            'placement' => $placement,
+                            'destination' => $city_name,
+                        ];
+                        if ($city_slug !== '' && !isset($property_options[$city_slug])) {
+                            $props = self::db_property_matches($city_slug);
+                            if (!empty($props)) {
+                                $property_options[$city_slug] = $props;
+                            }
+                        }
+                    }
+                }
+
+                // Overflow activities beyond base program count convert to extra nights (1-2 per extra day)
+                $overflow_stay_items = count(array_filter($actions, static function ($a) {
+                    return in_array($a['action'], ['stay_extension', 'pre_or_post_cruise_extension'], true);
+                }));
+                $extra_nights += $overflow_stay_items > 0 ? (int) ceil($overflow_stay_items / 2) : 0;
+
+                // Explicit accommodation change / hotel swap / upgrade override
+                if (!empty($overrides['target_property_id']) && !empty($overrides['base_property_id'])
+                    && (int) $overrides['target_property_id'] !== (int) $overrides['base_property_id']) {
+                    $bp = get_post((int) $overrides['base_property_id']);
+                    $tp = get_post((int) $overrides['target_property_id']);
+                    $actions[] = [
+                        'action' => 'accommodation_change',
+                        'placement' => 'hotel_swap_handoff',
+                        'from_property_id' => (int) $overrides['base_property_id'],
+                        'from_property_title' => $bp ? $bp->post_title : '',
+                        'to_property_id' => (int) $overrides['target_property_id'],
+                        'to_property_title' => $tp ? $tp->post_title : '',
+                    ];
+                    $required_transfers[] = [
+                        'reason' => 'hotel_change_handoff',
+                        'from_property_id' => (int) $overrides['base_property_id'],
+                        'to_property_id' => (int) $overrides['target_property_id'],
+                    ];
+                }
+
+                $action_counts = [];
+                foreach ($actions as $a) {
+                    $k = $a['action'];
+                    $action_counts[$k] = ($action_counts[$k] ?? 0) + 1;
+                }
+
+                return [
+                    'contract' => self::CONTRACT,
+                    'ok' => true,
+                    'tour_id' => $tour_id,
+                    'tour_title' => $tour_post->post_title,
+                    'tour_mode' => $tour_mode,
+                    'program_days' => $program_days,
+                    'total_selected_extras' => count($selected),
+                    'has_cruise_lock' => $has_cruise_lock,
+                    'is_multi_country' => $is_multi_country,
+                    'required_extra_nights' => $extra_nights,
+                    'action_counts' => $action_counts,
+                    'required_transfer_legs' => $required_transfers,
+                    'property_options_by_city' => $property_options,
+                    'warnings' => $warnings,
+                    'actions_sample' => array_slice($actions, 0, 12),
+                ];
+            }
+
+            /**
+             * Register read-only REST endpoint: /wp-json/mad4b-pricing/v1/itinerary-extension-plan
+             */
+            public static function boot(): void
+            {
+                add_action('rest_api_init', static function (): void {
+                    register_rest_route('mad4b-pricing/v1', '/itinerary-extension-plan', [
+                        'methods' => 'GET',
+                        'permission_callback' => static function (): bool {
+                            return current_user_can('edit_posts');
+                        },
+                        'callback' => static function (WP_REST_Request $req): WP_REST_Response {
+                            $tour_id = (int) $req->get_param('tour_id');
+                            $raw_extras = (string) $req->get_param('extra_ids');
+                            $extras = $raw_extras !== ''
+                                ? array_values(array_filter(array_map('intval', explode(',', $raw_extras))))
+                                : [];
+                            $overrides = [
+                                'base_property_id' => (int) $req->get_param('base_property_id'),
+                                'target_property_id' => (int) $req->get_param('target_property_id'),
+                            ];
+                            return new WP_REST_Response(self::plan($tour_id, $extras, $overrides), 200);
+                        },
+                    ]);
+                });
+            }
+        }
+        MAD4B_Itinerary_Extension_Planner_V1::boot();
+    }
 }
 
 
