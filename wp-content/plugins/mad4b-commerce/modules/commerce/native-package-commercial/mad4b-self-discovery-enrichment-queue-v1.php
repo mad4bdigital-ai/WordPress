@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 
 if (!class_exists('MAD4B_Self_Discovery_Enrichment_Queue_V1', false)) {
     final class MAD4B_Self_Discovery_Enrichment_Queue_V1 {
-        const VERSION = '1.0.0';
+        const VERSION = '1.1.0';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -124,12 +124,18 @@ if (!class_exists('MAD4B_Self_Discovery_Enrichment_Queue_V1', false)) {
                 }
             }
 
-            // Transport-rates: group by pricing_type + rate_scope + valid_from/valid_to, flag identical prices across distinct vehicles
+            // Transport-rates: group by real tenant service/route taxonomy & scope meta to avoid false positives
             $tr_rows = $wpdb->get_results("
-                SELECT p.ID,
+                SELECT p.ID, p.post_title,
                     MAX(CASE WHEN pm.meta_key='source_post_id' THEN pm.meta_value END) AS veh_id,
+                    MAX(CASE WHEN pm.meta_key='rate_code' THEN pm.meta_value END) AS rate_code,
                     MAX(CASE WHEN pm.meta_key='pricing_type' THEN pm.meta_value END) AS ptype,
                     MAX(CASE WHEN pm.meta_key='rate_scope' THEN pm.meta_value END) AS rscope,
+                    MAX(CASE WHEN pm.meta_key='trans_mode_term_id' THEN pm.meta_value END) AS mode_tid,
+                    MAX(CASE WHEN pm.meta_key='trans_type_term_id' THEN pm.meta_value END) AS type_tid,
+                    MAX(CASE WHEN pm.meta_key='trans_service_kind' THEN pm.meta_value END) AS svc_kind,
+                    MAX(CASE WHEN pm.meta_key='trans_route_pattern' THEN pm.meta_value END) AS route_pat,
+                    MAX(CASE WHEN pm.meta_key='trans_service_arrangement' THEN pm.meta_value END) AS svc_arr,
                     MAX(CASE WHEN pm.meta_key='base_amount' THEN pm.meta_value END) AS amount,
                     MAX(CASE WHEN pm.meta_key='valid_from' THEN pm.meta_value END) AS v_from,
                     MAX(CASE WHEN pm.meta_key='valid_to' THEN pm.meta_value END) AS v_to
@@ -142,17 +148,49 @@ if (!class_exists('MAD4B_Self_Discovery_Enrichment_Queue_V1', false)) {
             foreach ((array) $tr_rows as $r) {
                 $amt = round((float) ($r['amount'] ?? 0), 2);
                 if ($amt <= 0) { continue; }
-                $gk = sprintf('%s|%s|%s|%s', (string) $r['ptype'], (string) $r['rscope'], (string) $r['v_from'], (string) $r['v_to']);
-                $tr_groups[$gk][] = ['rate_id' => (int) $r['ID'], 'veh_id' => (int) $r['veh_id'], 'amount' => $amt];
+                $gk = implode('|', [
+                    (string) ($r['ptype'] ?? ''),
+                    (string) ($r['rscope'] ?? ''),
+                    (string) ($r['mode_tid'] ?? ''),
+                    (string) ($r['type_tid'] ?? ''),
+                    (string) ($r['svc_kind'] ?? ''),
+                    (string) ($r['route_pat'] ?? ''),
+                    (string) ($r['svc_arr'] ?? ''),
+                    (string) ($r['v_from'] ?? ''),
+                    (string) ($r['v_to'] ?? ''),
+                ]);
+                $tr_groups[$gk][] = [
+                    'rate_id' => (int) $r['ID'],
+                    'veh_id' => (int) $r['veh_id'],
+                    'rate_code' => (string) ($r['rate_code'] ?? ''),
+                    'title' => (string) ($r['post_title'] ?? ''),
+                    'amount' => $amt,
+                ];
             }
             $tr_ties = [];
             foreach ($tr_groups as $gk => $items) {
                 if (count($items) < 2) { continue; }
                 $by_amt = [];
-                foreach ($items as $it) { $by_amt[(string) $it['amount']][$it['veh_id']] = $it['rate_id']; }
+                foreach ($items as $it) { $by_amt[(string) $it['amount']][$it['veh_id']] = $it; }
                 foreach ($by_amt as $amt_key => $vehs) {
                     if (count($vehs) >= 2) {
-                        $tr_ties[] = ['group' => $gk, 'amount' => (float) $amt_key, 'vehicle_rate_map' => $vehs];
+                        $rate_map = [];
+                        $details = [];
+                        foreach ($vehs as $vid => $it) {
+                            $rate_map[$vid] = $it['rate_id'];
+                            $details[] = [
+                                'veh_id' => (int) $vid,
+                                'rate_id' => $it['rate_id'],
+                                'rate_code' => $it['rate_code'],
+                                'title' => $it['title'],
+                            ];
+                        }
+                        $tr_ties[] = [
+                            'group' => $gk,
+                            'amount' => (float) $amt_key,
+                            'vehicle_rate_map' => $rate_map,
+                            'items' => $details,
+                        ];
                     }
                 }
             }
@@ -293,12 +331,26 @@ if (!class_exists('MAD4B_Self_Discovery_Enrichment_Queue_V1', false)) {
                 $scp['jobs'][] = $job;
                 $existing_idx[$jid] = count($scp['jobs']) - 1;
                 $added++;
-                $gc = (string) $job['gap_code'];
-                $scp['summary']['total_jobs'] = (int) ($scp['summary']['total_jobs'] ?? 0) + 1;
-                $scp['summary']['by_gap'][$gc] = (int) ($scp['summary']['by_gap'][$gc] ?? 0) + 1;
-                $scp['summary']['by_status']['queued'] = (int) ($scp['summary']['by_status']['queued'] ?? 0) + 1;
-                $scp['summary']['by_gap_status'][$gc . ':queued'] = (int) ($scp['summary']['by_gap_status'][$gc . ':queued'] ?? 0) + 1;
             }
+            // Recompute summary strictly from jobs array to prevent counter drift
+            $sum_by_gap = [];
+            $sum_by_status = [];
+            $sum_by_gap_status = [];
+            foreach ($scp['jobs'] as $j) {
+                if (!is_array($j)) { continue; }
+                $gc = (string) ($j['gap_code'] ?? 'unknown');
+                $st = (string) ($j['status'] ?? 'unknown');
+                $sum_by_gap[$gc] = ($sum_by_gap[$gc] ?? 0) + 1;
+                $sum_by_status[$st] = ($sum_by_status[$st] ?? 0) + 1;
+                $sum_by_gap_status[$gc . ':' . $st] = ($sum_by_gap_status[$gc . ':' . $st] ?? 0) + 1;
+            }
+            $scp['summary'] = [
+                'total_jobs' => count($scp['jobs']),
+                'by_gap' => $sum_by_gap,
+                'by_status' => $sum_by_status,
+                'by_gap_status' => $sum_by_gap_status,
+            ];
+            $scp['jobs_count'] = count($scp['jobs']);
             $scp['updated_at'] = $now;
             $scp['enrichment_workflow_policy'] = 'queue_verify_complete';
             $scp['last_self_discovery'] = [
