@@ -556,7 +556,7 @@
   border-bottom:8px solid transparent;border-inline-start:9px solid #5d9892;
 }
 .jd-v2.tour-journey--split .tour-journey-related-editor {
-  position:sticky;top:96px;align-self:start;
+  position:static;align-self:start;
   padding-inline-start:8px;
   border-inline-start:2px solid #cdded6;
 }
