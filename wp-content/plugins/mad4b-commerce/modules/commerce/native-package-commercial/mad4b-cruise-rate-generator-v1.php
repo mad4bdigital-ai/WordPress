@@ -168,6 +168,31 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                     'message' => 'No linked cabin units with package-level pricing found; rates fall back to flat tour_start_cost.',
                 ];
             }
+            $prop_id = 0;
+            $tour_id_chk = (int) ($dims['tour_id'] ?? 0);
+            if ($tour_id_chk > 0) {
+                if (class_exists('MAD4B_Nile_Board_Property_Inheritance_V1', false)) {
+                    $prop_id = (int) MAD4B_Nile_Board_Property_Inheritance_V1::property($tour_id_chk);
+                }
+                if ($prop_id <= 0) {
+                    $prop_id = absint(get_post_meta($tour_id_chk, 'related_property_id', true));
+                }
+            }
+            $prop_amenities = [];
+            if ($prop_id > 0) {
+                $pa = wp_get_object_terms($prop_id, 'amenities', ['fields' => 'slugs']);
+                if (!is_wp_error($pa) && is_array($pa)) {
+                    $prop_amenities = array_values($pa);
+                }
+            }
+            if ($prop_id > 0 && empty($prop_amenities)) {
+                $warnings[] = [
+                    'code' => 'cruise_property_amenities_missing',
+                    'severity' => 'medium',
+                    'property_id' => $prop_id,
+                    'message' => 'Linked property has no amenities taxonomy terms assigned.',
+                ];
+            }
 
             $n = count($tiers);
             for ($i = 0; $i < $n; $i++) {
@@ -211,6 +236,8 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
             return [
                 'contract' => 'mad4b.rate-gen-differentiation-gate.v1',
                 'has_unit_pricing' => $has_any_unit_pricing,
+                'property_id' => $prop_id,
+                'property_amenities_count' => count($prop_amenities),
                 'tiers' => $tiers,
                 'warnings' => $warnings,
                 'suppressed_package_term_ids' => array_map('intval', array_keys($suppressed_term_ids)),

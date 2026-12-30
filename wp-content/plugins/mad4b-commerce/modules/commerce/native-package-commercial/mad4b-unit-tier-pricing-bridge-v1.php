@@ -97,6 +97,29 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
         }
 
         /**
+         * Resolve `amenities` taxonomy slugs from unit and merge parent property amenities.
+         */
+        public static function unit_amenities(int $unit_id, int $property_id = 0): array {
+            $slugs = [];
+            $u_terms = wp_get_object_terms($unit_id, 'amenities', ['fields' => 'slugs']);
+            if (!is_wp_error($u_terms) && is_array($u_terms)) {
+                $slugs = array_merge($slugs, $u_terms);
+            }
+            if ($property_id <= 0) {
+                $property_id = self::parent_property_id($unit_id);
+            }
+            if ($property_id > 0) {
+                $p_terms = wp_get_object_terms($property_id, 'amenities', ['fields' => 'slugs']);
+                if (!is_wp_error($p_terms) && is_array($p_terms)) {
+                    $slugs = array_merge($slugs, $p_terms);
+                }
+            }
+            $slugs = array_values(array_unique(array_filter(array_map('strval', $slugs))));
+            sort($slugs);
+            return $slugs;
+        }
+
+        /**
          * List all published `units` linked to a property (optionally filtered by unit_kind).
          */
         public static function units_for_property(int $property_id, string $unit_kind = ''): array {
@@ -123,6 +146,7 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                 }
                 $costs = self::unit_costs($uid);
                 $pkg = self::package_term_ids($uid, $property_id);
+                $ams = self::unit_amenities($uid, $property_id);
                 $out[] = [
                     'unit_id' => $uid,
                     'title' => (string) get_the_title($uid),
@@ -132,6 +156,8 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                     'unit_type_taxonomy' => $cls['unit_type_taxonomy'],
                     'package_term_ids' => $pkg['term_ids'],
                     'package_source' => $pkg['source'],
+                    'amenities' => $ams,
+                    'amenities_count' => count($ams),
                     'costs' => $costs,
                 ];
             }
@@ -170,6 +196,8 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                                 'double_price' => $dbl_m,
                                 'triple_price' => $trp_m,
                                 'has_property_units' => true,
+                                'amenities' => $u['amenities'] ?? [],
+                                'amenities_count' => (int) ($u['amenities_count'] ?? 0),
                                 'basis' => sprintf('unit:%d:%s_x_%s', (int) $u['unit_id'], $u['unit_kind'], $markup_factor),
                             ];
                         }
@@ -195,6 +223,7 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
             $linked = 0;
             $priced = 0;
             $with_pkg = 0;
+            $with_amenities = 0;
             $properties_with_units = [];
             foreach ((array) $ids as $uid) {
                 $uid = (int) $uid;
@@ -202,6 +231,7 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                 $pid = self::parent_property_id($uid);
                 $costs = self::unit_costs($uid);
                 $pkg = self::package_term_ids($uid, $pid);
+                $ams = self::unit_amenities($uid, $pid);
                 $by_kind[$cls['unit_kind']] = ($by_kind[$cls['unit_kind']] ?? 0) + 1;
                 $rt = $cls['room_type'] ?: '(empty)';
                 $by_room_type[$rt] = ($by_room_type[$rt] ?? 0) + 1;
@@ -215,6 +245,9 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                 if (!empty($pkg['term_ids'])) {
                     $with_pkg++;
                 }
+                if (!empty($ams)) {
+                    $with_amenities++;
+                }
             }
             return [
                 'contract' => 'mad4b.unit-tier-pricing-audit.v1',
@@ -223,6 +256,7 @@ if (!class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
                 'unique_properties' => count($properties_with_units),
                 'with_cost_or_price' => $priced,
                 'with_package_levels' => $with_pkg,
+                'with_amenities' => $with_amenities,
                 'by_unit_kind' => $by_kind,
                 'by_room_type' => $by_room_type,
             ];
