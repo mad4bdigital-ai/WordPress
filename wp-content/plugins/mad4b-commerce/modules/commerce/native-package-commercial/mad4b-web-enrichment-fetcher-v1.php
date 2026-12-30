@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.6.0
+ * Version: 1.7.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.6.0';
+        const VERSION = '1.7.0';
         const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
         const VEH_CAP_META = '_mad4b_vehicle_capacities_web_ref_v1';
         const MAPS_META = '_mad4b_maps_disambiguation_v1';
@@ -193,6 +193,98 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
 
 
+
+        public static function reconcile_queue_against_live_state(): array {
+            $scp = get_option(self::JOBS_OPT, []);
+            if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
+                return ['ok' => false, 'reason' => 'no_jobs_option'];
+            }
+            $commercial_only = ['cost_or_web_offer', 'direct_cost', 'web_offer_reference', 'supplier_cost', 'room_types', 'mad4b_property_cruise_runs_v1'];
+            $now = gmdate('c');
+            $checked = 0; $pruned_fields = 0; $moved_resolved = 0; $moved_pending_commercial = 0;
+            foreach ($scp['jobs'] as $i => $j) {
+                if (!is_array($j) || ($j['status'] ?? '') !== 'queued') { continue; }
+                $pid = (int) ($j['entity_id'] ?? ($j['post_id'] ?? 0));
+                if ($pid <= 0) { continue; }
+                $checked++;
+                $pt = (string) get_post_type($pid);
+                $has_thumb = ((int) get_post_thumbnail_id($pid)) > 0;
+                $gal = get_post_meta($pid, 'gallery', true);
+                $has_gal = is_array($gal) ? !empty($gal) : (is_string($gal) && trim($gal) !== '');
+                $has_am = true;
+                if ($pt === 'properties') {
+                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
+                    $has_am = is_array($am) && !empty($am);
+                } elseif ($pt === 'units') {
+                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
+                    $parent = (int) wp_get_post_parent_id($pid);
+                    $has_am = (is_array($am) && !empty($am)) || ($parent > 0 && !empty(wp_get_object_terms($parent, 'amenities', ['fields' => 'ids'])));
+                }
+                $has_cap = true;
+                if ($pt === 'transportations') {
+                    $cap = get_post_meta($pid, self::VEH_CAP_META, true);
+                    $has_cap = is_array($cap) && !empty($cap['vehicles']);
+                }
+                $mf_key = isset($j['missing_fields']) ? 'missing_fields' : (isset($j['gaps']) ? 'gaps' : 'missing_fields');
+                $orig_mf = array_values(array_unique(array_map('strval', (array) ($j[$mf_key] ?? []))));
+                $new_mf = [];
+                foreach ($orig_mf as $f) {
+                    $fl = strtolower(trim($f));
+                    if (($fl === 'featured_image_thumbnail' || $fl === 'thumbnail' || $fl === 'missing_media') && $has_thumb) { $pruned_fields++; continue; }
+                    if ($fl === 'gallery' && $has_gal) { $pruned_fields++; continue; }
+                    if (($fl === 'amenities' || $fl === 'missing_amenities') && $has_am) { $pruned_fields++; continue; }
+                    if (($fl === 'missing_capacity' || $fl === 'vehicle_capacity') && $has_cap) { $pruned_fields++; continue; }
+                    $new_mf[] = $f;
+                }
+                $scp['jobs'][$i][$mf_key] = $new_mf;
+                $only_commercial = !empty($new_mf);
+                foreach ($new_mf as $f) {
+                    if (!in_array(strtolower(trim($f)), $commercial_only, true)) {
+                        $only_commercial = false;
+                        break;
+                    }
+                }
+                if (empty($new_mf) && $has_thumb && $has_gal && $has_am) {
+                    $scp['jobs'][$i]['status'] = 'resolved';
+                    $scp['jobs'][$i]['resolved_at'] = $now;
+                    $scp['jobs'][$i]['updated_at'] = $now;
+                    $scp['jobs'][$i]['audit_trail'][] = [
+                        'stage' => 'self_reconciled_resolved',
+                        'at' => $now,
+                        'note' => 'Self-check verified live thumbnail, gallery, and amenities with zero remaining missing fields.',
+                    ];
+                    $moved_resolved++;
+                } elseif ($only_commercial && $has_thumb && $has_gal && $has_am) {
+                    $scp['jobs'][$i]['status'] = 'completed_media_amenities_pending_commercial';
+                    $scp['jobs'][$i]['updated_at'] = $now;
+                    $scp['jobs'][$i]['audit_trail'][] = [
+                        'stage' => 'self_reconciled_pending_commercial',
+                        'at' => $now,
+                        'note' => sprintf('Self-check verified live thumbnail, gallery, and amenities; remaining commercial/human fields: %s.', implode(', ', $new_mf)),
+                    ];
+                    $moved_pending_commercial++;
+                } elseif (count($new_mf) !== count($orig_mf)) {
+                    $scp['jobs'][$i]['updated_at'] = $now;
+                    $scp['jobs'][$i]['audit_trail'][] = [
+                        'stage' => 'self_reconciled_fields_pruned',
+                        'at' => $now,
+                        'note' => sprintf('Pruned fulfilled fields from live check; remaining: %s.', implode(', ', $new_mf)),
+                    ];
+                }
+            }
+            $summary = [
+                'checked_queued' => $checked,
+                'pruned_fields' => $pruned_fields,
+                'moved_resolved' => $moved_resolved,
+                'moved_pending_commercial' => $moved_pending_commercial,
+                'at' => $now,
+            ];
+            $scp['last_self_reconcile'] = $summary;
+            $scp['updated_at'] = $now;
+            update_option(self::JOBS_OPT, $scp, false);
+            return array_merge(['ok' => true], $summary);
+        }
+
         public static function build_auto_research_plan(int $post_id, array $gaps = []): array {
             $post = get_post($post_id);
             $title = $post ? (string) $post->post_title : '';
@@ -270,6 +362,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         }
 
         public static function run_auto_research_trigger(int $target_post_id = 0): array {
+            if ($target_post_id === 0) { self::reconcile_queue_against_live_state(); }
             $scp = get_option(self::JOBS_OPT, []);
             if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
                 return ['ok' => false, 'reason' => 'no_jobs_option'];
@@ -618,6 +711,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/reconcile', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(self::reconcile_queue_against_live_state(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/auto-research-trigger', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::run_auto_research_trigger((int) $r->get_param('post_id')), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/vehicle-capacities', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::enrich_vehicle_capacities_for_post((int) $r->get_param('post_id')) : self::enrich_all_pending_vehicle_jobs(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/maps-disambiguate', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::build_maps_disambiguation((int) $r->get_param('post_id'), (string) ($r->get_param('title') ?: ''), ['city' => (string) $r->get_param('city'), 'place_id' => (string) $r->get_param('place_id'), 'address' => (string) $r->get_param('address'), 'phone' => (string) $r->get_param('phone'), 'official_url' => (string) $r->get_param('official_url'), 'rating_note' => (string) $r->get_param('rating_note'), 'city_verified' => filter_var($r->get_param('city_verified'), FILTER_VALIDATE_BOOLEAN)]), 200)]);
@@ -626,6 +720,10 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'reconcile') {
+                WP_CLI::line(wp_json_encode(self::reconcile_queue_against_live_state(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             if ($sub === 'trigger') {
                 $target = $args[1] ?? 'all';
                 $pid = ($target !== 'all' && ctype_digit((string) $target)) ? (int) $target : 0;
