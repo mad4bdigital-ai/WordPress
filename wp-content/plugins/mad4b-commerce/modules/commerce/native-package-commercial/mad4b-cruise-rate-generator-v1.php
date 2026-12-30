@@ -1081,8 +1081,10 @@ if (!class_exists('MAD4B_Itinerary_Guide_Integrity_Gate_V1', false)) {
 
 if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
     /**
-     * Automatically assigns localized default optional excursions (extra_trip)
-     * to any tours-and-activities post with tour_mode = cruise_tour.
+     * Automatically assigns localized optional excursions (extra_trip)
+     * to any tours-and-activities post with tour_mode = cruise_tour,
+     * STRICTLY filtered by the `destinations` taxonomy tree (excluding broad
+     * continent/country roots such as Africa/Egypt).
      *
      * Editable policy stored in option: mad4b_cruise_default_optional_extras_v1
      * Opt-out per tour via post meta: _mad4b_skip_default_optional_extras = '1'
@@ -1091,8 +1093,9 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
     {
         public const OPTION_KEY = 'mad4b_cruise_default_optional_extras_v1';
         public const SCHEMA_OPTION = 'mad4b_cruise_default_optional_extras_schema_v1';
-        public const SCHEMA_VERSION = '20261230.6';
+        public const SCHEMA_VERSION = '20261230.7';
         public const OPT_OUT_META = '_mad4b_skip_default_optional_extras';
+        public const DEST_TAXONOMY = 'destinations';
 
         private static bool $running = false;
 
@@ -1102,6 +1105,8 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 'enabled' => true,
                 'auto_apply_on_save' => true,
                 'mode' => 'merge_if_empty', // merge_if_empty | ensure_defaults
+                'require_destination_match' => true,
+                'excluded_root_slugs' => ['africa-containent', 'africa', 'egypt'],
                 'default_en_post_ids' => [82876, 82883, 82890, 82897, 82904, 82920],
                 'updated_at' => gmdate('c'),
             ];
@@ -1128,10 +1133,15 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
 
         public static function maybe_run_backfill(): void
         {
-            self::get_config();
+            $cfg = self::get_config();
             if ((string) get_option(self::SCHEMA_OPTION, '') === self::SCHEMA_VERSION) {
                 return;
             }
+            // Persist updated destination-aware flags without wiping manual overrides
+            $cfg['require_destination_match'] = true;
+            $cfg['excluded_root_slugs'] = $cfg['excluded_root_slugs'] ?: ['africa-containent', 'africa', 'egypt'];
+            $cfg['updated_at'] = gmdate('c');
+            update_option(self::OPTION_KEY, $cfg, false);
             self::apply_to_all_cruise_tours();
             update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, false);
         }
@@ -1161,6 +1171,88 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 return;
             }
             self::apply_to_tour($object_id, $cfg);
+        }
+
+        /**
+         * Returns canonical (EN) specific destination term IDs (excluding continent/country roots)
+         * expanded to include all descendant terms in the `destinations` taxonomy tree.
+         */
+        public static function qualifying_destination_tree_ids(array $term_ids, array $excluded_slugs): array
+        {
+            $tax = self::DEST_TAXONOMY;
+            if (!taxonomy_exists($tax) || empty($term_ids)) {
+                return [];
+            }
+            $excluded_map = array_fill_keys(array_map('strtolower', $excluded_slugs), true);
+            $tree = [];
+            foreach ($term_ids as $tid) {
+                $tid = (int) $tid;
+                if ($tid <= 0) {
+                    continue;
+                }
+                // Canonicalize to EN term if WPML is active
+                $en_tid = (int) apply_filters('wpml_object_id', $tid, $tax, true, 'en');
+                if ($en_tid > 0) {
+                    $tid = $en_tid;
+                }
+                $term = get_term($tid, $tax);
+                if (!($term instanceof WP_Term)) {
+                    continue;
+                }
+                // Skip top-level continent/country roots (e.g., africa-containent, egypt)
+                if ((int) $term->parent === 0 || isset($excluded_map[strtolower($term->slug)])) {
+                    continue;
+                }
+                $tree[$tid] = $tid;
+                $children = get_term_children($tid, $tax);
+                if (is_array($children)) {
+                    foreach ($children as $cid) {
+                        $cid = (int) $cid;
+                        if ($cid > 0) {
+                            $tree[$cid] = $cid;
+                        }
+                    }
+                }
+            }
+            return array_values($tree);
+        }
+
+        public static function post_destination_ids(int $post_id): array
+        {
+            $tax = self::DEST_TAXONOMY;
+            if (!taxonomy_exists($tax)) {
+                return [];
+            }
+            $terms = wp_get_object_terms($post_id, $tax, ['fields' => 'ids']);
+            return is_array($terms) ? array_map('intval', $terms) : [];
+        }
+
+        /**
+         * Filters candidate EN optional excursion IDs against a specific set of
+         * qualifying tour destination term IDs using the `destinations` tree.
+         */
+        public static function filter_candidates_by_destination_tree(array $en_ids, array $tour_dest_term_ids, array $excluded_slugs): array
+        {
+            $tour_tree = self::qualifying_destination_tree_ids($tour_dest_term_ids, $excluded_slugs);
+            if (empty($tour_tree)) {
+                return [];
+            }
+            $tour_tree_map = array_fill_keys($tour_tree, true);
+            $matched = [];
+            foreach ($en_ids as $eid) {
+                $eid = (int) $eid;
+                if ($eid <= 0 || get_post_status($eid) !== 'publish') {
+                    continue;
+                }
+                $cand_dests = self::qualifying_destination_tree_ids(self::post_destination_ids($eid), $excluded_slugs);
+                foreach ($cand_dests as $cd) {
+                    if (isset($tour_tree_map[$cd])) {
+                        $matched[] = $eid;
+                        break;
+                    }
+                }
+            }
+            return array_values(array_unique($matched));
         }
 
         public static function resolve_localized_ids(int $post_id, array $en_ids): array
@@ -1210,7 +1302,17 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 return ['post_id' => $post_id, 'status' => 'preserved_existing', 'ids' => $existing_ids];
             }
 
-            $localized = self::resolve_localized_ids($post_id, (array) ($cfg['default_en_post_ids'] ?? []));
+            $candidates = (array) ($cfg['default_en_post_ids'] ?? []);
+            if (!empty($cfg['require_destination_match'])) {
+                $tour_dests = self::post_destination_ids($post_id);
+                $excluded = (array) ($cfg['excluded_root_slugs'] ?? ['africa-containent', 'africa', 'egypt']);
+                $candidates = self::filter_candidates_by_destination_tree($candidates, $tour_dests, $excluded);
+                if (empty($candidates)) {
+                    return ['post_id' => $post_id, 'status' => 'skipped_no_destination_match', 'tour_dests' => $tour_dests];
+                }
+            }
+
+            $localized = self::resolve_localized_ids($post_id, $candidates);
             if (empty($localized)) {
                 return ['post_id' => $post_id, 'status' => 'skipped_no_published_defaults'];
             }
