@@ -11,7 +11,7 @@
 .booking-choice-list .booking-choice-stage>legend{display:block;width:100%;padding:0 0 8px;color:var(--e-global-color-primary,#2c3e50);font-weight:600;font-size:14px;line-height:1.5}
 .booking-choice-list .booking-choice-stage>.jet-listing-grid__item{width:100%;max-width:100%;padding:4px 0}
 .booking-choice-list .booking-choice-item::after{border-radius:50%}
-.booking-choice-list .booking-choice-item[aria-disabled="true"]{cursor:default;opacity:.55}
+.booking-choice-list .booking-choice-item[aria-disabled="true"]{cursor:default;opacity:1}
 
 /* Compact native JetEngine property choices; only within Rate stay cards. */
 .booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title{
@@ -24,7 +24,7 @@
    Saved choices are restored only if their own Rate is selected again. */
 .booking-choice-list .booking-choice-item.is-rate-inactive{
  cursor:not-allowed;
- opacity:.58;
+ opacity:1;
 }
 .booking-choice-list .booking-choice-item.is-rate-inactive::after{opacity:.6}
 .booking-choice-list .booking-choice-item.is-rate-inactive:hover{box-shadow:none}

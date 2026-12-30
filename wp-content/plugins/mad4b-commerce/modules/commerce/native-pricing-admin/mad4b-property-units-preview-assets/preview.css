@@ -137,3 +137,103 @@
   font-size:10px!important;
  }
 }
+
+/* 2026-12-30: Fix linked Property card hero height, element sizing, weird box-shadow & washed-out opacity across ALL tours */
+.booking-choice-list .booking-choice-item.elementor-element-69bead4 {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  padding: 12px !important;
+  border: 1px solid #d7e0e8 !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+.booking-choice-list .booking-choice-item.elementor-element-69bead4:hover {
+  transform: none !important;
+  border-color: #164a53 !important;
+  box-shadow: 0 2px 10px rgba(15, 46, 74, 0.06) !important;
+}
+/* Hero property image banner: prevent 0px collapse into a thin sliver */
+.booking-choice-list .booking-choice-item .elementor-element-c1d3d1f {
+  width: 100% !important;
+  min-height: 185px !important;
+  height: 185px !important;
+  border-radius: 10px !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  overflow: hidden !important;
+  flex: 0 0 auto !important;
+}
+.booking-choice-list .booking-choice-item .elementor-element-c1d3d1f::before {
+  opacity: 0.12 !important;
+}
+/* Keep radio dot visible cleanly over the hero image */
+.booking-choice-list .booking-choice-item::after {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #164a53 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  inset-inline-end: 20px !important;
+  top: 20px !important;
+  z-index: 3;
+}
+.booking-choice-list .booking-choice-item[aria-checked="true"]::after {
+  background: #164a53 !important;
+  border-color: #164a53 !important;
+}
+/* Property title spacing & readability */
+.booking-choice-list .booking-choice-item .elementor-element-76d4f7c {
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 10px 0 4px !important;
+}
+.booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title {
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  color: var(--e-global-color-primary, #164a53) !important;
+}
+/* Kill weird global 30px halo shadow & 32px border-radius on nested images/cards */
+.ast-article-single .booking-choice-list .booking-choice-item img,
+.ast-article-single .booking-choice-list .booking-choice-item figure,
+.booking-choice-list .booking-choice-item .elementor-element-a6f421b img,
+.booking-choice-list .booking-choice-item .mad4b-rate-unit-original-style img {
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  -moz-box-shadow: none !important;
+  border-radius: 10px !important;
+  object-fit: cover !important;
+}
+.booking-choice-list .booking-choice-item .elementor-element-a6f421b,
+.booking-choice-list .booking-choice-item .elementor-element-a6f421b .jet-listing-grid__item,
+.booking-choice-list .booking-choice-item .elementor-element-a6f421b .swiper-slide,
+.booking-choice-list .booking-choice-item .mad4b-rate-unit-original-style {
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+}
+.booking-choice-list .booking-choice-item .mad4b-rate-unit-original-style {
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+}
+/* Stop washing out the entire property photo & Rooms & Cabins carousel */
+.booking-choice-list .booking-choice-item[aria-disabled="true"],
+.booking-choice-list .booking-choice-item.is-rate-inactive {
+  opacity: 1 !important;
+  filter: none !important;
+}
+.booking-choice-list .booking-choice-item.is-rate-inactive {
+  border-style: dashed !important;
+  border-color: #cbd5e1 !important;
+}
+@media (max-width: 767px) {
+  .booking-choice-list .booking-choice-item .elementor-element-c1d3d1f {
+    min-height: 150px !important;
+    height: 150px !important;
+  }
+}
