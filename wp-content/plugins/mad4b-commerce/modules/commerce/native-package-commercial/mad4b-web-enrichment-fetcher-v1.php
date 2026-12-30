@@ -2,12 +2,13 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.4.0
+ * Version: 1.5.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.4.0';
+        const VERSION = '1.5.0';
+        const VEH_CAP_META = '_mad4b_vehicle_capacities_web_ref_v1';
         const MAPS_META = '_mad4b_maps_disambiguation_v1';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
@@ -188,6 +189,123 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         }
 
 
+
+
+        public static function vehicle_capacity_web_defaults(): array {
+            return [
+                'limousine' => [
+                    'label' => 'Standard/Executive Sedan (Limousine)',
+                    'min_pax' => 1, 'max_pax' => 4, 'typical_pax' => 3,
+                    'source_kind' => 'web_verified_reference',
+                    'source_urls' => ['https://egypt-car.com/fleet/coaches'],
+                ],
+                'luxury_7_seats' => [
+                    'label' => 'Luxury 7-Seater / SUV / H1',
+                    'min_pax' => 1, 'max_pax' => 7, 'typical_pax' => 6,
+                    'source_kind' => 'web_verified_reference',
+                    'source_urls' => ['https://egypt-car.com/fleet/coaches'],
+                ],
+                'hiace' => [
+                    'label' => 'Toyota HiAce Tourist Minibus',
+                    'min_pax' => 8, 'max_pax' => 14, 'typical_pax' => 13,
+                    'source_kind' => 'web_verified_reference',
+                    'source_urls' => [
+                        'https://alouftransport.com/vehicle/toyota-hiace/',
+                        'https://www.madar-transport.com/en/fleet/mcv-600-classic',
+                        'https://traventira.com/hiace-minibus-rental-egypt/',
+                    ],
+                ],
+                'coaster' => [
+                    'label' => 'Toyota Coaster Minibus',
+                    'min_pax' => 15, 'max_pax' => 28, 'typical_pax' => 22,
+                    'source_kind' => 'web_verified_reference',
+                    'source_urls' => [
+                        'https://toyota.com.eg/en/models/toyota-coaster',
+                        'https://www.madar-transport.com/en/fleet/mcv-600-classic',
+                        'https://traventira.com/coaster-bus-rental-egypt/',
+                    ],
+                ],
+                'bus' => [
+                    'label' => 'Full-Size Tourist Coach (MCV 600)',
+                    'min_pax' => 30, 'max_pax' => 50, 'typical_pax' => 49,
+                    'source_kind' => 'web_verified_reference',
+                    'source_urls' => [
+                        'https://www.madar-transport.com/en/fleet/mcv-600-classic',
+                        'https://www.emotoursegypt.com/en/activity/317302/hire-a-50-seat-coach-bus-in-cairo-group-transportation-service',
+                        'https://egypt-car.com/fleet/coaches',
+                    ],
+                ],
+            ];
+        }
+
+        public static function enrich_vehicle_capacities_for_post(int $post_id): array {
+            $raw = get_post_meta($post_id, '_mad4b_transfer_pdf_2026_raw_vehicles', true);
+            if (!is_array($raw) || empty($raw)) {
+                $raw = get_post_meta($post_id, '_mad4b_vehicle_tier_prices_egp_v1', true);
+            }
+            if (!is_array($raw) || empty($raw)) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'no_vehicle_tiers_meta'];
+            }
+            $defaults = self::vehicle_capacity_web_defaults();
+            $mapped = [];
+            foreach (array_keys($raw) as $tier) {
+                $k = strtolower(trim((string) $tier));
+                if (isset($defaults[$k])) {
+                    $mapped[$k] = $defaults[$k];
+                }
+            }
+            if (empty($mapped)) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'no_matching_vehicle_class'];
+            }
+            $rec = [
+                'contract' => 'mad4b.vehicle-capacity-web-ref.v1',
+                'post_id' => $post_id,
+                'source_kind' => 'web_verified_reference',
+                'vehicles' => $mapped,
+                'updated_at' => gmdate('c'),
+            ];
+            update_post_meta($post_id, self::VEH_CAP_META, $rec);
+            return ['ok' => true, 'post_id' => $post_id, 'tiers_count' => count($mapped), 'tiers' => array_keys($mapped)];
+        }
+
+        public static function enrich_all_pending_vehicle_jobs(): array {
+            $scp = get_option(self::JOBS_OPT, []);
+            if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
+                return ['ok' => false, 'updated' => 0, 'reason' => 'no_jobs_option'];
+            }
+            $updated = 0; $skipped = 0; $now = gmdate('c');
+            foreach ($scp['jobs'] as $i => $j) {
+                if (!is_array($j) || ($j['status'] ?? '') !== 'completed_pending_vehicle_assignment') { continue; }
+                $pid = (int) ($j['entity_id'] ?? ($j['post_id'] ?? 0));
+                if ($pid <= 0) { $skipped++; continue; }
+                $r = self::enrich_vehicle_capacities_for_post($pid);
+                if (!empty($r['ok'])) {
+                    $scp['jobs'][$i]['status'] = 'completed_web_capacity_enriched';
+                    $scp['jobs'][$i]['capacity_source'] = 'web_verified_reference';
+                    $scp['jobs'][$i]['vehicle_tiers_mapped'] = $r['tiers'];
+                    if (is_array($scp['jobs'][$i]['gaps'] ?? null)) {
+                        $scp['jobs'][$i]['gaps'] = array_values(array_filter(
+                            $scp['jobs'][$i]['gaps'],
+                            static fn($g): bool => $g !== 'missing_capacity'
+                        ));
+                    }
+                    $scp['jobs'][$i]['updated_at'] = $now;
+                    $scp['jobs'][$i]['audit_trail'][] = [
+                        'stage' => 'completed_web_capacity_enriched',
+                        'at' => $now,
+                        'note' => sprintf('Applied web-verified standard seating capacities for %d vehicle tiers (%s).', $r['tiers_count'], implode(', ', $r['tiers'])),
+                    ];
+                    $updated++;
+                } else {
+                    $skipped++;
+                }
+            }
+            if ($updated > 0) {
+                $scp['updated_at'] = $now;
+                update_option(self::JOBS_OPT, $scp, false);
+            }
+            return ['ok' => true, 'updated' => $updated, 'skipped' => $skipped, 'updated_at' => $now];
+        }
 
         public static function build_maps_disambiguation(int $post_id, string $title = '', array $meta = []): array {
             if ($title === '') { $title = (string) get_the_title($post_id); }
@@ -373,12 +491,19 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/vehicle-capacities', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::enrich_vehicle_capacities_for_post((int) $r->get_param('post_id')) : self::enrich_all_pending_vehicle_jobs(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/maps-disambiguate', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::build_maps_disambiguation((int) $r->get_param('post_id'), (string) ($r->get_param('title') ?: ''), ['city' => (string) $r->get_param('city'), 'place_id' => (string) $r->get_param('place_id'), 'address' => (string) $r->get_param('address'), 'phone' => (string) $r->get_param('phone'), 'official_url' => (string) $r->get_param('official_url'), 'rating_note' => (string) $r->get_param('rating_note'), 'city_verified' => filter_var($r->get_param('city_verified'), FILTER_VALIDATE_BOOLEAN)]), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/web-fetch', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::stage_for_post((int) $r->get_param('post_id'), (array) $r->get_param('urls'), $r->get_param('apply_amenities') === null ? true : filter_var($r->get_param('apply_amenities'), FILTER_VALIDATE_BOOLEAN), $r->get_param('apply_media') === null ? true : filter_var($r->get_param('apply_media'), FILTER_VALIDATE_BOOLEAN), $r->get_param('max_images') ? (int) $r->get_param('max_images') : 6), 200)]);
         }
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'vehicles') {
+                $target = $args[1] ?? 'all';
+                $res = ($target !== 'all' && ctype_digit((string) $target)) ? self::enrich_vehicle_capacities_for_post((int) $target) : self::enrich_all_pending_vehicle_jobs();
+                WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             if ($sub === 'maps' && count($args) >= 2) {
                 $res = self::build_maps_disambiguation((int) $args[1], '', [
                     'city' => (string) ($assoc_args['city'] ?? ''),
