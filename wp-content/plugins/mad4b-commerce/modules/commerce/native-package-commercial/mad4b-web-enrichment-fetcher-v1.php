@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.1.0';
+        const VERSION = '1.2.0';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -68,7 +68,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             if (strpos($rel, '//') === 0) { return 'https:' . $rel; }
             $p = wp_parse_url($base);
             if (empty($p['scheme']) || empty($p['host'])) { return ''; }
-            return $p['scheme'] . '://' . $p['host'] . '/' . ltrim($rel, '/');
+            if (strpos($rel, '/') === 0) { return $p['scheme'] . '://' . $p['host'] . $rel; } $dir = isset($p['path']) ? rtrim(dirname($p['path']), '/') : ''; return $p['scheme'] . '://' . $p['host'] . ($dir !== '' && $dir !== '.' ? $dir : '') . '/' . ltrim($rel, '/');
         }
 
         private static function is_candidate_photo(string $url): bool {
