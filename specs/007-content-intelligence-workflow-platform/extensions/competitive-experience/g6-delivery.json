@@ -68,8 +68,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "855e3d335c435ef15cf7109def2343f001a6697408cf1c0ae3344b730014ae58",
-      "bytes": 72935
+      "sha256": "92b64d055c60b98046f414d6d9d0208b8cd5d5af2e9abae288932fa3aac1ecf1",
+      "bytes": 73211
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-conversation-vault.php",
