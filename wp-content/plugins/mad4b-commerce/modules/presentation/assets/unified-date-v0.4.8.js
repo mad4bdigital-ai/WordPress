@@ -200,8 +200,8 @@
       u.searchParams.set('mad4b_date_mode',saved.mode);
       u.searchParams.set('mad4b_date_from',saved.from);
       if(saved.mode==='flex'&&saved.to)u.searchParams.set('mad4b_date_to',saved.to);
-      location.replace(u.toString());
-      return true;
+      history.replaceState(history.state,'',u.toString());
+      return false;
     }catch(e){return false;}
   }
   document.addEventListener('change',e=>{

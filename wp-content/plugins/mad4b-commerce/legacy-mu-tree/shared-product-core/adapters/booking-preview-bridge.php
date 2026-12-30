@@ -406,6 +406,9 @@ add_shortcode('rate_booking_preview',static function($atts){
  document.addEventListener('jet-smart-filters/inited',load);
  function syncRateButtons(){const selectedId=by('rate_id').value;document.querySelectorAll('[data-rate-actions]').forEach(group=>{const selected=!!selectedId&&group.dataset.rateActions===selectedId;group.dataset.selected=selected?'true':'false';const select=group.querySelector('[data-rate-booking-rate-id]'),remove=group.querySelector('[data-rate-remove-rate-id]');if(select){select.hidden=selected;select.setAttribute('aria-pressed',String(selected));}if(remove)remove.hidden=!selected;});}
  document.addEventListener('jet-filter-content-rendered',()=>{syncRateButtons();renderExtras();});
+ document.addEventListener('jet-engine/listing-grid/after-lazy-load',()=>{syncRateButtons();renderExtras();});
+ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',()=>{syncRateButtons();},{once:true});}else{syncRateButtons();}
+ if(typeof MutationObserver==='function'&&document.body){let _m4bRbT=null;new MutationObserver(recs=>{if(_m4bRbT)return;for(const r of recs){for(const n of r.addedNodes){if(n.nodeType===1&&(n.matches?.('[data-rate-actions]')||n.querySelector?.('[data-rate-actions]'))){_m4bRbT=setTimeout(()=>{_m4bRbT=null;syncRateButtons();},80);return;}}}}).observe(document.body,{childList:true,subtree:true});}
  document.addEventListener('jet-smart-filters/after-filtering',()=>{load();});
  document.addEventListener('rate-selection-request',e=>{const id=String(e.detail?.rateId||'');if(!items.some(x=>String(x.rate_id)===id))return;if(e.detail.remove && by('rate_id').value!==id)return;by('rate_id').value=e.detail.remove?'':id;updateRate();if(!e.detail.remove)root.scrollIntoView({behavior:'smooth',block:'nearest'});});
  by('rate_id').addEventListener('change',updateRate);
