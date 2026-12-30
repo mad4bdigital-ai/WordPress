@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.2.0
+ * Version: 1.3.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.2.0';
+        const VERSION = '1.3.0';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -186,6 +186,29 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             return ['attached_ids' => $attached, 'errors' => $errors];
         }
 
+
+        public static function build_visual_fallback(int $post_id, string $title = '', string $seed_image_url = ''): array {
+            if ($title === '') { $title = (string) get_the_title($post_id); }
+            $query = trim($title . ' Egypt hotel photos');
+            $images_url = 'https://www.google.com/search?tbm=isch&q=' . rawurlencode($query);
+            if ($seed_image_url === '') {
+                $thumb_id = (int) get_post_meta($post_id, '_thumbnail_id', true);
+                if ($thumb_id > 0) { $seed_image_url = (string) wp_get_attachment_url($thumb_id); }
+            }
+            $lens_url = ($seed_image_url !== '' && self::is_safe_url($seed_image_url))
+                ? 'https://lens.google.com/uploadbyurl?url=' . rawurlencode($seed_image_url)
+                : '';
+            return [
+                'triggered' => true,
+                'reason' => 'primary_source_blocked_403_or_js_rendered',
+                'google_images_search_url' => $images_url,
+                'google_lens_url' => $lens_url,
+                'seed_image_url' => $seed_image_url,
+                'query' => $query,
+                'generated_at' => gmdate('c'),
+            ];
+        }
+
         public static function stage_for_post(int $post_id, array $urls, bool $apply_amenities = true, bool $apply_media = true, int $max_images = 6): array {
             $post = get_post($post_id);
             if (!$post) { return ['ok' => false, 'error' => 'post_not_found', 'post_id' => $post_id]; }
@@ -209,12 +232,17 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 'matched_amenities' => array_values(array_unique($all_am)),
                 'room_type_candidates' => array_values(array_unique($all_rooms)),
                 'image_candidates_count' => count($all_imgs), 'image_candidates' => $img_slice,
-                'media_applied' => $media_result, 'amenities_applied' => false,
+                'media_applied' => $media_result, 'amenities_applied' => false, 'visual_fallback' => null,
                 'results' => $results, 'staged_at' => gmdate('c'),
             ];
             if ($apply_amenities && !empty($payload['matched_amenities'])) {
                 wp_set_object_terms($post_id, $payload['matched_amenities'], 'amenities', true);
                 $payload['amenities_applied'] = true;
+            }
+            $has_block = false;
+            foreach ($results as $rr) { if (empty($rr['ok']) || (int) ($rr['http_code'] ?? 0) === 403 || empty($rr['image_candidates'])) { $has_block = true; break; } }
+            if (empty($media_result['attached_ids']) && ($has_block || count($all_imgs) === 0)) {
+                $payload['visual_fallback'] = self::build_visual_fallback($post_id, (string) $post->post_title);
             }
             update_post_meta($post_id, '_mad4b_web_fetch_candidates_v1', $payload);
             $scp = get_option(self::JOBS_OPT, []);
@@ -222,7 +250,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 $changed = false; $now = gmdate('c');
                 foreach ($scp['jobs'] as $i => $j) {
                     if ((int) ($j['entity_id'] ?? ($j['post_id'] ?? 0)) === $post_id) {
-                        $scp['jobs'][$i]['web_fetch_status'] = 'published_non_blocking';
+                        $scp['jobs'][$i]['web_fetch_status'] = !empty($payload['visual_fallback']) ? 'fallback_google_lens_ready' : 'published_non_blocking'; if (!empty($payload['visual_fallback'])) { $scp['jobs'][$i]['visual_fallback'] = $payload['visual_fallback']; }
                         $scp['jobs'][$i]['web_fetch_at'] = $now;
                         $scp['jobs'][$i]['web_fetch_counts'] = ['amenities' => count($payload['matched_amenities']), 'rooms' => count($payload['room_type_candidates']), 'images_found' => $payload['image_candidates_count'], 'images_attached' => count($media_result['attached_ids'])];
                         $scp['jobs'][$i]['audit_trail'][] = ['stage' => 'web_published_non_blocking', 'at' => $now, 'note' => sprintf('Published non-blocking: %d amenities (applied=%s), %d/%d images attached, %d room candidates.', count($payload['matched_amenities']), $payload['amenities_applied'] ? 'yes' : 'no', count($media_result['attached_ids']), $payload['image_candidates_count'], count($payload['room_type_candidates']))];
