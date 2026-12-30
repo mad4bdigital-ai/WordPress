@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_Itinerary_Order_Orchestrator_V1 {
     public const OPTION_KEY = 'mad4b_itinerary_order_orchestrator_v1';
-    public const VERSION    = '1.1.0';
+    public const VERSION    = '1.2.0';
     private const METABOX_ID = 'mad4b_itinerary_extensions_ops_v1';
 
     private static bool $booted = false;
@@ -26,6 +26,8 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
         add_action('add_meta_boxes_shop_order', [self::class, 'register_order_metabox'], 92);
         add_action('add_meta_boxes_woocommerce_page_wc-orders', [self::class, 'register_order_metabox'], 92);
         add_action('wp_enqueue_scripts', [self::class, 'enqueue_frontend_bridge'], 40);
+        add_action('save_post_tour_orders', [self::class, 'on_tour_order_saved'], 25, 3);
+        add_action('admin_post_mad4b_orch_sync_order', [self::class, 'handle_admin_order_sync']);
     }
 
     public static function get_config(): array {
@@ -56,6 +58,11 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
                 'tour_id'   => ['required' => true, 'type' => 'integer', 'sanitize_callback' => 'absint'],
                 'extra_ids' => ['required' => false, 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
             ],
+        ]);
+        register_rest_route('mad4b-pricing/v1', '/order-orchestrator/audit', [
+            'methods'             => 'GET',
+            'permission_callback' => static fn() => current_user_can('edit_posts'),
+            'callback'            => [self::class, 'rest_audit'],
         ]);
     }
 
@@ -156,7 +163,7 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
         $wc_order->update_meta_data('_mad4b_order_lifecycle_status', $map['lifecycle']);
         $wc_order->save();
 
-        $tour_order_id = (int)$wc_order->get_meta('_mad4b_tour_order_id', true);
+        $tour_order_id = self::resolve_linked_tour_order_for_wc($wc_order);
         if ($tour_order_id > 0) {
             update_post_meta($tour_order_id, '_mad4b_order_lifecycle_status', $map['lifecycle']);
             update_post_meta($tour_order_id, '_mad4b_wc_order_id', $order_id);
@@ -472,5 +479,128 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
         }
         echo '<p><strong>Links:</strong> ' . ($links ? implode(' | ', $links) : 'No linked CRM / Board / Tour Order yet.') . '</p>';
         if (!empty($ext['addon_tags'])) echo '<p><strong>Tags:</strong> <code>' . esc_html(implode('</code> <code>', $ext['addon_tags'])) . '</code></p>';
+        $oid = (int)$order->get_id();
+        echo '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #dcdcde;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">';
+        $action_url = esc_url(admin_url('admin-post.php'));
+        $nonce = wp_create_nonce('mad4b_orch_sync_' . $oid);
+        echo '<a class="button button-secondary" href="' . esc_url(add_query_arg(['action'=>'mad4b_orch_sync_order','order_id'=>$oid,'_wpnonce'=>$nonce], $action_url)) . '">Sync CRM &amp; Boards</a>';
+        foreach (['pricing_extension_review'=>'Review','quoted'=>'Quoted','confirmed_paid'=>'Confirmed','operating'=>'Operating','completed'=>'Completed','cancelled'=>'Cancelled'] as $st => $lbl) {
+            $u = add_query_arg(['action'=>'mad4b_orch_sync_order','order_id'=>$oid,'target_lifecycle'=>$st,'_wpnonce'=>$nonce], $action_url);
+            echo '<a class="button button-small" href="' . esc_url($u) . '">' . esc_html($lbl) . '</a>';
+        }
+        echo '</div>';
+    }
+
+    public static function lifecycle_map(): array {
+        return [
+            'pending_review'           => ['crm_tag' => 'status-pending-review', 'stage' => 'new-request',              'confirmed_list' => false],
+            'pricing_extension_review' => ['crm_tag' => 'status-pending-review', 'stage' => 'pricing-extension-review', 'confirmed_list' => false],
+            'on_hold'                  => ['crm_tag' => 'status-pending-review', 'stage' => 'pricing-extension-review', 'confirmed_list' => false],
+            'quoted'                   => ['crm_tag' => 'status-quoted',         'stage' => 'quoted',                   'confirmed_list' => false],
+            'confirmed_paid'           => ['crm_tag' => 'status-confirmed',      'stage' => 'confirmed-paid',           'confirmed_list' => true],
+            'operating'                => ['crm_tag' => 'status-confirmed',      'stage' => 'operating',                'confirmed_list' => true],
+            'completed'                => ['crm_tag' => 'status-confirmed',      'stage' => 'completed',                'confirmed_list' => true],
+            'cancelled'                => ['crm_tag' => 'status-cancelled',      'stage' => 'cancelled',                'confirmed_list' => false],
+            'failed'                   => ['crm_tag' => 'status-cancelled',      'stage' => 'cancelled',                'confirmed_list' => false],
+            'refunded'                 => ['crm_tag' => 'status-cancelled',      'stage' => 'cancelled',                'confirmed_list' => false],
+        ];
+    }
+
+    public static function resolve_linked_tour_order_for_wc(\WC_Order $wc_order): int {
+        $toid = (int)$wc_order->get_meta('_mad4b_tour_order_id', true);
+        if ($toid > 0) return $toid;
+        $email = sanitize_email((string)$wc_order->get_billing_email());
+        if ($email === '') return 0;
+        $toid = self::find_latest_tour_order_for_entry(0, $email);
+        if ($toid > 0) {
+            $wc_order->update_meta_data('_mad4b_tour_order_id', $toid);
+            $wc_order->save();
+            update_post_meta($toid, '_mad4b_wc_order_id', (int)$wc_order->get_id());
+        }
+        return $toid;
+    }
+
+    public static function on_tour_order_saved(int $post_id, \WP_Post $post, bool $update): void {
+        if (!$update || wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) return;
+        $cfg = self::get_config();
+        if (empty($cfg['enabled'])) return;
+        static $busy = [];
+        if (isset($busy[$post_id])) return;
+        $busy[$post_id] = true;
+
+        $email = sanitize_email((string)get_post_meta($post_id, 'tour_email', true));
+        $lc = sanitize_key((string)get_post_meta($post_id, '_mad4b_order_lifecycle_status', true));
+        if ($lc === '') {
+            $lc = $post->post_status === 'publish' ? 'confirmed_paid' : ($post->post_status === 'trash' ? 'cancelled' : 'pending_review');
+        }
+        $map = self::lifecycle_map()[$lc] ?? self::lifecycle_map()['pending_review'];
+
+        if (!empty($cfg['sync_fluentcrm']) && $email !== '') {
+            $names = [
+                'first_name' => (string)get_post_meta($post_id, 'tour_first_name', true),
+                'last_name'  => (string)get_post_meta($post_id, 'tour_last_name', true),
+            ];
+            $cid = self::sync_fluentcrm_contact($email, $names, $map['confirmed_list'] ? ['confirmed-travelers'] : [], [$map['crm_tag']], ['status-pending-review', 'status-quoted', 'status-confirmed', 'status-cancelled']);
+            if ($cid > 0) update_post_meta($post_id, '_mad4b_fc_contact_id', $cid);
+        }
+        if (!empty($cfg['sync_fluentboards'])) {
+            $tid = (int)get_post_meta($post_id, '_mad4b_fbs_task_id', true);
+            if ($tid > 0) self::move_board_task_stage($tid, $map['stage']);
+        }
+        unset($busy[$post_id]);
+    }
+
+    public static function handle_admin_order_sync(): void {
+        if (!current_user_can('manage_woocommerce')) wp_die('Insufficient permission', 403);
+        $oid = absint($_GET['order_id'] ?? 0);
+        check_admin_referer('mad4b_orch_sync_' . $oid);
+        $order = function_exists('wc_get_order') ? wc_get_order($oid) : null;
+        if (!$order instanceof \WC_Order) wp_die('Order not found', 404);
+
+        $toid = self::resolve_linked_tour_order_for_wc($order);
+        $target = isset($_GET['target_lifecycle']) ? sanitize_key((string)$_GET['target_lifecycle']) : '';
+        $lmap = self::lifecycle_map();
+        if ($target !== '' && isset($lmap[$target])) {
+            $m = $lmap[$target];
+            $order->update_meta_data('_mad4b_order_lifecycle_status', $target);
+            $order->save();
+            if ($toid > 0) update_post_meta($toid, '_mad4b_order_lifecycle_status', $target);
+            $email = sanitize_email((string)$order->get_billing_email());
+            if ($email !== '') {
+                $cid = self::sync_fluentcrm_contact($email, ['first_name' => (string)$order->get_billing_first_name(), 'last_name' => (string)$order->get_billing_last_name()], $m['confirmed_list'] ? ['confirmed-travelers'] : [], [$m['crm_tag']], ['status-pending-review', 'status-quoted', 'status-confirmed', 'status-cancelled']);
+                if ($cid > 0) { $order->update_meta_data('_mad4b_fc_contact_id', $cid); $order->save(); if ($toid > 0) update_post_meta($toid, '_mad4b_fc_contact_id', $cid); }
+            }
+            $tid = (int)$order->get_meta('_mad4b_fbs_task_id', true);
+            if ($tid <= 0 && $toid > 0) $tid = (int)get_post_meta($toid, '_mad4b_fbs_task_id', true);
+            if ($tid > 0) self::move_board_task_stage($tid, $m['stage']);
+        } else {
+            self::on_wc_order_status_changed($oid, '', (string)$order->get_status(), $order);
+        }
+        $ref = wp_get_referer();
+        wp_safe_redirect($ref ?: admin_url('admin.php?page=wc-orders&action=edit&id=' . $oid));
+        exit;
+    }
+
+    public static function rest_audit(): \WP_REST_Response {
+        global $wpdb;
+        $p = $wpdb->prefix;
+        $to_total = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='tour_orders' AND post_status NOT IN ('auto-draft','trash')");
+        $to_no_crm = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID AND m.meta_key='_mad4b_fc_contact_id' WHERE p.post_type='tour_orders' AND p.post_status NOT IN ('auto-draft','trash') AND (m.meta_value IS NULL OR m.meta_value='' OR m.meta_value='0')");
+        $to_no_fbs = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID AND m.meta_key='_mad4b_fbs_task_id' WHERE p.post_type='tour_orders' AND p.post_status NOT IN ('auto-draft','trash') AND (m.meta_value IS NULL OR m.meta_value='' OR m.meta_value='0')");
+        $tables = $wpdb->get_col('SHOW TABLES');
+        $wc_hpos_cnt = in_array("{$p}wc_orders", $tables, true) ? (int)$wpdb->get_var("SELECT COUNT(*) FROM {$p}wc_orders") : 0;
+        $wc_cpt_cnt = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='shop_order'");
+        return new \WP_REST_Response([
+            'ok'                       => true,
+            'version'                  => self::VERSION,
+            'tour_orders_total'        => $to_total,
+            'tour_orders_missing_crm'  => $to_no_crm,
+            'tour_orders_missing_fbs'  => $to_no_fbs,
+            'wc_orders_hpos_count'     => $wc_hpos_cnt,
+            'wc_orders_legacy_count'   => $wc_cpt_cnt,
+            'fluentcrm_active'         => in_array("{$p}fc_subscribers", $tables, true),
+            'fluentboards_active'      => in_array("{$p}fbs_boards", $tables, true),
+            'target_board'             => self::resolve_board_and_stage('new-request'),
+        ], 200);
     }
 }
