@@ -735,3 +735,5 @@ class MAD4B_Completeness_Gates_V1 {
 }
 
 MAD4B_Completeness_Gates_V1::boot();
+
+require_once __DIR__ . '/mad4b-tour-architecture-policy-v1.php';

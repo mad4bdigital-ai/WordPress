@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.capabilities-manifest.v1",
-  "routes_count": 351,
+  "routes_count": 354,
   "crons_count": 12,
   "options_count": 94,
   "routes": [
@@ -230,6 +230,9 @@
     "/ops/season-policy/resolve",
     "/ops/season-policy/update-term",
     "/ops/status",
+    "/ops/tour-architecture-policy",
+    "/ops/tour-architecture-policy/audit",
+    "/ops/tour-architecture-policy/evaluate/(?P<id>\\d+)",
     "/ops/tour-context-services",
     "/ops/tour-rate/pricing-mode",
     "/ops/transport-options",
