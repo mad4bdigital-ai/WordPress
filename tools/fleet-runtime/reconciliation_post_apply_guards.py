@@ -8148,3 +8148,151 @@ def audit_and_plan_transferred_entity_meta_parity(
         "invalidation_plan": invalidation,
         "alerts": alerts,
     }
+
+
+def audit_live_nested_listing_dom_closure(
+    html: str,
+    *,
+    expected_lang_listing_ids: set[int] | None = None,
+    forbidden_listing_ids: set[int] | None = None,
+    widget_element_id: str | None = None,
+) -> dict[str, Any]:
+    """Verify final rendered DOM for nested JetEngine listing grids (no unclosed lazy-load spinners, loader blocks, or wrong-lang IDs)."""
+    import re
+    text = html or ""
+    blocks: list[str] = []
+    if widget_element_id:
+        marker = f'id="{widget_element_id}"'
+        pos = 0
+        while True:
+            idx = text.find(marker, pos)
+            if idx == -1:
+                break
+            next_idx = text.find(marker, idx + len(marker))
+            end = min(next_idx if next_idx != -1 else len(text), idx + 2500)
+            blocks.append(text[idx:end])
+            pos = idx + len(marker)
+        scope_html = "\n".join(blocks)
+    else:
+        scope_html = text
+
+    lazy_spinners = len(re.findall(r"jet-listing-grid--lazy-load", scope_html))
+    loader_elements = len(re.findall(r"jet-listing-grid__loader", scope_html))
+    loader_blocks = sum(1 for b in blocks if "jet-listing-grid__loader" in b) if blocks else 0
+    eager_ok_blocks = len(blocks) - loader_blocks if blocks else 0
+    rendered_ids = [int(x) for x in re.findall(r'(?:data-listing-id="|jet-listing-grid--)(\d+)', scope_html)]
+    wrong_lang_ids = sorted(set(rendered_ids) & set(forbidden_listing_ids or ()))
+    expected_hits = sorted(set(rendered_ids) & set(expected_lang_listing_ids or ()))
+
+    issues: list[dict[str, Any]] = []
+    if lazy_spinners > 0:
+        issues.append({
+            "code": "unresolved_lazy_load_listing_spinner",
+            "count": lazy_spinners,
+            "severity": "medium",
+        })
+    if loader_elements > 0:
+        issues.append({
+            "code": "nested_listing_collapsed_to_loader",
+            "loader_element_count": loader_elements,
+            "loader_block_count": loader_blocks,
+            "widget_element_id": widget_element_id or "",
+            "severity": "high",
+        })
+    if wrong_lang_ids:
+        issues.append({
+            "code": "wrong_language_listing_in_dom",
+            "listing_ids": wrong_lang_ids,
+            "severity": "high",
+        })
+    if expected_lang_listing_ids and not expected_hits and lazy_spinners == 0 and loader_elements == 0:
+        issues.append({
+            "code": "expected_listing_missing_from_dom",
+            "expected_ids": sorted(expected_lang_listing_ids),
+            "severity": "high",
+        })
+
+    return {
+        "ok": not issues,
+        "widget_block_count": len(blocks),
+        "eager_ok_block_count": eager_ok_blocks,
+        "loader_block_count": loader_blocks,
+        "loader_element_count": loader_elements,
+        "lazy_load_spinner_count": lazy_spinners,
+        "rendered_listing_ids": sorted(set(rendered_ids)),
+        "expected_hits": expected_hits,
+        "wrong_lang_ids": wrong_lang_ids,
+        "issues": issues,
+    }
+
+
+def audit_live_wpml_language_switcher_integrity(
+    html: str,
+    *,
+    current_lang: str,
+    default_lang: str = "en",
+) -> dict[str, Any]:
+    """Verify WPML language switcher links do not leak the current language prefix onto default_lang or diverge from hreflang."""
+    import re
+    from urllib.parse import urlsplit, urlunsplit
+
+    def _norm(url: str) -> str:
+        p = urlsplit(url.strip())
+        return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path, "", ""))
+
+    text = html or ""
+    cur = (current_lang or "").strip().lower()
+    dflt = (default_lang or "en").strip().lower()
+
+    hreflangs: dict[str, str] = {}
+    for lang, href in re.findall(r'<link[^>]+rel="alternate"[^>]+hreflang="([a-zA-Z-]+)"[^>]+href="([^"]+)"', text):
+        hreflangs[lang.lower()] = _norm(href)
+
+    switcher_links: dict[str, list[str]] = {}
+    for lang, href in re.findall(r'wpml-ls-item-([a-z]{2})\b[^>]*>\s*<a[^>]+href="([^"]+)"', text, flags=re.S):
+        if href.strip() == "#":
+            continue
+        switcher_links.setdefault(lang.lower(), []).append(_norm(href))
+
+    issues: list[dict[str, Any]] = []
+    if cur and cur != dflt and switcher_links:
+        dflt_urls = switcher_links.get(dflt, [])
+        if not dflt_urls:
+            issues.append({
+                "code": "wpml_ls_missing_default_language_link",
+                "current_lang": cur,
+                "default_lang": dflt,
+                "severity": "medium",
+            })
+        for u in dflt_urls:
+            path = urlsplit(u).path
+            if path == f"/{cur}" or path.startswith(f"/{cur}/"):
+                issues.append({
+                    "code": "wpml_ls_default_lang_prefix_leak",
+                    "current_lang": cur,
+                    "default_lang": dflt,
+                    "bad_url": u,
+                    "severity": "high",
+                })
+        for lang, urls in sorted(switcher_links.items()):
+            expected = hreflangs.get(lang)
+            if not expected:
+                continue
+            for u in set(urls):
+                if u != expected:
+                    issues.append({
+                        "code": "wpml_ls_switcher_hreflang_mismatch",
+                        "lang": lang,
+                        "switcher_url": u,
+                        "hreflang_url": expected,
+                        "severity": "high",
+                    })
+
+    return {
+        "ok": not issues,
+        "current_lang": cur,
+        "default_lang": dflt,
+        "switcher_links": {k: sorted(set(v)) for k, v in switcher_links.items()},
+        "hreflang_links": hreflangs,
+        "issues": issues,
+    }

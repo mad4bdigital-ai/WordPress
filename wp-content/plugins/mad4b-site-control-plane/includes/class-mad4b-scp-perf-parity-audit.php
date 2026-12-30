@@ -818,6 +818,9 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 		$f445_src = ( $pres !== '' && is_readable( $pres . '/migrated-mu/445-mad4b-below-fold-lazy-grids-skeleton.php' ) ) ? (string) @file_get_contents( $pres . '/migrated-mu/445-mad4b-below-fold-lazy-grids-skeleton.php' ) : '';
 		$lazy445_sitewide = ( $f445_src !== '' && strpos( $f445_src, 'is_archive' ) !== false && strpos( $f445_src, 'is_singular' ) !== false );
 		$lazy445_protects_journey_ssr = ( $f445_src !== '' && strpos( $f445_src, 'is_inside_related_group' ) !== false );
+		$lazy445_protects_nested_parent_context = ( $f445_src !== '' && strpos( $f445_src, 'parent_context' ) !== false );
+		$f422_src = ( $pres !== '' && is_readable( $pres . '/mu-batch/422-mad4b-destination-card-integrity.php' ) ) ? (string) @file_get_contents( $pres . '/mu-batch/422-mad4b-destination-card-integrity.php' ) : '';
+		$integrity422_protects_wpml_ls = ( $f422_src !== '' && strpos( $f422_src, 'wpml-ls' ) !== false && strpos( $f422_src, 'hreflang' ) !== false );
 		$highlights_group_api_ready = class_exists( 'MAD4B_Tour_Highlights_V1', false ) && method_exists( 'MAD4B_Tour_Highlights_V1', 'is_inside_related_group' );
 		$lazy445_class_loaded = class_exists( 'MAD4B_Below_Fold_Lazy_Grids_V1', false )
 			&& function_exists( 'has_filter' )
@@ -866,7 +869,7 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			}
 		}
 		$combined_tours_scope_ready = ( $combined_missing_evidence === 0 && $combined_out_of_scope === 0 );
-		$ok = $agentic_ok && $signed_362_loaded && $guard_allows_nav_lazy && $pnd_lazy_count >= 3 && $pnd_requires_362 && $currency_hydrated && $lazy445_sitewide && $lazy445_protects_journey_ssr && $highlights_group_api_ready && $lazy445_class_loaded && $head_lcp_css_trim_active && $theme_is_astra_child && $combined_tours_scope_ready;
+		$ok = $agentic_ok && $signed_362_loaded && $guard_allows_nav_lazy && $pnd_lazy_count >= 3 && $pnd_requires_362 && $currency_hydrated && $lazy445_sitewide && $lazy445_protects_journey_ssr && $lazy445_protects_nested_parent_context && $integrity422_protects_wpml_ls && $highlights_group_api_ready && $lazy445_class_loaded && $head_lcp_css_trim_active && $theme_is_astra_child && $combined_tours_scope_ready;
 		return array(
 			'ok'                             => $ok,
 			'agentic_readable'               => $agentic_ok,
@@ -877,6 +880,8 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'currency_hydrated'              => $currency_hydrated,
 			'lazy445_sitewide'               => $lazy445_sitewide,
 			'lazy445_protects_journey_ssr'   => $lazy445_protects_journey_ssr,
+			'lazy445_protects_nested_parent_context' => $lazy445_protects_nested_parent_context,
+			'integrity422_protects_wpml_ls'          => $integrity422_protects_wpml_ls,
 			'highlights_group_api_ready'     => $highlights_group_api_ready,
 			'lazy445_class_loaded'           => $lazy445_class_loaded,
 			'head_lcp_css_trim_active'       => $head_lcp_css_trim_active,

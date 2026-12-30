@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Destination Card Integrity
  * Description: Source-owned locale links, Jet Query Count grammar, and readable card captions.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Design: Preserves Elementor/JetEngine query/typography/brand text colours.
  */
 defined('ABSPATH') || exit;
@@ -55,10 +55,21 @@ function mad4b_card_integrity_count(string $html,string $widget_id):string {
 }
 
 function mad4b_card_integrity_replace_href(string $html,string $old_url,string $new_url): string {
-    // Alter exactly the authored source destination, never other links.
-    if($old_url===$new_url)return $html;
-    return str_replace(['href="'.esc_url($old_url).'"',"href='".esc_url($old_url)."'"],
-        ['href="'.esc_url($new_url).'"',"href='".esc_url($new_url)."'"],$html);
+    // Alter exactly the authored source destination, never language-switcher or hreflang links.
+    if($old_url===$new_url||$html==='')return $html;
+    $old_esc=esc_url($old_url);
+    $new_esc=esc_url($new_url);
+    return (string)(preg_replace_callback('~<a\b[^>]*>~i',static function(array $m)use($old_esc,$new_esc):string{
+        $tag=$m[0];
+        if(stripos($tag,'wpml-ls')!==false
+            ||stripos($tag,'lang_sel')!==false
+            ||preg_match('~\bhreflang\s*=~i',$tag)
+            ||stripos($tag,'data-mad4b-translation-fallback')!==false){
+            return $tag;
+        }
+        return str_replace(['href="'.$old_esc.'"',"href='".$old_esc."'"],
+            ['href="'.$new_esc.'"',"href='".$new_esc."'"],$tag);
+    },$html)??$html);
 }
 
 add_filter('elementor/widget/render_content',static function($content,$widget){
@@ -68,6 +79,7 @@ add_filter('elementor/widget/render_content',static function($content,$widget){
     $has_tours_link=strpos($content,'/tours-and-activities/')!==false;
     $has_attractions_link=strpos($content,'/attractions')!==false;
     $is_known_widget=in_array($id,['357dc71','1db1ac0','f7cb621'],true);
+    if(!$is_known_widget&&(strpos($content,'wpml-ls-legacy-')!==false||strpos($content,'wpml-ls-statics-')!==false))return $content;
     if(!$is_known_widget&&!$has_tours_link&&!$has_attractions_link)return $content;
     $lang=mad4b_card_integrity_locale();
     $base=untrailingslashit((string)get_option('home',''));
@@ -151,7 +163,7 @@ add_action('updated_post_meta',static function($meta_id,$post_id,$meta_key){
 },30,3);
 
 add_action('wp_enqueue_scripts',static function(){
-    wp_register_style('mad4b-destination-card-integrity-v1',false,[],'1.0.1');
+    wp_register_style('mad4b-destination-card-integrity-v1',false,[],'1.0.2');
     wp_enqueue_style('mad4b-destination-card-integrity-v1');
     wp_add_inline_style('mad4b-destination-card-integrity-v1',
     '/* Keep original Brand Kit text colour and Elementor typography; support predictable contrast on varying image pixels. */

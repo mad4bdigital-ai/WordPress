@@ -3147,3 +3147,42 @@ class TestSmartTargetTemplateMatcher(unittest.TestCase):
         self.assertIn("elementor_theme_builder_translation_unpublished", codes)
         self.assertIn("elementor_theme_builder_embedded_dep_missing", codes)
         self.assertIn("elementor_theme_builder_css_missing", codes)
+
+
+class TestWpmlLsAndNestedLoaderDomGuards(unittest.TestCase):
+    def test_wpml_ls_detects_prefix_leak_and_hreflang_mismatch(self):
+        from reconciliation_post_apply_guards import audit_live_wpml_language_switcher_integrity
+        bad_html = """
+        <link rel="alternate" hreflang="en" href="https://dreamdeserttours.com/tours-and-activities/" />
+        <link rel="alternate" hreflang="fr" href="https://dreamdeserttours.com/fr/tours-and-activities/" />
+        <li class="wpml-ls-item-en wpml-ls-first-item"><a href="https://dreamdeserttours.com/fr/tours-and-activities/?wcmlc=USD">English</a></li>
+        <li class="wpml-ls-item-fr wpml-ls-current-language"><a href="#">Français</a></li>
+        """
+        res = audit_live_wpml_language_switcher_integrity(bad_html, current_lang="fr", default_lang="en")
+        self.assertFalse(res["ok"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("wpml_ls_default_lang_prefix_leak", codes)
+        self.assertIn("wpml_ls_switcher_hreflang_mismatch", codes)
+
+    def test_wpml_ls_clean_passes(self):
+        from reconciliation_post_apply_guards import audit_live_wpml_language_switcher_integrity
+        good_html = """
+        <link rel="alternate" hreflang="en" href="https://dreamdeserttours.com/tours-and-activities/" />
+        <li class="wpml-ls-item-en wpml-ls-first-item"><a href="https://dreamdeserttours.com/tours-and-activities/?wcmlc=USD">English</a></li>
+        """
+        res = audit_live_wpml_language_switcher_integrity(good_html, current_lang="fr", default_lang="en")
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["issues"], [])
+
+    def test_nested_dom_guard_detects_loader_collapse(self):
+        from reconciliation_post_apply_guards import audit_live_nested_listing_dom_closure
+        html = """
+        <div id="single_tour_government"><div class="jet-listing-grid__items jet-listing-grid--48562">Luxor</div></div>
+        <div id="single_tour_government"><div class="jet-listing-grid__loader"></div></div>
+        """
+        res = audit_live_nested_listing_dom_closure(html, expected_lang_listing_ids={48562}, widget_element_id="single_tour_government")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["widget_block_count"], 2)
+        self.assertEqual(res["eager_ok_block_count"], 1)
+        self.assertEqual(res["loader_block_count"], 1)
+        self.assertEqual(res["issues"][0]["code"], "nested_listing_collapsed_to_loader")

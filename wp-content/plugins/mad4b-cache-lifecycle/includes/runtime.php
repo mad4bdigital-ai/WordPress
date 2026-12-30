@@ -465,15 +465,31 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * The callback is pure: return changed rows, or null to refuse a stale ack.
   * No provider action runs inside the database transaction.
   */
+ /** Resolve the authoritative route ledger table (wp_options or offloaded large option store). */
+ private static function ledger_table():string {
+  global $wpdb;
+  $store=$wpdb->prefix."mad4b_large_option_store";
+  if(preg_match("/^[A-Za-z0-9_]+$/D",$store)){
+   $has_wp=$wpdb->get_var($wpdb->prepare("SELECT 1 FROM {$wpdb->options} WHERE option_name=%s LIMIT 1",self::OPTION));
+   if($has_wp===null&&!$wpdb->last_error){
+    $exists=$wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s",$store));
+    if($exists===$store){
+     $has_store=$wpdb->get_var($wpdb->prepare("SELECT 1 FROM `{$store}` WHERE option_name=%s LIMIT 1",self::OPTION));
+     if($has_store!==null&&!$wpdb->last_error)return $store;
+    }
+   }
+  }
+  return $wpdb->options;
+ }
  public static function mutate_route_ledger(callable $change):bool {
   global $wpdb;
   $cid=self::ledger_connection(false);if($cid===null)return false;
-  $owned=false;$name=self::OPTION;
+  $owned=false;$name=self::OPTION;$table=self::ledger_table();
   try{
    if($wpdb->query('START TRANSACTION')===false)return false;
    $owned=true;
    if(self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_CONNECTION_CHANGED');
-   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$name));
+   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM `{$table}` WHERE option_name=%s FOR UPDATE",$name));
    if($wpdb->last_error||!is_string($raw)||!is_array($rows=maybe_unserialize($raw)))throw new RuntimeException('CACHE_QUEUE_READ_FAILED');
    $next=$change($rows);
    if($next===null){
@@ -481,7 +497,12 @@ final class MAD4B_Cache_Lifecycle_V1 {
     $owned=false;return false;
    }
    if(!is_array($next)||self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_TRANSACTION_LOST');
-   if($wpdb->update($wpdb->options,['option_value'=>maybe_serialize($next)],['option_name'=>$name])!==1)
+   $serialized=(string)maybe_serialize($next);
+   $upd=$table===$wpdb->options
+    ?['option_value'=>$serialized]
+    :['option_value'=>$serialized,'payload_bytes'=>strlen($serialized),'payload_sha256'=>hash('sha256',$serialized),'updated_at'=>current_time('mysql',true)];
+   $affected=$wpdb->update($table,$upd,['option_name'=>$name]);
+   if($affected===false||($affected!==1&&$serialized!==$raw))
     throw new RuntimeException('CACHE_QUEUE_WRITE_FAILED');
    if(self::ledger_connection(true)!==$cid||$wpdb->query('COMMIT')===false)
     throw new RuntimeException('CACHE_QUEUE_COMMIT_UNCERTAIN');
@@ -1038,7 +1059,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
   $ledgerEvidence=null;
   global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
+  $table=self::ledger_table();
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM `{$table}` WHERE option_name=%s FOR UPDATE",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
   if(!is_array($rows)||serialize($rows)!==$raw)return false;
@@ -1090,11 +1112,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }
   $next=serialize(array_replace($rows,$intents));
   if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  $n=$wpdb->query($wpdb->prepare(
-    "UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",
-    $next,self::OPTION,$raw));
+  $n=$table===$wpdb->options
+   ?$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",$next,self::OPTION,$raw))
+   :$wpdb->query($wpdb->prepare("UPDATE `{$table}` SET option_value=%s, payload_bytes=%d, payload_sha256=%s, updated_at=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",$next,strlen($next),hash('sha256',$next),current_time('mysql',true),self::OPTION,$raw));
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM `{$table}` WHERE option_name=%s",self::OPTION));
   if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   ksort($intents,SORT_STRING);
   $ledgerEvidence=hash('sha256',serialize($intents));
@@ -1157,7 +1179,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
  public static function read_route_ledger():?array {
   global $wpdb;
   $cid=self::ledger_connection(false);if($cid===null)return null;
-  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  $table=self::ledger_table();
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM `{$table}` WHERE option_name=%s",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||self::ledger_connection(false)!==$cid)return null;
   $rows=maybe_unserialize($raw);return is_array($rows)?$rows:null;
  }

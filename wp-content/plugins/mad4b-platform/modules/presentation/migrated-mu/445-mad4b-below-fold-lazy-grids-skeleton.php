@@ -59,6 +59,25 @@ if (!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1', false)) {
             if (function_exists('mad4b_nav_grid_requires_native_ssr') && mad4b_nav_grid_requires_native_ssr($settings)) {
                 return true;
             }
+            if (class_exists('MAD4B_Company_Adaptive_Listing_Policy_V1', false)
+                && method_exists('MAD4B_Company_Adaptive_Listing_Policy_V1', 'parent_context')
+                && MAD4B_Company_Adaptive_Listing_Policy_V1::parent_context()) {
+                return true;
+            }
+            if (function_exists('jet_engine')) {
+                $je = jet_engine();
+                $je_data = is_object($je) ? ($je->listings->data ?? null) : null;
+                if (is_object($je_data) && method_exists($je_data, 'get_current_object')) {
+                    $je_obj = $je_data->get_current_object();
+                    $je_qid = (int) get_queried_object_id();
+                    if ($je_obj instanceof WP_Post && (int) $je_obj->ID > 0 && (int) $je_obj->ID !== $je_qid) {
+                        return true;
+                    }
+                    if ($je_obj instanceof WP_Term && (int) $je_obj->term_id > 0 && (int) $je_obj->term_id !== $je_qid) {
+                        return true;
+                    }
+                }
+            }
             if (class_exists('MAD4B_Tour_Highlights_V1', false)
                 && method_exists('MAD4B_Tour_Highlights_V1', 'is_inside_related_group')
                 && MAD4B_Tour_Highlights_V1::is_inside_related_group()) {
