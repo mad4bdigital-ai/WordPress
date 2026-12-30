@@ -67,8 +67,23 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                 $prop_id = absint(get_post_meta($tour_id, 'related_property_id', true));
             }
             if ($prop_id <= 0) { return []; }
+            $tour_pkgs = wp_get_object_terms($tour_id, 'package_levels', ['fields' => 'ids']);
+            $fallback_pkgs = (!is_wp_error($tour_pkgs) && is_array($tour_pkgs)) ? array_map('intval', $tour_pkgs) : [];
+            if (empty($fallback_pkgs)) {
+                $rate_pkgs = $wpdb->get_col($wpdb->prepare(
+                    "SELECT DISTINCT pm_pkg.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm_t ON pm_t.post_id = p.ID AND pm_t.meta_key = 'related_tour_id' AND pm_t.meta_value = %s INNER JOIN {$wpdb->postmeta} pm_pkg ON pm_pkg.post_id = p.ID AND pm_pkg.meta_key = 'related_package_term_id' WHERE p.post_type = 'tour-rates' AND p.post_status IN ('publish','draft') AND pm_pkg.meta_value <> ''",
+                    (string) $tour_id
+                ));
+                $fallback_pkgs = array_values(array_unique(array_filter(array_map('intval', (array) $rate_pkgs))));
+            }
             if (class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
-                $bridged = MAD4B_Unit_Tier_Pricing_Bridge_V1::resolve_by_package([$prop_id], $markup_factor);
+                $prop_ids = class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)
+                    ? MAD4B_Tour_Component_Rate_Engine_V1::resolve_tour_properties($tour_id)
+                    : [$prop_id];
+                if (empty($prop_ids)) { $prop_ids = [$prop_id]; }
+                $bridged = MAD4B_Unit_Tier_Pricing_Bridge_V1::resolve_by_package($prop_ids, $markup_factor, '', [
+                    'fallback_package_term_ids' => $fallback_pkgs,
+                ]);
                 if (!empty($bridged)) { return $bridged; }
             }
             $unit_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("
@@ -1447,7 +1462,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.10';
+        public const SCHEMA_VERSION = '20261230.11';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
         public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
         public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
@@ -1764,4 +1779,224 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         }
     }
     MAD4B_Property_Reference_Fallback_Policy_V1::boot();
+}
+
+if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
+    final class MAD4B_Tour_Component_Rate_Engine_V1
+    {
+        const VERSION = '1.0.0';
+        const SUPPORTED_MODES = ['cruise_tour', 'tour'];
+
+        public static function normalize_id_list($raw): array
+        {
+            if (is_array($raw)) {
+                return array_values(array_unique(array_filter(array_map('intval', $raw))));
+            }
+            if (is_numeric($raw) && (int) $raw > 0) {
+                return [(int) $raw];
+            }
+            if (is_string($raw) && trim($raw) !== '') {
+                $maybe = @maybe_unserialize($raw);
+                if (is_array($maybe)) {
+                    return array_values(array_unique(array_filter(array_map('intval', $maybe))));
+                }
+                if (strpos($raw, ',') !== false) {
+                    return array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+                }
+            }
+            return [];
+        }
+
+        public static function resolve_tour_properties(int $tour_id): array
+        {
+            $ids = [];
+            if (class_exists('MAD4B_Nile_Board_Property_Inheritance_V1', false)) {
+                $p = (int) MAD4B_Nile_Board_Property_Inheritance_V1::property($tour_id);
+                if ($p > 0) { $ids[] = $p; }
+            }
+            foreach (['related_property_id', 'related_properties', 'tour_properties', '_mad4b_parent_property_id'] as $mk) {
+                $ids = array_merge($ids, self::normalize_id_list(get_post_meta($tour_id, $mk, true)));
+            }
+            return array_values(array_unique(array_filter($ids, static fn($pid) => $pid > 0 && get_post_type($pid) === 'properties')));
+        }
+
+        public static function resolve_tour_transports(int $tour_id): array
+        {
+            $ids = [];
+            foreach (['vehicles_transport_services', 'train_transport_services', 'air_transport_services', 'transport_services_options', 'related_transport_id'] as $mk) {
+                $ids = array_merge($ids, self::normalize_id_list(get_post_meta($tour_id, $mk, true)));
+            }
+            return array_values(array_unique(array_filter($ids, static fn($tid) => $tid > 0 && get_post_type($tid) === 'transportations')));
+        }
+
+        public static function resolve_tour_package_terms(int $tour_id): array
+        {
+            global $wpdb;
+            $pkgs = wp_get_object_terms($tour_id, 'package_levels', ['fields' => 'ids']);
+            if (!is_wp_error($pkgs) && !empty($pkgs)) {
+                return array_values(array_unique(array_map('intval', $pkgs)));
+            }
+            $rate_pkgs = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT pm_pkg.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm_t ON pm_t.post_id = p.ID AND pm_t.meta_key = 'related_tour_id' AND pm_t.meta_value = %s INNER JOIN {$wpdb->postmeta} pm_pkg ON pm_pkg.post_id = p.ID AND pm_pkg.meta_key = 'related_package_term_id' WHERE p.post_type = 'tour-rates' AND p.post_status IN ('publish','draft') AND pm_pkg.meta_value <> ''",
+                (string) $tour_id
+            ));
+            return array_values(array_unique(array_filter(array_map('intval', (array) $rate_pkgs))));
+        }
+
+        public static function resolve_transport_component(int $transport_id, string $target_currency = 'USD'): array
+        {
+            $fmap = class_exists('MAD4B_Property_Reference_Fallback_Policy_V1', false)
+                ? MAD4B_Property_Reference_Fallback_Policy_V1::field_map_for_post_type('transportations')
+                : ['price_keys' => ['trans_start_price', 'trans_start_price_quote'], 'currency_key' => '_mad4b_direct_price_currency_v1', 'cost_keys_protected' => []];
+            $cur_key = (string) ($fmap['currency_key'] ?? '_mad4b_direct_price_currency_v1');
+            $cur = strtoupper(trim((string) get_post_meta($transport_id, $cur_key, true))) ?: 'USD';
+            $keys = array_merge((array) ($fmap['cost_keys_protected'] ?? []), (array) ($fmap['price_keys'] ?? ['trans_start_price', 'trans_start_price_quote']));
+            foreach (array_unique($keys) as $k) {
+                $v = get_post_meta($transport_id, (string) $k, true);
+                if (is_numeric($v) && (float) $v > 0) {
+                    $conv = class_exists('MAD4B_Property_Reference_Fallback_Policy_V1', false)
+                        ? MAD4B_Property_Reference_Fallback_Policy_V1::convert_if_needed((float) $v, $cur, $target_currency)
+                        : ['amount' => round((float) $v, 2), 'currency' => $cur];
+                    $is_cost = in_array($k, (array) ($fmap['cost_keys_protected'] ?? []), true);
+                    return [
+                        'transport_id' => $transport_id,
+                        'amount' => $conv['amount'],
+                        'currency' => $conv['currency'],
+                        'field_hit' => (string) $k,
+                        'is_contracted' => $is_cost,
+                        'requires_reservations_review' => !$is_cost,
+                    ];
+                }
+            }
+            return ['transport_id' => $transport_id, 'amount' => 0.0, 'currency' => $target_currency, 'field_hit' => 'missing', 'is_contracted' => false, 'requires_reservations_review' => true];
+        }
+
+        public static function resolve_tour_components(int $tour_id, string $season = 'winter', string $target_currency = 'USD'): array
+        {
+            $tour_mode = strtolower(trim((string) get_post_meta($tour_id, 'tour_mode', true)));
+            $prop_ids = self::resolve_tour_properties($tour_id);
+            $trans_ids = self::resolve_tour_transports($tour_id);
+            $pkg_ids = self::resolve_tour_package_terms($tour_id);
+            $policy = get_option('mad4b_company_global_profit_policy_v1', []);
+            $markup_pct = isset($policy['markup_percent']) && is_numeric($policy['markup_percent']) ? (float) $policy['markup_percent'] : 20.0;
+            $markup_factor = round(1.0 + ($markup_pct / 100.0), 4);
+
+            $units_by_pkg = [];
+            $excluded = [];
+            if (!empty($prop_ids) && class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
+                $units_by_pkg = MAD4B_Unit_Tier_Pricing_Bridge_V1::resolve_by_package($prop_ids, $markup_factor, '', [
+                    'season' => $season,
+                    'target_currency' => $target_currency,
+                    'fallback_package_term_ids' => $pkg_ids,
+                ]);
+                foreach ($prop_ids as $pid) {
+                    foreach (MAD4B_Unit_Tier_Pricing_Bridge_V1::units_for_property($pid, '', $season, $target_currency, $pkg_ids) as $u) {
+                        if ((float) ($u['costs']['double_cost'] ?? 0) <= 0) {
+                            $excluded[] = ['unit_id' => (int) $u['unit_id'], 'title' => (string) $u['title'], 'reason' => (string) ($u['costs']['source'] ?? 'on_request')];
+                        }
+                    }
+                }
+            }
+
+            $transports = [];
+            $trans_total = 0.0;
+            foreach ($trans_ids as $tid) {
+                $tc = self::resolve_transport_component($tid, $target_currency);
+                $transports[] = $tc;
+                $trans_total += (float) $tc['amount'];
+            }
+
+            $guide_opt = get_option('mad4b_guide_daily_base_cost_v1', []);
+            $guide_active = !empty($guide_opt['commercial_activation']);
+
+            return [
+                'tour_id' => $tour_id,
+                'tour_mode' => $tour_mode,
+                'season' => $season,
+                'target_currency' => $target_currency,
+                'markup_factor' => $markup_factor,
+                'property_ids' => $prop_ids,
+                'package_term_ids' => $pkg_ids,
+                'units_by_package' => $units_by_pkg,
+                'excluded_on_request_units' => $excluded,
+                'transports' => $transports,
+                'transport_total' => round($trans_total, 2),
+                'guide_commercial_activation' => $guide_active,
+                'guide_status' => $guide_active ? 'active' : 'guide_pending_activation',
+                'tour_start_cost' => (float) get_post_meta($tour_id, 'tour_start_cost', true),
+                'tour_start_price' => (float) get_post_meta($tour_id, 'start_price', true),
+            ];
+        }
+
+        public static function preview_rate_generation(int $tour_id, string $season = 'winter', string $target_currency = 'USD'): array
+        {
+            global $wpdb;
+            $comp = self::resolve_tour_components($tour_id, $season, $target_currency);
+            $existing = $wpdb->get_results($wpdb->prepare(
+                "SELECT p.ID,
+                        MAX(CASE WHEN pm.meta_key='related_package_term_id' THEN pm.meta_value END) AS pkg_id,
+                        MAX(CASE WHEN pm.meta_key='related_program_term_id' THEN pm.meta_value END) AS prog_id,
+                        MAX(CASE WHEN pm.meta_key='double_price' THEN pm.meta_value END) AS double_price
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pt ON pt.post_id = p.ID AND pt.meta_key = 'related_tour_id' AND pt.meta_value = %s
+                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+                 WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
+                 GROUP BY p.ID ORDER BY p.ID ASC",
+                (string) $tour_id
+            ), ARRAY_A);
+
+            $rows = [];
+            $would_change = 0;
+            foreach ((array) $existing as $ex) {
+                $pk = (int) ($ex['pkg_id'] ?? 0);
+                $proposed = null;
+                $basis = 'no_component_price_resolved';
+                if (isset($comp['units_by_package'][$pk])) {
+                    $u = $comp['units_by_package'][$pk];
+                    $proposed = [
+                        'single_price' => (int) round($u['single_price'] + $comp['transport_total']),
+                        'double_price' => (int) round($u['double_price'] + $comp['transport_total']),
+                        'triple_price' => (int) round($u['triple_price'] + $comp['transport_total']),
+                    ];
+                    $basis = $u['basis'] . ($comp['transport_total'] > 0 ? '+transport(' . $comp['transport_total'] . ')' : '');
+                } elseif ($comp['tour_start_cost'] > 0) {
+                    $dbl = (int) round(($comp['tour_start_cost'] * $comp['markup_factor']) + $comp['transport_total']);
+                    $proposed = [
+                        'single_price' => (int) round($dbl * 1.63),
+                        'double_price' => $dbl,
+                        'triple_price' => (int) round($dbl * 0.98),
+                    ];
+                    $basis = 'tour_start_cost(' . $comp['tour_start_cost'] . ')_x_' . $comp['markup_factor'];
+                }
+                $cur_dbl = (int) round((float) ($ex['double_price'] ?? 0));
+                if ($proposed && $proposed['double_price'] !== $cur_dbl) { $would_change++; }
+                $rows[] = [
+                    'rate_id' => (int) $ex['ID'],
+                    'pkg' => $pk,
+                    'prog' => (int) ($ex['prog_id'] ?? 0),
+                    'current_double' => $cur_dbl,
+                    'proposed_double' => $proposed ? $proposed['double_price'] : null,
+                    'proposed_single' => $proposed ? $proposed['single_price'] : null,
+                    'proposed_triple' => $proposed ? $proposed['triple_price'] : null,
+                    'basis' => $basis,
+                ];
+            }
+
+            return [
+                'version' => self::VERSION,
+                'tour_id' => $tour_id,
+                'tour_mode' => $comp['tour_mode'],
+                'season' => $season,
+                'currency' => $target_currency,
+                'property_ids' => $comp['property_ids'],
+                'units_by_package' => $comp['units_by_package'],
+                'excluded_on_request_units' => $comp['excluded_on_request_units'],
+                'transport_total' => $comp['transport_total'],
+                'guide_status' => $comp['guide_status'],
+                'published_rates_count' => count($rows),
+                'rates_would_change' => $would_change,
+                'sample_rows' => array_slice($rows, 0, 4),
+            ];
+        }
+    }
 }
