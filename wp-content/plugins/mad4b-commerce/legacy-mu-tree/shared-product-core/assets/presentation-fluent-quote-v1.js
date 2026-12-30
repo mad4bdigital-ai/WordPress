@@ -1067,7 +1067,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       stateObj.fxByCur=stateObj.fxByCur||{};
       if(Number(data.fx_usd_to_target)>0)stateObj.fxByCur[dispCur]=Number(data.fx_usd_to_target);
       const rateGrid=document.querySelector('.jet-listing-grid__items.jet-listing-grid--46402[data-queried-id="'+rateId+'|WP_Post"]');
-      const tplStagesHost=document.querySelector('#mad4b-tour-section-59e3135 .elementor-25183 .e-con-inner')||document.querySelector('.elementor-25183 .e-con-inner');
+      const tplStagesHost=document.querySelector('#mad4b-tour-section-59e3135 [class*="elementor-"] .e-con-inner')||document.querySelector('[data-elementor-type="loop-item"] .e-con-inner, .mad4b-accom-stages-host .e-con-inner');
       if(tplStagesHost&&Array.isArray(data.stages)&&data.stages.length){
        let sbox=tplStagesHost.querySelector('.mad4b-accom-stages-box');
        if(!sbox){

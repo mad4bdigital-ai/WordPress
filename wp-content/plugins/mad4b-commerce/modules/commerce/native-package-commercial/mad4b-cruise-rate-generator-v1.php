@@ -17,8 +17,8 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                 'allow_default_season_fallback' => false,
                 'duration_to_program_map' => [168 => 2348, 169 => 2349, 444 => 2350],
                 'seasons' => [
-                    ['term_id' => 2731, 'slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
-                    ['term_id' => 2736, 'slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
+                    ['term_id' => (int) (function_exists('get_term_by') && ($t = get_term_by('slug', 'summer', 'tour-seasons')) ? $t->term_id : get_option('mad4b_season_term_summer', 0)), 'slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
+                    ['term_id' => (int) (function_exists('get_term_by') && ($t = get_term_by('slug', 'winter', 'tour-seasons')) ? $t->term_id : get_option('mad4b_season_term_winter', 0)), 'slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
                 ],
             ];
             $saved = get_option(self::CONFIG_OPT, []);
@@ -2399,7 +2399,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                         'fingerprint' => $fp,
                         'source' => 'mad4b-component-pricing-v1',
                         'site' => 'central',
-                        'domain' => 'tours.dev.mad4b.com',
+                        'domain' => (string) (function_exists('wp_parse_url') && function_exists('home_url') ? (wp_parse_url(home_url('/'), PHP_URL_HOST) ?: '') : ''),
                         'code' => 'unit_web_reference_fallback_active',
                         'severity' => 'medium',
                         'title' => sprintf('[central] Unit #%d (%s) using %s pending Reservations cost (%s %s)', $unit_id, trim(html_entity_decode((string) get_the_title($unit_id), ENT_QUOTES, 'UTF-8')), $res['price_source'], $res['amount'], $res['currency']),
@@ -2701,7 +2701,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
         public static function scan_and_notify_gaps(array $focus_tour_ids = [60617, 60437]): array
         {
             global $wpdb;
-            $domain = 'tours.dev.mad4b.com';
+            $domain = (string) (function_exists('wp_parse_url') && function_exists('home_url') ? (wp_parse_url(home_url('/'), PHP_URL_HOST) ?: '') : '');
             $src = 'mad4b-component-pricing-v1';
             $notifs = [];
             $mk = static function (string $code, string $key, string $severity, string $title, int $count, array $samples = []) use ($domain, $src): array {

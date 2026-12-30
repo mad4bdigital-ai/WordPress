@@ -194,8 +194,9 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                     ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
                 INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                INNER JOIN {$wpdb->terms} t_pt ON t_pt.term_id = tt.term_id
                 WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-                  AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
+                  AND tt.taxonomy = 'property-types' AND t_pt.slug IN ('nile-cruise', 'nile-cruises')
             ");
             $out = [];
             foreach ($cruise_ids as $cid) {
@@ -407,15 +408,16 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_rates_missing_package_levels' => 0,
         ];
 
-        // 1. EN published Nile Cruises (property-types term_id = 2150)
+        // 1. EN published Nile Cruises (resolved by property-types slug)
         $cruise_ids = $wpdb->get_col("
             SELECT DISTINCT p.ID FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->prefix}icl_translations t
                 ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                INNER JOIN {$wpdb->terms} t_pt ON t_pt.term_id = tt.term_id
             WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-              AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
+              AND tt.taxonomy = 'property-types' AND t_pt.slug IN ('nile-cruise', 'nile-cruises')
             ORDER BY p.ID ASC
         ");
         $summary['cruise_total_en'] = count($cruise_ids);
