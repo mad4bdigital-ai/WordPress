@@ -471,6 +471,13 @@
         "tours-and-activities"
       ],
       "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php": {
+      "models": [
+        "tour_type",
+        "tours-and-activities"
+      ],
+      "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     }
   }
 }
