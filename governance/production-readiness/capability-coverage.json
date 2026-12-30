@@ -42660,6 +42660,82 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing managed Skills lifecycle and WordPress site-profile controls apply; this record does not authorize mutations or production promotion.",
       "review_rationale": "Exact current source reviewed: seeder declares SEED_VERSION 35 matching manifest seed_version 35 with 22 unique skill entries (adds tour-orchestrate-lifecycle via d6c735e3bb) and retains exact_enrolled_site and origin_enrolled checks. Source identity pinned to inspected Git blob; downstream CI regressions and site authorization remain independently required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "cfbf7c53fe92cf80941970c2317073fe00537495",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "AUTOMATION-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Repository source review only; independent owner and site release authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform bootstrap and governed discovery controls apply; this non-authorizing source review does not grant production or mutation authority.",
+      "review_rationale": "Exact version-normalized (0.4.216) bootstrap reviewed for single-line MAD4B_SCP_Agentic_Discovery_Alerts::register() include; downstream CI regressions and independent owner authorization remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php",
+      "source_blob_sha": "da65d7871c016e9c319e15e30c97c850cbda2ad4",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/test_content_readiness_trait_parity.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing AI, localization, and provider read-only discovery controls cover this trait; no new runtime write authority or release approval is granted.",
+      "review_rationale": "Exact current blob da65d7871c016e9c319e15e30c97c850cbda2ad4 registered for CI-only parity verification under test_content_readiness_trait_parity.py; independent live authorization remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e6e6c323bbc64b49ef2db10007446e1ab5eb7bc3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Repository source review only; independent owner and site release authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform bootstrap and read-only perf parity/planner audit controls apply; no new runtime write authority or production approval is granted.",
+      "review_rationale": "Exact version-normalized (0.4.216) bootstrap reviewed after peeling agentic alerts include for conditional perf parity audit and site optimization planner includes; downstream CI regressions and independent owner authorization remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "7a873fc21095862f4ce7a0664fe1d4fc5a9bf635",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Repository source review only; independent owner and site release authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform bootstrap and tenant native ownership loader controls apply; no new runtime write authority or production approval is granted.",
+      "review_rationale": "Exact version-normalized (0.4.214) bootstrap reviewed for tenant native ownership bridge include after peeling agentic alerts and perf parity/planner includes; downstream CI regressions and independent owner authorization remain required."
     }
   ],
   "code_change_rules": {
