@@ -12,7 +12,7 @@ if (!class_exists('MAD4B_Entity_Policy_Registry_V1', false)) {
         public static function boot(): void {
             add_action('rest_api_init', [self::class, 'register_routes']);
             add_action(self::CRON_HOOK, static function (): void { self::scan(true); });
-            if (!wp_next_scheduled(self::CRON_HOOK)) {
+            if (function_exists('wp_next_scheduled') && function_exists('wp_schedule_event') && !wp_next_scheduled(self::CRON_HOOK)) {
                 wp_schedule_event(time() + 300, 'daily', self::CRON_HOOK);
             }
         }
