@@ -2,12 +2,13 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.7.0
+ * Version: 1.8.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.7.0';
+        const VERSION = '1.8.0';
+        const RESOLVERS_FILTER = 'mad4b_scp_live_field_resolvers';
         const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
         const VEH_CAP_META = '_mad4b_vehicle_capacities_web_ref_v1';
         const MAPS_META = '_mad4b_maps_disambiguation_v1';
@@ -194,89 +195,190 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
 
 
-        public static function reconcile_queue_against_live_state(): array {
+        public static function live_field_resolvers(): array {
+            $non_empty_meta = static fn(string $key): callable => static function (int $pid) use ($key): bool {
+                $v = get_post_meta($pid, $key, true);
+                return is_array($v) ? !empty($v) : (is_string($v) ? trim($v) !== '' : !empty($v));
+            };
+            $resolvers = [
+                'featured_image_thumbnail' => static fn(int $pid): bool => ((int) get_post_thumbnail_id($pid)) > 0,
+                'thumbnail' => static fn(int $pid): bool => ((int) get_post_thumbnail_id($pid)) > 0,
+                'missing_media' => static fn(int $pid): bool => ((int) get_post_thumbnail_id($pid)) > 0,
+                'unit_room_specific_thumbnail' => static function (int $pid): bool {
+                    $tid = (int) get_post_thumbnail_id($pid);
+                    if ($tid <= 0) { return false; }
+                    $parent = (int) wp_get_post_parent_id($pid);
+                    return $parent <= 0 || $tid !== (int) get_post_thumbnail_id($parent);
+                },
+                'gallery' => $non_empty_meta('gallery'),
+                'unit_room_specific_gallery' => static function (int $pid): bool {
+                    $g = get_post_meta($pid, 'gallery', true);
+                    $arr = is_array($g) ? array_filter(array_map('strval', $g)) : (is_string($g) && trim($g) !== '' ? array_filter(array_map('trim', explode(',', $g))) : []);
+                    if (empty($arr)) { return false; }
+                    $parent = (int) wp_get_post_parent_id($pid);
+                    if ($parent <= 0) { return true; }
+                    $pt = (string) get_post_thumbnail_id($parent);
+                    foreach ($arr as $id) { if ($id !== '' && $id !== $pt) { return true; } }
+                    return false;
+                },
+                'amenities' => static function (int $pid, string $pt): bool {
+                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
+                    if (is_array($am) && !empty($am)) { return true; }
+                    if ($pt === 'units') {
+                        $parent = (int) wp_get_post_parent_id($pid);
+                        if ($parent > 0) {
+                            $pam = wp_get_object_terms($parent, 'amenities', ['fields' => 'ids']);
+                            return is_array($pam) && !empty($pam);
+                        }
+                    }
+                    return false;
+                },
+                'missing_amenities' => static function (int $pid, string $pt): bool {
+                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
+                    return is_array($am) && !empty($am);
+                },
+                'missing_capacity' => static function (int $pid): bool {
+                    $cap = get_post_meta($pid, self::VEH_CAP_META, true);
+                    if (is_array($cap) && !empty($cap['vehicles'])) { return true; }
+                    return trim((string) get_post_meta($pid, 'trans_capacity', true)) !== '';
+                },
+                'vehicle_capacity' => static function (int $pid): bool {
+                    $cap = get_post_meta($pid, self::VEH_CAP_META, true);
+                    if (is_array($cap) && !empty($cap['vehicles'])) { return true; }
+                    return trim((string) get_post_meta($pid, 'trans_capacity', true)) !== '';
+                },
+                'direct_cost' => static function (int $pid): bool {
+                    foreach (['trans_cost_amount', 'trans_start_cost', 'direct_cost', '_mad4b_direct_cost'] as $mk) {
+                        $v = get_post_meta($pid, $mk, true);
+                        if ($v !== '' && $v !== null && (float) $v > 0) { return true; }
+                    }
+                    return false;
+                },
+                'supplier_cost' => static function (int $pid): bool {
+                    foreach (['trans_cost_amount', 'trans_start_cost', 'direct_cost', '_mad4b_direct_cost'] as $mk) {
+                        $v = get_post_meta($pid, $mk, true);
+                        if ($v !== '' && $v !== null && (float) $v > 0) { return true; }
+                    }
+                    return false;
+                },
+                'cost_or_web_offer' => static function (int $pid): bool {
+                    foreach (['trans_cost_amount', 'trans_start_cost', 'direct_cost', '_mad4b_direct_cost'] as $mk) {
+                        $v = get_post_meta($pid, $mk, true);
+                        if ($v !== '' && $v !== null && (float) $v > 0) { return true; }
+                    }
+                    return false;
+                },
+                'web_offer_reference' => static function (int $pid): bool {
+                    $wf = get_post_meta($pid, '_mad4b_web_fetch_candidates_v1', true);
+                    return is_array($wf) && !empty($wf['urls']);
+                },
+                'missing_identity' => static function (int $pid): bool {
+                    $m = get_post_meta($pid, self::MAPS_META, true);
+                    return is_array($m) && !empty($m['city_verified']);
+                },
+                'room_types' => static function (int $pid): bool {
+                    $rt = get_post_meta($pid, 'room_types', true);
+                    if (is_array($rt) ? !empty($rt) : trim((string) $rt) !== '') { return true; }
+                    $children = get_posts(['post_type' => 'units', 'post_parent' => $pid, 'fields' => 'ids', 'posts_per_page' => 1, 'post_status' => 'any']);
+                    return !empty($children);
+                },
+                'mad4b_property_cruise_runs_v1' => $non_empty_meta('mad4b_property_cruise_runs_v1'),
+            ];
+            return (array) apply_filters(self::RESOLVERS_FILTER, $resolvers);
+        }
+
+        public static function reconcile_queue_against_live_state(array $statuses = []): array {
             $scp = get_option(self::JOBS_OPT, []);
             if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
                 return ['ok' => false, 'reason' => 'no_jobs_option'];
             }
+            $resolvers = self::live_field_resolvers();
             $commercial_only = ['cost_or_web_offer', 'direct_cost', 'web_offer_reference', 'supplier_cost', 'room_types', 'mad4b_property_cruise_runs_v1'];
             $now = gmdate('c');
             $checked = 0; $pruned_fields = 0; $moved_resolved = 0; $moved_pending_commercial = 0;
+            $by_status_checked = []; $by_field_pruned = [];
             foreach ($scp['jobs'] as $i => $j) {
-                if (!is_array($j) || ($j['status'] ?? '') !== 'queued') { continue; }
+                if (!is_array($j)) { continue; }
+                $st = (string) ($j['status'] ?? '');
+                if ($st === 'resolved') { continue; }
+                if (!empty($statuses) && !in_array($st, $statuses, true)) { continue; }
                 $pid = (int) ($j['entity_id'] ?? ($j['post_id'] ?? 0));
                 if ($pid <= 0) { continue; }
                 $checked++;
+                $by_status_checked[$st] = ($by_status_checked[$st] ?? 0) + 1;
                 $pt = (string) get_post_type($pid);
-                $has_thumb = ((int) get_post_thumbnail_id($pid)) > 0;
-                $gal = get_post_meta($pid, 'gallery', true);
-                $has_gal = is_array($gal) ? !empty($gal) : (is_string($gal) && trim($gal) !== '');
-                $has_am = true;
-                if ($pt === 'properties') {
-                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
-                    $has_am = is_array($am) && !empty($am);
-                } elseif ($pt === 'units') {
-                    $am = wp_get_object_terms($pid, 'amenities', ['fields' => 'ids']);
-                    $parent = (int) wp_get_post_parent_id($pid);
-                    $has_am = (is_array($am) && !empty($am)) || ($parent > 0 && !empty(wp_get_object_terms($parent, 'amenities', ['fields' => 'ids'])));
-                }
-                $has_cap = true;
-                if ($pt === 'transportations') {
-                    $cap = get_post_meta($pid, self::VEH_CAP_META, true);
-                    $has_cap = is_array($cap) && !empty($cap['vehicles']);
-                }
                 $mf_key = isset($j['missing_fields']) ? 'missing_fields' : (isset($j['gaps']) ? 'gaps' : 'missing_fields');
                 $orig_mf = array_values(array_unique(array_map('strval', (array) ($j[$mf_key] ?? []))));
-                $new_mf = [];
+                $new_mf = []; $verified_now = [];
                 foreach ($orig_mf as $f) {
                     $fl = strtolower(trim($f));
-                    if (($fl === 'featured_image_thumbnail' || $fl === 'thumbnail' || $fl === 'missing_media') && $has_thumb) { $pruned_fields++; continue; }
-                    if ($fl === 'gallery' && $has_gal) { $pruned_fields++; continue; }
-                    if (($fl === 'amenities' || $fl === 'missing_amenities') && $has_am) { $pruned_fields++; continue; }
-                    if (($fl === 'missing_capacity' || $fl === 'vehicle_capacity') && $has_cap) { $pruned_fields++; continue; }
+                    $fn = $resolvers[$fl] ?? null;
+                    if (is_callable($fn) && (bool) $fn($pid, $pt)) {
+                        $pruned_fields++;
+                        $by_field_pruned[$fl] = ($by_field_pruned[$fl] ?? 0) + 1;
+                        $verified_now[] = $f;
+                        continue;
+                    }
+                    // Fallback generic non-empty meta check for arbitrary custom field keys
+                    if ($fn === null && preg_match('/^[a-z0-9_]+$/', $fl)) {
+                        $mv = get_post_meta($pid, $fl, true);
+                        if (is_array($mv) ? !empty($mv) : (is_string($mv) ? trim($mv) !== '' : !empty($mv))) {
+                            $pruned_fields++;
+                            $by_field_pruned[$fl] = ($by_field_pruned[$fl] ?? 0) + 1;
+                            $verified_now[] = $f;
+                            continue;
+                        }
+                    }
                     $new_mf[] = $f;
                 }
-                $scp['jobs'][$i][$mf_key] = $new_mf;
-                $only_commercial = !empty($new_mf);
-                foreach ($new_mf as $f) {
-                    if (!in_array(strtolower(trim($f)), $commercial_only, true)) {
-                        $only_commercial = false;
-                        break;
-                    }
+                if (count($new_mf) !== count($orig_mf)) {
+                    $scp['jobs'][$i][$mf_key] = $new_mf;
+                    $scp['jobs'][$i]['self_check_verified_fields'] = array_values(array_unique(array_merge((array) ($j['self_check_verified_fields'] ?? []), $verified_now)));
+                    $scp['jobs'][$i]['self_check_at'] = $now;
                 }
-                if (empty($new_mf) && $has_thumb && $has_gal && $has_am) {
+                if ($st === 'queued' && empty($new_mf) && !empty($orig_mf)) {
                     $scp['jobs'][$i]['status'] = 'resolved';
                     $scp['jobs'][$i]['resolved_at'] = $now;
                     $scp['jobs'][$i]['updated_at'] = $now;
                     $scp['jobs'][$i]['audit_trail'][] = [
                         'stage' => 'self_reconciled_resolved',
                         'at' => $now,
-                        'note' => 'Self-check verified live thumbnail, gallery, and amenities with zero remaining missing fields.',
+                        'note' => 'Generalized self-check verified all missing fields live.',
                     ];
                     $moved_resolved++;
-                } elseif ($only_commercial && $has_thumb && $has_gal && $has_am) {
-                    $scp['jobs'][$i]['status'] = 'completed_media_amenities_pending_commercial';
-                    $scp['jobs'][$i]['updated_at'] = $now;
-                    $scp['jobs'][$i]['audit_trail'][] = [
-                        'stage' => 'self_reconciled_pending_commercial',
-                        'at' => $now,
-                        'note' => sprintf('Self-check verified live thumbnail, gallery, and amenities; remaining commercial/human fields: %s.', implode(', ', $new_mf)),
-                    ];
-                    $moved_pending_commercial++;
+                } elseif ($st === 'queued' && !empty($new_mf)) {
+                    $only_commercial = true;
+                    foreach ($new_mf as $f) {
+                        if (!in_array(strtolower(trim($f)), $commercial_only, true)) { $only_commercial = false; break; }
+                    }
+                    if ($only_commercial) {
+                        $scp['jobs'][$i]['status'] = 'completed_media_amenities_pending_commercial';
+                        $scp['jobs'][$i]['updated_at'] = $now;
+                        $scp['jobs'][$i]['audit_trail'][] = [
+                            'stage' => 'self_reconciled_pending_commercial',
+                            'at' => $now,
+                            'note' => 'Generalized self-check verified non-commercial fields; remaining: ' . implode(', ', $new_mf),
+                        ];
+                        $moved_pending_commercial++;
+                    }
                 } elseif (count($new_mf) !== count($orig_mf)) {
                     $scp['jobs'][$i]['updated_at'] = $now;
                     $scp['jobs'][$i]['audit_trail'][] = [
                         'stage' => 'self_reconciled_fields_pruned',
                         'at' => $now,
-                        'note' => sprintf('Pruned fulfilled fields from live check; remaining: %s.', implode(', ', $new_mf)),
+                        'note' => sprintf('Generalized self-check pruned [%s]; remaining: [%s].', implode(', ', $verified_now), implode(', ', $new_mf)),
                     ];
                 }
             }
             $summary = [
-                'checked_queued' => $checked,
+                'version' => self::VERSION,
+                'checked_jobs' => $checked,
+                'by_status_checked' => $by_status_checked,
                 'pruned_fields' => $pruned_fields,
+                'by_field_pruned' => $by_field_pruned,
                 'moved_resolved' => $moved_resolved,
                 'moved_pending_commercial' => $moved_pending_commercial,
+                'resolvers_count' => count($resolvers),
                 'at' => $now,
             ];
             $scp['last_self_reconcile'] = $summary;
