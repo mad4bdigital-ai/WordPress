@@ -144,6 +144,9 @@ final class MAD4B_Grid_Shapes {
 [dir=rtl] [id="tour_rates_accordion"] .m4-parts[data-shape=accordion]>.m4-part b{background-position:right top,right bottom}
 }
 .m4-parts>.m4-part[hidden]{display:none!important}
+.jet-listing-grid>.m4-retry{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;width:auto;min-height:2.25rem;margin:.75rem 0;padding:.45rem 1rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.9rem;font-weight:600;line-height:1.2;cursor:pointer;opacity:.88;transition:opacity .15s ease}
+.jet-listing-grid>.m4-retry:hover,.jet-listing-grid>.m4-retry:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.jet-listing-grid>.m4-retry[hidden]{display:none!important}
 </style>
 <?php
     }
@@ -212,42 +215,156 @@ function hydrate(el){
 }
 
 // A network failure removes the loading class but leaves the native loader in place.
-const watched=new WeakSet(),attempted=new WeakSet();
+const watched=new WeakSet(),autoRetried=new WeakSet(),inFlight=new WeakSet();
 function observeGrid(grid){
  if(watched.has(grid)||!grid.matches('.jet-listing-grid--lazy-load[data-lazy-load]'))return;
  const widget=grid.closest('.elementor-widget-jet-listing-grid');
  if(!widget||widget.querySelector('.jet-listing-grid')!==grid)return;
  watched.add(grid);
+ let sawLoading=grid.classList.contains('jet-listing-grid-loading');
+ let safetyTimer=0;
+ function clearTimer(){if(safetyTimer){clearTimeout(safetyTimer);safetyTimer=0;}}
+ function hasContent(){
+  return !!grid.querySelector('.jet-listing-grid__items,.jet-listing-not-found');
+ }
  function failed(){
-  return grid.isConnected && grid.classList.contains('jet-listing-grid--lazy-load') &&
+  return sawLoading && grid.isConnected && grid.classList.contains('jet-listing-grid--lazy-load') &&
    !grid.classList.contains('jet-listing-grid-loading') &&
    !!grid.querySelector(':scope > .jet-listing-grid__loader') &&
-   !grid.querySelector('.jet-listing-grid__items,.jet-listing-not-found');
+   !hasContent();
  }
- function retry(){
-  if(!failed())return;
-  if(!window.jQuery||!window.JetEngine?.widgetListingGrid){offer();return;}
+ function parseJson(raw){
+  if(!raw)return {};
+  if(typeof raw==='object')return raw;
+  try{return JSON.parse(raw);}catch{return {};}
+ }
+ function failCleanup(){
+  clearTimer();
+  inFlight.delete(grid);
+  if(window.JetEngine)window.JetEngine.lazyLoading=false;
+  grid.classList.remove('jet-listing-grid-loading');
+  offer();
+ }
+ function doneCleanup($container,opts,res){
+  clearTimer();
+  inFlight.delete(grid);
+  const $=window.jQuery;
+  const je=window.JetEngine;
+  grid.classList.remove('jet-listing-grid-loading');
+  grid.querySelector(':scope > .m4-retry')?.remove();
+  if(!res||res.success===false||!hasContent()){
+   if(je)je.lazyLoading=false;
+   offer();
+   return;
+  }
+  let $scope=$container.closest('.elementor-widget');
+  if(!$scope.length)$scope=$container.closest('.jet-listing-grid--blocks');
+  if(!$scope.length)$scope=$container;
+  $scope.find('.jet-listing-grid').first().removeClass('jet-listing-grid--lazy-load').addClass('jet-listing-grid--lazy-load-completed');
+  if(je?.widgetListingGrid)je.widgetListingGrid($scope);
+  if(je)je.lazyLoading=false;
+  let reinit=false;
+  if(je?.isFrontend?.()&&window.JetSmartFilterSettings&&res.data){
+   if(res.data.filters_data){
+    $.each(res.data.filters_data,function(k,v){
+     if(k==='extra_props')window.JetSmartFilterSettings[k]=$.extend({},window.JetSmartFilterSettings[k],v);
+     else if(window.JetSmartFilterSettings[k]){
+      window.JetSmartFilterSettings[k]['jet-engine']=window.JetSmartFilterSettings[k]['jet-engine']
+       ?$.extend({},window.JetSmartFilterSettings[k]['jet-engine'],v):v;
+     }
+    });
+    reinit=true;
+   }
+   if(res.data.indexer_data&&window.JetSmartFilters?.setIndexedData){
+    const {provider=false,query={}}=res.data.indexer_data;
+    window.JetSmartFilters.setIndexedData(provider,query);
+   }
+  }
+  if(reinit&&window.JetSmartFilters?.reinitFilters)window.JetSmartFilters.reinitFilters();
+  $(document).trigger('jet-engine/listing-grid/after-lazy-load',[opts,res,$scope]);
+  monitor.disconnect();
+ }
+ function retry(isManual){
+  if(inFlight.has(grid))return;
+  if(!isManual && !failed())return;
+  if(!grid.isConnected||hasContent()){clearTimer();monitor.disconnect();return;}
+  const $=window.jQuery;
+  const je=window.JetEngine;
+  if(!$||(!je?.ajaxGetListing&&!je?.widgetListingGrid)){offer();return;}
+  sawLoading=true;
+  inFlight.add(grid);
   grid.querySelector(':scope > .m4-retry')?.remove();
   grid.classList.add('jet-listing-grid-loading');
-  try{window.JetEngine.widgetListingGrid(window.jQuery(widget));}
-  catch(e){grid.classList.remove('jet-listing-grid-loading');offer();}
+  clearTimer();
+  safetyTimer=setTimeout(()=>{
+   if(inFlight.has(grid)&&!hasContent())failCleanup();
+  },25000);
+  try{
+   if(je.ajaxGetListing){
+    const $w=$(widget);
+    const $g=$(grid);
+    let $container=$w.find('> .elementor-widget-container');
+    if(!$container.length)$container=$w;
+    const opts=parseJson(grid.getAttribute('data-lazy-load'));
+    let widgetSettings=parseJson(grid.getAttribute('data-widget-settings')||$w.attr('data-widget-settings')||$g.data('widget-settings')||$w.data('widget-settings'));
+    if(opts.settings_signature){
+     widgetSettings=Object.assign({},widgetSettings,{_jet_engine_settings_signature:opts.settings_signature});
+    }
+    const listingType=grid.getAttribute('data-listing-type')||$g.data('listing-type')||$w.data('listing-type')||opts.listing_type||false;
+    const elementID=$w.attr('data-id')||$w.data('id')||false;
+    je.lazyLoading=true;
+    je.ajaxGetListing({
+     handler:'get_listing',
+     container:$container,
+     masonry:false,
+     slider:false,
+     append:false,
+     elementID:elementID,
+     postID:opts.post_id||false,
+     queriedID:opts.queried_id||false,
+     query:opts.query||{},
+     widgetSettings:widgetSettings,
+     listingType:listingType,
+     preventCSS:true,
+     extraProps:opts.extra_props||false
+    },function(res){doneCleanup($container,opts,res);},failCleanup);
+   }else{
+    je.widgetListingGrid($(widget));
+    clearTimer();
+    inFlight.delete(grid);
+    grid.classList.remove('jet-listing-grid-loading');
+   }
+  }catch(e){failCleanup();}
  }
  function offer(){
-  if(!failed()||grid.querySelector(':scope > .m4-retry'))return;
+  if(!grid.isConnected||hasContent()||!grid.classList.contains('jet-listing-grid--lazy-load'))return;
+  if(grid.querySelector(':scope > .m4-retry'))return;
   const button=document.createElement('button');button.type='button';button.className='m4-retry';
   button.textContent=({ar:'إعادة تحميل هذا القسم',fr:'Recharger cette section',es:'Volver a cargar esta sección',it:'Ricarica questa sezione',de:'Abschnitt erneut laden'})[document.documentElement.lang.split('-')[0]]||'Reload this section';
-  button.addEventListener('click',retry);grid.append(button);
+  button.addEventListener('click',()=>retry(true));
+  grid.append(button);
  }
  const monitor=new MutationObserver(check);
  function check(){
-  if(!grid.classList.contains('jet-listing-grid--lazy-load')){monitor.disconnect();return;}
-  if(!failed())return;
-  if(attempted.has(grid)||!navigator.onLine){attempted.add(grid);offer();return;}
-  attempted.add(grid);setTimeout(retry,800+Math.random()*700);
+  if(!grid.isConnected||!grid.classList.contains('jet-listing-grid--lazy-load')||hasContent()){
+   clearTimer();
+   grid.querySelector(':scope > .m4-retry')?.remove();
+   monitor.disconnect();
+   return;
+  }
+  if(grid.classList.contains('jet-listing-grid-loading')){
+   sawLoading=true;
+   grid.querySelector(':scope > .m4-retry')?.remove();
+   return;
+  }
+  if(inFlight.has(grid)||!failed())return;
+  if(autoRetried.has(grid)||!navigator.onLine){offer();return;}
+  autoRetried.add(grid);
+  setTimeout(()=>retry(false),800+Math.random()*700);
  }
- monitor.observe(grid,{attributes:true,attributeFilter:['class']});check();
+ monitor.observe(grid,{attributes:true,attributeFilter:['class']});
+ check();
 }
-
 
 function scan(node){
  if(node.nodeType!==1)return;
