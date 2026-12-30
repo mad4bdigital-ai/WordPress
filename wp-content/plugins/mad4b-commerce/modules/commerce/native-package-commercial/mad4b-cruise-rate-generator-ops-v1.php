@@ -29,7 +29,21 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
             $times   = ($is_adv && !empty($dims['day_times'])) ? $dims['day_times'] : [['term_id' => 0, 'slug' => '', 'name' => '']];
             $origins = ($is_adv && !empty($dims['origins'])) ? $dims['origins'] : [['term_id' => 0, 'slug' => '', 'name' => '']];
             $rows = [];
+            $season_pricing_cache = [];
             foreach ($dims['seasons'] as $s) {
+                $s_slug = strtolower(trim((string) ($s['slug'] ?? 'winter')));
+                if (!isset($season_pricing_cache[$s_slug])) {
+                    $s_key = (strpos($s_slug, 'summer') !== false) ? 'summer' : 'winter';
+                    if (class_exists('MAD4B_Tour_Component_Rate_Engine_V1')) {
+                        $comp = MAD4B_Tour_Component_Rate_Engine_V1::resolve_tour_components((int) $dims['tour_id'], $s_key, (string) ($dims['pricing']['currency'] ?? 'USD'));
+                        $season_pricing_cache[$s_slug] = is_array($comp['units_by_package'] ?? null) && !empty($comp['units_by_package'])
+                            ? $comp['units_by_package']
+                            : (array) ($dims['unit_pricing_by_package'] ?? []);
+                    } else {
+                        $season_pricing_cache[$s_slug] = (array) ($dims['unit_pricing_by_package'] ?? []);
+                    }
+                }
+                $s_unit_pricing = $season_pricing_cache[$s_slug];
                 foreach ($dims['programs'] as $pr) {
                     foreach ($dims['packages'] as $pk) {
                         foreach ($days as $d) {
@@ -47,7 +61,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                                         'matrix_key' => $key, 'title' => implode(' · ', $parts),
                                         'tour_id' => (int) $dims['tour_id'], 'season' => $s, 'program' => $pr,
                                         'package' => $pk, 'day' => $d, 'day_time' => $t, 'origin' => $o,
-                                        'pricing' => (isset($dims['unit_pricing_by_package'][(int) $pk['term_id']]) && (int) ($dims['unit_pricing_by_package'][(int) $pk['term_id']]['double_price'] ?? 0) > 0) ? array_merge($dims['pricing'], $dims['unit_pricing_by_package'][(int) $pk['term_id']]) : $dims['pricing'], 'program_source' => $dims['program_source'], 'mode' => $mode,
+                                        'pricing' => (isset($s_unit_pricing[(int) $pk['term_id']]) && (int) ($s_unit_pricing[(int) $pk['term_id']]['double_price'] ?? 0) > 0) ? array_merge($dims['pricing'], $s_unit_pricing[(int) $pk['term_id']]) : $dims['pricing'], 'program_source' => $dims['program_source'], 'mode' => $mode,
                                     ];
                                 }
                             }
