@@ -77,7 +77,9 @@ final class MAD4B_Guide_Service_Composition_V1 {
             $title=is_scalar($row['title']??null)?trim(wp_strip_all_tags((string)$row['title'])):'';
             if (strlen($title)>240) $title=substr($title,0,240);
             $day=(string)$key;
-            $days[$day]=['key'=>$day,'number'=>$number,'title'=>$title];
+            $guideDay=is_scalar($row['mad4b_guide_day']??null)?trim((string)$row['mad4b_guide_day']):'';
+            $transferCov=is_scalar($row['mad4b_hotel_to_sights_transfer']??null)?trim((string)$row['mad4b_hotel_to_sights_transfer']):'';
+            $days[$day]=['key'=>$day,'number'=>$number,'title'=>$title,'guide_day'=>$guideDay,'transfer'=>$transferCov];
             // Repeater row numbers are not day numbers: a one-day desert
             // excursion may contain many hourly stops. Require an explicit
             // "Day/Jour/Día/Tag/Giorno N" label on EVERY multi-row stage.

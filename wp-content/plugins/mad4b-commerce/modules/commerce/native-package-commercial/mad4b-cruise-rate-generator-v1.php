@@ -371,7 +371,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.1';
+        public const VERSION = '20261230.2';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
 
         public static function boot(): void
@@ -607,6 +607,70 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                     if ($added > 0) {
                         $wpdb->update($tx_table, ['meta_fields' => maybe_serialize($tx_fields)], ['slug' => 'programs']);
                         $report['tx_fields_added'] = $added;
+                    }
+                }
+            }
+
+            // 4. Migrate guide daily costs from wp_options (mad4b_guide_daily_base_cost_v1) to JetEngine guide-languages term meta.
+            $report['guide_meta_box_registered'] = false;
+            $report['guide_terms_migrated'] = 0;
+            if (class_exists('MAD4B_Guide_Taxonomy_Pricing_V1', false)) {
+                $boxes = get_option('jet_engine_meta_boxes', []);
+                if (!is_array($boxes)) {
+                    $boxes = [];
+                }
+                if (!MAD4B_Guide_Taxonomy_Pricing_V1::registryIsPresent($boxes)) {
+                    $boxes[MAD4B_Guide_Taxonomy_Pricing_V1::META_BOX] = MAD4B_Guide_Taxonomy_Pricing_V1::nativeBox();
+                    update_option('jet_engine_meta_boxes', $boxes, false);
+                    $report['guide_meta_box_registered'] = true;
+                }
+            }
+            $base_opt = get_option('mad4b_guide_daily_base_cost_v1', []);
+            $amounts = is_array($base_opt) && isset($base_opt['amounts']) && is_array($base_opt['amounts']) ? $base_opt['amounts'] : [];
+            $currency = is_array($base_opt) && !empty($base_opt['currency']) ? (string) $base_opt['currency'] : 'EGP';
+            $unit = is_array($base_opt) && !empty($base_opt['unit']) ? (string) $base_opt['unit'] : 'per_guide_day';
+            $supplier = is_array($base_opt) && !empty($base_opt['supplier']) ? (string) $base_opt['supplier'] : 'self';
+            if (!empty($amounts) && taxonomy_exists('guide-languages')) {
+                $gl_terms = get_terms(['taxonomy' => 'guide-languages', 'hide_empty' => false]);
+                if (!is_wp_error($gl_terms) && is_array($gl_terms)) {
+                    foreach ($gl_terms as $term) {
+                        if (!($term instanceof WP_Term) || str_starts_with((string) $term->slug, 'qa-')) {
+                            continue;
+                        }
+                        $locale = (string) get_term_meta((int) $term->term_id, '_mad4b_guide_locale_code', true);
+                        if (!preg_match('/^[a-z]{2}$/D', $locale)) {
+                            continue;
+                        }
+                        $tier = in_array($locale, ['ar', 'en'], true) ? $locale : 'other';
+                        $cost = isset($amounts[$tier]) ? (int) $amounts[$tier] : 0;
+                        if ($cost <= 0) {
+                            continue;
+                        }
+                        $tid = (int) $term->term_id;
+                        // JetEngine guide-languages taxonomy fields
+                        if ((string) get_term_meta($tid, 'guide_daily_cost', true) === '') {
+                            update_term_meta($tid, 'guide_daily_cost', (string) $cost);
+                        }
+                        if ((string) get_term_meta($tid, 'guide_cost_currency', true) === '') {
+                            update_term_meta($tid, 'guide_cost_currency', $currency);
+                        }
+                        if ((string) get_term_meta($tid, 'guide_cost_basis', true) === '') {
+                            update_term_meta($tid, 'guide_cost_basis', $unit);
+                        }
+                        if ((string) get_term_meta($tid, 'cost_sync_status', true) === '') {
+                            update_term_meta($tid, 'cost_sync_status', 'migrated_from_option');
+                        }
+                        // MAD4B_Guide_Taxonomy_Pricing_V1 native box fields (keep status draft so commercial_activation stays false)
+                        if ((string) get_term_meta($tid, 'mad4b_guide_base_cost', true) === '') {
+                            update_term_meta($tid, 'mad4b_guide_cost_mode', 'override');
+                            update_term_meta($tid, 'mad4b_guide_base_cost', (string) $cost);
+                            update_term_meta($tid, 'mad4b_guide_cost_currency', $currency);
+                            update_term_meta($tid, 'mad4b_guide_supplier', $supplier);
+                            update_term_meta($tid, 'mad4b_guide_cost_unit', $unit);
+                            update_term_meta($tid, 'mad4b_guide_cost_status', 'draft');
+                            update_term_meta($tid, 'mad4b_guide_cost_note', 'Migrated from wp_options mad4b_guide_daily_base_cost_v1 (' . $tier . ')');
+                        }
+                        $report['guide_terms_migrated']++;
                     }
                 }
             }
