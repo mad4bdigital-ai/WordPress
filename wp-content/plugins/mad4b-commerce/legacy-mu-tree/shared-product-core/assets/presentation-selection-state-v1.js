@@ -176,7 +176,17 @@
   const d=event.detail||{};if(!owns(d)||!d.choices||typeof d.choices!=='object'||Array.isArray(d.choices))return;
   let changed=false;for(const [key,value]of Object.entries(d.choices)){if(!fields.has(key)||!(value===''||id(value)))continue;const v=value===''?'':String(value);if((visual[key]??'')===v)continue;v?visual[key]=v:delete visual[key];changed=true;}if(changed)notify('visual','shared-booking-choice-state');
  });
- document.addEventListener('jet-filter-content-rendered',()=>document.dispatchEvent(new CustomEvent('shared-presentation-rehydration-requested',{detail:{tourId,schemaVersion:'1.0.0',snapshot:serialize(),readOnly:true}})));
+ let _rehydrating=false;
+ const emitRehydration=()=>{
+  if(_rehydrating)return;
+  _rehydrating=true;
+  requestAnimationFrame(()=>{
+   _rehydrating=false;
+   document.dispatchEvent(new CustomEvent('shared-presentation-rehydration-requested',{detail:{tourId,schemaVersion:'1.0.0',snapshot:serialize(),readOnly:true}}));
+  });
+ };
+ document.addEventListener('jet-filter-content-rendered',emitRehydration);
+ if(window.jQuery)window.jQuery(document).on('jet-filter-content-rendered.mad4bSelState',emitRehydration);
  window.SharedPresentationSelectionV1=Object.freeze({version:'1.0.0',getSnapshot:serialize});
  // Original Elementor Tour Hero stars view, projected from the existing Rate selection.
  // Only published Rate->Property classifications authorized by the server are shown.

@@ -188,7 +188,7 @@
   _jqBound=true;
   window.jQuery(document).on(
    'jet-filter-content-rendered.mad4bRateUI2 jet-engine/listing-grid/after-lazy-load.mad4bRateUI2 jet-engine/listing/ajax-get-listing/done.mad4bRateUI2',
-   ()=>{schedule();retryNativeAccordions();}
+   (ev)=>{if(ev&&ev.type)dispatchNativeListingEvent(ev.type);schedule();retryNativeAccordions();}
   );
  };
  let _obs=null;
