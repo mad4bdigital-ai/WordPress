@@ -17,15 +17,18 @@ body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner > .m
 
 /* Only in Elementor's Extras section; the original Tour card remains untouched. */
 body.single-tours-and-activities .shared-extra-feature-carousel .elementor-widget-jet-listing-dynamic-link {display:none!important}
-body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open {
-  display:inline-flex;justify-content:center;align-items:center;min-height:44px;
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions .mad4b-extra-preview-open {
+  display:inline-flex;justify-content:center;align-items:center;min-height:40px;
   border:1px solid #b68d52;border-radius:9px;background:#fff;
-  color:#163f49;font-weight:650;padding:9px 13px;cursor:pointer;
+  color:#163f49;font-size:clamp(0.82rem, 0.12vi + 0.78rem, 0.9rem);font-weight:600;padding:8px 13px;line-height:1.25;white-space:nowrap;cursor:pointer;
 }
-body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open:hover {
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open:hover,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions .mad4b-extra-preview-open:hover {
  background:#f8f1e5;
 }
-body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open:focus-visible {
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open:focus-visible,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions .mad4b-extra-preview-open:focus-visible {
  outline:3px solid #c38b35;outline-offset:2px;
 }
 .mad4b-extra-quick-preview-dialog {
