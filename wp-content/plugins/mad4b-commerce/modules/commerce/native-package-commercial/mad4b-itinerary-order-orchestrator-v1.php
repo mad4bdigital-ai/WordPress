@@ -334,7 +334,7 @@ final class MAD4B_Itinerary_Order_Orchestrator_V1 {
                     'board_id'    => $target['board_id'],
                     'stage_id'    => $target['stage_id'],
                     'priority'    => str_contains($stage_hint, 'pricing') ? 'high' : 'medium',
-                ]);
+                ], (int)$target['board_id']);
                 return is_object($task) ? (int)($task->id ?? 0) : 0;
             }
         } catch (\Throwable $e) {
