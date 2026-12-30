@@ -14,7 +14,7 @@ final class MAD4B_SCP_AI_Model_Router {
     const OPENROUTER_SETTING = 'connectors_mad4b_openrouter_api_key';
 
     public static function defaults() {
-        return array('mode'=>'wp_core','model'=>'','custom_endpoint'=>'','enabled'=>false,
+        return array('mode'=>'mcp_chat_session','model'=>'','custom_endpoint'=>'','enabled'=>true,
             'max_jobs_per_run'=>2,'allow_source_repair'=>false,'gemini_extraction_enabled'=>false);
     }
     public static function settings() {
@@ -77,8 +77,8 @@ final class MAD4B_SCP_AI_Model_Router {
     }
     public static function normalize_settings($input) {
         if(!is_array($input))return new WP_Error('mad4b_ai_route_invalid','Structured route settings required.');
-        $mode=(string)($input['mode']??'wp_core');
-        if(!in_array($mode,array('wp_core','google_dedicated','openrouter','custom','local_ollama'),true))
+        $mode=(string)($input['mode']??'mcp_chat_session');
+        if(!in_array($mode,array('mcp_chat_session','wp_core','google_dedicated','openrouter','custom','local_ollama'),true))
             return new WP_Error('mad4b_ai_route_invalid','Unsupported AI provider route.');
         $model=trim((string)($input['model']??''));
         if(strlen($model)>128 || ($model!=='' && !preg_match('#^[A-Za-z0-9./:_-]+$#D',$model)))
@@ -125,7 +125,9 @@ final class MAD4B_SCP_AI_Model_Router {
         $cfg=self::settings();
         $mode=$cfg['mode'];
         $key_source='none';
-        if($mode==='local_ollama') {
+        if($mode==='mcp_chat_session') {
+            $key_source='mcp_active_chat_session';
+        } elseif($mode==='local_ollama') {
             $key_source=(function_exists('wp_get_environment_type')
                 && wp_get_environment_type()==='local' && $cfg['model']===self::LOCAL_OLLAMA_MODEL)
                 ?'local_no_api_key_required':'none';
@@ -175,6 +177,23 @@ final class MAD4B_SCP_AI_Model_Router {
             'dedicated_google_oauth_is_not_gemini_api_key'=>true,
             'bitflows_integration'=>'php_facade_and_wp_action');
     }
+
+    public static function available_connectors_summary() {
+        $openai_set = is_string(get_option('connectors_ai_openai_api_key','')) && trim((string)get_option('connectors_ai_openai_api_key',''))!=='';
+        $google_set = self::gemini_api_key()!=='';
+        $openrouter_set = trim((string)self::connector_key('mad4b_openrouter'))!=='';
+        $custom_set = trim((string)self::connector_key('mad4b_custom'))!=='';
+        $local_ok = function_exists('wp_get_environment_type') && wp_get_environment_type()==='local';
+        return array(
+            'mcp_chat_session' => array('label'=>'MCP / Active Chat Session (Default)','ready'=>true,'source'=>'active_chat_mcp_tools'),
+            'wp_core'          => array('label'=>'WordPress AI Client (Connectors)','ready'=>$openai_set || $google_set,'source'=>$openai_set?'openai_connector_set':($google_set?'google_connector_set':'none')),
+            'google_dedicated' => array('label'=>'Gemini API Connector','ready'=>$google_set,'source'=>$google_set?'connector_set':'empty'),
+            'openrouter'       => array('label'=>'OpenRouter Connector','ready'=>$openrouter_set,'source'=>$openrouter_set?'connector_set':'empty'),
+            'custom'           => array('label'=>'Custom OpenAI-Compatible HTTPS','ready'=>$custom_set,'source'=>$custom_set?'connector_set':'empty'),
+            'local_ollama'     => array('label'=>'Local Lab Ollama (Qwen2.5 1.5B)','ready'=>$local_ok,'source'=>$local_ok?'local_env':'not_local_env'),
+        );
+    }
+
     private static function json_text_from_response($response) {
         if(is_wp_error($response))return $response;
         $code=wp_remote_retrieve_response_code($response);
@@ -343,7 +362,7 @@ final class MAD4B_SCP_AI_Model_Router {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
         wp_nonce_field('mad4b_ai_route_save');
         echo '<input type="hidden" name="action" value="mad4b_ai_route_save"/><table class="form-table"><tr><th>Provider</th><td><select name="mad4b_ai_route[mode]">';
-        foreach(array('wp_core'=>'WordPress AI Client','local_ollama'=>'Local Lab / Ollama Qwen2.5 1.5B (free, no key)','google_dedicated'=>'MAD4B Dedicated Gemini API Key','openrouter'=>'OpenRouter','custom'=>'Custom OpenAI-compatible HTTPS') as $value=>$label)
+        foreach(array('mcp_chat_session'=>'MCP / Active Chat Session (Default, no API key required)','wp_core'=>'WordPress AI Client','local_ollama'=>'Local Lab / Ollama Qwen2.5 1.5B (free, no key)','google_dedicated'=>'MAD4B Dedicated Gemini API Key','openrouter'=>'OpenRouter','custom'=>'Custom OpenAI-compatible HTTPS') as $value=>$label)
             echo '<option value="'.esc_attr($value).'" '.selected($config['mode'],$value,false).'>'.esc_html($label).'</option>';
         echo '</select></td></tr><tr><th>Model</th><td><input class="regular-text" name="mad4b_ai_route[model]" value="'.esc_attr($config['model']).'" placeholder="openrouter/free"/></td></tr>';
         echo '<tr><th>Custom HTTPS chat endpoint</th><td><input class="large-text" name="mad4b_ai_route[custom_endpoint]" value="'.esc_attr($config['custom_endpoint']).'" placeholder="Public HTTPS chat-completions endpoint"/></td></tr>';

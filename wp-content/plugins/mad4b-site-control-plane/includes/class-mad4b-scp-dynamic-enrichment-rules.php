@@ -25,6 +25,8 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_stage', array( __CLASS__, 'handle_stage' ) );
+		add_action( 'admin_post_mad4b_scp_dyn_enrich_set_ai_route', array( __CLASS__, 'handle_set_ai_route' ) );
+		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
 	}
 
 	public static function register_menu() {
@@ -174,6 +176,10 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		if ( ! in_array( $kind, array( 'evidence_only', 'specs_evidence' ), true ) ) {
 			$kind = 'evidence_only';
 		}
+		$ai_provider = isset( $input['ai_provider'] ) ? sanitize_key( $input['ai_provider'] ) : 'inherit';
+		if ( ! in_array( $ai_provider, array( 'inherit', 'mcp_chat_session', 'wp_core', 'google_dedicated', 'openrouter', 'custom', 'local_ollama' ), true ) ) {
+			$ai_provider = 'inherit';
+		}
 		return array(
 			'id'               => $id,
 			'label'            => sanitize_text_field( isset( $input['label'] ) ? $input['label'] : $id ),
@@ -188,6 +194,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 			'target_meta'      => sanitize_key( isset( $input['target_meta'] ) ? $input['target_meta'] : '' ),
 			'enrichment_kind'  => $kind,
 			'provider_hint'    => $provider,
+			'ai_provider'      => $ai_provider,
 			'enabled'          => ! empty( $input['enabled'] ) ? 1 : 0,
 			'notes'            => sanitize_textarea_field( isset( $input['notes'] ) ? $input['notes'] : '' ),
 			'updated_at'       => gmdate( 'c' ),
@@ -473,6 +480,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 				'target_meta'      => isset( $_POST['target_meta'] ) ? wp_unslash( $_POST['target_meta'] ) : '',
 				'enrichment_kind'  => isset( $_POST['enrichment_kind'] ) ? wp_unslash( $_POST['enrichment_kind'] ) : 'evidence_only',
 				'provider_hint'    => isset( $_POST['provider_hint'] ) ? wp_unslash( $_POST['provider_hint'] ) : 'native_wp_source',
+				'ai_provider'      => isset( $_POST['ai_provider'] ) ? wp_unslash( $_POST['ai_provider'] ) : 'inherit',
 				'enabled'          => ! empty( $_POST['enabled'] ) ? 1 : 0,
 				'notes'            => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
 			)
@@ -537,6 +545,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 				</div>
 			<?php endif; ?>
 
+			<?php self::render_ai_connector_panel(); ?>
 			<table class="widefat striped" style="margin-top:16px;">
 				<thead>
 					<tr>
@@ -560,7 +569,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 						<td><strong><?php echo esc_html( $rule['id'] ); ?></strong><br><small><?php echo esc_html( $rule['label'] ); ?></small></td>
 						<td><?php echo esc_html( $rule['post_type'] ); ?><?php if ( $rule['scope_taxonomy'] ) echo '<br><small>' . esc_html( $rule['scope_taxonomy'] . '=' . $rule['scope_term'] ) . '</small>'; ?></td>
 						<td><?php echo esc_html( $rule['check_mode'] ); ?><br><code><?php echo esc_html( $rule['check_mode'] === 'missing_taxonomy' ? $rule['target_taxonomy'] : $rule['target_meta'] ); ?></code></td>
-						<td><?php echo esc_html( $rule['provider_hint'] ); ?></td>
+						<td><?php echo esc_html( $rule['provider_hint'] ); ?><br><small>AI: <?php echo esc_html( self::effective_ai_provider( $rule ) ); ?></small></td>
 						<td><?php echo esc_html( $scope_n . ' / ' . $gaps_n . ' / ' . $staged_n ); ?></td>
 						<td><?php echo $rule['enabled'] ? 'Enabled' : 'Paused'; ?></td>
 						<td>
@@ -590,6 +599,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 				</tbody>
 			</table>
 
+			<?php self::render_staged_queue_panel(); ?>
 			<h2 style="margin-top:24px;"><?php echo $editing ? 'Edit Rule: ' . esc_html( $editing['id'] ) : 'Add Dynamic Enrichment Rule'; ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
@@ -633,12 +643,285 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 							<option value="<?php echo esc_attr( $pv ); ?>" <?php selected( $editing['provider_hint'] ?? 'native_wp_source', $pv ); ?>><?php echo esc_html( $pv ); ?></option>
 						<?php endforeach; ?>
 					</select></td></tr>
+					<tr><th>AI Execution Engine</th><td><select name="ai_provider">
+						<?php foreach ( array( 'inherit' => 'Inherit Global Default (mcp_chat_session)', 'mcp_chat_session' => 'MCP / Active Chat Session', 'wp_core' => 'WordPress AI Client (Connectors)', 'google_dedicated' => 'Gemini API Connector', 'openrouter' => 'OpenRouter Connector', 'custom' => 'Custom HTTPS Endpoint', 'local_ollama' => 'Local Lab Ollama' ) as $ap => $al ) : ?>
+							<option value="<?php echo esc_attr( $ap ); ?>" <?php selected( $editing['ai_provider'] ?? 'inherit', $ap ); ?>><?php echo esc_html( $al ); ?></option>
+						<?php endforeach; ?>
+					</select></td></tr>
 					<tr><th>Enabled</th><td><label><input type="checkbox" name="enabled" value="1" <?php checked( ! isset( $editing['enabled'] ) || ! empty( $editing['enabled'] ) ); ?>> Active</label></td></tr>
 					<tr><th>Notes</th><td><textarea name="notes" rows="2" class="large-text"><?php echo esc_textarea( $editing['notes'] ?? '' ); ?></textarea></td></tr>
 				</table>
 				<?php submit_button( $editing ? 'Update Rule' : 'Add Rule' ); ?>
 			</form>
 		</div>
+		<?php
+	}
+
+	public static function global_ai_route() {
+		if ( class_exists( 'MAD4B_SCP_AI_Model_Router' ) ) {
+			return MAD4B_SCP_AI_Model_Router::provider_status();
+		}
+		return array( 'mode' => 'mcp_chat_session', 'credential_source' => 'mcp_active_chat_session', 'credential_ready' => true );
+	}
+
+	public static function effective_ai_provider( array $rule ) {
+		$assigned = isset( $rule['ai_provider'] ) ? (string) $rule['ai_provider'] : 'inherit';
+		if ( $assigned !== '' && $assigned !== 'inherit' ) {
+			return $assigned;
+		}
+		$global = self::global_ai_route();
+		return isset( $global['mode'] ) ? (string) $global['mode'] : 'mcp_chat_session';
+	}
+
+	public static function handle_set_ai_route() {
+		self::verify_admin_request();
+		if ( ! class_exists( 'MAD4B_SCP_AI_Model_Router' ) ) {
+			self::redirect_with_notice( 'error', 'MAD4B_SCP_AI_Model_Router unavailable.' );
+		}
+		$mode = isset( $_POST['ai_route_mode'] ) ? sanitize_key( wp_unslash( $_POST['ai_route_mode'] ) ) : 'mcp_chat_session';
+		$cfg  = MAD4B_SCP_AI_Model_Router::settings();
+		$cfg['mode']    = $mode;
+		$cfg['enabled'] = true;
+		$norm = MAD4B_SCP_AI_Model_Router::normalize_settings( $cfg );
+		if ( is_wp_error( $norm ) ) {
+			self::redirect_with_notice( 'error', $norm->get_error_message() );
+		}
+		update_option( MAD4B_SCP_AI_Model_Router::OPTION, $norm, false );
+		self::redirect_with_notice( 'ai_route_updated', $norm['mode'] );
+	}
+
+	public static function list_staged_queue( $rule_id = '', $limit = 25 ) {
+		global $wpdb;
+		$groups_table  = $wpdb->prefix . 'mad4b_research_groups';
+		$records_table = $wpdb->prefix . 'mad4b_research_records';
+		$site_uuid     = self::site_uuid();
+		$limit         = max( 1, min( 100, (int) $limit ) );
+		$like          = $rule_id !== '' ? 'dyn_enrich:' . self::sanitize_rule_id( $rule_id ) . ':%' : 'dyn_enrich:%';
+		$rows          = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT g.id, g.group_uid, g.task_key, g.source_locale, g.created_at,
+				        COUNT(r.id) AS record_count,
+				        SUM(CASE WHEN r.provider_id <> 'native_wp_source' THEN 1 ELSE 0 END) AS external_evidence_count
+				 FROM {$groups_table} g
+				 LEFT JOIN {$records_table} r ON r.group_id = g.id
+				 WHERE g.site_uuid = %s AND g.task_key LIKE %s
+				 GROUP BY g.id
+				 ORDER BY g.id DESC
+				 LIMIT %d",
+				$site_uuid,
+				$like,
+				$limit
+			),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$parts   = explode( ':', (string) $row['task_key'] );
+			$rid     = isset( $parts[1] ) ? $parts[1] : '';
+			$pid     = isset( $parts[2] ) ? (int) $parts[2] : 0;
+			$post    = $pid > 0 ? get_post( $pid ) : null;
+			$rule    = $rid !== '' ? self::find_rule( $rid ) : null;
+			$out[]   = array(
+				'group_id'                => (int) $row['id'],
+				'task_key'                => (string) $row['task_key'],
+				'rule_id'                 => $rid,
+				'post_id'                 => $pid,
+				'post_title'              => $post ? $post->post_title : '',
+				'permalink'               => $post ? (string) get_permalink( $pid ) : '',
+				'locale'                  => (string) $row['source_locale'],
+				'target'                  => $rule ? ( $rule['check_mode'] === 'missing_taxonomy' ? $rule['target_taxonomy'] : $rule['target_meta'] ) : '',
+				'effective_ai_provider'   => $rule ? self::effective_ai_provider( $rule ) : self::global_ai_route()['mode'],
+				'record_count'            => (int) $row['record_count'],
+				'external_evidence_count' => (int) $row['external_evidence_count'],
+			);
+		}
+		return $out;
+	}
+
+	public static function submit_evidence( array $args ) {
+		global $wpdb;
+		$group_id   = isset( $args['group_id'] ) ? absint( $args['group_id'] ) : 0;
+		$rule_id    = isset( $args['rule_id'] ) ? self::sanitize_rule_id( $args['rule_id'] ) : '';
+		$post_id    = isset( $args['post_id'] ) ? absint( $args['post_id'] ) : 0;
+		$source_url = isset( $args['source_url'] ) ? esc_url_raw( (string) $args['source_url'] ) : '';
+		$provider   = isset( $args['provider_id'] ) ? sanitize_key( (string) $args['provider_id'] ) : 'manual_research';
+		$locale     = isset( $args['locale'] ) ? strtolower( str_replace( '_', '-', sanitize_text_field( (string) $args['locale'] ) ) ) : 'en';
+		$data       = isset( $args['evidence_data'] ) && is_array( $args['evidence_data'] ) ? $args['evidence_data'] : array();
+
+		if ( ! in_array( $provider, array( 'firecrawl', 'serph_api', 'manual_research', 'native_wp_source' ), true ) ) {
+			$provider = 'manual_research';
+		}
+		if ( ! wp_http_validate_url( $source_url ) ) {
+			return new WP_Error( 'invalid_source_url', 'A valid HTTP/HTTPS source_url is required for evidence.' );
+		}
+		if ( empty( $data ) ) {
+			return new WP_Error( 'empty_evidence_data', 'evidence_data array is required.' );
+		}
+		$blocked_keys = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
+		foreach ( array_keys( $data ) as $k ) {
+			if ( in_array( strtolower( (string) $k ), $blocked_keys, true ) ) {
+				return new WP_Error( 'commercial_guardrail_blocked', 'Forbidden commercial/unverified field in evidence_data: ' . $k );
+			}
+		}
+
+		$groups_table  = $wpdb->prefix . 'mad4b_research_groups';
+		$records_table = $wpdb->prefix . 'mad4b_research_records';
+		if ( $group_id <= 0 && $rule_id !== '' && $post_id > 0 ) {
+			$task_key = substr( 'dyn_enrich:' . $rule_id . ':' . $post_id, 0, 128 );
+			$group_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$groups_table} WHERE site_uuid = %s AND task_key = %s LIMIT 1", self::site_uuid(), $task_key ) );
+			if ( $group_id <= 0 ) {
+				self::stage_rule_gaps( $rule_id, array( $post_id ), 1 );
+				$group_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$groups_table} WHERE site_uuid = %s AND task_key = %s LIMIT 1", self::site_uuid(), $task_key ) );
+			}
+		}
+		if ( $group_id <= 0 || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$groups_table} WHERE id = %d", $group_id ) ) ) {
+			return new WP_Error( 'group_not_found', 'Research group not found.' );
+		}
+
+		$payload = array_merge( array( 'execution_mode' => self::global_ai_route()['mode'], 'guardrail' => 'evidence_only', 'submitted_at' => gmdate( 'c' ) ), $data );
+		$json = wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( ! is_string( $json ) || strlen( $json ) > 65536 ) {
+			return new WP_Error( 'evidence_too_large', 'Encoded evidence exceeds 64KB limit.' );
+		}
+		$sha = hash( 'sha256', $source_url . '|' . $json );
+		$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$records_table} WHERE group_id = %d AND source_sha256 = %s AND locale = %s AND provider_id = %s LIMIT 1", $group_id, $sha, substr( $locale, 0, 12 ), $provider ) );
+		if ( $existing ) {
+			return array( 'status' => 'reused', 'group_id' => $group_id, 'record_id' => (int) $existing, 'source_sha256' => $sha );
+		}
+		$uid = 'rr_' . substr( hash( 'sha256', $group_id . '|' . $provider . '|' . $locale . '|' . $sha ), 0, 40 );
+		$ok  = $wpdb->insert(
+			$records_table,
+			array(
+				'group_id'      => $group_id,
+				'record_uid'    => $uid,
+				'provider_id'   => $provider,
+				'locale'        => substr( $locale, 0, 12 ),
+				'source_url'    => substr( $source_url, 0, 2048 ),
+				'source_sha256' => $sha,
+				'data_json'     => $json,
+				'captured_at'   => gmdate( 'Y-m-d H:i:s' ),
+			),
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+		);
+		if ( ! $ok ) {
+			return new WP_Error( 'evidence_insert_failed', 'Failed to persist evidence record.' );
+		}
+		return array( 'status' => 'created', 'group_id' => $group_id, 'record_id' => (int) $wpdb->insert_id, 'source_sha256' => $sha );
+	}
+
+	public static function register_abilities() {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
+		$can_admin = function () { return current_user_can( 'manage_options' ); };
+
+		if ( ! ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/dynamic-enrichment-list' ) ) ) {
+			wp_register_ability( 'mad4b/dynamic-enrichment-list', array(
+				'label'               => 'List Dynamic Enrichment Rules & AI Connectors',
+				'description'         => 'Returns active AI execution route (default mcp_chat_session), API connector readiness (no secrets), and dynamic enrichment rule coverage across any post type/taxonomy.',
+				'category'            => 'mad4b-read',
+				'permission_callback' => $can_admin,
+				'execute_callback'    => function () {
+					$rules = array();
+					foreach ( self::get_rules() as $id => $r ) {
+						$rules[ $id ] = array( 'rule' => $r, 'effective_ai_provider' => self::effective_ai_provider( $r ), 'scan' => self::scan_rule( $r, 10 ) );
+					}
+					return array(
+						'global_ai_route' => self::global_ai_route(),
+						'connectors'      => class_exists( 'MAD4B_SCP_AI_Model_Router' ) ? MAD4B_SCP_AI_Model_Router::available_connectors_summary() : array(),
+						'rules'           => $rules,
+					);
+				},
+				'input_schema'        => array( 'type' => 'object', 'additionalProperties' => true ),
+				'output_schema'       => array( 'type' => 'object', 'additionalProperties' => true ),
+				'meta'                => array( 'public' => false, 'show_in_rest' => false, 'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ) ),
+			) );
+		}
+
+		if ( ! ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/dynamic-enrichment-queue' ) ) ) {
+			wp_register_ability( 'mad4b/dynamic-enrichment-queue', array(
+				'label'               => 'Get Dynamic Enrichment MCP Queue',
+				'description'         => 'Lists staged wp_mad4b_research_groups items awaiting evidence research from the active MCP chat session or assigned AI connector.',
+				'category'            => 'mad4b-read',
+				'permission_callback' => $can_admin,
+				'execute_callback'    => function ( $input = array() ) {
+					$rid = is_array( $input ) && isset( $input['rule_id'] ) ? (string) $input['rule_id'] : '';
+					$lim = is_array( $input ) && isset( $input['limit'] ) ? (int) $input['limit'] : 25;
+					return array( 'global_ai_route' => self::global_ai_route()['mode'], 'items' => self::list_staged_queue( $rid, $lim ) );
+				},
+				'input_schema'        => array( 'type' => 'object', 'properties' => array( 'rule_id' => array( 'type' => 'string' ), 'limit' => array( 'type' => 'integer' ) ) ),
+				'output_schema'       => array( 'type' => 'object', 'additionalProperties' => true ),
+				'meta'                => array( 'public' => false, 'show_in_rest' => false, 'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ) ),
+			) );
+		}
+
+		if ( ! ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/dynamic-enrichment-submit-evidence' ) ) ) {
+			wp_register_ability( 'mad4b/dynamic-enrichment-submit-evidence', array(
+				'label'               => 'Submit Verified Enrichment Evidence (MCP)',
+				'description'         => 'Persists verified external evidence into wp_mad4b_research_records with SHA-256 idempotency and commercial guardrails.',
+				'category'            => 'mad4b-write',
+				'permission_callback' => $can_admin,
+				'execute_callback'    => function ( $input = array() ) {
+					return self::submit_evidence( is_array( $input ) ? $input : array() );
+				},
+				'input_schema'        => array( 'type' => 'object', 'required' => array( 'source_url', 'evidence_data' ), 'properties' => array( 'group_id' => array( 'type' => 'integer' ), 'rule_id' => array( 'type' => 'string' ), 'post_id' => array( 'type' => 'integer' ), 'source_url' => array( 'type' => 'string' ), 'provider_id' => array( 'type' => 'string' ), 'locale' => array( 'type' => 'string' ), 'evidence_data' => array( 'type' => 'object' ) ) ),
+				'output_schema'       => array( 'type' => 'object', 'additionalProperties' => true ),
+				'meta'                => array( 'public' => false, 'show_in_rest' => false, 'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'write' ), 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
+			) );
+		}
+	}
+
+	private static function render_ai_connector_panel() {
+		$route = self::global_ai_route();
+		$connectors = class_exists( 'MAD4B_SCP_AI_Model_Router' ) ? MAD4B_SCP_AI_Model_Router::available_connectors_summary() : array();
+		?>
+		<div class="card" style="max-width:100%;margin-top:14px;padding:12px 16px;">
+			<h2 style="margin:0 0 8px;">AI Execution Engine &amp; API Connectors</h2>
+			<p style="margin:0 0 10px;">
+				Active default: <strong><?php echo esc_html( $route['mode'] ); ?></strong>
+				(source: <code><?php echo esc_html( $route['credential_source'] ); ?></code>,
+				ready: <strong><?php echo ! empty( $route['credential_ready'] ) ? 'YES' : 'NO'; ?></strong>).
+				<a href="<?php echo esc_url( admin_url( 'options-connectors.php' ) ); ?>">Manage API Connectors →</a>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+				<input type="hidden" name="action" value="mad4b_scp_dyn_enrich_set_ai_route">
+				<select name="ai_route_mode">
+					<?php foreach ( $connectors as $mode => $info ) : ?>
+						<option value="<?php echo esc_attr( $mode ); ?>" <?php selected( $route['mode'], $mode ); ?>>
+							<?php echo esc_html( $info['label'] . ' [' . ( $info['ready'] ? 'READY' : 'NOT CONFIGURED' ) . ']' ); ?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit" class="button button-primary">Switch Global AI Default</button>
+			</form>
+			<p style="margin:10px 0 0;color:#555;">
+				MCP Abilities: <code>mad4b/dynamic-enrichment-list</code>, <code>mad4b/dynamic-enrichment-queue</code>, <code>mad4b/dynamic-enrichment-submit-evidence</code>
+			</p>
+		</div>
+		<?php
+	}
+
+	private static function render_staged_queue_panel() {
+		$items = self::list_staged_queue( '', 15 );
+		?>
+		<h2 style="margin-top:24px;">Staged MCP / Research Queue (latest <?php echo count( $items ); ?>)</h2>
+		<table class="widefat striped">
+			<thead><tr><th>Group ID</th><th>Post</th><th>Rule / Target</th><th>Effective AI Engine</th><th>Records (Total / External)</th></tr></thead>
+			<tbody>
+			<?php if ( empty( $items ) ) : ?>
+				<tr><td colspan="5">No staged items yet. Click "Stage (25)" on any rule above.</td></tr>
+			<?php else : foreach ( $items as $it ) : ?>
+				<tr>
+					<td><code>#<?php echo (int) $it['group_id']; ?></code></td>
+					<td><strong><?php echo (int) $it['post_id']; ?></strong> — <?php echo esc_html( $it['post_title'] ); ?></td>
+					<td><code><?php echo esc_html( $it['rule_id'] ); ?></code><br><small><?php echo esc_html( $it['target'] ); ?></small></td>
+					<td><code><?php echo esc_html( $it['effective_ai_provider'] ); ?></code></td>
+					<td><?php echo (int) $it['record_count']; ?> / <?php echo (int) $it['external_evidence_count']; ?></td>
+				</tr>
+			<?php endforeach; endif; ?>
+			</tbody>
+		</table>
 		<?php
 	}
 }
