@@ -10,6 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 
 	const OPTION_KEY   = 'mad4b_scp_enrichment_gate_policies_v1';
+	const TRACKS_OPTION_KEY = 'mad4b_scp_enrichment_quality_tracks_v1';
 	const NONCE_ACTION = 'mad4b_scp_gate_policy_action';
 	const DEFAULT_BLOCKED = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
 	const DEFAULT_SEO_FIELDS = array( 'rank_math_focus_keyword', 'rank_math_title', 'rank_math_description', 'rank_math_seo_score' );
@@ -208,6 +209,154 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		return true;
 	}
 
+	public static function seed_default_quality_tracks() {
+		return array(
+			'seo' => array(
+				'id'                  => 'seo',
+				'label'               => 'Rank Math SEO',
+				'mode'                => 'fields',
+				'enabled'             => true,
+				'fields'              => self::DEFAULT_SEO_FIELDS,
+				'aliases'             => array(),
+				'score_field'         => 'rank_math_seo_score',
+				'min_score'           => 70,
+				'excluded_post_types' => array( 'tour-rates' ),
+			),
+			'media' => array(
+				'id'                  => 'media',
+				'label'               => 'Media & Alt Text',
+				'mode'                => 'fields',
+				'enabled'             => true,
+				'fields'              => self::DEFAULT_MEDIA_FIELDS,
+				'aliases'             => array(
+					'featured_image'     => array( '_thumbnail_id', 'gallery' ),
+					'featured_image_alt' => array( 'image_alt', 'alt_text' ),
+				),
+				'score_field'         => '',
+				'min_score'           => 0,
+				'excluded_post_types' => array(),
+			),
+			'wpml' => array(
+				'id'                  => 'wpml',
+				'label'               => 'WPML Translation Parity',
+				'mode'                => 'languages',
+				'enabled'             => true,
+				'fields'              => self::DEFAULT_WPML_LANGS,
+				'aliases'             => array(),
+				'score_field'         => '',
+				'min_score'           => 0,
+				'excluded_post_types' => array( 'tour-rates' ),
+			),
+		);
+	}
+
+	public static function get_quality_tracks() {
+		$stored = get_option( self::TRACKS_OPTION_KEY, null );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			$seed = self::seed_default_quality_tracks();
+			update_option( self::TRACKS_OPTION_KEY, $seed, false );
+			return $seed;
+		}
+		return $stored;
+	}
+
+	public static function upsert_quality_track( array $input ) {
+		$id = sanitize_key( (string) ( $input['id'] ?? '' ) );
+		if ( $id === '' ) {
+			return new WP_Error( 'invalid_track_id', 'Track id is required.' );
+		}
+		$mode = in_array( (string) ( $input['mode'] ?? 'fields' ), array( 'fields', 'languages' ), true ) ? (string) $input['mode'] : 'fields';
+		$track = array(
+			'id'                  => $id,
+			'label'               => sanitize_text_field( (string) ( $input['label'] ?? $id ) ),
+			'mode'                => $mode,
+			'enabled'             => ! isset( $input['enabled'] ) || ! empty( $input['enabled'] ),
+			'fields'              => self::parse_field_list( $input['fields'] ?? array() ),
+			'aliases'             => isset( $input['aliases'] ) && is_array( $input['aliases'] ) ? $input['aliases'] : array(),
+			'score_field'         => sanitize_key( (string) ( $input['score_field'] ?? '' ) ),
+			'min_score'           => max( 0, min( 100, (int) ( $input['min_score'] ?? 0 ) ) ),
+			'excluded_post_types' => self::parse_field_list( $input['excluded_post_types'] ?? array() ),
+		);
+		$tracks        = self::get_quality_tracks();
+		$tracks[ $id ] = $track;
+		update_option( self::TRACKS_OPTION_KEY, $tracks, false );
+		return $track;
+	}
+
+	public static function delete_quality_track( $track_id ) {
+		$id = sanitize_key( (string) $track_id );
+		if ( $id === '' ) {
+			return new WP_Error( 'invalid_track_id', 'Track id is required.' );
+		}
+		$tracks = self::get_quality_tracks();
+		if ( isset( $tracks[ $id ] ) ) {
+			unset( $tracks[ $id ] );
+			update_option( self::TRACKS_OPTION_KEY, $tracks, false );
+		}
+		return true;
+	}
+
+	private static function evaluate_quality_tracks( $post_type, array $policy, array $data ) {
+		$pt     = sanitize_key( (string) $post_type );
+		$tracks = self::get_quality_tracks();
+		$out    = array();
+		foreach ( $tracks as $tid => $tr ) {
+			if ( empty( $tr['enabled'] ) ) { continue; }
+			$excluded = array_map( 'sanitize_key', (array) ( $tr['excluded_post_types'] ?? array() ) );
+			if ( in_array( $pt, $excluded, true ) ) {
+				$out[ $tid ] = array( 'status' => 'NOT_APPLICABLE', 'met' => 0, 'total' => 0, 'missing' => array(), 'score' => null, 'min_score' => 0 );
+				continue;
+			}
+			$items = (array) ( $tr['fields'] ?? array() );
+			$mode  = (string) ( $tr['mode'] ?? 'fields' );
+			$min_s = (int) ( $tr['min_score'] ?? 0 );
+			if ( $tid === 'seo' && isset( $policy['min_seo_score'] ) ) {
+				$min_s = (int) $policy['min_seo_score'];
+			}
+			if ( $tid === 'seo' && isset( $policy['seo_fields'] ) && is_array( $policy['seo_fields'] ) ) {
+				$items = $policy['seo_fields'];
+			}
+			if ( $tid === 'wpml' && isset( $policy['expected_languages'] ) && is_array( $policy['expected_languages'] ) ) {
+				$items = $policy['expected_languages'];
+			}
+			if ( empty( $items ) ) {
+				$out[ $tid ] = array( 'status' => 'NOT_APPLICABLE', 'met' => 0, 'total' => 0, 'missing' => array(), 'score' => null, 'min_score' => 0 );
+				continue;
+			}
+			if ( $mode === 'languages' ) {
+				$present_l = array();
+				if ( isset( $data['wpml_languages'] ) && is_array( $data['wpml_languages'] ) ) {
+					$present_l = array_values( array_unique( array_map( 'strtolower', array_map( 'strval', $data['wpml_languages'] ) ) ) );
+				} elseif ( isset( $data['translations'] ) && is_array( $data['translations'] ) ) {
+					$present_l = array_values( array_unique( array_map( 'strtolower', array_keys( $data['translations'] ) ) ) );
+				}
+				$miss = array();
+				foreach ( $items as $lg ) {
+					if ( ! in_array( strtolower( (string) $lg ), $present_l, true ) ) { $miss[] = strtolower( (string) $lg ); }
+				}
+				$st = empty( $present_l ) ? 'NOT_EVALUATED' : ( empty( $miss ) ? 'PASS' : 'PARTIAL' );
+				$out[ $tid ] = array( 'status' => $st, 'met' => count( $items ) - count( $miss ), 'total' => count( $items ), 'present' => $present_l, 'expected' => $items, 'missing' => $miss, 'score' => null, 'min_score' => 0 );
+				continue;
+			}
+			$aliases = isset( $tr['aliases'] ) && is_array( $tr['aliases'] ) ? $tr['aliases'] : array();
+			$met = 0; $miss = array();
+			foreach ( $items as $f ) {
+				$ok = self::field_is_present( $data, $f );
+				if ( ! $ok && ! empty( $aliases[ $f ] ) && is_array( $aliases[ $f ] ) ) {
+					foreach ( $aliases[ $f ] as $ak ) {
+						if ( self::field_is_present( $data, $ak ) ) { $ok = true; break; }
+					}
+				}
+				if ( $ok ) { $met++; } else { $miss[] = $f; }
+			}
+			$sf    = (string) ( $tr['score_field'] ?? '' );
+			$score = ( $sf !== '' && isset( $data[ $sf ] ) && is_numeric( $data[ $sf ] ) ) ? (int) $data[ $sf ] : null;
+			$st    = ( $met === count( $items ) && ( $min_s <= 0 || ( $score !== null && $score >= $min_s ) ) ) ? 'PASS' : ( $met === 0 ? 'NOT_EVALUATED' : 'PARTIAL' );
+			$out[ $tid ] = array( 'status' => $st, 'met' => $met, 'total' => count( $items ), 'missing' => $miss, 'score' => $score, 'min_score' => $min_s );
+		}
+		return $out;
+	}
+
 	public static function reset_policies() {
 		$defaults = self::default_policies();
 		update_option( self::OPTION_KEY, $defaults, false );
@@ -257,52 +406,28 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 
 		$status = ! empty( $blocked_hits ) ? 'BLOCKED' : ( ( empty( $missing_req ) && $srcs >= $min_s && $pct >= $min_p ) ? 'PASS' : 'PARTIAL' );
 
-		// Independent Rank Math SEO Quality Gate (non-blocking for spec completeness).
-		$seo_fields = isset( $policy['seo_fields'] ) && is_array( $policy['seo_fields'] ) ? $policy['seo_fields'] : ( ( $policy['post_type'] ?? '' ) === 'tour-rates' ? array() : self::DEFAULT_SEO_FIELDS );
-		$min_seo    = isset( $policy['min_seo_score'] ) ? (int) $policy['min_seo_score'] : ( empty( $seo_fields ) ? 0 : 70 );
-		$seo_met    = 0;
-		$seo_miss   = array();
-		foreach ( $seo_fields as $sf ) {
-			if ( self::field_is_present( $data, $sf ) ) { $seo_met++; } else { $seo_miss[] = $sf; }
-		}
-		$rm_score = ( isset( $data['rank_math_seo_score'] ) && is_numeric( $data['rank_math_seo_score'] ) ) ? (int) $data['rank_math_seo_score'] : null;
-		if ( empty( $seo_fields ) ) {
-			$seo_status = 'NOT_APPLICABLE';
-		} elseif ( $seo_met === count( $seo_fields ) && ( $min_seo <= 0 || ( $rm_score !== null && $rm_score >= $min_seo ) ) ) {
-			$seo_status = 'PASS';
-		} elseif ( $seo_met === 0 ) {
-			$seo_status = 'NOT_EVALUATED';
-		} else {
-			$seo_status = 'PARTIAL';
-		}
-		// Independent Media / Alt Text Quality Gate (non-blocking).
-		$media_fields = isset( $policy['media_fields'] ) && is_array( $policy['media_fields'] ) ? $policy['media_fields'] : self::DEFAULT_MEDIA_FIELDS;
-		$media_met    = 0;
-		$media_miss   = array();
-		foreach ( $media_fields as $mf ) {
-			$present = self::field_is_present( $data, $mf );
-			if ( ! $present && $mf === 'featured_image' ) {
-				$present = self::field_is_present( $data, '_thumbnail_id' ) || self::field_is_present( $data, 'gallery' );
-			} elseif ( ! $present && $mf === 'featured_image_alt' ) {
-				$present = self::field_is_present( $data, 'image_alt' ) || self::field_is_present( $data, 'alt_text' );
-			}
-			if ( $present ) { $media_met++; } else { $media_miss[] = $mf; }
-		}
-		$media_status = empty( $media_fields ) ? 'NOT_APPLICABLE' : ( $media_met === count( $media_fields ) ? 'PASS' : ( $media_met === 0 ? 'NOT_EVALUATED' : 'PARTIAL' ) );
+		// DB-driven independent quality tracks (non-blocking for spec completeness).
+		$qt = self::evaluate_quality_tracks( $policy['post_type'], $policy, $data );
+		$seo_t   = $qt['seo']   ?? array( 'status' => 'NOT_APPLICABLE', 'met' => 0, 'total' => 0, 'missing' => array(), 'score' => null, 'min_score' => 0 );
+		$media_t = $qt['media'] ?? array( 'status' => 'NOT_APPLICABLE', 'met' => 0, 'total' => 0, 'missing' => array() );
+		$wpml_t  = $qt['wpml']  ?? array( 'status' => 'NOT_APPLICABLE', 'present' => array(), 'expected' => array(), 'missing' => array() );
 
-		// Independent WPML Translation Parity Gate (non-blocking).
-		$expected_langs = isset( $policy['expected_languages'] ) && is_array( $policy['expected_languages'] ) ? $policy['expected_languages'] : self::DEFAULT_WPML_LANGS;
-		$present_langs  = array();
-		if ( isset( $data['wpml_languages'] ) && is_array( $data['wpml_languages'] ) ) {
-			$present_langs = array_values( array_unique( array_map( 'strtolower', array_map( 'strval', $data['wpml_languages'] ) ) ) );
-		} elseif ( isset( $data['translations'] ) && is_array( $data['translations'] ) ) {
-			$present_langs = array_values( array_unique( array_map( 'strtolower', array_keys( $data['translations'] ) ) ) );
-		}
-		$wpml_miss = array();
-		foreach ( $expected_langs as $lg ) {
-			if ( ! in_array( strtolower( (string) $lg ), $present_langs, true ) ) { $wpml_miss[] = strtolower( (string) $lg ); }
-		}
-		$wpml_status = empty( $present_langs ) ? 'NOT_EVALUATED' : ( empty( $wpml_miss ) ? 'PASS' : 'PARTIAL' );
+		$seo_status     = $seo_t['status'];
+		$seo_met        = $seo_t['met'];
+		$seo_fields_tot = $seo_t['total'];
+		$seo_miss       = $seo_t['missing'];
+		$min_seo        = $seo_t['min_score'];
+		$rm_score       = $seo_t['score'];
+
+		$media_status     = $media_t['status'];
+		$media_met        = $media_t['met'];
+		$media_fields_tot = $media_t['total'];
+		$media_miss       = $media_t['missing'];
+
+		$wpml_status    = $wpml_t['status'];
+		$present_langs  = $wpml_t['present'] ?? array();
+		$expected_langs = $wpml_t['expected'] ?? array();
+		$wpml_miss      = $wpml_t['missing'];
 
 		return array(
 			'policy_post_type'     => $policy['post_type'],
@@ -321,18 +446,19 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			'missing_recommended'  => $missing_rec,
 			'seo_status'           => $seo_status,
 			'seo_fields_met'       => $seo_met,
-			'seo_fields_total'     => count( $seo_fields ),
+			'seo_fields_total'     => $seo_fields_tot,
 			'seo_missing_fields'   => $seo_miss,
 			'min_seo_score'        => $min_seo,
 			'reported_seo_score'   => $rm_score,
 			'media_status'         => $media_status,
 			'media_fields_met'     => $media_met,
-			'media_fields_total'   => count( $media_fields ),
+			'media_fields_total'   => $media_fields_tot,
 			'media_missing_fields' => $media_miss,
 			'wpml_status'          => $wpml_status,
 			'wpml_langs_present'   => $present_langs,
 			'wpml_langs_expected'  => $expected_langs,
 			'wpml_missing_langs'   => $wpml_miss,
+			'quality_tracks'       => $qt,
 		);
 	}
 
