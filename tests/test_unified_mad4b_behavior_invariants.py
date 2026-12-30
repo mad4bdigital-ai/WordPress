@@ -30,7 +30,7 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                 self.assertEqual(a.read_bytes(),b.read_bytes())
         self.assertIn('self::exact_enrolled_site()',seeder)
         self.assertIn('MAD4B_SCP_Site_Profile::origin_enrolled()',seeder)
-        self.assertEqual(version, 34, 'manifest and seeder must retain the current published seed epoch')
+        self.assertEqual(version, 35, 'manifest and seeder must retain the current published seed epoch')
         self.assertIn('public static function reconcile_batch(', seeder)
         self.assertIn('public static function observe_ready()', seeder)
         self.assertIn('mad4b_skill_seed_observation_not_ready', seeder)
