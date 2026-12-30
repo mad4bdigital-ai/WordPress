@@ -204,6 +204,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
  }
  function showTierHint(row,form,key){
   clearTierHint(row.closest('.jet-listing-grid__item')||document);
+  if(typeof document==='undefined'||typeof document.createElement!=='function')return;
   const hint=document.createElement('div');
   hint.className='mad4b-tier-date-hint';
   hint.setAttribute('role','status');
