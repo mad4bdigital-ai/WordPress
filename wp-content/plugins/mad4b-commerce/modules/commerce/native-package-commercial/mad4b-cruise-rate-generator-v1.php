@@ -1462,7 +1462,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.14';
+        public const SCHEMA_VERSION = '20261230.15';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
         public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
         public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
@@ -2115,6 +2115,12 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                     $is_mismatch = ($tour_mode === 'cruise_tour')
                         ? (!empty($p_sorted) && $t_sorted !== $p_sorted)
                         : (!empty($t_sorted) && !empty($p_sorted) && empty(array_intersect($t_sorted, $p_sorted)));
+                    if ($tour_mode === 'cruise_tour') {
+                        $ts = wp_get_object_terms($tid, 'season', ['fields' => 'ids']);
+                        if (is_wp_error($ts) || empty($ts)) {
+                            $notifs[] = $mk('tour_missing_season_terms', (string)$tid, 'high', sprintf('[central] Missing season terms on cruise tour %s', self::label_post($tid)), 1, [['tour_id'=>$tid,'tour_title'=>trim(html_entity_decode((string)get_the_title($tid),ENT_QUOTES,'UTF-8')),'tour_mode'=>$tour_mode]]);
+                        }
+                    }
                     if ($is_mismatch) {
                         $notifs[] = $mk(
                             'tour_package_level_mismatch',
@@ -2212,3 +2218,22 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
         }
     }
 }
+add_action('mad4b_component_pricing_gap_scan_cron_v1', static function (): void {
+    if (class_exists('MAD4B_Tour_Component_Rate_Engine_V1')) {
+        $r = MAD4B_Tour_Component_Rate_Engine_V1::scan_and_notify_gaps([60617, 60437]);
+        update_option('_mad4b_component_pricing_last_scan_v1', ['ran_at'=>gmdate('c'),'ok'=>!empty($r['ok']),'open_total'=>$r['open_total']??null], false);
+    }
+});
+add_action('init', static function (): void {
+    if (!wp_next_scheduled('mad4b_component_pricing_gap_scan_cron_v1')) { wp_schedule_event(time()+300, 'twicedaily', 'mad4b_component_pricing_gap_scan_cron_v1'); }
+}, 20);
+add_action('set_object_terms', static function ($oid, $terms, $tt, $tax): void {
+    if ($tax !== 'package_levels') return;
+    $tid = (int)$oid; if ($tid<=0 || get_post_type($tid)!=='tours-and-activities' || get_post_meta($tid,'tour_mode',true)!=='cruise_tour') return;
+    $pid = (int)get_post_meta($tid,'related_property_id',true); if ($pid<=0 || !class_exists('MAD4B_CP_Notifications')) return;
+    $a = wp_get_object_terms($tid,'package_levels',['fields'=>'ids']); $b = wp_get_object_terms($pid,'package_levels',['fields'=>'ids']);
+    $a = is_array($a)?array_map('intval',$a):[]; $b = is_array($b)?array_map('intval',$b):[]; sort($a); sort($b);
+    if ($b && $a !== $b && class_exists('MAD4B_Tour_Component_Rate_Engine_V1')) {
+        MAD4B_CP_Notifications::ingest_batch([['fingerprint'=>hash('sha256',"mad4b-component-pricing-v1:tour_package_level_mismatch:$tid:$pid"),'source'=>'mad4b-component-pricing-v1','type'=>'tour_package_level_mismatch','severity'=>'high','title'=>sprintf('[central] Package mismatch: tour %s [%s] vs property %s [%s]',MAD4B_Tour_Component_Rate_Engine_V1::label_post($tid),MAD4B_Tour_Component_Rate_Engine_V1::label_terms($a,'package_levels'),MAD4B_Tour_Component_Rate_Engine_V1::label_post($pid),MAD4B_Tour_Component_Rate_Engine_V1::label_terms($b,'package_levels')),'count'=>1]]);
+    }
+}, 20, 4);
