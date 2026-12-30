@@ -1059,3 +1059,6 @@ unset( $mad4b_passive_admin_read, $mad4b_diagnostic_catalog_target );
 
 require_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';
 MAD4B_SCP_Agentic_Discovery_Alerts::register();
+
+require_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-rules.php';
+MAD4B_SCP_Dynamic_Enrichment_Rules::register();
