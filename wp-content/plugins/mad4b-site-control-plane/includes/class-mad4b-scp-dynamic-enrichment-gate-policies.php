@@ -12,6 +12,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 	const OPTION_KEY   = 'mad4b_scp_enrichment_gate_policies_v1';
 	const NONCE_ACTION = 'mad4b_scp_gate_policy_action';
 	const DEFAULT_BLOCKED = array( 'supplier_cost', 'property_rate', 'property-rates', 'markup', 'fx_rate', 'auto_assign_package_levels' );
+	const DEFAULT_SEO_FIELDS = array( 'rank_math_focus_keyword', 'rank_math_title', 'rank_math_description', 'rank_math_seo_score' );
 
 	public static function register() {
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
@@ -253,6 +254,25 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		$min_p = (int) ( $policy['min_completeness_pct'] ?? 70 );
 
 		$status = ! empty( $blocked_hits ) ? 'BLOCKED' : ( ( empty( $missing_req ) && $srcs >= $min_s && $pct >= $min_p ) ? 'PASS' : 'PARTIAL' );
+
+		// Independent Rank Math SEO Quality Gate (non-blocking for spec completeness).
+		$seo_fields = isset( $policy['seo_fields'] ) && is_array( $policy['seo_fields'] ) ? $policy['seo_fields'] : ( ( $policy['post_type'] ?? '' ) === 'tour-rates' ? array() : self::DEFAULT_SEO_FIELDS );
+		$min_seo    = isset( $policy['min_seo_score'] ) ? (int) $policy['min_seo_score'] : ( empty( $seo_fields ) ? 0 : 70 );
+		$seo_met    = 0;
+		$seo_miss   = array();
+		foreach ( $seo_fields as $sf ) {
+			if ( self::field_is_present( $data, $sf ) ) { $seo_met++; } else { $seo_miss[] = $sf; }
+		}
+		$rm_score = ( isset( $data['rank_math_seo_score'] ) && is_numeric( $data['rank_math_seo_score'] ) ) ? (int) $data['rank_math_seo_score'] : null;
+		if ( empty( $seo_fields ) ) {
+			$seo_status = 'NOT_APPLICABLE';
+		} elseif ( $seo_met === count( $seo_fields ) && ( $min_seo <= 0 || ( $rm_score !== null && $rm_score >= $min_seo ) ) ) {
+			$seo_status = 'PASS';
+		} elseif ( $seo_met === 0 ) {
+			$seo_status = 'NOT_EVALUATED';
+		} else {
+			$seo_status = 'PARTIAL';
+		}
 		return array(
 			'policy_post_type'     => $policy['post_type'],
 			'gate_status'          => $status,
@@ -268,6 +288,12 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			'blocked_hits'         => $blocked_hits,
 			'missing_required'     => $missing_req,
 			'missing_recommended'  => $missing_rec,
+			'seo_status'           => $seo_status,
+			'seo_fields_met'       => $seo_met,
+			'seo_fields_total'     => count( $seo_fields ),
+			'seo_missing_fields'   => $seo_miss,
+			'min_seo_score'        => $min_seo,
+			'reported_seo_score'   => $rm_score,
 		);
 	}
 
