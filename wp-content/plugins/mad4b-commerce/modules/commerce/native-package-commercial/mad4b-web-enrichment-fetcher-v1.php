@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.9.0
+ * Version: 1.10.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.9.0';
+        const VERSION = '1.10.0';
         const PRICE_MAP_FILTER = 'mad4b_scp_direct_price_field_map';
         const RESOLVERS_FILTER = 'mad4b_scp_live_field_resolvers';
         const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
@@ -201,17 +201,23 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             $map = [
                 'properties' => [
                     'price_keys' => ['prop_start_price'],
-                    'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'currency_key' => 'property_cost_currency',
+                    'currency_case' => 'upper',
+                    'default_basis' => 'per_room_or_cabin',
                     'cost_keys_protected' => ['direct_cost', 'supplier_cost', '_mad4b_direct_cost'],
                 ],
                 'transportations' => [
                     'price_keys' => ['trans_start_price', 'trans_start_price_quote'],
-                    'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'currency_key' => 'trans_base_currency',
+                    'currency_case' => 'lower',
+                    'default_basis' => 'per_person',
                     'cost_keys_protected' => ['trans_cost_amount', 'trans_start_cost', 'direct_cost', 'supplier_cost'],
                 ],
                 'units' => [
                     'price_keys' => ['unit_start_price'],
                     'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'currency_case' => 'upper',
+                    'default_basis' => 'per_unit',
                     'cost_keys_protected' => ['unit_single_cost', 'unit_double_cost', 'unit_triple_cost', 'direct_cost', 'supplier_cost'],
                 ],
             ];
@@ -256,11 +262,47 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 update_post_meta($post_id, (string) $pk, $price_str);
                 $written_keys[] = (string) $pk;
             }
+            $native_ck = (string) ($cfg['currency_key'] ?? '_mad4b_direct_price_currency_v1');
+            $native_cv = (($cfg['currency_case'] ?? 'upper') === 'lower') ? strtolower($currency) : strtoupper($currency);
+            update_post_meta($post_id, $native_ck, $native_cv);
             update_post_meta($post_id, '_mad4b_direct_price_source_v1', 'web_retail_direct_price_default');
             update_post_meta($post_id, '_mad4b_direct_price_currency_v1', $currency);
             update_post_meta($post_id, '_mad4b_direct_price_is_cost_v1', '0');
             update_post_meta($post_id, '_mad4b_direct_price_web_ref_v1', $candidate);
             update_post_meta($post_id, '_mad4b_direct_price_mapped_at_v1', gmdate('c'));
+            $occ_tiers = [];
+            foreach ($cands as $c) {
+                if (!is_array($c)) { continue; }
+                $tier = ['source' => (string) ($c['source'] ?? ''), 'basis' => (string) ($c['basis'] ?? '')];
+                foreach (['single', 'double', 'triple', 'first_class', 'second_class'] as $ok) {
+                    if (isset($c[$ok]) && is_numeric($c[$ok])) { $tier[$ok] = (float) $c[$ok]; }
+                }
+                if (count($tier) > 2) { $occ_tiers[] = $tier; }
+            }
+            $basis = (string) get_post_meta($post_id, 'trans_cost_basis', true);
+            if ($basis === '') { $basis = (string) ($cfg['default_basis'] ?? 'per_unit'); }
+            $max_occ = get_post_meta($post_id, 'unit_max_occupancy', true);
+            $occ_policy = [
+                'contract' => 'mad4b.direct-price-occupancy-policy.v1',
+                'post_id' => $post_id,
+                'basis' => $basis,
+                'unit_max_occupancy' => ($max_occ !== '' && $max_occ !== null) ? (int) $max_occ : null,
+                'tiers' => $occ_tiers,
+                'updated_at' => gmdate('c'),
+            ];
+            $fx_policy = [
+                'contract' => 'mad4b.direct-price-fx-policy.v1',
+                'display_currency' => $currency,
+                'native_currency_key' => $native_ck,
+                'native_currency_value' => $native_cv,
+                'conversion_factor' => 1.0,
+                'fx_applied' => false,
+                'markup_applied' => false,
+                'note' => 'No FX or markup rate fabricated; ready for approved rate override.',
+                'updated_at' => gmdate('c'),
+            ];
+            update_post_meta($post_id, '_mad4b_direct_price_occupancy_policy_v1', $occ_policy);
+            update_post_meta($post_id, '_mad4b_direct_price_fx_policy_v1', $fx_policy);
             return [
                 'ok' => true,
                 'post_id' => $post_id,
@@ -268,6 +310,10 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 'min_direct_price' => $price_str,
                 'currency' => $currency,
                 'written_keys' => $written_keys,
+                'currency_key' => $native_ck,
+                'currency_value' => $native_cv,
+                'fx_applied' => false,
+                'markup_applied' => false,
                 'is_cost' => false,
                 'source_kind' => 'web_retail_direct_price_default',
             ];
@@ -280,7 +326,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             }
             $now = gmdate('c'); $applied = []; $skipped = [];
             foreach ($scp['jobs'] as $i => $j) {
-                if (!is_array($j) || ($j['status'] ?? '') !== 'candidate_ready') { continue; }
+                if (!is_array($j) || !in_array(($j['status'] ?? ''), ['candidate_ready', 'published_direct_price_pending_cost'], true)) { continue; }
                 $pid = (int) ($j['post_id'] ?? ($j['entity_id'] ?? 0));
                 $cand = (array) ($j['web_offer_candidate'] ?? []);
                 if ($pid <= 0 || empty($cand)) { $skipped[] = ['post_id' => $pid, 'reason' => 'missing_candidate']; continue; }
