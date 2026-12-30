@@ -1431,22 +1431,27 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
 
 if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
     /**
-     * Default policy allowing properties/units without a contracted cost from the
-     * Reservations team to publish & quote using trusted web reference prices
-     * stored in `_mad4b_reference_market_prices_v1` (non-blocking review queue).
+     * Default non-blocking policy aligned with `mad4b_scp_direct_price_field_map`:
+     *   - Uses `_mad4b_direct_price_currency_v1` (with property fallback -> USD)
+     *   - Protects `cost_keys_protected` from `MAD4B_Web_Enrichment_Fetcher_V1::direct_price_field_map()`
+     *   - Supports dynamic FX conversion via `MAD4B_Guide_Markup_Policy_V1::convert_amount()`
+     *   - Supports explicit occupancy basis & editable conversion factors (single/double/triple)
      *
      * Precedence (strict):
-     *   1) contracted_reservations_cost (always wins once entered by Reservations)
+     *   1) contracted_reservations_cost (cost_keys_protected + contracted_net_cost)
      *   2) web_reference_market_prices (_mad4b_reference_market_prices_v1)
-     *   3) unit_start_price (if > 0)
+     *   3) direct_price_field_map price_keys (e.g. unit_start_price / prop_start_price)
      */
     final class MAD4B_Property_Reference_Fallback_Policy_V1
     {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.9';
+        public const SCHEMA_VERSION = '20261230.10';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
+        public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
+        public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
+        public const DIRECT_IS_COST_META = '_mad4b_direct_price_is_cost_v1';
 
         public static function default_policy(): array
         {
@@ -1456,11 +1461,20 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                 'precedence' => [
                     'contracted_reservations_cost',
                     'web_reference_market_prices',
-                    'unit_start_price',
+                    'direct_price_field_map',
                 ],
+                'field_map_filter' => 'mad4b_scp_direct_price_field_map',
+                'currency_key' => self::DIRECT_CURRENCY_META,
                 'block_publication_without_contract' => false,
                 'emit_review_alert' => true,
                 'reference_meta_key' => self::REF_META_KEY,
+                'default_occupancy_basis' => 'per_person_trip',
+                'occupancy_factors' => [
+                    'single_multiplier_from_double_pp' => 1.63, // e.g. $1,745 / $1,070 ≈ 1.63
+                    'double_multiplier_from_double_pp' => 1.00,
+                    'triple_multiplier_from_double_pp' => 0.98, // e.g. $1,050 / $1,070 ≈ 0.98
+                    'source' => 'editable_policy_default_from_esmeralda_winter_ref',
+                ],
                 'updated_at' => gmdate('c'),
             ];
         }
@@ -1476,6 +1490,32 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
             return array_merge(self::default_policy(), $saved);
         }
 
+        public static function field_map_for_post_type(string $post_type): array
+        {
+            if (class_exists('MAD4B_Web_Enrichment_Fetcher_V1') && method_exists('MAD4B_Web_Enrichment_Fetcher_V1', 'direct_price_field_map')) {
+                $map = MAD4B_Web_Enrichment_Fetcher_V1::direct_price_field_map();
+            } else {
+                $map = (array) apply_filters('mad4b_scp_direct_price_field_map', [
+                    'properties' => [
+                        'price_keys' => ['prop_start_price'],
+                        'currency_key' => self::DIRECT_CURRENCY_META,
+                        'cost_keys_protected' => ['direct_cost', 'supplier_cost', '_mad4b_direct_cost'],
+                    ],
+                    'transportations' => [
+                        'price_keys' => ['trans_start_price', 'trans_start_price_quote'],
+                        'currency_key' => self::DIRECT_CURRENCY_META,
+                        'cost_keys_protected' => ['trans_cost_amount', 'trans_start_cost', 'direct_cost', 'supplier_cost'],
+                    ],
+                    'units' => [
+                        'price_keys' => ['unit_start_price'],
+                        'currency_key' => self::DIRECT_CURRENCY_META,
+                        'cost_keys_protected' => ['unit_single_cost', 'unit_double_cost', 'unit_triple_cost', 'direct_cost', 'supplier_cost'],
+                    ],
+                ]);
+            }
+            return (array) ($map[$post_type] ?? []);
+        }
+
         public static function boot(): void
         {
             add_action('init', [self::class, 'maybe_seed_policy'], 45);
@@ -1483,30 +1523,103 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
 
         public static function maybe_seed_policy(): void
         {
-            self::get_policy();
+            $policy = self::get_policy();
             if ((string) get_option(self::SCHEMA_OPTION, '') === self::SCHEMA_VERSION) {
                 return;
             }
+            $policy['default_occupancy_basis'] = $policy['default_occupancy_basis'] ?: 'per_person_trip';
+            $policy['field_map_filter'] = 'mad4b_scp_direct_price_field_map';
+            $policy['currency_key'] = self::DIRECT_CURRENCY_META;
+            $policy['updated_at'] = gmdate('c');
+            update_option(self::OPTION_KEY, $policy, false);
             update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, false);
         }
 
-        public static function resolve_unit_rate(int $unit_id, string $season = 'winter', string $occupancy = 'double'): array
+        public static function resolve_currency(int $post_id, string $currency_key = self::DIRECT_CURRENCY_META, int $parent_property_id = 0): string
         {
+            $candidates = [
+                get_post_meta($post_id, $currency_key, true),
+                get_post_meta($post_id, 'unit_cost_currency', true),
+                get_post_meta($post_id, 'currency', true),
+            ];
+            if ($parent_property_id > 0) {
+                $candidates[] = get_post_meta($parent_property_id, 'property_cost_currency', true);
+                $candidates[] = get_post_meta($parent_property_id, 'prop_base_currency', true);
+                $candidates[] = get_post_meta($parent_property_id, $currency_key, true);
+            }
+            foreach ($candidates as $c) {
+                $code = strtoupper(trim((string) $c));
+                if (preg_match('/^[A-Z]{3}$/', $code)) {
+                    return $code;
+                }
+            }
+            return 'USD';
+        }
+
+        public static function convert_if_needed(float $amount, string $from_currency, string $target_currency): array
+        {
+            $from = strtoupper(trim($from_currency)) ?: 'USD';
+            $to = strtoupper(trim($target_currency)) ?: $from;
+            if ($from === $to) {
+                return ['amount' => round($amount, 2), 'currency' => $to, 'fx_rate' => 1.0, 'fx_source' => 'same_currency'];
+            }
+            if (class_exists('MAD4B_Guide_Markup_Policy_V1') && method_exists('MAD4B_Guide_Markup_Policy_V1', 'convert_amount')) {
+                $fx = MAD4B_Guide_Markup_Policy_V1::convert_amount($amount, $from, $to);
+                if (is_array($fx) && isset($fx['amount'])) {
+                    return [
+                        'amount' => round((float) $fx['amount'], 2),
+                        'currency' => $to,
+                        'fx_rate' => (float) ($fx['rate'] ?? 0),
+                        'fx_source' => (string) ($fx['source'] ?? 'guide_fx_helper'),
+                    ];
+                }
+            }
+            if (function_exists('pricing_public_fx_rate')) {
+                $rate = (float) pricing_public_fx_rate($from, $to);
+                if ($rate > 0) {
+                    return ['amount' => round($amount * $rate, 2), 'currency' => $to, 'fx_rate' => $rate, 'fx_source' => 'pricing_public_fx_rate'];
+                }
+            }
+            return ['amount' => round($amount, 2), 'currency' => $from, 'fx_rate' => 0.0, 'fx_source' => 'fx_unavailable'];
+        }
+
+        public static function resolve_unit_rate(
+            int $unit_id,
+            string $season = 'winter',
+            string $occupancy = 'double',
+            string $target_currency = '',
+            int $parent_property_id = 0
+        ): array {
             $policy = self::get_policy();
             $season = strtolower(trim($season)) === 'summer' ? 'summer' : 'winter';
             $occupancy = in_array(strtolower(trim($occupancy)), ['single', 'double', 'triple'], true)
                 ? strtolower(trim($occupancy))
                 : 'double';
+            $pt = (string) get_post_type($unit_id) ?: 'units';
+            $fmap = self::field_map_for_post_type($pt);
+            $currency_key = (string) ($fmap['currency_key'] ?? self::DIRECT_CURRENCY_META);
+            $protected = array_values(array_unique(array_merge(
+                (array) ($fmap['cost_keys_protected'] ?? []),
+                ['contracted_net_cost', 'unit_contract_cost', 'reservations_net_cost']
+            )));
 
-            // 1. Check contracted / reservations cost first (always takes precedence)
-            foreach (['contracted_net_cost', 'unit_contract_cost', 'reservations_net_cost'] as $ck) {
-                $cv = get_post_meta($unit_id, $ck, true);
+            // 1. Check contracted / reservations cost keys first (always wins)
+            $occ_cost_key = $occupancy === 'single' ? 'unit_single_cost' : ($occupancy === 'triple' ? 'unit_triple_cost' : 'unit_double_cost');
+            $ordered_cost_keys = array_values(array_unique(array_merge([$occ_cost_key], $protected)));
+            foreach ($ordered_cost_keys as $ck) {
+                $cv = get_post_meta($unit_id, (string) $ck, true);
                 if (is_numeric($cv) && (float) $cv > 0) {
+                    $cur = self::resolve_currency($unit_id, $currency_key, $parent_property_id);
+                    $conv = self::convert_if_needed((float) $cv, $cur, $target_currency ?: $cur);
                     return [
                         'unit_id' => $unit_id,
-                        'amount' => round((float) $cv, 2),
-                        'currency' => (string) (get_post_meta($unit_id, 'unit_cost_currency', true) ?: 'USD'),
+                        'amount' => $conv['amount'],
+                        'currency' => $conv['currency'],
+                        'source_currency' => $cur,
+                        'fx_rate' => $conv['fx_rate'],
+                        'fx_source' => $conv['fx_source'],
                         'basis' => 'per_cabin',
+                        'cost_key_hit' => $ck,
                         'price_source' => 'contracted_reservations_cost',
                         'is_contracted' => true,
                         'requires_reservations_review' => false,
@@ -1519,7 +1632,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                 return [
                     'unit_id' => $unit_id,
                     'amount' => 0.0,
-                    'currency' => 'USD',
+                    'currency' => self::resolve_currency($unit_id, $currency_key, $parent_property_id),
                     'price_source' => 'missing_fallback_disabled',
                     'is_contracted' => false,
                     'requires_reservations_review' => true,
@@ -1535,10 +1648,15 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                     ? (float) $ref[$bucket_key][$occupancy]
                     : 0.0;
                 if ($amount > 0) {
+                    $cur = strtoupper(trim((string) ($ref['currency'] ?? ''))) ?: self::resolve_currency($unit_id, $currency_key, $parent_property_id);
+                    $conv = self::convert_if_needed($amount, $cur, $target_currency ?: $cur);
                     $res = [
                         'unit_id' => $unit_id,
-                        'amount' => round($amount, 2),
-                        'currency' => (string) ($ref['currency'] ?? 'USD'),
+                        'amount' => $conv['amount'],
+                        'currency' => $conv['currency'],
+                        'source_currency' => $cur,
+                        'fx_rate' => $conv['fx_rate'],
+                        'fx_source' => $conv['fx_source'],
                         'season' => $season,
                         'occupancy' => $occupancy,
                         'basis' => 'per_cabin_3n_reference',
@@ -1556,30 +1674,46 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                 }
             }
 
-            // 3. unit_start_price fallback
-            $start = get_post_meta($unit_id, 'unit_start_price', true);
-            if (is_numeric($start) && (float) $start > 0) {
-                $res = [
-                    'unit_id' => $unit_id,
-                    'amount' => round((float) $start, 2),
-                    'currency' => 'USD',
-                    'basis' => 'unit_start_price',
-                    'price_source' => 'unit_start_price_fallback',
-                    'is_contracted' => false,
-                    'requires_reservations_review' => true,
-                    'block_publication' => false,
-                    'review_note' => 'Using unit_start_price until Reservations confirms contracted cost.',
-                ];
-                if (!empty($policy['emit_review_alert'])) {
-                    self::record_review_notice($unit_id, $res);
+            // 3. Canonical direct_price_field_map price_keys (e.g. unit_start_price / prop_start_price)
+            $price_keys = (array) ($fmap['price_keys'] ?? ['unit_start_price']);
+            foreach ($price_keys as $pk) {
+                $start = get_post_meta($unit_id, (string) $pk, true);
+                if (is_numeric($start) && (float) $start > 0) {
+                    $cur = self::resolve_currency($unit_id, $currency_key, $parent_property_id);
+                    $factors = (array) ($policy['occupancy_factors'] ?? []);
+                    $mult_key = $occupancy . '_multiplier_from_double_pp';
+                    $mult = isset($factors[$mult_key]) && is_numeric($factors[$mult_key]) ? (float) $factors[$mult_key] : 1.0;
+                    $raw_adj = ((float) $start) * $mult;
+                    $conv = self::convert_if_needed($raw_adj, $cur, $target_currency ?: $cur);
+                    $res = [
+                        'unit_id' => $unit_id,
+                        'amount' => $conv['amount'],
+                        'currency' => $conv['currency'],
+                        'source_currency' => $cur,
+                        'fx_rate' => $conv['fx_rate'],
+                        'fx_source' => $conv['fx_source'],
+                        'basis' => (string) ($policy['default_occupancy_basis'] ?? 'per_person_trip'),
+                        'occupancy' => $occupancy,
+                        'occupancy_factor' => $mult,
+                        'field_key_hit' => (string) $pk,
+                        'currency_key_used' => $currency_key,
+                        'price_source' => 'direct_price_field_map_fallback',
+                        'is_contracted' => false,
+                        'requires_reservations_review' => true,
+                        'block_publication' => false,
+                        'review_note' => 'Using canonical direct_price_field_map value & occupancy factor until Reservations confirms contracted cost.',
+                    ];
+                    if (!empty($policy['emit_review_alert'])) {
+                        self::record_review_notice($unit_id, $res);
+                    }
+                    return $res;
                 }
-                return $res;
             }
 
             return [
                 'unit_id' => $unit_id,
                 'amount' => 0.0,
-                'currency' => 'USD',
+                'currency' => self::resolve_currency($unit_id, $currency_key, $parent_property_id),
                 'price_source' => 'supplement_or_missing',
                 'is_contracted' => false,
                 'requires_reservations_review' => true,
@@ -1606,7 +1740,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
             update_option(self::QUEUE_OPTION, $q, false);
         }
 
-        public static function audit_property(int $property_id, string $season = 'winter', string $occupancy = 'double'): array
+        public static function audit_property(int $property_id, string $season = 'winter', string $occupancy = 'double', string $target_currency = ''): array
         {
             global $wpdb;
             $rel_tbl = $wpdb->prefix . 'jet_rel_default';
@@ -1616,12 +1750,13 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
             ));
             $items = [];
             foreach ($unit_ids as $uid) {
-                $items[] = self::resolve_unit_rate((int) $uid, $season, $occupancy);
+                $items[] = self::resolve_unit_rate((int) $uid, $season, $occupancy, $target_currency, $property_id);
             }
             return [
                 'property_id' => $property_id,
                 'season' => $season,
                 'occupancy' => $occupancy,
+                'target_currency' => $target_currency ?: 'source_default',
                 'policy_mode' => self::get_policy()['default_mode'],
                 'units_checked' => count($items),
                 'units' => $items,
