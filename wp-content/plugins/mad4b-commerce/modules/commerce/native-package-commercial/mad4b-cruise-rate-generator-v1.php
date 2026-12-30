@@ -386,7 +386,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.7';
+        public const VERSION = '20261230.8';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
         public const VESSEL_OVERRIDE_META = '_mad4b_vessel_property_override';
         public const VESSEL_RESOLVED_META = '_mad4b_vessel_property_id';
@@ -476,7 +476,7 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             ], 'tour-types', $tour_id);
         }
 
-        public static function vessels_for_package_term(int $package_term_id): array
+        public static function vessels_for_package_term(int $package_term_id, int $tour_id = 0): array
         {
             if ($package_term_id <= 0) {
                 return [];
@@ -485,6 +485,21 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             if (!$term || is_wp_error($term)) {
                 return [];
             }
+            $tax_query = [
+                'relation' => 'AND',
+                ['taxonomy' => 'property-types', 'field' => 'slug', 'terms' => ['nile-cruise']],
+                ['taxonomy' => 'package_levels', 'field' => 'term_id', 'terms' => [$package_term_id]],
+            ];
+            $sub_types = ['dahabiya-nile-cruise', 'felucca-nile-cruise', 'lake-nasser-cruises'];
+            $tour_wants_subtype = $tour_id > 0 && has_term($sub_types, 'tour-types', $tour_id);
+            if (!$tour_wants_subtype) {
+                $tax_query[] = [
+                    'taxonomy' => 'property-types',
+                    'field' => 'slug',
+                    'terms' => $sub_types,
+                    'operator' => 'NOT IN',
+                ];
+            }
             $ids = get_posts([
                 'post_type' => 'properties',
                 'post_status' => 'publish',
@@ -492,11 +507,7 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 'fields' => 'ids',
                 'orderby' => 'ID',
                 'order' => 'ASC',
-                'tax_query' => [
-                    'relation' => 'AND',
-                    ['taxonomy' => 'property-types', 'field' => 'slug', 'terms' => ['nile-cruise']],
-                    ['taxonomy' => 'package_levels', 'field' => 'term_id', 'terms' => [$package_term_id]],
-                ],
+                'tax_query' => $tax_query,
             ]);
             return array_values(array_unique(array_map('strval', array_filter(array_map('absint', (array) $ids)))));
         }
@@ -527,7 +538,7 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 if ($pkg_term_id <= 0) {
                     continue;
                 }
-                $vessel_ids = self::vessels_for_package_term($pkg_term_id);
+                $vessel_ids = self::vessels_for_package_term($pkg_term_id, $tour_id);
                 if (!$vessel_ids) {
                     continue;
                 }
@@ -549,10 +560,16 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
         public static function normalize_vessel_name(string $title): string
         {
             $s = strtolower($title);
-            $s = preg_replace('/[^a-z0-9\s]+/', ' ', $s);
-            $s = preg_replace('/\b(m\s*s|ms|ss|mv|nile|cruise|dahabiya|luxor|aswan|egypt|star|luxury|deluxe|ultra|tour|package|nights?|days?)\b/', ' ', $s);
-            $s = preg_replace('/\b\d+\b/', ' ', $s);
-            $s = trim((string) preg_replace('/\s+/', ' ', (string) $s));
+            if (function_exists('remove_accents')) {
+                $s = strtolower((string) remove_accents($s));
+            }
+            // Strip only rating numbers (e.g., "5-Star") and duration numbers (e.g., "4-Nights 5-Day").
+            // Preserve distinguishing vessel numbers/numerals (e.g., "King Tut 1" vs "King Tut 3", "Hapi 5").
+            $s = (string) preg_replace('/\b[1-5]\s*[-\s]?stars?\b|\b\d+\s*[-\s]?etoiles?\b/i', ' ', $s);
+            $s = (string) preg_replace('/\b\d+\s*[-\s]?(nights?|days?|nuits?|jours?)\b/i', ' ', $s);
+            $s = (string) preg_replace('/[^a-z0-9\s]+/', ' ', $s);
+            $s = (string) preg_replace('/\b(m\s*s|ms|ss|mv|nile|nil|cruise|cruises|croisiere|sur|le|la|de|du|luxor|louxor|aswan|assouan|egypt|egypte|luxury|luxe|deluxe|ultra|tour|package)\b/', ' ', $s);
+            $s = trim((string) preg_replace('/\s+/', ' ', $s));
             return $s;
         }
 
@@ -613,6 +630,37 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             $detected = self::detect_vessel_property_for_tour($tour_id);
             if ($detected > 0) {
                 return ['property_id' => $detected, 'source' => 'auto_detected'];
+            }
+            if (function_exists('pll_get_post_translations')) {
+                $translations = (array) pll_get_post_translations($tour_id);
+                $default_lang = function_exists('pll_default_language') ? (string) pll_default_language('slug') : 'en';
+                $ordered = [];
+                if (!empty($translations[$default_lang])) {
+                    $ordered[] = (int) $translations[$default_lang];
+                }
+                foreach ($translations as $tr_id) {
+                    $tr_id = (int) $tr_id;
+                    if ($tr_id > 0 && $tr_id !== $tour_id && !in_array($tr_id, $ordered, true)) {
+                        $ordered[] = $tr_id;
+                    }
+                }
+                foreach ($ordered as $sibling_id) {
+                    if ($sibling_id === $tour_id) {
+                        continue;
+                    }
+                    $sib_ov = (int) get_post_meta($sibling_id, self::VESSEL_OVERRIDE_META, true);
+                    if (self::is_valid_property($sib_ov)) {
+                        return ['property_id' => $sib_ov, 'source' => 'translation_inherited'];
+                    }
+                    $sib_rel = (int) get_post_meta($sibling_id, 'related_property_id', true);
+                    if (self::is_valid_property($sib_rel)) {
+                        return ['property_id' => $sib_rel, 'source' => 'translation_inherited'];
+                    }
+                    $sib_det = self::detect_vessel_property_for_tour($sibling_id);
+                    if ($sib_det > 0) {
+                        return ['property_id' => $sib_det, 'source' => 'translation_inherited'];
+                    }
+                }
             }
             return ['property_id' => 0, 'source' => 'unresolved'];
         }
