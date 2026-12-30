@@ -1427,3 +1427,206 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
     }
     MAD4B_Cruise_Default_Optional_Extras_V1::boot();
 }
+
+
+if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
+    /**
+     * Default policy allowing properties/units without a contracted cost from the
+     * Reservations team to publish & quote using trusted web reference prices
+     * stored in `_mad4b_reference_market_prices_v1` (non-blocking review queue).
+     *
+     * Precedence (strict):
+     *   1) contracted_reservations_cost (always wins once entered by Reservations)
+     *   2) web_reference_market_prices (_mad4b_reference_market_prices_v1)
+     *   3) unit_start_price (if > 0)
+     */
+    final class MAD4B_Property_Reference_Fallback_Policy_V1
+    {
+        public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
+        public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
+        public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
+        public const SCHEMA_VERSION = '20261230.9';
+        public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
+
+        public static function default_policy(): array
+        {
+            return [
+                'enabled' => true,
+                'default_mode' => 'web_reference_fallback',
+                'precedence' => [
+                    'contracted_reservations_cost',
+                    'web_reference_market_prices',
+                    'unit_start_price',
+                ],
+                'block_publication_without_contract' => false,
+                'emit_review_alert' => true,
+                'reference_meta_key' => self::REF_META_KEY,
+                'updated_at' => gmdate('c'),
+            ];
+        }
+
+        public static function get_policy(): array
+        {
+            $saved = get_option(self::OPTION_KEY, null);
+            if (!is_array($saved)) {
+                $policy = self::default_policy();
+                update_option(self::OPTION_KEY, $policy, false);
+                return $policy;
+            }
+            return array_merge(self::default_policy(), $saved);
+        }
+
+        public static function boot(): void
+        {
+            add_action('init', [self::class, 'maybe_seed_policy'], 45);
+        }
+
+        public static function maybe_seed_policy(): void
+        {
+            self::get_policy();
+            if ((string) get_option(self::SCHEMA_OPTION, '') === self::SCHEMA_VERSION) {
+                return;
+            }
+            update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, false);
+        }
+
+        public static function resolve_unit_rate(int $unit_id, string $season = 'winter', string $occupancy = 'double'): array
+        {
+            $policy = self::get_policy();
+            $season = strtolower(trim($season)) === 'summer' ? 'summer' : 'winter';
+            $occupancy = in_array(strtolower(trim($occupancy)), ['single', 'double', 'triple'], true)
+                ? strtolower(trim($occupancy))
+                : 'double';
+
+            // 1. Check contracted / reservations cost first (always takes precedence)
+            foreach (['contracted_net_cost', 'unit_contract_cost', 'reservations_net_cost'] as $ck) {
+                $cv = get_post_meta($unit_id, $ck, true);
+                if (is_numeric($cv) && (float) $cv > 0) {
+                    return [
+                        'unit_id' => $unit_id,
+                        'amount' => round((float) $cv, 2),
+                        'currency' => (string) (get_post_meta($unit_id, 'unit_cost_currency', true) ?: 'USD'),
+                        'basis' => 'per_cabin',
+                        'price_source' => 'contracted_reservations_cost',
+                        'is_contracted' => true,
+                        'requires_reservations_review' => false,
+                        'block_publication' => false,
+                    ];
+                }
+            }
+
+            if (empty($policy['enabled'])) {
+                return [
+                    'unit_id' => $unit_id,
+                    'amount' => 0.0,
+                    'currency' => 'USD',
+                    'price_source' => 'missing_fallback_disabled',
+                    'is_contracted' => false,
+                    'requires_reservations_review' => true,
+                    'block_publication' => !empty($policy['block_publication_without_contract']),
+                ];
+            }
+
+            // 2. Trusted web reference prices (_mad4b_reference_market_prices_v1)
+            $ref = get_post_meta($unit_id, self::REF_META_KEY, true);
+            if (is_array($ref)) {
+                $bucket_key = $season === 'summer' ? 'summer_3n_cabin' : 'winter_3n_cabin';
+                $amount = isset($ref[$bucket_key][$occupancy]) && is_numeric($ref[$bucket_key][$occupancy])
+                    ? (float) $ref[$bucket_key][$occupancy]
+                    : 0.0;
+                if ($amount > 0) {
+                    $res = [
+                        'unit_id' => $unit_id,
+                        'amount' => round($amount, 2),
+                        'currency' => (string) ($ref['currency'] ?? 'USD'),
+                        'season' => $season,
+                        'occupancy' => $occupancy,
+                        'basis' => 'per_cabin_3n_reference',
+                        'price_source' => 'web_reference_fallback',
+                        'is_contracted' => false,
+                        'requires_reservations_review' => true,
+                        'block_publication' => false,
+                        'sources' => array_values((array) ($ref['sources'] ?? [])),
+                        'review_note' => 'Using trusted web reference rate until Reservations confirms contracted cost.',
+                    ];
+                    if (!empty($policy['emit_review_alert'])) {
+                        self::record_review_notice($unit_id, $res);
+                    }
+                    return $res;
+                }
+            }
+
+            // 3. unit_start_price fallback
+            $start = get_post_meta($unit_id, 'unit_start_price', true);
+            if (is_numeric($start) && (float) $start > 0) {
+                $res = [
+                    'unit_id' => $unit_id,
+                    'amount' => round((float) $start, 2),
+                    'currency' => 'USD',
+                    'basis' => 'unit_start_price',
+                    'price_source' => 'unit_start_price_fallback',
+                    'is_contracted' => false,
+                    'requires_reservations_review' => true,
+                    'block_publication' => false,
+                    'review_note' => 'Using unit_start_price until Reservations confirms contracted cost.',
+                ];
+                if (!empty($policy['emit_review_alert'])) {
+                    self::record_review_notice($unit_id, $res);
+                }
+                return $res;
+            }
+
+            return [
+                'unit_id' => $unit_id,
+                'amount' => 0.0,
+                'currency' => 'USD',
+                'price_source' => 'supplement_or_missing',
+                'is_contracted' => false,
+                'requires_reservations_review' => true,
+                'block_publication' => false,
+                'review_note' => 'No contracted or reference tariff stored (e.g. Suite supplement on request).',
+            ];
+        }
+
+        private static function record_review_notice(int $unit_id, array $res): void
+        {
+            $q = get_option(self::QUEUE_OPTION, []);
+            if (!is_array($q)) {
+                $q = [];
+            }
+            $q[(string) $unit_id] = [
+                'unit_id' => $unit_id,
+                'title' => get_the_title($unit_id),
+                'price_source' => $res['price_source'],
+                'sample_amount' => $res['amount'],
+                'currency' => $res['currency'],
+                'sources' => $res['sources'] ?? [],
+                'updated_at' => gmdate('c'),
+            ];
+            update_option(self::QUEUE_OPTION, $q, false);
+        }
+
+        public static function audit_property(int $property_id, string $season = 'winter', string $occupancy = 'double'): array
+        {
+            global $wpdb;
+            $rel_tbl = $wpdb->prefix . 'jet_rel_default';
+            $unit_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT child_object_id FROM {$rel_tbl} WHERE rel_id = 223 AND parent_object_id = %d ORDER BY child_object_id ASC",
+                $property_id
+            ));
+            $items = [];
+            foreach ($unit_ids as $uid) {
+                $items[] = self::resolve_unit_rate((int) $uid, $season, $occupancy);
+            }
+            return [
+                'property_id' => $property_id,
+                'season' => $season,
+                'occupancy' => $occupancy,
+                'policy_mode' => self::get_policy()['default_mode'],
+                'units_checked' => count($items),
+                'units' => $items,
+            ];
+        }
+    }
+    MAD4B_Property_Reference_Fallback_Policy_V1::boot();
+}
