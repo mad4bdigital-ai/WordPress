@@ -1462,7 +1462,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
         public const OPTION_KEY = 'mad4b_property_reference_fallback_policy_v1';
         public const QUEUE_OPTION = 'mad4b_property_fallback_review_queue_v1';
         public const SCHEMA_OPTION = 'mad4b_property_reference_fallback_schema_v1';
-        public const SCHEMA_VERSION = '20261230.12';
+        public const SCHEMA_VERSION = '20261230.13';
         public const REF_META_KEY = '_mad4b_reference_market_prices_v1';
         public const DIRECT_CURRENCY_META = '_mad4b_direct_price_currency_v1';
         public const DIRECT_SOURCE_META = '_mad4b_direct_price_source_v1';
@@ -1766,7 +1766,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                         'domain' => 'tours.dev.mad4b.com',
                         'code' => 'unit_web_reference_fallback_active',
                         'severity' => 'medium',
-                        'title' => sprintf('[central] Unit #%d using %s pending Reservations cost (%s %s)', $unit_id, $res['price_source'], $res['amount'], $res['currency']),
+                        'title' => sprintf('[central] Unit #%d (%s) using %s pending Reservations cost (%s %s)', $unit_id, trim(html_entity_decode((string) get_the_title($unit_id), ENT_QUOTES, 'UTF-8')), $res['price_source'], $res['amount'], $res['currency']),
                         'count' => 1,
                         'samples' => [[
                             'unit_id' => $unit_id,
@@ -1811,6 +1811,27 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
     {
         const VERSION = '1.0.0';
         const SUPPORTED_MODES = ['cruise_tour', 'tour'];
+
+        public static function label_post(int $post_id): string
+        {
+            $t = trim(html_entity_decode((string) get_the_title($post_id), ENT_QUOTES, 'UTF-8'));
+            return $t !== '' ? sprintf('#%d (%s)', $post_id, $t) : sprintf('#%d', $post_id);
+        }
+
+        public static function label_terms(array $term_ids, string $taxonomy = 'package_levels'): string
+        {
+            $parts = [];
+            foreach ($term_ids as $tid) {
+                $tid = (int) $tid;
+                $term = get_term($tid, $taxonomy);
+                if ($term && !is_wp_error($term)) {
+                    $parts[] = sprintf('%d (%s)', $tid, $term->name);
+                } else {
+                    $parts[] = (string) $tid;
+                }
+            }
+            return implode(', ', $parts);
+        }
 
         public static function normalize_id_list($raw): array
         {
@@ -2071,7 +2092,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                         'unit_web_reference_fallback_active',
                         (string) $uid,
                         'medium',
-                        sprintf('[central] Unit #%d using %s pending Reservations cost (%s %s)', $uid, $it['price_source'] ?? 'web_reference_fallback', $it['sample_amount'] ?? 0, $it['currency'] ?? 'USD'),
+                        sprintf('[central] Unit %s using %s pending Reservations cost (%s %s)', self::label_post($uid), $it['price_source'] ?? 'web_reference_fallback', $it['sample_amount'] ?? 0, $it['currency'] ?? 'USD'),
                         1,
                         [$it]
                     );
@@ -2093,9 +2114,9 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                             'tour_package_level_mismatch',
                             "{$tid}:{$pid}",
                             'high',
-                            sprintf('[central] Package mismatch: tour #%d (%s) vs property #%d (%s)', $tid, implode(',', $tour_pkgs), $pid, implode(',', $p_pkgs)),
+                            sprintf('[central] Package mismatch: tour %s [%s] vs property %s [%s]', self::label_post($tid), self::label_terms($tour_pkgs, 'package_levels'), self::label_post($pid), self::label_terms($p_pkgs, 'package_levels')),
                             1,
-                            [['tour_id' => $tid, 'tour_pkgs' => $tour_pkgs, 'property_id' => $pid, 'property_pkgs' => $p_pkgs]]
+                            [['tour_id' => $tid, 'tour_title' => trim(html_entity_decode((string) get_the_title($tid), ENT_QUOTES, 'UTF-8')), 'tour_pkgs' => self::label_terms($tour_pkgs, 'package_levels'), 'property_id' => $pid, 'property_title' => trim(html_entity_decode((string) get_the_title($pid), ENT_QUOTES, 'UTF-8')), 'property_pkgs' => self::label_terms($p_pkgs, 'package_levels')]]
                         );
                     }
                     $p_start = (float) get_post_meta($pid, 'prop_start_price', true);
@@ -2112,7 +2133,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                                 'property_units_unpriced_with_start_price',
                                 (string) $pid,
                                 'medium',
-                                sprintf('[central] Property #%d has prop_start_price=%s USD but all %d child units are unpriced', $pid, $p_start, count($units)),
+                                sprintf('[central] Property %s has prop_start_price=%s USD but all %d child units are unpriced', self::label_post($pid), $p_start, count($units)),
                                 count($units),
                                 $unpriced_units
                             );
@@ -2122,7 +2143,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
                                     'unit_on_request_missing_price',
                                     (string) $uu['unit_id'],
                                     'low',
-                                    sprintf('[central] Unit #%d (%s) is on-request / missing tariff under property #%d', $uu['unit_id'], $uu['title'], $pid),
+                                    sprintf('[central] Unit %s is on-request / missing tariff under property %s', self::label_post((int) $uu['unit_id']), self::label_post($pid)),
                                     1,
                                     [$uu]
                                 );
