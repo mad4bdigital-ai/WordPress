@@ -42600,6 +42600,28 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and Admin Route Registry controls remain binding; no deployment, production promotion, or live certification is created.",
       "review_rationale": "Exact-blob CI-only review of wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php (0.4.232) on PR #1353: paired plugin header, MAD4B_SCP_VERSION, MAD4B-RUNTIME-BUILD.txt, and README.md match 0.4.232; existing privacy, zero-touch, and Admin Route Registry boundaries remain enforced."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "fdf75c26acd89f99a03b083d7c281a9af8a68947",
+      "prior_source_blob_sha": "a8bb2b956488f34c4919ca8f4b909cc07c775583",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review (PR #1353 Gate Policies v0.4.233 sync); no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped WordPress, Governance, Security and Admin Route Registry controls remain binding; no deployment, production promotion, or live certification is created.",
+      "review_rationale": "Exact-blob CI-only review of wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php (0.4.233) after remote commit 0e5167ba95: paired plugin header, MAD4B_SCP_VERSION, MAD4B-RUNTIME-BUILD.txt, and README.md match 0.4.233."
     }
   ],
   "code_change_rules": {

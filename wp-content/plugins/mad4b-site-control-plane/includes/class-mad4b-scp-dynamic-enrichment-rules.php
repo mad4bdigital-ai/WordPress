@@ -12,15 +12,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class MAD4B_SCP_Dynamic_Enrichment_Rules {
+final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 
 	const OPTION_KEY = 'mad4b_scp_dynamic_enrichment_rules_v1';
-	const MENU_SLUG  = 'mad4b-scp-dynamic-enrichment';
+	const PAGE_SLUG = 'mad4b-scp-dynamic-enrichment';
+	const MENU_SLUG = self::PAGE_SLUG;
 	const PARENT_SLUG = 'mad4b-control-plane';
 	const NONCE_ACTION = 'mad4b_scp_dyn_enrich_action';
 
 	public static function register() {
-		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 60 );
+		MAD4B_SCP_Admin_Route_Registry::register( self::PAGE_SLUG, 'manage_options' );
+		MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
