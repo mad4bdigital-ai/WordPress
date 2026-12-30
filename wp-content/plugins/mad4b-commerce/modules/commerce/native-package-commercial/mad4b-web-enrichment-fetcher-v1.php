@@ -209,7 +209,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                     'currency_key' => 'property_cost_currency',
                     'currency_case' => 'upper',
                     'default_basis' => 'per_room_or_cabin',
-                    'cost_keys_protected' => ['direct_cost', 'supplier_cost', '_mad4b_direct_cost'],
+                    'cost_keys_protected' => ['property_start_cost', 'property_double_cost', 'property_single_cost', 'property_triple_cost', 'direct_cost', 'supplier_cost', '_mad4b_direct_cost'],
                 ],
                 'transportations' => [
                     'price_keys' => ['trans_start_price', 'trans_start_price_quote'],
@@ -243,6 +243,25 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 $cv = get_post_meta($post_id, (string) $ck, true);
                 if ($cv !== '' && $cv !== null && (float) $cv > 0) {
                     return ['ok' => false, 'post_id' => $post_id, 'reason' => 'protected_cost_already_present', 'cost_key' => $ck];
+                }
+            }
+            // Match weight-policy precedence: linked units with contracted/cost fields take priority over property Direct Price fallback
+            if ($pt === 'properties') {
+                global $wpdb;
+                $unit_cost_keys = ['unit_double_cost', 'unit_single_cost', 'unit_triple_cost', 'contracted_net_cost', 'unit_contract_cost', 'reservations_net_cost', 'direct_cost', 'supplier_cost'];
+                $uk_in = "'" . implode("','", array_map('esc_sql', $unit_cost_keys)) . "'";
+                $unit_hit = $wpdb->get_row($wpdb->prepare(
+                    "SELECT u.ID AS unit_id, m.meta_key AS cost_key
+                     FROM {$wpdb->postmeta} pm
+                     INNER JOIN {$wpdb->posts} u ON u.ID = pm.post_id AND u.post_type = 'units' AND u.post_status = 'publish'
+                     INNER JOIN {$wpdb->postmeta} m ON m.post_id = u.ID AND m.meta_key IN ({$uk_in}) AND m.meta_value != '' AND CAST(m.meta_value AS DECIMAL(12,2)) > 0
+                     WHERE pm.meta_key IN ('_mad4b_parent_property_id', '_mad4b_wayfa_cruise_parity_parent_property_id_v1')
+                       AND pm.meta_value = %s
+                     LIMIT 1",
+                    (string) $post_id
+                ), ARRAY_A);
+                if (is_array($unit_hit) && !empty($unit_hit['unit_id'])) {
+                    return ['ok' => false, 'post_id' => $post_id, 'reason' => 'protected_linked_unit_cost_present', 'unit_id' => (int) $unit_hit['unit_id'], 'cost_key' => (string) $unit_hit['cost_key']];
                 }
             }
             $cands = (array) ($candidate['candidates'] ?? []);
@@ -317,8 +336,12 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             $now_ts = time();
             $fetched_at = gmdate('c', $now_ts);
             $expires_at = gmdate('c', $now_ts + ($ttl_days * 86400));
-            $primary_url = (string) ($ov['source_url'] ?? ($cands[0]['url'] ?? ''));
-            $primary_name = (string) ($ov['source_name'] ?? ($cands[0]['source'] ?? ''));
+            $primary_url = (string) ($ov['source_url'] ?? ($cands[0]['source_url'] ?? ($cands[0]['url'] ?? ($candidate['source_url'] ?? ($candidate['url'] ?? '')))));
+            $primary_name = (string) ($ov['source_name'] ?? ($cands[0]['source_name'] ?? ($cands[0]['source'] ?? ($candidate['source_name'] ?? ($candidate['source'] ?? '')))));
+            if ($primary_name === '' && $primary_url !== '') {
+                $host = parse_url($primary_url, PHP_URL_HOST);
+                if (is_string($host) && $host !== '') { $primary_name = preg_replace('/^www\./i', '', $host); }
+            }
             $prev_lc = get_post_meta($post_id, self::LIFECYCLE_META, true);
             $hist = (is_array($prev_lc) && is_array($prev_lc['recheck_history'] ?? null)) ? $prev_lc['recheck_history'] : [];
             $hist[] = ['at' => $fetched_at, 'event' => 'price_synced', 'price' => $price_str, 'currency' => $currency, 'source_url' => $primary_url];
@@ -396,6 +419,12 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             if (!is_array($lc)) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'no_lifecycle_meta']; }
             if (!empty($lc['source_locked'])) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'source_locked_by_ops']; }
             $url = (string) ($lc['source_url'] ?? '');
+            if ($url === '') {
+                $wr = get_post_meta($post_id, '_mad4b_direct_price_web_ref_v1', true);
+                if (is_array($wr)) {
+                    $url = (string) ($wr['source_url'] ?? ($wr['url'] ?? ($wr['candidates'][0]['source_url'] ?? ($wr['candidates'][0]['url'] ?? ''))));
+                }
+            }
             if ($url === '' || !self::is_safe_url($url)) {
                 return ['ok' => false, 'post_id' => $post_id, 'reason' => 'missing_or_unsafe_source_url'];
             }
