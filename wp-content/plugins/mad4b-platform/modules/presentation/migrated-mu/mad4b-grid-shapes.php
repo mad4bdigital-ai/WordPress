@@ -145,7 +145,7 @@ final class MAD4B_Grid_Shapes {
 }
 .m4-parts>.m4-part[hidden]{display:none!important}
 .jet-listing-grid>.m4-retry{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;width:auto;min-height:2.25rem;margin:.75rem 0;padding:.45rem 1rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.9rem;font-weight:600;line-height:1.2;cursor:pointer;opacity:.88;transition:opacity .15s ease}
-.jet-listing-grid>.m4-retry:hover,.jet-listing-grid>.m4-retry:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.jet-listing-grid>.m4-retry:hover,.jet-listing-grid>.m4-retry:focus,.jet-listing-grid>.m4-retry:focus-visible{opacity:1;background:transparent!important;color:inherit!important;outline:2px solid currentColor;outline-offset:2px}
 .jet-listing-grid>.m4-retry[hidden]{display:none!important}
 </style>
 <?php
@@ -346,7 +346,7 @@ function observeGrid(grid){
  }
  const monitor=new MutationObserver(check);
  function check(){
-  if(!grid.isConnected||!grid.classList.contains('jet-listing-grid--lazy-load')||hasContent()){
+  if(!grid.isConnected||hasContent()){
    clearTimer();
    grid.querySelector(':scope > .m4-retry')?.remove();
    monitor.disconnect();
@@ -356,6 +356,17 @@ function observeGrid(grid){
    sawLoading=true;
    grid.querySelector(':scope > .m4-retry')?.remove();
    return;
+  }
+  if(!grid.classList.contains('jet-listing-grid--lazy-load')){
+   if(sawLoading && grid.classList.contains('jet-listing-grid--lazy-load-completed') && !!grid.querySelector(':scope > .jet-listing-grid__loader')){
+    grid.classList.remove('jet-listing-grid--lazy-load-completed');
+    grid.classList.add('jet-listing-grid--lazy-load');
+   }else{
+    clearTimer();
+    grid.querySelector(':scope > .m4-retry')?.remove();
+    monitor.disconnect();
+    return;
+   }
   }
   if(inFlight.has(grid)||!failed())return;
   if(autoRetried.has(grid)||!navigator.onLine){offer();return;}
