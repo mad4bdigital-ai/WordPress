@@ -386,7 +386,7 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.6';
+        public const VERSION = '20261230.7';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
         public const VESSEL_OVERRIDE_META = '_mad4b_vessel_property_override';
         public const VESSEL_RESOLVED_META = '_mad4b_vessel_property_id';
@@ -417,14 +417,18 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             if ($post_id <= 0 || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
                 return;
             }
-            if ((string) get_post_meta($post_id, 'tour_mode', true) !== 'cruise_tour') {
+            $mode = (string) get_post_meta($post_id, 'tour_mode', true);
+            if ($mode === 'cruise_tour') {
+                if ((string) get_post_meta($post_id, 'has_properties', true) !== '1') {
+                    update_post_meta($post_id, 'has_properties', '1');
+                }
+                self::enforce_rates_for_tour($post_id);
+                self::sync_vessel_property_binding($post_id);
                 return;
             }
-            if ((string) get_post_meta($post_id, 'has_properties', true) !== '1') {
-                update_post_meta($post_id, 'has_properties', '1');
+            if (self::is_cruise_classified_tour($post_id)) {
+                self::sync_cruise_classified_tour_rates($post_id);
             }
-            self::enforce_rates_for_tour($post_id);
-            self::sync_vessel_property_binding($post_id);
         }
 
         public static function on_save_rate(int $rate_id): void
@@ -441,7 +445,98 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                     update_post_meta($rate_id, 'has_properties', '1');
                 }
                 self::sync_vessel_property_binding($tour_id);
+                return;
             }
+            if (self::is_cruise_classified_tour($tour_id)) {
+                self::sync_cruise_classified_tour_rates($tour_id, [$rate_id]);
+            }
+        }
+
+        public static function is_cruise_classified_tour(int $tour_id): bool
+        {
+            if ($tour_id <= 0 || (string) get_post_meta($tour_id, 'tour_mode', true) !== 'tour') {
+                return false;
+            }
+            return has_term([
+                'nile-cruises',
+                'luxury-nile-cruises',
+                'deluxe-nile-cruises',
+                'ultra-luxury-nile-cruises',
+                'ultra-deluxe-nile-cruises',
+                'standard-nile-cruises',
+                'dahabiya-nile-cruise',
+                'felucca-nile-cruise',
+                'lake-nasser-cruises',
+            ], 'tour-types', $tour_id) && !has_term([
+                'package',
+                'packages',
+                'tour-packages',
+                'egypt-tour-packages',
+                'egypt-packages',
+            ], 'tour-types', $tour_id);
+        }
+
+        public static function vessels_for_package_term(int $package_term_id): array
+        {
+            if ($package_term_id <= 0) {
+                return [];
+            }
+            $term = get_term($package_term_id, 'package_levels');
+            if (!$term || is_wp_error($term)) {
+                return [];
+            }
+            $ids = get_posts([
+                'post_type' => 'properties',
+                'post_status' => 'publish',
+                'numberposts' => -1,
+                'fields' => 'ids',
+                'orderby' => 'ID',
+                'order' => 'ASC',
+                'tax_query' => [
+                    'relation' => 'AND',
+                    ['taxonomy' => 'property-types', 'field' => 'slug', 'terms' => ['nile-cruise']],
+                    ['taxonomy' => 'package_levels', 'field' => 'term_id', 'terms' => [$package_term_id]],
+                ],
+            ]);
+            return array_values(array_unique(array_map('strval', array_filter(array_map('absint', (array) $ids)))));
+        }
+
+        public static function sync_cruise_classified_tour_rates(int $tour_id, array $only_rate_ids = []): array
+        {
+            if (!self::is_cruise_classified_tour($tour_id)) {
+                return ['ok' => false, 'tour_id' => $tour_id, 'reason' => 'not_cruise_classified_tour', 'updated' => []];
+            }
+            if ((string) get_post_meta($tour_id, 'has_properties', true) !== '1') {
+                update_post_meta($tour_id, 'has_properties', '1');
+            }
+            global $wpdb;
+            $rate_ids = $only_rate_ids
+                ? array_map('absint', $only_rate_ids)
+                : array_map('absint', (array) $wpdb->get_col($wpdb->prepare(
+                    "SELECT p.ID FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_tour_id' AND pm.meta_value = %s
+                     WHERE p.post_type = 'tour-rates'",
+                    (string) $tour_id
+                )));
+            $updated = [];
+            foreach ($rate_ids as $rid) {
+                if ($rid <= 0) {
+                    continue;
+                }
+                $pkg_term_id = (int) get_post_meta($rid, 'related_package_term_id', true);
+                if ($pkg_term_id <= 0) {
+                    continue;
+                }
+                $vessel_ids = self::vessels_for_package_term($pkg_term_id);
+                if (!$vessel_ids) {
+                    continue;
+                }
+                update_post_meta($rid, 'has_properties', '1');
+                update_post_meta($rid, 'related_properties_id', $vessel_ids);
+                update_post_meta($rid, '_mad4b_cruise_stage_property_ids_v1', $vessel_ids);
+                $updated[$rid] = ['package_term_id' => $pkg_term_id, 'vessel_count' => count($vessel_ids), 'vessel_ids' => $vessel_ids];
+            }
+            return ['ok' => true, 'tour_id' => $tour_id, 'updated' => $updated];
         }
 
         public static function is_valid_property(int $property_id): bool

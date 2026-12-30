@@ -29,7 +29,8 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
     $props=array_map('intval',$source['properties']);
     $tour_id=(int)($source['tour_id']??get_post_meta($rate,'related_tour_id',true));
     $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
-    if($tour_mode==='cruise_tour'){
+    $is_cruise=$tour_mode==='cruise_tour'||($tour_id>0&&has_term(['nile-cruises','luxury-nile-cruises','deluxe-nile-cruises','ultra-luxury-nile-cruises','ultra-deluxe-nile-cruises','standard-nile-cruises','dahabiya-nile-cruise','felucca-nile-cruise','lake-nasser-cruises'],'tour-types',$tour_id)&&!has_term(['package','packages','tour-packages','egypt-tour-packages','egypt-packages'],'tour-types',$tour_id));
+    if($is_cruise){
      $stage_label=count($props)===1?__('Selected vessel','woocommerce'):__('Vessel options','woocommerce');
     }else{
      $stage_label=count($props)===1?__('Selected hotel','woocommerce'):__('Hotel alternatives','woocommerce');
