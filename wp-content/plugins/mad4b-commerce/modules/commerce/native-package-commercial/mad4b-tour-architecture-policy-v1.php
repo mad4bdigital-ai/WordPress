@@ -31,11 +31,14 @@ class MAD4B_Tour_Architecture_Policy_V1 {
                     'requires_tour_rates'          => true,
                 ),
                 'combined_tour' => array(
-                    'extends'                => 'package_tour',
-                    'label'                  => 'Combined Tour (Multi-Country Package)',
-                    'tour_modes'             => array(),
-                    'tour_type_slugs'        => array( 'combined-tours' ),
-                    'min_distinct_countries' => 2,
+                    'extends'                           => 'package_tour',
+                    'label'                             => 'Combined Tour (Multi-Country Package)',
+                    'tour_modes'                        => array(),
+                    'tour_type_slugs'                   => array( 'combined-tours' ),
+                    'min_distinct_countries'            => 2,
+                    'require_country_property_coverage' => true,
+                    'intl_transfer_meta_key'            => '_mad4b_intl_transfer_status_v1',
+                    'entry_checklist_meta_key'          => '_mad4b_entry_requirements_checklist_v1',
                 ),
                 'package_tour' => array(
                     'label'                        => 'Package Tour (Layered Rate Stages)',
@@ -163,6 +166,41 @@ class MAD4B_Tour_Architecture_Policy_V1 {
         return is_array( $q->posts ) ? array_map( 'intval', $q->posts ) : array();
     }
 
+    private static function extract_country_terms( $post_id ) {
+        $countries = array();
+        if ( ! taxonomy_exists( 'destinations' ) ) { return $countries; }
+        $terms = wp_get_post_terms( $post_id, 'destinations', array( 'fields' => 'all' ) );
+        if ( ! is_array( $terms ) ) { return $countries; }
+        foreach ( $terms as $dt ) {
+            if ( ! ( $dt instanceof WP_Term ) || $dt->parent <= 0 ) { continue; }
+            $curr = $dt;
+            $guard = 0;
+            while ( $curr && $curr->parent > 0 && $guard < 6 ) {
+                $parent = get_term( $curr->parent, 'destinations' );
+                if ( ! ( $parent instanceof WP_Term ) || is_wp_error( $parent ) ) { break; }
+                if ( $parent->parent === 0 ) {
+                    $countries[ (int) $curr->term_id ] = $curr->name;
+                    break;
+                }
+                $curr = $parent;
+                $guard++;
+            }
+        }
+        return $countries;
+    }
+
+    public static function normalize_id_list( $raw ) {
+        $ids = array();
+        if ( is_array( $raw ) ) {
+            foreach ( $raw as $item ) {
+                if ( is_numeric( $item ) && (int) $item > 0 ) { $ids[ (int) $item ] = (int) $item; }
+            }
+        } elseif ( is_numeric( $raw ) && (int) $raw > 0 ) {
+            $ids[ (int) $raw ] = (int) $raw;
+        }
+        return array_values( $ids );
+    }
+
     public static function evaluate_post( $post_id ) {
         $post_id = (int) $post_id;
         $pt      = get_post_type( $post_id );
@@ -181,27 +219,74 @@ class MAD4B_Tour_Architecture_Policy_V1 {
                 $warns[] = array( 'code' => 'legacy_direct_tour_meta_present', 'meta_key' => $mk, 'post_id' => $tour_id, 'message' => "Legacy single-level field '{$mk}' is populated on tour #{$tour_id}; prefer layered rate-stage fields." );
             }
         }
+        $countries = array();
+        $combined_ops = null;
         if ( ! empty( $p['min_distinct_countries'] ) && taxonomy_exists( 'destinations' ) ) {
-            $dest_terms = wp_get_post_terms( $tour_id, 'destinations', array( 'fields' => 'all' ) );
-            $countries  = array();
-            if ( is_array( $dest_terms ) ) {
-                foreach ( $dest_terms as $dt ) {
-                    if ( ! ( $dt instanceof WP_Term ) || $dt->parent <= 0 ) { continue; }
-                    $parent = get_term( $dt->parent, 'destinations' );
-                    if ( $parent instanceof WP_Term && ! is_wp_error( $parent ) && $parent->parent === 0 ) {
-                        $countries[ (int) $dt->term_id ] = $dt->name;
-                    }
-                }
-            }
+            $countries = self::extract_country_terms( $tour_id );
             if ( count( $countries ) < (int) $p['min_distinct_countries'] ) {
                 $warns[] = array(
-                    'code'      => 'combined_tour_insufficient_countries',
-                    'post_id'   => $tour_id,
-                    'found'     => array_values( $countries ),
-                    'required'  => (int) $p['min_distinct_countries'],
-                    'message'   => "Combined tour #{$tour_id} links " . count( $countries ) . " country term(s); expected at least " . (int) $p['min_distinct_countries'] . ".",
+                    'code'     => 'combined_tour_insufficient_countries',
+                    'post_id'  => $tour_id,
+                    'found'    => array_values( $countries ),
+                    'required' => (int) $p['min_distinct_countries'],
+                    'message'  => "Combined tour #{$tour_id} links " . count( $countries ) . " country term(s); expected at least " . (int) $p['min_distinct_countries'] . ".",
                 );
             }
+            $covered_countries = array();
+            $missing_countries = array();
+            if ( ! empty( $p['require_country_property_coverage'] ) && ! empty( $rates ) && ! empty( $countries ) ) {
+                foreach ( $rates as $rid ) {
+                    $prop_ids = self::normalize_id_list( get_post_meta( $rid, 'related_properties_id', true ) );
+                    foreach ( $prop_ids as $pid ) {
+                        foreach ( self::extract_country_terms( $pid ) as $cid => $cname ) {
+                            $covered_countries[ $cid ] = $cname;
+                        }
+                    }
+                }
+                foreach ( $countries as $cid => $cname ) {
+                    if ( ! isset( $covered_countries[ $cid ] ) ) {
+                        $missing_countries[ $cid ] = $cname;
+                    }
+                }
+                if ( ! empty( $missing_countries ) ) {
+                    $warns[] = array(
+                        'code'              => 'combined_tour_country_missing_property',
+                        'post_id'           => $tour_id,
+                        'covered_countries' => array_values( $covered_countries ),
+                        'missing_countries' => array_values( $missing_countries ),
+                        'message'           => "Missing linked property coverage for: " . implode( ', ', $missing_countries ) . ".",
+                    );
+                }
+            }
+            $intl_key = ! empty( $p['intl_transfer_meta_key'] ) ? (string) $p['intl_transfer_meta_key'] : '';
+            $intl_val = $intl_key !== '' ? trim( (string) get_post_meta( $tour_id, $intl_key, true ) ) : '';
+            $allowed_intl = array( 'included', 'excluded', 'optional', 'tbd' );
+            if ( $intl_key !== '' && ! in_array( $intl_val, $allowed_intl, true ) ) {
+                $warns[] = array(
+                    'code'     => 'combined_tour_intl_transfer_unspecified',
+                    'meta_key' => $intl_key,
+                    'post_id'  => $tour_id,
+                    'message'  => 'International transfer/flight status between countries is not specified.',
+                );
+            }
+            $entry_key = ! empty( $p['entry_checklist_meta_key'] ) ? (string) $p['entry_checklist_meta_key'] : '';
+            $entry_val = $entry_key !== '' ? get_post_meta( $tour_id, $entry_key, true ) : '';
+            $has_entry = is_array( $entry_val ) ? ! empty( array_filter( $entry_val ) ) : ( trim( (string) $entry_val ) !== '' );
+            if ( $entry_key !== '' && ! $has_entry ) {
+                $warns[] = array(
+                    'code'     => 'combined_tour_entry_checklist_missing',
+                    'meta_key' => $entry_key,
+                    'post_id'  => $tour_id,
+                    'message'  => 'Visa / entry requirements checklist is empty for this multi-country tour.',
+                );
+            }
+            $combined_ops = array(
+                'countries'            => array_values( $countries ),
+                'covered_countries'    => array_values( $covered_countries ),
+                'missing_countries'    => array_values( $missing_countries ),
+                'intl_transfer_status' => $intl_val !== '' ? $intl_val : null,
+                'has_entry_checklist'  => $has_entry,
+            );
         }
         if ( ! empty( $p['requires_tour_rates'] ) && empty( $rates ) ) {
             $issues[] = array( 'code' => 'missing_tour_rates', 'severity' => 'P1', 'post_id' => $tour_id, 'message' => "Profile '{$res['key']}' requires at least one tour-rates post." );
@@ -245,6 +330,7 @@ class MAD4B_Tour_Architecture_Policy_V1 {
             'rates_checked'        => count( $rates ),
             'issues'               => $issues,
             'warnings'             => $warns,
+            'combined_tour_ops'    => $combined_ops,
             'rate_results'         => $rate_results,
             'evaluated_at'         => gmdate( 'c' ),
         );
@@ -253,6 +339,24 @@ class MAD4B_Tour_Architecture_Policy_V1 {
     public static function on_save_post( $post_id, $post ) {
         if ( self::$busy || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) { return; }
         if ( ! $post || ! in_array( $post->post_type, array( 'tours-and-activities', 'tour-rates' ), true ) ) { return; }
+        if (
+            $post->post_type === 'tours-and-activities'
+            && isset( $_POST['mad4b_combined_ops_nonce'] )
+            && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mad4b_combined_ops_nonce'] ) ), 'mad4b_save_combined_ops_' . $post_id )
+            && current_user_can( 'edit_post', $post_id )
+        ) {
+            $allowed_intl = array( '', 'included', 'excluded', 'optional', 'tbd' );
+            $intl = isset( $_POST['mad4b_intl_transfer_status'] ) ? sanitize_key( wp_unslash( $_POST['mad4b_intl_transfer_status'] ) ) : '';
+            if ( in_array( $intl, $allowed_intl, true ) ) {
+                if ( $intl === '' ) { delete_post_meta( $post_id, '_mad4b_intl_transfer_status_v1' ); }
+                else { update_post_meta( $post_id, '_mad4b_intl_transfer_status_v1', $intl ); }
+            }
+            if ( isset( $_POST['mad4b_entry_requirements_checklist'] ) ) {
+                $chk = sanitize_textarea_field( wp_unslash( $_POST['mad4b_entry_requirements_checklist'] ) );
+                if ( trim( $chk ) === '' ) { delete_post_meta( $post_id, '_mad4b_entry_requirements_checklist_v1' ); }
+                else { update_post_meta( $post_id, '_mad4b_entry_requirements_checklist_v1', $chk ); }
+            }
+        }
         self::$busy = true;
         try {
             $report = self::evaluate_post( $post_id );
@@ -308,7 +412,28 @@ class MAD4B_Tour_Architecture_Policy_V1 {
         echo '<p><strong>Monotonicity:</strong> <code>' . esc_html( $ev['monotonicity_family'] ) . '</code></p>';
         echo '<p style="color:' . esc_attr( $color ) . ';font-weight:600;">Status: ' . ( $ev['ok'] ? 'PASS' : 'FAIL (' . count( $ev['issues'] ) . ' issue(s))' ) . '</p>';
         if ( ! empty( $ev['warnings'] ) ) {
-            echo '<p style="color:#b7791f;">Warnings: ' . count( $ev['warnings'] ) . ' (legacy direct meta)</p>';
+            echo '<p style="color:#b7791f;font-weight:600;margin-bottom:4px;">Warnings: ' . count( $ev['warnings'] ) . '</p><ul style="margin:0 0 8px 16px;list-style:disc;color:#b7791f;font-size:12px;">';
+            foreach ( $ev['warnings'] as $w ) {
+                echo '<li>' . esc_html( $w['message'] ?? $w['code'] ) . '</li>';
+            }
+            echo '</ul>';
+        }
+        if ( $post->post_type === 'tours-and-activities' && $ev['profile_key'] === 'combined_tour' ) {
+            $intl = (string) get_post_meta( $post->ID, '_mad4b_intl_transfer_status_v1', true );
+            $chk  = get_post_meta( $post->ID, '_mad4b_entry_requirements_checklist_v1', true );
+            $chk_txt = is_array( $chk ) ? implode( "
+", $chk ) : (string) $chk;
+            wp_nonce_field( 'mad4b_save_combined_ops_' . $post->ID, 'mad4b_combined_ops_nonce' );
+            echo '<div style="border-top:1px solid #dcdcde;padding-top:8px;margin-top:8px;">';
+            echo '<p style="margin:0 0 4px;"><strong>International Transfer:</strong></p>';
+            echo '<select name="mad4b_intl_transfer_status" style="width:100%;margin-bottom:8px;">';
+            foreach ( array( '' => 'Unspecified', 'included' => 'Included in price', 'excluded' => 'Excluded (client arranges)', 'optional' => 'Optional add-on', 'tbd' => 'TBD / quote basis' ) as $k => $lbl ) {
+                echo '<option value="' . esc_attr( $k ) . '"' . selected( $intl, $k, false ) . '>' . esc_html( $lbl ) . '</option>';
+            }
+            echo '</select>';
+            echo '<p style="margin:0 0 4px;"><strong>Visa / Entry Checklist:</strong></p>';
+            echo '<textarea name="mad4b_entry_requirements_checklist" rows="3" style="width:100%;" placeholder="e.g. Egypt: e-Visa / on arrival&#10;Jordan: Jordan Pass or visa">' . esc_textarea( $chk_txt ) . '</textarea>';
+            echo '</div>';
         }
     }
 }
