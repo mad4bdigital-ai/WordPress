@@ -26,6 +26,7 @@ if (!function_exists('mad4b_boot_native_modules_platform')) {
         'modules/content/993-mad4b-scraping-source-profiles-v1.php',
         'modules/content/994-mad4b-tour-archetype-property-v1.php',
         'modules/content/995-mad4b-tour-archetype-registry-v1.php',
+        'modules/content/mad4b-email-destination-discovery-v1.php',
         'modules/content/mad4b-central-help-center-import-route-guard.php',
         'modules/content/mad4b-company-exact-resource-evidence-v1.php',
         'modules/content/mad4b-destination-contents-widget.php',
