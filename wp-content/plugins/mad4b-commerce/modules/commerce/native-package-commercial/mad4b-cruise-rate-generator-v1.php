@@ -1659,9 +1659,11 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
             $ref = get_post_meta($unit_id, self::REF_META_KEY, true);
             if (is_array($ref)) {
                 $bucket_key = $season === 'summer' ? 'summer_3n_cabin' : 'winter_3n_cabin';
-                $amount = isset($ref[$bucket_key][$occupancy]) && is_numeric($ref[$bucket_key][$occupancy])
+                $raw_cabin_amount = isset($ref[$bucket_key][$occupancy]) && is_numeric($ref[$bucket_key][$occupancy])
                     ? (float) $ref[$bucket_key][$occupancy]
                     : 0.0;
+                $divisor = ($occupancy === 'triple') ? 3.0 : (($occupancy === 'double') ? 2.0 : 1.0);
+                $amount = $raw_cabin_amount > 0 ? round($raw_cabin_amount / $divisor, 2) : 0.0;
                 if ($amount > 0) {
                     $cur = strtoupper(trim((string) ($ref['currency'] ?? ''))) ?: self::resolve_currency($unit_id, $currency_key, $parent_property_id);
                     $conv = self::convert_if_needed($amount, $cur, $target_currency ?: $cur);
@@ -1674,7 +1676,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                         'fx_source' => $conv['fx_source'],
                         'season' => $season,
                         'occupancy' => $occupancy,
-                        'basis' => 'per_cabin_3n_reference',
+                        'basis' => 'per_person_from_cabin_3n_reference', 'raw_cabin_amount' => $raw_cabin_amount, 'occupancy_divisor' => (int) $divisor,
                         'price_source' => 'web_reference_fallback',
                         'is_contracted' => false,
                         'requires_reservations_review' => true,

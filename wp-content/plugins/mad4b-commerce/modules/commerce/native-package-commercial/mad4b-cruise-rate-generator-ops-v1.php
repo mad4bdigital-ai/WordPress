@@ -139,6 +139,12 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_Ops_V1', false)) {
                     if ($dbl <= 0) { $stop = '1'; $guard = 'missing_supplier_cost'; }
                     elseif ($expired) { $stop = '1'; $guard = 'expired_season_window'; }
                     elseif (!empty($cfg['stop_sale_pending_contract'])) { $stop = '1'; $guard = 'pending_cruise_contract_pricing'; }
+                    $sgl_chk = (int) $r['pricing']['single_price'];
+                    $trp_chk = (int) $r['pricing']['triple_price'];
+                    if ($dbl > 0 && (($sgl_chk > 0 && $sgl_chk < $dbl) || ($trp_chk > 0 && $trp_chk > $dbl))) {
+                        $stop = '1';
+                        $guard = 'occupancy_monotonicity_violation';
+                    }
                     $meta = [
                         'related_tour_id' => (int) $r['tour_id'],
                         'related_package_term_id' => (int) $r['package']['term_id'],
