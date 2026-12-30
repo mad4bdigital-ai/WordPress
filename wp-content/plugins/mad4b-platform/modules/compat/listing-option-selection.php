@@ -25,7 +25,17 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
   $source=BookingExperience\tour_stay_rate_plan($rate);
   if(!is_wp_error($source)){
    $plan=['mode'=>$source['mode'],'stages'=>[]];
-   if($source['mode']==='simple_or')$plan['stages'][]=['key'=>'simple','label'=>__('Hotel alternatives','woocommerce'),'properties'=>array_map('intval',$source['properties'])];
+   if($source['mode']==='simple_or'){
+    $props=array_map('intval',$source['properties']);
+    $tour_id=(int)($source['tour_id']??get_post_meta($rate,'related_tour_id',true));
+    $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
+    if($tour_mode==='cruise_tour'){
+     $stage_label=count($props)===1?__('Selected vessel','woocommerce'):__('Vessel options','woocommerce');
+    }else{
+     $stage_label=count($props)===1?__('Selected hotel','woocommerce'):__('Hotel alternatives','woocommerce');
+    }
+    $plan['stages'][]=['key'=>'simple','label'=>$stage_label,'properties'=>$props];
+   }
    else foreach($source['stages']as$stage)$plan['stages'][]=['key'=>$stage['key'],'label'=>$stage['label'],'properties'=>array_map('intval',$stage['properties'])];
   }else $plan['error']=$source->get_error_code();
  }

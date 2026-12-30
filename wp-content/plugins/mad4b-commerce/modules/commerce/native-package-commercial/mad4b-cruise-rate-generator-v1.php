@@ -17,8 +17,8 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                 'allow_default_season_fallback' => false,
                 'duration_to_program_map' => [168 => 2348, 169 => 2349, 444 => 2350],
                 'seasons' => [
-                    ['term_id' => (int) (function_exists('get_term_by') && ($t = get_term_by('slug', 'summer', 'tour-seasons')) ? $t->term_id : get_option('mad4b_season_term_summer', 0)), 'slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
-                    ['term_id' => (int) (function_exists('get_term_by') && ($t = get_term_by('slug', 'winter', 'tour-seasons')) ? $t->term_id : get_option('mad4b_season_term_winter', 0)), 'slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
+                    ['term_id' => 2731, 'slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
+                    ['term_id' => 2736, 'slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
                 ],
             ];
             $saved = get_option(self::CONFIG_OPT, []);
@@ -386,8 +386,10 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
 if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
     final class MAD4B_Cruise_Parity_Self_Upgrade_V1
     {
-        public const VERSION = '20261230.5';
+        public const VERSION = '20261230.6';
         public const OPTION_KEY = 'mad4b_cruise_parity_schema_v1';
+        public const VESSEL_OVERRIDE_META = '_mad4b_vessel_property_override';
+        public const VESSEL_RESOLVED_META = '_mad4b_vessel_property_id';
 
         public static function boot(): void
         {
@@ -422,6 +424,7 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 update_post_meta($post_id, 'has_properties', '1');
             }
             self::enforce_rates_for_tour($post_id);
+            self::sync_vessel_property_binding($post_id);
         }
 
         public static function on_save_rate(int $rate_id): void
@@ -433,10 +436,155 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
             if ($tour_id <= 0) {
                 return;
             }
-            if ((string) get_post_meta($tour_id, 'tour_mode', true) === 'cruise_tour'
-                && (string) get_post_meta($rate_id, 'has_properties', true) !== '1') {
-                update_post_meta($rate_id, 'has_properties', '1');
+            if ((string) get_post_meta($tour_id, 'tour_mode', true) === 'cruise_tour') {
+                if ((string) get_post_meta($rate_id, 'has_properties', true) !== '1') {
+                    update_post_meta($rate_id, 'has_properties', '1');
+                }
+                self::sync_vessel_property_binding($tour_id);
             }
+        }
+
+        public static function is_valid_property(int $property_id): bool
+        {
+            return $property_id > 0
+                && get_post_type($property_id) === 'properties'
+                && get_post_status($property_id) === 'publish';
+        }
+
+        public static function normalize_vessel_name(string $title): string
+        {
+            $s = strtolower($title);
+            $s = preg_replace('/[^a-z0-9\s]+/', ' ', $s);
+            $s = preg_replace('/\b(m\s*s|ms|ss|mv|nile|cruise|dahabiya|luxor|aswan|egypt|star|luxury|deluxe|ultra|tour|package|nights?|days?)\b/', ' ', $s);
+            $s = preg_replace('/\b\d+\b/', ' ', $s);
+            $s = trim((string) preg_replace('/\s+/', ' ', (string) $s));
+            return $s;
+        }
+
+        public static function detect_vessel_property_for_tour(int $tour_id): int
+        {
+            if ($tour_id <= 0 || (string) get_post_meta($tour_id, 'tour_mode', true) !== 'cruise_tour') {
+                return 0;
+            }
+            $tour_norm = self::normalize_vessel_name((string) get_the_title($tour_id));
+            if ($tour_norm === '') {
+                return 0;
+            }
+            global $wpdb;
+            $rows = $wpdb->get_results(
+                "SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = 'properties' AND post_status = 'publish'",
+                ARRAY_A
+            );
+            $exact = [];
+            $contains = [];
+            foreach ((array) $rows as $row) {
+                $pid = (int) ($row['ID'] ?? 0);
+                $pnorm = self::normalize_vessel_name((string) ($row['post_title'] ?? ''));
+                if ($pid <= 0 || $pnorm === '') {
+                    continue;
+                }
+                if ($pnorm === $tour_norm) {
+                    $exact[] = $pid;
+                } elseif (strlen($pnorm) >= 4 && preg_match('/\b' . preg_quote($pnorm, '/') . '\b/', $tour_norm)) {
+                    $contains[] = $pid;
+                }
+            }
+            if (count($exact) === 1) {
+                return $exact[0];
+            }
+            if (empty($exact) && count($contains) === 1) {
+                return $contains[0];
+            }
+            return 0;
+        }
+
+        public static function resolve_vessel_property_for_tour(int $tour_id): array
+        {
+            if ($tour_id <= 0 || (string) get_post_meta($tour_id, 'tour_mode', true) !== 'cruise_tour') {
+                return ['property_id' => 0, 'source' => 'not_cruise_tour'];
+            }
+            $override = (int) get_post_meta($tour_id, self::VESSEL_OVERRIDE_META, true);
+            if (self::is_valid_property($override)) {
+                return ['property_id' => $override, 'source' => 'override'];
+            }
+            $existing_rel = (int) get_post_meta($tour_id, 'related_property_id', true);
+            if (self::is_valid_property($existing_rel)) {
+                return ['property_id' => $existing_rel, 'source' => 'existing'];
+            }
+            $existing_cruise = (int) get_post_meta($tour_id, 'tour_cruise_property_id', true);
+            if (self::is_valid_property($existing_cruise)) {
+                return ['property_id' => $existing_cruise, 'source' => 'existing'];
+            }
+            $detected = self::detect_vessel_property_for_tour($tour_id);
+            if ($detected > 0) {
+                return ['property_id' => $detected, 'source' => 'auto_detected'];
+            }
+            return ['property_id' => 0, 'source' => 'unresolved'];
+        }
+
+        public static function sync_vessel_property_binding(int $tour_id, bool $force_override = false): array
+        {
+            if ($tour_id <= 0 || (string) get_post_meta($tour_id, 'tour_mode', true) !== 'cruise_tour') {
+                return ['ok' => false, 'tour_id' => $tour_id, 'property_id' => 0, 'source' => 'not_cruise_tour', 'rates_updated' => 0];
+            }
+            $resolved = self::resolve_vessel_property_for_tour($tour_id);
+            $pid = (int) ($resolved['property_id'] ?? 0);
+            $source = (string) ($resolved['source'] ?? 'unresolved');
+            if ($pid <= 0 || !self::is_valid_property($pid)) {
+                return ['ok' => false, 'tour_id' => $tour_id, 'property_id' => 0, 'source' => $source, 'rates_updated' => 0];
+            }
+            $write_override = ($source === 'override') || $force_override;
+            $cur_rel = (int) get_post_meta($tour_id, 'related_property_id', true);
+            if ($write_override || !self::is_valid_property($cur_rel)) {
+                update_post_meta($tour_id, 'related_property_id', (string) $pid);
+            }
+            $cur_cruise = (int) get_post_meta($tour_id, 'tour_cruise_property_id', true);
+            if ($write_override || !self::is_valid_property($cur_cruise)) {
+                update_post_meta($tour_id, 'tour_cruise_property_id', (string) $pid);
+            }
+            if ((string) get_post_meta($tour_id, self::VESSEL_RESOLVED_META, true) !== (string) $pid) {
+                update_post_meta($tour_id, self::VESSEL_RESOLVED_META, (string) $pid);
+            }
+            if ((string) get_post_meta($tour_id, '_mad4b_is_specific_vessel_cruise', true) !== '1') {
+                update_post_meta($tour_id, '_mad4b_is_specific_vessel_cruise', '1');
+            }
+            if ((string) get_post_meta($tour_id, 'has_properties', true) !== '1') {
+                update_post_meta($tour_id, 'has_properties', '1');
+            }
+            global $wpdb;
+            $rate_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT p.ID FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_tour_id' AND pm.meta_value = %s
+                 WHERE p.post_type = 'tour-rates'",
+                (string) $tour_id
+            ));
+            $updated = 0;
+            $pid_list = [(string) $pid];
+            foreach ((array) $rate_ids as $rid) {
+                $rid = (int) $rid;
+                if ($rid <= 0) {
+                    continue;
+                }
+                if ((string) get_post_meta($rid, 'has_properties', true) !== '1') {
+                    update_post_meta($rid, 'has_properties', '1');
+                }
+                $cur_rate_props = get_post_meta($rid, 'related_properties_id', true);
+                $has_valid_rate_prop = false;
+                if (is_array($cur_rate_props)) {
+                    foreach ($cur_rate_props as $rp) {
+                        if (self::is_valid_property((int) $rp)) {
+                            $has_valid_rate_prop = true;
+                            break;
+                        }
+                    }
+                }
+                if ($write_override || !$has_valid_rate_prop) {
+                    update_post_meta($rid, 'related_properties_id', $pid_list);
+                    update_post_meta($rid, '_mad4b_cruise_stage_property_ids_v1', $pid_list);
+                    $updated++;
+                }
+            }
+            return ['ok' => true, 'tour_id' => $tour_id, 'property_id' => $pid, 'source' => $source, 'rates_updated' => $updated];
         }
 
         public static function enforce_rates_for_tour(int $tour_id): int
@@ -2399,7 +2547,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                         'fingerprint' => $fp,
                         'source' => 'mad4b-component-pricing-v1',
                         'site' => 'central',
-                        'domain' => (string) (function_exists('wp_parse_url') && function_exists('home_url') ? (wp_parse_url(home_url('/'), PHP_URL_HOST) ?: '') : ''),
+                        'domain' => 'tours.dev.mad4b.com',
                         'code' => 'unit_web_reference_fallback_active',
                         'severity' => 'medium',
                         'title' => sprintf('[central] Unit #%d (%s) using %s pending Reservations cost (%s %s)', $unit_id, trim(html_entity_decode((string) get_the_title($unit_id), ENT_QUOTES, 'UTF-8')), $res['price_source'], $res['amount'], $res['currency']),
@@ -2701,7 +2849,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
         public static function scan_and_notify_gaps(array $focus_tour_ids = [60617, 60437]): array
         {
             global $wpdb;
-            $domain = (string) (function_exists('wp_parse_url') && function_exists('home_url') ? (wp_parse_url(home_url('/'), PHP_URL_HOST) ?: '') : '');
+            $domain = 'tours.dev.mad4b.com';
             $src = 'mad4b-component-pricing-v1';
             $notifs = [];
             $mk = static function (string $code, string $key, string $severity, string $title, int $count, array $samples = []) use ($domain, $src): array {

@@ -189,7 +189,7 @@
     "adapters/presentation-discovery-search-v1.php": "3eb08b4461e100f4f86e22cd7ca321d5cd4c77c4be6fb85850a305f3f8451fbf",
     "adapters/presentation-form6-candidate-v1.php": "71c43f3b3274212890df2924cc07913800176bff1be25a60b90f71e32e3455c4",
     "adapters/presentation-form6-date-normalization-v1.php": "d28616e05f0d8a718af43e7295ab11877e7f01fcc9bcb058a2a25ee32b64033f",
-    "adapters/presentation-form6-occupancy-policy-v1.php": "3bd0a047492a5ccee2332645aa1b0185d40227bed71806ebde2238a4fdabe07b",
+    "adapters/presentation-form6-occupancy-policy-v1.php": "9357adb5931a9e088b91dd25b04f5e3d677e272e9ca1da5b46c02c95c6178fe9",
     "adapters/presentation-form6-price-quote-v1.php": "9365595be60dd0c0bd36ef7c10f0c702205aa30ad2f0d138e1057500ae626ff0",
     "adapters/presentation-form6-source-context-v1.php": "dcb8143004372525778add87ac6b8aad54d6c983f5581de549fac3d1e62cdf9a",
     "adapters/presentation-jsf-pagination-v2.php": "d8b02fd875f8a6058fe317fd43d009369c68d13d0ec4f619cd4d8fe5ac13d1e6",
