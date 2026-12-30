@@ -2,12 +2,13 @@
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
  * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
- * Version: 1.8.0
+ * Version: 1.9.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.8.0';
+        const VERSION = '1.9.0';
+        const PRICE_MAP_FILTER = 'mad4b_scp_direct_price_field_map';
         const RESOLVERS_FILTER = 'mad4b_scp_live_field_resolvers';
         const AUTO_RESEARCH_HOOK = 'mad4b_scp_missing_data_detected';
         const VEH_CAP_META = '_mad4b_vehicle_capacities_web_ref_v1';
@@ -194,6 +195,118 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
 
 
+
+
+        public static function direct_price_field_map(): array {
+            $map = [
+                'properties' => [
+                    'price_keys' => ['prop_start_price'],
+                    'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'cost_keys_protected' => ['direct_cost', 'supplier_cost', '_mad4b_direct_cost'],
+                ],
+                'transportations' => [
+                    'price_keys' => ['trans_start_price', 'trans_start_price_quote'],
+                    'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'cost_keys_protected' => ['trans_cost_amount', 'trans_start_cost', 'direct_cost', 'supplier_cost'],
+                ],
+                'units' => [
+                    'price_keys' => ['unit_start_price'],
+                    'currency_key' => '_mad4b_direct_price_currency_v1',
+                    'cost_keys_protected' => ['unit_single_cost', 'unit_double_cost', 'unit_triple_cost', 'direct_cost', 'supplier_cost'],
+                ],
+            ];
+            return (array) apply_filters(self::PRICE_MAP_FILTER, $map);
+        }
+
+        public static function apply_direct_price_dynamic_mapping(int $post_id, array $candidate = []): array {
+            $post = get_post($post_id);
+            if (!$post) { return ['ok' => false, 'post_id' => $post_id, 'reason' => 'post_not_found']; }
+            $pt = (string) $post->post_type;
+            $map = self::direct_price_field_map();
+            if (empty($map[$pt])) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'post_type_not_mapped', 'post_type' => $pt];
+            }
+            $cfg = $map[$pt];
+            // Never override if a real confirmed supplier cost exists
+            foreach ((array) ($cfg['cost_keys_protected'] ?? []) as $ck) {
+                $cv = get_post_meta($post_id, (string) $ck, true);
+                if ($cv !== '' && $cv !== null && (float) $cv > 0) {
+                    return ['ok' => false, 'post_id' => $post_id, 'reason' => 'protected_cost_already_present', 'cost_key' => $ck];
+                }
+            }
+            $cands = (array) ($candidate['candidates'] ?? []);
+            $prices = [];
+            $numeric_keys = ['double', 'triple', 'single', 'first_class', 'second_class', 'price', 'amount', 'start_price'];
+            foreach ($cands as $c) {
+                if (!is_array($c)) { continue; }
+                foreach ($numeric_keys as $nk) {
+                    if (isset($c[$nk]) && is_numeric($c[$nk]) && (float) $c[$nk] > 0) {
+                        $prices[] = (float) $c[$nk];
+                    }
+                }
+            }
+            if (empty($prices)) {
+                return ['ok' => false, 'post_id' => $post_id, 'reason' => 'no_numeric_retail_price'];
+            }
+            $min_price = min($prices);
+            $price_str = (floor($min_price) == $min_price) ? (string) (int) $min_price : number_format($min_price, 2, '.', '');
+            $currency = strtoupper(trim((string) ($candidate['currency'] ?? 'USD')));
+            $written_keys = [];
+            foreach ((array) ($cfg['price_keys'] ?? []) as $pk) {
+                update_post_meta($post_id, (string) $pk, $price_str);
+                $written_keys[] = (string) $pk;
+            }
+            update_post_meta($post_id, '_mad4b_direct_price_source_v1', 'web_retail_direct_price_default');
+            update_post_meta($post_id, '_mad4b_direct_price_currency_v1', $currency);
+            update_post_meta($post_id, '_mad4b_direct_price_is_cost_v1', '0');
+            update_post_meta($post_id, '_mad4b_direct_price_web_ref_v1', $candidate);
+            update_post_meta($post_id, '_mad4b_direct_price_mapped_at_v1', gmdate('c'));
+            return [
+                'ok' => true,
+                'post_id' => $post_id,
+                'post_type' => $pt,
+                'min_direct_price' => $price_str,
+                'currency' => $currency,
+                'written_keys' => $written_keys,
+                'is_cost' => false,
+                'source_kind' => 'web_retail_direct_price_default',
+            ];
+        }
+
+        public static function apply_all_candidate_ready_direct_prices(): array {
+            $scp = get_option(self::JOBS_OPT, []);
+            if (!is_array($scp) || !is_array($scp['jobs'] ?? null)) {
+                return ['ok' => false, 'reason' => 'no_jobs_option'];
+            }
+            $now = gmdate('c'); $applied = []; $skipped = [];
+            foreach ($scp['jobs'] as $i => $j) {
+                if (!is_array($j) || ($j['status'] ?? '') !== 'candidate_ready') { continue; }
+                $pid = (int) ($j['post_id'] ?? ($j['entity_id'] ?? 0));
+                $cand = (array) ($j['web_offer_candidate'] ?? []);
+                if ($pid <= 0 || empty($cand)) { $skipped[] = ['post_id' => $pid, 'reason' => 'missing_candidate']; continue; }
+                $res = self::apply_direct_price_dynamic_mapping($pid, $cand);
+                if (!empty($res['ok'])) {
+                    $scp['jobs'][$i]['status'] = 'published_direct_price_pending_cost';
+                    $scp['jobs'][$i]['auto_approve_allowed'] = true;
+                    $scp['jobs'][$i]['direct_price_applied'] = $res;
+                    $scp['jobs'][$i]['updated_at'] = $now;
+                    $scp['jobs'][$i]['audit_trail'][] = [
+                        'stage' => 'published_direct_price_pending_cost',
+                        'at' => $now,
+                        'note' => sprintf('Mapped trusted web retail price (%s %s) into Direct Price keys [%s]; NOT recorded as cost.', $res['min_direct_price'], $res['currency'], implode(', ', $res['written_keys'])),
+                    ];
+                    $applied[] = $res;
+                } else {
+                    $skipped[] = $res;
+                }
+            }
+            if (!empty($applied)) {
+                $scp['updated_at'] = $now;
+                $scp['direct_price_default_policy'] = 'web_retail_non_blocking_direct_price_only_never_cost';
+                update_option(self::JOBS_OPT, $scp, false);
+            }
+            return ['ok' => true, 'applied_count' => count($applied), 'applied' => $applied, 'skipped' => $skipped, 'at' => $now];
+        }
 
         public static function live_field_resolvers(): array {
             $non_empty_meta = static fn(string $key): callable => static function (int $pid) use ($key): bool {
@@ -813,6 +926,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/direct-price-map', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::apply_direct_price_dynamic_mapping((int) $r->get_param('post_id'), (array) $r->get_param('candidate')) : self::apply_all_candidate_ready_direct_prices(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/reconcile', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(self::reconcile_queue_against_live_state(), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/auto-research-trigger', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::run_auto_research_trigger((int) $r->get_param('post_id')), 200)]);
             register_rest_route(self::REST_NS, '/enrichment/vehicle-capacities', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(((int) $r->get_param('post_id') > 0) ? self::enrich_vehicle_capacities_for_post((int) $r->get_param('post_id')) : self::enrich_all_pending_vehicle_jobs(), 200)]);
@@ -822,6 +936,10 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
+            if ($sub === 'direct-price') {
+                WP_CLI::line(wp_json_encode(self::apply_all_candidate_ready_direct_prices(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                return;
+            }
             if ($sub === 'reconcile') {
                 WP_CLI::line(wp_json_encode(self::reconcile_queue_against_live_state(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
                 return;
