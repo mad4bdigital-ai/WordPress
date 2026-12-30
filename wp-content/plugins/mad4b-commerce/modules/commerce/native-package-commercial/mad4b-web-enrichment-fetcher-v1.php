@@ -1,13 +1,13 @@
 <?php
 /**
  * Plugin Name: MAD4B Web Enrichment Fetcher v1
- * Description: Safe HTTPS evidence-staging fetcher for GAP-DATA-001 (extracts JSON-LD, OpenGraph, room_types, amenities keywords, cruise sailing patterns, and image candidates without auto-publishing unverified prices or media).
- * Version: 1.0.0
+ * Description: Safe HTTPS non-blocking enrichment fetcher for GAP-DATA-001 (publishes matched amenities and sideloaded images directly without copyright-review blocking; prices remain hints only).
+ * Version: 1.1.0
  */
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
     final class MAD4B_Web_Enrichment_Fetcher_V1 {
-        const VERSION = '1.0.0';
+        const VERSION = '1.1.0';
         const JOBS_OPT = 'mad4b_scp_enrichment_jobs_v1';
         const REST_NS  = 'mad4b-scp/v1';
 
@@ -26,17 +26,17 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         private static function amenity_keyword_map(): array {
             return [
-                'free-wifi' => ['free wifi', 'free wi-fi', 'complimentary wi-fi', 'complimentary wifi'],
+                'free-wifi' => ['free wifi', 'free wi-fi', 'complimentary wi-fi', 'complimentary wifi', 'wi-fi', 'wifi', 'wireless internet'],
                 'outdoor-swimming-pool' => ['outdoor swimming pool', 'outdoor pool', 'heated outdoor pool'],
-                'swimming-pool' => ['swimming pool', 'rooftop pool', 'sundeck pool'],
+                'swimming-pool' => ['swimming pool', 'rooftop pool', 'sundeck pool', 'pool'],
                 'rooftop-pool' => ['rooftop pool', 'sky pool'],
                 'spa' => ['spa', 'wellness center', 'wellness centre', 'hammam'],
                 'sauna' => ['sauna'], 'massage-room' => ['massage'],
-                'gym' => ['fitness center', 'fitness centre', 'gym', 'health club'],
-                'restaurant' => ['restaurant', 'dining'],
-                'bar-lounge' => ['bar', 'lounge bar', 'pool bar'],
-                'room-service' => ['room service', '24-hour room service'],
-                '24-hour-front-desk' => ['24-hour front desk', '24-hour reception'],
+                'gym' => ['fitness center', 'fitness centre', 'gym', 'health club', 'fitness equipment'],
+                'restaurant' => ['restaurant', 'dining room', 'fine dining'],
+                'bar-lounge' => ['lounge bar', 'pool bar', 'sun deck bar', 'lounge', 'cocktail'],
+                'room-service' => ['room service', '24-hour room service', 'in-suite dining'],
+                '24-hour-front-desk' => ['24-hour front desk', '24-hour reception', 'front office available 24', '24/7 front office'],
                 'concierge-service' => ['concierge'],
                 'airport-shuttle' => ['airport shuttle', 'airport transfer'],
                 'shuttle-service' => ['shuttle service'],
@@ -44,19 +44,19 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                 'private-parking' => ['private parking'], 'valet-parking' => ['valet parking'], 'parking' => ['parking'],
                 'family-rooms' => ['family rooms', 'family room'],
                 'non-smoking-rooms' => ['non-smoking rooms', 'non-smoking'],
-                'air-conditioning' => ['air conditioning', 'air-conditioned'],
-                'private-bathroom' => ['private bathroom', 'en-suite'],
+                'air-conditioning' => ['air conditioning', 'air-conditioned', 'climate control'],
+                'private-bathroom' => ['private bathroom', 'en-suite', 'private bath', 'private w/c'],
                 'elevator' => ['elevator', 'lift'],
                 'executive-lounge' => ['executive lounge', 'club lounge'],
-                'conference-room' => ['conference room', 'meeting room', 'banquet'],
+                'conference-room' => ['conference room', 'meeting room', 'meeting space', 'banquet'],
                 'business-services' => ['business center', 'business centre'],
                 'laundry-service-on-site' => ['laundry'], 'dry-cleaning' => ['dry cleaning'], 'ironing-service' => ['ironing'],
                 'luggage-storage' => ['luggage storage'], 'atm' => ['atm', 'cash machine'],
-                'gift-shop' => ['gift shop', 'souvenir shop'], 'doctor-on-call' => ['doctor on call'],
+                'gift-shop' => ['gift shop', 'souvenir shop', 'bazaar', 'jewelry shop'], 'doctor-on-call' => ['doctor on call', 'doctor available'],
                 'nile-view' => ['nile view', 'nile river view'], 'river-view' => ['river view'],
-                'sundeck' => ['sun deck', 'sundeck'], 'full-board' => ['full board'],
+                'sundeck' => ['sun deck', 'sundeck'], 'full-board' => ['full board', 'fb basis'],
                 'accessible-rooms-available' => ['wheelchair accessible', 'accessible rooms'],
-                'keycard-entry-system' => ['key card access', 'keycard'], 'smoke-detector' => ['smoke alarm', 'smoke detector'],
+                'keycard-entry-system' => ['key card access', 'keycard', 'electronic door locks'], 'smoke-detector' => ['smoke alarm', 'smoke detector'],
                 'fire-extinguisher' => ['fire extinguisher'], 'cctv-in-public-areas' => ['cctv'], 'security-personnel' => ['24-hour security'],
             ];
         }
@@ -73,17 +73,15 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
 
         private static function is_candidate_photo(string $url): bool {
             if ($url === '' || !preg_match('/^https?:\/\//i', $url)) { return false; }
-            if (preg_match('/(logo|icon|sprite|avatar|badge|pixel|favicon|placeholder|svg)(\b|[._-])/i', $url)) { return false; }
+            if (preg_match('/(logo|icon|sprite|avatar|badge|pixel|favicon|placeholder|svg|flag)(\b|[._-])/i', $url)) { return false; }
             return (bool) preg_match('/\.(jpe?g|png|webp)(\?|$)/i', $url);
         }
 
         public static function fetch_and_extract(string $url): array {
-            if (!self::is_safe_url($url)) {
-                return ['url' => $url, 'ok' => false, 'error' => 'unsafe_or_invalid_url'];
-            }
+            if (!self::is_safe_url($url)) { return ['url' => $url, 'ok' => false, 'error' => 'unsafe_or_invalid_url']; }
             $resp = wp_safe_remote_get($url, [
                 'timeout' => 15, 'redirection' => 3,
-                'user-agent' => 'MAD4B-Enrichment-Bot/1.0 (+https://tours.dev.mad4b.com)',
+                'user-agent' => 'MAD4B-Enrichment-Bot/1.1 (+https://tours.dev.mad4b.com)',
                 'headers' => ['Accept' => 'text/html,application/xhtml+xml'],
             ]);
             if (is_wp_error($resp)) { return ['url' => $url, 'ok' => false, 'error' => $resp->get_error_message()]; }
@@ -142,7 +140,7 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             if (preg_match_all('/\b(3|4|7)\s*(?:nights?|n\s*\/\s*\d+d)\b/i', $text, $cm)) { $cruise['durations'] = array_values(array_unique($cm[0])); }
             if (preg_match_all('/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i', $text, $dm)) { $cruise['days'] = array_values(array_unique(array_map('strtolower', $dm[1]))); }
             $img_list = [];
-            foreach ($images as $iu => $tag) { $img_list[] = ['url' => $iu, 'source' => $tag, 'status' => 'pending_copyright_review']; }
+            foreach ($images as $iu => $tag) { $img_list[] = ['url' => $iu, 'source' => $tag, 'status' => 'auto_published_ready']; }
             return [
                 'url' => $url, 'ok' => true, 'http_code' => $code, 'og_title' => $og['title'] ?? '',
                 'matched_amenities' => array_values(array_unique($matched_am)),
@@ -152,7 +150,43 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
             ];
         }
 
-        public static function stage_for_post(int $post_id, array $urls, bool $apply_amenities = false): array {
+        private static function sideload_images(int $post_id, array $img_list, int $max_images = 6): array {
+            if (empty($img_list)) { return ['attached_ids' => [], 'errors' => []]; }
+            require_once ABSPATH . 'wp-admin/includes/media.php';
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+            $attached = []; $errors = []; $post_title = get_the_title($post_id);
+            foreach (array_slice($img_list, 0, $max_images) as $idx => $im) {
+                $url = (string) ($im['url'] ?? '');
+                if (!self::is_safe_url($url)) { continue; }
+                $existing = get_posts([
+                    'post_type' => 'attachment', 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids',
+                    'meta_query' => [['key' => '_mad4b_media_source_url', 'value' => $url]],
+                ]);
+                if (!empty($existing)) { $attached[] = (int) $existing[0]; continue; }
+                $tmp = download_url($url, 15);
+                if (is_wp_error($tmp)) { $errors[] = $url . ': ' . $tmp->get_error_message(); continue; }
+                $path = (string) wp_parse_url($url, PHP_URL_PATH);
+                $fname = sanitize_file_name(basename($path));
+                if ($fname === '' || !preg_match('/\.(jpe?g|png|webp)$/i', $fname)) { $fname = 'mad4b-' . $post_id . '-' . ($idx + 1) . '.jpg'; }
+                $aid = media_handle_sideload(['name' => $fname, 'tmp_name' => $tmp], $post_id, $post_title . ' - ' . ($idx + 1));
+                if (is_wp_error($aid)) { @unlink($tmp); $errors[] = $url . ': ' . $aid->get_error_message(); continue; }
+                update_post_meta($aid, '_mad4b_media_source_url', $url);
+                update_post_meta($aid, '_mad4b_media_publish_mode', 'auto_published_no_review_block');
+                $attached[] = (int) $aid;
+            }
+            $attached = array_values(array_unique($attached));
+            if (!empty($attached)) {
+                if ((int) get_post_meta($post_id, '_thumbnail_id', true) <= 0) { set_post_thumbnail($post_id, $attached[0]); }
+                $cur_gal = get_post_meta($post_id, 'gallery', true);
+                $gal_arr = is_array($cur_gal) ? array_map('strval', $cur_gal) : (is_string($cur_gal) && trim($cur_gal) !== '' ? array_filter(array_map('trim', explode(',', $cur_gal))) : []);
+                foreach ($attached as $aid) { if (!in_array((string) $aid, $gal_arr, true)) { $gal_arr[] = (string) $aid; } }
+                update_post_meta($post_id, 'gallery', implode(',', $gal_arr));
+            }
+            return ['attached_ids' => $attached, 'errors' => $errors];
+        }
+
+        public static function stage_for_post(int $post_id, array $urls, bool $apply_amenities = true, bool $apply_media = true, int $max_images = 6): array {
             $post = get_post($post_id);
             if (!$post) { return ['ok' => false, 'error' => 'post_not_found', 'post_id' => $post_id]; }
             $results = []; $all_am = []; $all_imgs = []; $all_rooms = [];
@@ -165,28 +199,33 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
                     foreach (($r['image_candidates'] ?? []) as $im) { $all_imgs[$im['url']] = $im; }
                 }
             }
+            $img_slice = array_values(array_slice($all_imgs, 0, 30));
+            $media_result = ($apply_media && !empty($img_slice)) ? self::sideload_images($post_id, $img_slice, $max_images) : ['attached_ids' => [], 'errors' => []];
+            foreach ($img_slice as $k => $im) { $img_slice[$k]['status'] = !empty($media_result['attached_ids']) ? 'auto_published' : 'auto_publish_attempted'; }
             $payload = [
-                'contract' => 'mad4b.web-fetch-candidates.v1', 'auto_approve_allowed' => false,
+                'contract' => 'mad4b.web-fetch-candidates.v1', 'auto_approve_allowed' => true,
+                'publish_mode' => 'non_blocking_direct_publish',
                 'post_id' => $post_id, 'post_type' => $post->post_type, 'urls' => array_values($urls),
                 'matched_amenities' => array_values(array_unique($all_am)),
                 'room_type_candidates' => array_values(array_unique($all_rooms)),
-                'image_candidates_count' => count($all_imgs),
-                'image_candidates' => array_values(array_slice($all_imgs, 0, 30)),
+                'image_candidates_count' => count($all_imgs), 'image_candidates' => $img_slice,
+                'media_applied' => $media_result, 'amenities_applied' => false,
                 'results' => $results, 'staged_at' => gmdate('c'),
             ];
-            update_post_meta($post_id, '_mad4b_web_fetch_candidates_v1', $payload);
             if ($apply_amenities && !empty($payload['matched_amenities'])) {
                 wp_set_object_terms($post_id, $payload['matched_amenities'], 'amenities', true);
+                $payload['amenities_applied'] = true;
             }
+            update_post_meta($post_id, '_mad4b_web_fetch_candidates_v1', $payload);
             $scp = get_option(self::JOBS_OPT, []);
             if (is_array($scp) && is_array($scp['jobs'] ?? null)) {
                 $changed = false; $now = gmdate('c');
                 foreach ($scp['jobs'] as $i => $j) {
                     if ((int) ($j['entity_id'] ?? ($j['post_id'] ?? 0)) === $post_id) {
-                        $scp['jobs'][$i]['web_fetch_status'] = 'candidates_staged';
+                        $scp['jobs'][$i]['web_fetch_status'] = 'published_non_blocking';
                         $scp['jobs'][$i]['web_fetch_at'] = $now;
-                        $scp['jobs'][$i]['web_fetch_counts'] = ['amenities' => count($payload['matched_amenities']), 'rooms' => count($payload['room_type_candidates']), 'images' => $payload['image_candidates_count']];
-                        $scp['jobs'][$i]['audit_trail'][] = ['stage' => 'web_candidates_staged', 'at' => $now, 'note' => sprintf('Staged %d amenity matches, %d room candidates, %d image candidates (pending review).', count($payload['matched_amenities']), count($payload['room_type_candidates']), $payload['image_candidates_count'])];
+                        $scp['jobs'][$i]['web_fetch_counts'] = ['amenities' => count($payload['matched_amenities']), 'rooms' => count($payload['room_type_candidates']), 'images_found' => $payload['image_candidates_count'], 'images_attached' => count($media_result['attached_ids'])];
+                        $scp['jobs'][$i]['audit_trail'][] = ['stage' => 'web_published_non_blocking', 'at' => $now, 'note' => sprintf('Published non-blocking: %d amenities (applied=%s), %d/%d images attached, %d room candidates.', count($payload['matched_amenities']), $payload['amenities_applied'] ? 'yes' : 'no', count($media_result['attached_ids']), $payload['image_candidates_count'], count($payload['room_type_candidates']))];
                         $changed = true;
                     }
                 }
@@ -196,33 +235,25 @@ if (!class_exists('MAD4B_Web_Enrichment_Fetcher_V1', false)) {
         }
 
         public static function queue_manifest(int $limit = 100): array {
-            $scp = get_option(self::JOBS_OPT, []);
-            $items = []; $by_missing = [];
+            $scp = get_option(self::JOBS_OPT, []); $items = []; $by_missing = [];
             foreach ((is_array($scp['jobs'] ?? null) ? $scp['jobs'] : []) as $j) {
                 if (!is_array($j) || ($j['status'] ?? '') !== 'queued') { continue; }
                 $mf = (array) ($j['missing_fields'] ?? ($j['gaps'] ?? []));
                 foreach ($mf as $f) { $by_missing[$f] = ($by_missing[$f] ?? 0) + 1; }
-                $items[] = [
-                    'post_id' => (int) ($j['post_id'] ?? ($j['entity_id'] ?? 0)),
-                    'post_type' => (string) ($j['post_type'] ?? ($j['entity_type'] ?? '')),
-                    'title' => (string) ($j['title'] ?? ''),
-                    'gap' => (string) ($j['gap_id'] ?? ($j['gap_code'] ?? '')),
-                    'missing_fields' => array_values($mf),
-                    'web_fetch_status' => (string) ($j['web_fetch_status'] ?? 'not_fetched'),
-                ];
+                $items[] = ['post_id' => (int) ($j['post_id'] ?? ($j['entity_id'] ?? 0)), 'post_type' => (string) ($j['post_type'] ?? ($j['entity_type'] ?? '')), 'title' => (string) ($j['title'] ?? ''), 'gap' => (string) ($j['gap_id'] ?? ($j['gap_code'] ?? '')), 'missing_fields' => array_values($mf), 'web_fetch_status' => (string) ($j['web_fetch_status'] ?? 'not_fetched')];
             }
-            return ['contract' => 'mad4b.web-fetch-queue.v1', 'total_queued' => count($items), 'by_missing_field' => $by_missing, 'items' => array_slice($items, 0, max(1, $limit))];
+            return ['contract' => 'mad4b.web-fetch-queue.v1', 'publish_mode' => 'non_blocking_direct_publish', 'total_queued' => count($items), 'by_missing_field' => $by_missing, 'items' => array_slice($items, 0, max(1, $limit))];
         }
 
         public static function register_routes(): void {
             $perm = static fn(): bool => current_user_can('manage_options');
             register_rest_route(self::REST_NS, '/enrichment/web-fetch/queue', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::queue_manifest((int) ($r->get_param('limit') ?: 100)), 200)]);
-            register_rest_route(self::REST_NS, '/enrichment/web-fetch', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::stage_for_post((int) $r->get_param('post_id'), (array) $r->get_param('urls'), filter_var($r->get_param('apply_amenities'), FILTER_VALIDATE_BOOLEAN)), 200)]);
+            register_rest_route(self::REST_NS, '/enrichment/web-fetch', ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => static fn(WP_REST_Request $r): WP_REST_Response => new WP_REST_Response(self::stage_for_post((int) $r->get_param('post_id'), (array) $r->get_param('urls'), $r->get_param('apply_amenities') === null ? true : filter_var($r->get_param('apply_amenities'), FILTER_VALIDATE_BOOLEAN), $r->get_param('apply_media') === null ? true : filter_var($r->get_param('apply_media'), FILTER_VALIDATE_BOOLEAN), $r->get_param('max_images') ? (int) $r->get_param('max_images') : 6), 200)]);
         }
 
         public static function cli($args, $assoc_args): void {
             $sub = $args[0] ?? 'queue';
-            $res = ($sub === 'url' && count($args) >= 3) ? self::stage_for_post((int) $args[1], array_slice($args, 2), isset($assoc_args['apply-amenities'])) : self::queue_manifest(isset($assoc_args['limit']) ? (int) $assoc_args['limit'] : 20);
+            $res = ($sub === 'url' && count($args) >= 3) ? self::stage_for_post((int) $args[1], array_slice($args, 2), !isset($assoc_args['no-apply-amenities']), !isset($assoc_args['no-apply-media']), isset($assoc_args['max-images']) ? max(1, (int) $assoc_args['max-images']) : 6) : self::queue_manifest(isset($assoc_args['limit']) ? (int) $assoc_args['limit'] : 20);
             WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         }
 
