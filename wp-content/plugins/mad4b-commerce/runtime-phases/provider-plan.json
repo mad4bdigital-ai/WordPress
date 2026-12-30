@@ -163,7 +163,7 @@
   ],
   "provider_sha256": {
     "adapters/booking-config-validation-guard.php": "be7cfc2f887337f385b279d4e7ad0f96983298a7e915418f975f8c33ff00cbbb",
-    "adapters/booking-preview-bridge.php": "29bdb6c71fe5d4ec160b7e03f141eb6c73217ff1f64361e1d1c54aeeb498c373",
+    "adapters/booking-preview-bridge.php": "b423d89de00063a65393d148ef8deaca1ff19a21844b3bbb2d1f26a5cd1836ae",
     "adapters/commerce-suite-release-certification-v1.php": "f6b2e2ac3ae331e867cfc6420f34a5db3c875aee34698dd0e6fae0961cdd3484",
     "adapters/company-term-eligibility-v1.php": "5c704ff0895718182e28b17f8d9e682849715f1307264bba8d3a249173d0e2de",
     "adapters/cpt-product-price-compat.php": "959d6e7db6345b14f346c8020134515b0aa2adaee1318a6d3559bde498c71a51",
