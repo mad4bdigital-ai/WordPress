@@ -20,7 +20,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 	const NONCE_ACTION = 'mad4b_scp_dyn_enrich_action';
 
 	public static function register() {
-		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 60 );
+		MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ), 60 );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
