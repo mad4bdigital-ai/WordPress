@@ -14,7 +14,7 @@ final class MAD4B_SCP_AI_Model_Router {
     const OPENROUTER_SETTING = 'connectors_mad4b_openrouter_api_key';
 
     public static function defaults() {
-        return array('mode'=>'mcp_chat_session','model'=>'','custom_endpoint'=>'','enabled'=>true,
+        return array('mode'=>'mcp_chat_session','model'=>'','custom_endpoint'=>'','enabled'=>false,
             'max_jobs_per_run'=>2,'allow_source_repair'=>false,'gemini_extraction_enabled'=>false);
     }
     public static function settings() {
