@@ -599,3 +599,4 @@ MAD4B_Tour_Architecture_Policy_V1::boot();
 endif;
 
 require_once __DIR__ . '/mad4b-gates-workspace-v1.php';
+require_once __DIR__ . '/mad4b-gates-intelligence-v1.php';
