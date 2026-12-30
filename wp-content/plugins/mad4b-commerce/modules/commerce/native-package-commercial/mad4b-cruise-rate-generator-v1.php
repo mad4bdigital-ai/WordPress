@@ -67,6 +67,10 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                 $prop_id = absint(get_post_meta($tour_id, 'related_property_id', true));
             }
             if ($prop_id <= 0) { return []; }
+            if (class_exists('MAD4B_Unit_Tier_Pricing_Bridge_V1', false)) {
+                $bridged = MAD4B_Unit_Tier_Pricing_Bridge_V1::resolve_by_package([$prop_id], $markup_factor);
+                if (!empty($bridged)) { return $bridged; }
+            }
             $unit_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare("
                 SELECT DISTINCT p.ID FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'related_property_id'
