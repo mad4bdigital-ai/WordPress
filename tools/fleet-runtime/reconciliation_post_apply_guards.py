@@ -8296,3 +8296,122 @@ def audit_live_wpml_language_switcher_integrity(
         "hreflang_links": hreflangs,
         "issues": issues,
     }
+
+
+INTERACTIVE_PRICING_PARITY_FILES: tuple[str, ...] = (
+    "mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/price-presenter.php",
+    "mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-selection-state-v1.js",
+    "mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js",
+    "mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/rate-selection-actions.php",
+    "mad4b-platform/legacy-mu-tree/assets/mad4b-source-rate-actions-20261106.js",
+)
+
+
+def audit_interactive_pricing_asset_parity(
+    central_shas: dict[str, str],
+    target_shas: dict[str, str],
+    *,
+    required_files: tuple[str, ...] = INTERACTIVE_PRICING_PARITY_FILES,
+) -> dict[str, Any]:
+    """Detect SHA-256 drift or missing files across interactive pricing/selection assets."""
+    drifted: list[dict[str, str]] = []
+    missing: list[str] = []
+    for rel in required_files:
+        c_sha = str(central_shas.get(rel) or "").strip().lower()
+        t_sha = str(target_shas.get(rel) or "").strip().lower()
+        if not t_sha:
+            missing.append(rel)
+        elif c_sha and t_sha != c_sha:
+            drifted.append({"file": rel, "central_sha256": c_sha, "target_sha256": t_sha})
+    issues: list[dict[str, Any]] = []
+    if missing:
+        issues.append({"code": "interactive_pricing_asset_missing", "files": missing, "severity": "high"})
+    if drifted:
+        issues.append({"code": "interactive_pricing_asset_drift", "files": drifted, "severity": "high"})
+    return {"ok": not issues, "checked_count": len(required_files), "missing": missing, "drifted": drifted, "issues": issues}
+
+
+def audit_localized_tour_origin_address_parity(
+    rows: list[dict[str, Any]],
+    wpml_custom_fields_translation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Flag English tour_origin_address leaks on non-EN tours, duplicate placeholders (EGYPT, EGYPT), and WPML copy-mode drift."""
+    import re
+    en_markers = ("cairo, egypt", "giza, egypt", "hurghada, egypt", "luxor, egypt", "aswan, egypt", "marsa alam, egypt", "philae temple")
+    unlocalized: list[dict[str, Any]] = []
+    placeholders: list[dict[str, Any]] = []
+    for r in rows or []:
+        lang = str(r.get("language_code") or "").strip().lower()
+        val = str(r.get("meta_value") or "").strip()
+        if not val:
+            continue
+        low = val.lower()
+        if re.fullmatch(r"([a-z\s]+),\s*\1", low):
+            placeholders.append({"post_id": r.get("post_id"), "language_code": lang, "meta_value": val})
+        elif lang and lang != "en" and low in en_markers:
+            unlocalized.append({"post_id": r.get("post_id"), "language_code": lang, "meta_value": val})
+    mode = None
+    if isinstance(wpml_custom_fields_translation, dict):
+        raw_mode = wpml_custom_fields_translation.get("tour_origin_address")
+        mode = None if raw_mode is None else str(raw_mode)
+    issues: list[dict[str, Any]] = []
+    if placeholders:
+        issues.append({"code": "tour_origin_address_placeholder", "count": len(placeholders), "severity": "medium"})
+    if unlocalized:
+        issues.append({"code": "tour_origin_address_unlocalized", "count": len(unlocalized), "severity": "high"})
+    if wpml_custom_fields_translation is not None and mode != "2":
+        issues.append({"code": "wpml_tour_origin_address_mode_drift", "current_mode": mode, "expected_mode": "2", "severity": "high"})
+    return {
+        "ok": not issues,
+        "wpml_mode": mode,
+        "placeholder_count": len(placeholders),
+        "unlocalized_count": len(unlocalized),
+        "placeholders": placeholders[:20],
+        "unlocalized": unlocalized[:20],
+        "issues": issues,
+    }
+
+
+def audit_extra_tour_listing_interactivity(
+    elementor_data: str,
+    *,
+    listing_id: int | None = None,
+    has_optional_extras: bool = True,
+) -> dict[str, Any]:
+    """Verify Extra Tour listing templates contain interactive selection action hooks and price tags."""
+    import re
+    text = elementor_data or ""
+    action_hits = len(re.findall(r"extra_select|rate_select|shared-extra|data-extra|optional_tour|add_extra", text, flags=re.I))
+    price_hits = len(re.findall(r"start_price|pricing_price|tour_price|extra_tour_price", text, flags=re.I))
+    issues: list[dict[str, Any]] = []
+    if has_optional_extras and action_hits == 0:
+        issues.append({"code": "extra_listing_missing_interactive_action", "listing_id": listing_id, "severity": "high"})
+    if price_hits == 0:
+        issues.append({"code": "extra_listing_missing_price_tag", "listing_id": listing_id, "severity": "medium"})
+    return {"ok": not issues, "listing_id": listing_id, "action_hits": action_hits, "price_hits": price_hits, "issues": issues}
+
+
+def audit_live_tour_single_interactive_assets(
+    html: str,
+    *,
+    has_optional_extras: bool = False,
+) -> dict[str, Any]:
+    """Verify live single-tour HTML loads required interactive selection and quote assets."""
+    text = html or ""
+    has_sel = "presentation-selection-state" in text
+    has_quote = "presentation-fluent-quote" in text
+    has_rate_ui = "mad4b-source-rate-actions" in text
+    issues: list[dict[str, Any]] = []
+    if has_optional_extras and not has_sel:
+        issues.append({"code": "tour_single_missing_selection_state_js", "severity": "high"})
+    if not has_quote:
+        issues.append({"code": "tour_single_missing_fluent_quote_js", "severity": "high"})
+    if not has_rate_ui:
+        issues.append({"code": "tour_single_missing_rate_actions_js", "severity": "medium"})
+    return {
+        "ok": not issues,
+        "has_selection_state_js": has_sel,
+        "has_fluent_quote_js": has_quote,
+        "has_source_rate_actions_js": has_rate_ui,
+        "issues": issues,
+    }

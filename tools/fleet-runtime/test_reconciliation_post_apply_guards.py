@@ -3186,3 +3186,53 @@ class TestWpmlLsAndNestedLoaderDomGuards(unittest.TestCase):
         self.assertEqual(res["eager_ok_block_count"], 1)
         self.assertEqual(res["loader_block_count"], 1)
         self.assertEqual(res["issues"][0]["code"], "nested_listing_collapsed_to_loader")
+
+
+class TestPricingInteractiveAndOriginAddressGuards(unittest.TestCase):
+    def test_interactive_pricing_asset_parity_detects_drift_and_missing(self):
+        from reconciliation_post_apply_guards import (
+            INTERACTIVE_PRICING_PARITY_FILES,
+            audit_interactive_pricing_asset_parity,
+        )
+        central = {f: "aaa111" for f in INTERACTIVE_PRICING_PARITY_FILES}
+        target = dict(central)
+        target[INTERACTIVE_PRICING_PARITY_FILES[0]] = "bbb222"
+        del target[INTERACTIVE_PRICING_PARITY_FILES[1]]
+        res = audit_interactive_pricing_asset_parity(central, target)
+        self.assertFalse(res["ok"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("interactive_pricing_asset_drift", codes)
+        self.assertIn("interactive_pricing_asset_missing", codes)
+        self.assertTrue(audit_interactive_pricing_asset_parity(central, central)["ok"])
+
+    def test_tour_origin_address_guard_flags_english_leak_placeholder_and_wpml_mode(self):
+        from reconciliation_post_apply_guards import audit_localized_tour_origin_address_parity
+        rows = [
+            {"post_id": 81516, "language_code": "fr", "meta_value": "Luxor, Egypt"},
+            {"post_id": 48428, "language_code": "en", "meta_value": "EGYPT, EGYPT"},
+            {"post_id": 81520, "language_code": "fr", "meta_value": "Assouan, Égypte"},
+        ]
+        res = audit_localized_tour_origin_address_parity(rows, {"tour_origin_address": "1"})
+        self.assertFalse(res["ok"])
+        codes = {i["code"] for i in res["issues"]}
+        self.assertIn("tour_origin_address_unlocalized", codes)
+        self.assertIn("tour_origin_address_placeholder", codes)
+        self.assertIn("wpml_tour_origin_address_mode_drift", codes)
+        clean = [{"post_id": 81520, "language_code": "fr", "meta_value": "Assouan, Égypte"}]
+        self.assertTrue(audit_localized_tour_origin_address_parity(clean, {"tour_origin_address": "2"})["ok"])
+
+    def test_extra_tour_listing_interactivity_flags_missing_action_and_price(self):
+        from reconciliation_post_apply_guards import audit_extra_tour_listing_interactivity
+        bad = audit_extra_tour_listing_interactivity('{"widget":"tour_origin_address"}', listing_id=53516)
+        self.assertFalse(bad["ok"])
+        self.assertEqual({i["code"] for i in bad["issues"]}, {"extra_listing_missing_interactive_action", "extra_listing_missing_price_tag"})
+        good = audit_extra_tour_listing_interactivity('{"sc":"[extra_select_actions]","p":"start_price"}', listing_id=53516)
+        self.assertTrue(good["ok"])
+
+    def test_live_tour_single_interactive_assets(self):
+        from reconciliation_post_apply_guards import audit_live_tour_single_interactive_assets
+        bad = audit_live_tour_single_interactive_assets("<script src='presentation-fluent-quote-v1.js'></script>", has_optional_extras=True)
+        self.assertFalse(bad["ok"])
+        self.assertIn("tour_single_missing_selection_state_js", {i["code"] for i in bad["issues"]})
+        ok_html = "presentation-selection-state-v1.js presentation-fluent-quote-v1.js mad4b-source-rate-actions-20261106.js"
+        self.assertTrue(audit_live_tour_single_interactive_assets(ok_html, has_optional_extras=True)["ok"])
