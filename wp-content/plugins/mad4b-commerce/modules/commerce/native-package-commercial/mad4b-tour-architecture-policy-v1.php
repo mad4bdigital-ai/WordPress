@@ -214,6 +214,16 @@ class MAD4B_Tour_Architecture_Policy_V1 {
         $warns   = array();
         $rates   = ( $pt === 'tour-rates' ) ? array( $post_id ) : self::find_child_rates( $tour_id );
 
+        $cruise_slugs = isset( $policy_ref ) ? $policy_ref : ( isset( self::get_policy()['profiles']['cruise_tour']['tour_type_slugs'] ) ? (array) self::get_policy()['profiles']['cruise_tour']['tour_type_slugs'] : array() );
+        if ( $res['tour_mode'] === 'tour' && ! empty( $res['tour_types'] ) && count( array_intersect( $res['tour_types'], $cruise_slugs ) ) > 0 ) {
+            $warns[] = array(
+                'code'     => 'tour_mode_type_mismatch',
+                'post_id'  => $tour_id,
+                'expected' => 'cruise_tour',
+                'actual'   => 'tour',
+                'message'  => "Tour #{$tour_id} has cruise tour-types but tour_mode='tour'; expected 'cruise_tour'.",
+            );
+        }
         foreach ( (array) $p['discouraged_legacy_tour_meta'] as $mk ) {
             if ( self::meta_has_value( $tour_id, $mk ) ) {
                 $warns[] = array( 'code' => 'legacy_direct_tour_meta_present', 'meta_key' => $mk, 'post_id' => $tour_id, 'message' => "Legacy single-level field '{$mk}' is populated on tour #{$tour_id}; prefer layered rate-stage fields." );
@@ -394,6 +404,154 @@ class MAD4B_Tour_Architecture_Policy_V1 {
                 }
                 return rest_ensure_response( array( 'count' => count( $rows ), 'items' => $rows ) );
             },
+        ) );
+        register_rest_route( self::REST_NS, '/ops/tour-orchestrate', array(
+            'methods'             => 'POST',
+            'permission_callback' => $perm,
+            'callback'            => array( __CLASS__, 'handle_tour_orchestrate' ),
+        ) );
+    }
+
+    public static function handle_tour_orchestrate( $req ) {
+        global $wpdb;
+        $body    = $req->get_json_params();
+        if ( ! is_array( $body ) || empty( $body['tour'] ) || ! is_array( $body['tour'] ) ) {
+            return new WP_Error( 'invalid_payload', 'tour object required', array( 'status' => 400 ) );
+        }
+        $dry_run = ! empty( $body['dry_run'] );
+        $t_in    = $body['tour'];
+        $title   = trim( (string) ( $t_in['title'] ?? '' ) );
+        if ( $title === '' ) {
+            return new WP_Error( 'missing_title', 'tour.title is required', array( 'status' => 400 ) );
+        }
+        $actions = array();
+        $vessel_id = 0;
+        $unit_ids  = array();
+
+        // 1. Deduplicate / upsert vessel property
+        if ( ! empty( $body['vessel'] ) && is_array( $body['vessel'] ) ) {
+            $v_in   = $body['vessel'];
+            $v_key  = trim( (string) ( $v_in['canonical_key'] ?? '' ) );
+            $v_name = trim( (string) ( $v_in['title'] ?? '' ) );
+            $v_hits = array();
+            if ( $v_key !== '' ) {
+                $v_hits = get_posts( array( 'post_type' => 'properties', 'post_status' => array( 'publish', 'pending', 'draft' ), 'posts_per_page' => 20, 'meta_key' => '_mad4b_canonical_key', 'meta_value' => $v_key, 'fields' => 'ids' ) );
+            }
+            if ( empty( $v_hits ) && $v_name !== '' ) {
+                $v_hits = get_posts( array( 'post_type' => 'properties', 'post_status' => array( 'publish', 'pending', 'draft' ), 'posts_per_page' => 20, 'title' => $v_name, 'fields' => 'ids' ) );
+            }
+            if ( ! empty( $v_hits ) ) {
+                $v_all_count = count( $v_hits );
+                $v_candidates = array_values( array_filter( $v_hits, function ( $pid ) {
+                    return '' === trim( (string) get_post_meta( (int) $pid, '_mad4b_merged_into_property_id', true ) );
+                } ) );
+                if ( empty( $v_candidates ) ) {
+                    $v_candidates = $v_hits;
+                }
+                $status_rank = array( 'publish' => 0, 'pending' => 1, 'draft' => 2 );
+                usort( $v_candidates, function ( $a, $b ) use ( $status_rank ) {
+                    $ra = $status_rank[ get_post_status( (int) $a ) ] ?? 9;
+                    $rb = $status_rank[ get_post_status( (int) $b ) ] ?? 9;
+                    if ( $ra !== $rb ) {
+                        return $ra <=> $rb;
+                    }
+                    return (int) $a <=> (int) $b;
+                } );
+                $vessel_id = (int) $v_candidates[0];
+                $actions[] = array( 'step' => 'vessel_dedup', 'status' => 'reused', 'property_id' => $vessel_id, 'duplicates_detected' => max( 0, $v_all_count - 1 ) );
+            } elseif ( $v_name !== '' ) {
+                if ( $dry_run ) {
+                    $actions[] = array( 'step' => 'vessel_create', 'status' => 'would_create', 'title' => $v_name );
+                } else {
+                    $vessel_id = (int) wp_insert_post( array( 'post_type' => 'properties', 'post_status' => 'publish', 'post_title' => $v_name, 'post_name' => sanitize_title( $v_name ), 'post_content' => (string) ( $v_in['content'] ?? '' ) ) );
+                    if ( $v_key !== '' ) { update_post_meta( $vessel_id, '_mad4b_canonical_key', $v_key ); }
+                    update_post_meta( $vessel_id, 'prop_puplic', '1' );
+                    update_post_meta( $vessel_id, '_mad4b_pricing_mode', 'on_request' );
+                    $actions[] = array( 'step' => 'vessel_create', 'status' => 'created', 'property_id' => $vessel_id );
+                }
+            }
+            if ( $vessel_id && ! $dry_run ) {
+                if ( ! empty( $v_in['destination_ids'] ) ) { wp_set_post_terms( $vessel_id, array_map( 'intval', (array) $v_in['destination_ids'] ), 'destinations', false ); }
+                if ( ! empty( $v_in['star_term_id'] ) ) { wp_set_post_terms( $vessel_id, array( (int) $v_in['star_term_id'] ), 'stars', false ); }
+            }
+            // 2. Upsert units & link via rel_id=223
+            if ( ! empty( $v_in['units'] ) && is_array( $v_in['units'] ) ) {
+                foreach ( $v_in['units'] as $u_in ) {
+                    $u_key   = trim( (string) ( $u_in['canonical_key'] ?? '' ) );
+                    $u_title = trim( (string) ( $u_in['title'] ?? '' ) );
+                    if ( $u_title === '' ) { continue; }
+                    $u_hits = $u_key !== '' ? get_posts( array( 'post_type' => 'units', 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 1, 'meta_key' => '_mad4b_canonical_key', 'meta_value' => $u_key, 'fields' => 'ids' ) ) : array();
+                    if ( ! empty( $u_hits ) ) {
+                        $uid = (int) $u_hits[0];
+                        $unit_ids[] = $uid;
+                        $actions[] = array( 'step' => 'unit_dedup', 'status' => 'reused', 'unit_id' => $uid );
+                    } elseif ( $dry_run ) {
+                        $actions[] = array( 'step' => 'unit_create', 'status' => 'would_create', 'title' => $u_title );
+                        continue;
+                    } else {
+                        $uid = (int) wp_insert_post( array( 'post_type' => 'units', 'post_status' => 'publish', 'post_title' => $u_title, 'post_name' => sanitize_title( $u_title ), 'post_content' => (string) ( $u_in['content'] ?? '' ) ) );
+                        if ( $u_key !== '' ) { update_post_meta( $uid, '_mad4b_canonical_key', $u_key ); }
+                        update_post_meta( $uid, 'unit_kind', sanitize_key( (string) ( $u_in['unit_kind'] ?? 'cabin' ) ) );
+                        update_post_meta( $uid, 'room_type', sanitize_key( (string) ( $u_in['room_type'] ?? 'double' ) ) );
+                        update_post_meta( $uid, '_mad4b_pricing_mode', 'on_request' );
+                        update_post_meta( $uid, 'unit_available', '1' );
+                        update_post_meta( $uid, 'unit_is_public', '1' );
+                        $unit_ids[] = $uid;
+                        $actions[] = array( 'step' => 'unit_create', 'status' => 'created', 'unit_id' => $uid );
+                    }
+                    if ( $vessel_id && $uid && ! $dry_run ) {
+                        $rel = $wpdb->get_var( $wpdb->prepare( "SELECT _ID FROM {$wpdb->prefix}jet_rel_default WHERE rel_id=223 AND parent_object_id=%d AND child_object_id=%d LIMIT 1", $vessel_id, $uid ) );
+                        if ( ! $rel ) {
+                            $wpdb->insert( "{$wpdb->prefix}jet_rel_default", array( 'created' => current_time( 'mysql' ), 'rel_id' => 223, 'parent_object_id' => $vessel_id, 'child_object_id' => $uid ) );
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Deduplicate / upsert tour post
+        $tour_id = 0;
+        if ( ! empty( $t_in['id'] ) ) {
+            $tour_id = (int) $t_in['id'];
+        } else {
+            $t_hits = get_posts( array( 'post_type' => 'tours-and-activities', 'post_status' => array( 'publish', 'draft', 'pending' ), 'posts_per_page' => 1, 'title' => $title, 'fields' => 'ids' ) );
+            if ( ! empty( $t_hits ) ) { $tour_id = (int) $t_hits[0]; }
+        }
+        if ( $tour_id ) {
+            $actions[] = array( 'step' => 'tour_dedup', 'status' => 'reused', 'tour_id' => $tour_id );
+        } elseif ( $dry_run ) {
+            $actions[] = array( 'step' => 'tour_create', 'status' => 'would_create', 'title' => $title );
+        } else {
+            $tour_id = (int) wp_insert_post( array(
+                'post_type'    => 'tours-and-activities',
+                'post_status'  => in_array( (string) ( $t_in['status'] ?? 'draft' ), array( 'draft', 'pending', 'publish' ), true ) ? (string) $t_in['status'] : 'draft',
+                'post_title'   => $title,
+                'post_name'    => sanitize_title( $title ),
+                'post_content' => (string) ( $t_in['content'] ?? '' ),
+            ) );
+            $actions[] = array( 'step' => 'tour_create', 'status' => 'created', 'tour_id' => $tour_id );
+        }
+        if ( $tour_id && ! $dry_run ) {
+            if ( ! empty( $t_in['tour_mode'] ) ) { update_post_meta( $tour_id, 'tour_mode', sanitize_key( (string) $t_in['tour_mode'] ) ); }
+            if ( ! empty( $t_in['source_url'] ) ) { update_post_meta( $tour_id, '_mad4b_source_url_v1', esc_url_raw( (string) $t_in['source_url'] ) ); }
+            if ( ! empty( $t_in['pricing_mode'] ) ) { update_post_meta( $tour_id, '_mad4b_pricing_mode', sanitize_key( (string) $t_in['pricing_mode'] ) ); }
+            if ( ! empty( $t_in['price_validity_until'] ) ) { update_post_meta( $tour_id, '_mad4b_price_validity_until', sanitize_text_field( (string) $t_in['price_validity_until'] ) ); }
+            if ( $vessel_id ) { update_post_meta( $tour_id, '_mad4b_canonical_vessel_id_v1', (string) $vessel_id ); }
+            if ( ! empty( $t_in['taxonomies'] ) && is_array( $t_in['taxonomies'] ) ) {
+                foreach ( $t_in['taxonomies'] as $tax => $terms ) {
+                    if ( taxonomy_exists( $tax ) ) { wp_set_post_terms( $tour_id, array_map( 'intval', (array) $terms ), $tax, false ); }
+                }
+            }
+        }
+
+        $evaluation = ( $tour_id && ! $dry_run ) ? self::evaluate_post( $tour_id ) : null;
+        return rest_ensure_response( array(
+            'dry_run'    => $dry_run,
+            'tour_id'    => $tour_id,
+            'vessel_id'  => $vessel_id,
+            'unit_ids'   => $unit_ids,
+            'actions'    => $actions,
+            'evaluation' => $evaluation,
         ) );
     }
 
