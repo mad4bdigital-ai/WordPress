@@ -244,3 +244,7 @@ for name in [*(f"g{x}" for x in range(1, 10)), "ui"]:
 if verified < 18:
     raise SystemExit(f"INTEGRATION CONTRACT FAIL: only {verified} evidence bindings covered")
 print(f"MAD4B_COMBINED_FEATURE_CONTRACT: PASS (evidence_bindings={verified})")
+
+direct_profile_src = (ROOT / "includes/class-mad4b-scp-direct-profile.php").read_text(encoding="utf-8")
+if "current_user_can( 'manage_options' )" not in direct_profile_src or "if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE ); }" not in direct_profile_src:
+    raise SystemExit("INTEGRATION CONTRACT FAIL: direct profile admin nav guard missing")

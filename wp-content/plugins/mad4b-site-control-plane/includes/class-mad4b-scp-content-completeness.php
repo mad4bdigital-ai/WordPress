@@ -399,7 +399,7 @@ final class MAD4B_SCP_Content_Completeness {
         if(!current_user_can('manage_options'))wp_die('Forbidden',403);
         $settings=self::settings();
         echo '<div class="wrap"><h1>Content Completeness &amp; SEO Rules</h1>';
-        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) && method_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules', 'render_suite_nav' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Rules are company-local. The scanner never fills content, changes pricing or generates SEO metadata. Dynamic sources without verified evidence are not reported as empty.</p>';
         if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Rules saved and validated.</p></div>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';

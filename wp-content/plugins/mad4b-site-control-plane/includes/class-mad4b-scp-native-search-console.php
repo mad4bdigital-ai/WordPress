@@ -295,7 +295,7 @@ final class MAD4B_SCP_Native_Search_Console {
         if(!current_user_can('manage_options'))return;
         $st=self::status();$key='mad4b_gsc_ui_'.get_current_user_id();
         $notice=get_transient($key);delete_transient($key);
-        echo '<div class="wrap"><h1>MAD4B Search Console</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-native-search-console' ); } echo '<p>Read-only page-level search intelligence for the current enrolled WordPress site. No Content Jobs or publishing.</p>';
+        echo '<div class="wrap"><h1>MAD4B Search Console</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) && method_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules', 'render_suite_nav' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-native-search-console' ); } echo '<p>Read-only page-level search intelligence for the current enrolled WordPress site. No Content Jobs or publishing.</p>';
         if(isset($notice['error']))echo '<div class="notice notice-error"><p>'.esc_html($notice['error']).'</p></div>';
         if(isset($notice['message']))echo '<div class="notice notice-success"><p>'.esc_html($notice['message']).'</p></div>';
         echo '<p>Google connection: '.esc_html($st['google_connected']?'connected':'not connected').

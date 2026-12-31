@@ -65,5 +65,10 @@ class TourHighlightsSemanticSlotSelectors(unittest.TestCase):
                 self.assertIn(f'.elementor-element-{element_id}', self.css)
 
 
+    def test_split_related_editor_uses_static_position_without_sticky_overlap(self):
+        self.assertIn('.jd-v2.tour-journey--split .tour-journey-related-editor', self.css)
+        self.assertIn('position:static;align-self:start;', self.css)
+        self.assertNotIn('position:sticky;top:96px;align-self:start;', self.css)
+
 if __name__ == '__main__':
     unittest.main()

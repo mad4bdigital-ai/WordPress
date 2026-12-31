@@ -55,6 +55,7 @@ def main() -> None:
     assert "current_user_can( 'edit_post', $id )" in direct
     assert "MAD4B_SCP_Admin_Route_Registry::register( self::PAGE, 'manage_options' )" in direct
     assert "current_user_can( 'manage_options' )" in direct
+    assert "if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE ); }" in direct
     assert "mad4b_execution_boundary" not in direct
     assert "MAD4B_SCP_Authorization::claim_mutation" not in direct
     print(php_output.strip())

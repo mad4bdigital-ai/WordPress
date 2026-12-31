@@ -68,7 +68,7 @@ final class MAD4B_Grid_Shapes {
     }
     public static function remember($options,$s){
         self::$pending=null;
-        if(!is_array($s)||!is_array($options)||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return $options;
+        if(!is_array($s)||!is_array($options)||!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1')||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return $options;
         if(!wp_doing_ajax() && (is_preview() || is_customize_preview() || is_search() || is_404()))return $options;
         $mode=get_option('mad4b_grid_skeleton_mode','progressive');
         if($mode==='native'||(is_admin()&&!wp_doing_ajax()))return $options;
@@ -110,7 +110,7 @@ final class MAD4B_Grid_Shapes {
         return '<div class="jet-listing-grid__loader m4-parts'.$quiet.'" aria-hidden="true" data-shape="'.esc_attr($kind).'" data-count-query="'.$query.'" data-page-size="'.$max.'" style="--m4-d:'.$col.';--m4-t:'.$tablet.';--m4-m:'.$phone.'">'.str_repeat($part,$count).'</div>';
     }
     public static function css():void {
-        if(get_option('mad4b_grid_skeleton_mode','progressive')==='native'||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return;
+        if(get_option('mad4b_grid_skeleton_mode','progressive')==='native'||!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1')||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return;
         ?>
 <style id="mad4b-grid-parts">
 .jet-listing-grid.jet-listing-grid-loading:has(> .m4-parts){min-height:0!important;height:auto;position:relative}
@@ -151,7 +151,7 @@ final class MAD4B_Grid_Shapes {
 <?php
     }
     public static function script():void {
-        if(get_option('mad4b_grid_skeleton_mode','progressive')==='native'||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return;
+        if(get_option('mad4b_grid_skeleton_mode','progressive')==='native'||!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1')||!MAD4B_Below_Fold_Lazy_Grids_V1::config()['enabled'])return;
 ?>
 <script id="mad4b-grid-parts-init">
 (()=>{
