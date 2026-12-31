@@ -43841,6 +43841,26 @@
       "coverage_reuse_rationale": "Version-only bump (0.4.247 -> 0.4.248) matching DOMAIN_POLICIES option registration; no new write surface.",
       "review_rationale": "PR #1354 exact-source review: SCP 0.4.248 version bump accompanying unit-qv semantic option registration.",
       "prior_source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "94978f6cedf72d0656500943b6f5800c656d6f99",
+      "prior_source_blob_sha": "72c256a4f24083f61df6cf49f86461561cd63632",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_css_semantic_slots.py",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Selector-only portability rename replacing 4 legacy Elementor element IDs with semantic mad4b-* classes; no behavioral or write-surface change.",
+      "review_rationale": "PR #1354 exact-source CI-only successor review for tour-highlights-v1.css (commit b178890746); matches docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json."
     }
   ],
   "code_change_rules": {
