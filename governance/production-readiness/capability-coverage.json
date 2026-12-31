@@ -42757,6 +42757,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Only change vs reviewed blob d451f54f75c35b0956c61190a2c0298a9d2ec547 is rendering the shared read-only Infrastructure & Governance navigation bar inside the existing manage_options admin view. OAuth bearer, allowlist, capability checks, and direct-write fail-closed behavior are unchanged.",
       "review_rationale": "CI-only exact blob review for v0.4.244 grouped Infrastructure & Governance navigation bar addition in MAD4B_SCP_Direct_Profile; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "1e8f3c139d8be9635c3dda81de90757c3de96794",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 848bc665b6d1c15711f0468e41c8fda26a57b32a: loads bounded ID->Title/Name entity label enricher and registers Dynamic Enrichment Rules & Gate Policies (manage_options submenu registered through MAD4B_SCP_Admin_Route_Registry). Historical pins and fail-closed gates remain untouched.",
+      "review_rationale": "CI-only exact normalized 0.4.214 bootstrap blob review for entity label enricher and Dynamic Enrichment wiring in mad4b-site-control-plane.php; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
     }
   ],
   "code_change_rules": {

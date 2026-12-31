@@ -353,6 +353,41 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIs(records[0]['production_authorized'], False)
         return actual.replace(bridge, b'', 1)
 
+    def peel_entity_label_and_dynamic_enrichment_successor(self, actual):
+        """Reverse only the reviewed additive entity-label enricher and Dynamic Enrichment wiring."""
+        enricher = (
+            b"// Additive, bounded ID->Title/Name enricher for MAD4B REST/MCP responses.\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-entity-label-enricher-v1.php';\n"
+        )
+        dyn_footer = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-rules.php';\n"
+            b"MAD4B_SCP_Dynamic_Enrichment_Rules::register();\n"
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php';\n"
+            b"MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::register();\n"
+        )
+        if enricher not in actual and dyn_footer not in actual:
+            return actual
+        self.assertEqual(actual.count(enricher), 1, 'Entity label enricher require count invalid')
+        self.assertEqual(actual.count(dyn_footer), 1, 'Dynamic enrichment registration count invalid')
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_only_forward
+        normalized = replace_version(actual, b'0.4.214')
+        self.assertIsNotNone(normalized, 'Entity label / Dynamic enrichment version invalid')
+        blob = hashlib.sha1(b'blob ' + str(len(normalized)).encode('ascii') + b'\0' + normalized).hexdigest()
+        self.assertEqual(blob, '1e8f3c139d8be9635c3dda81de90757c3de96794', 'Unexpected entity-label / dynamic-enrichment bootstrap bytes')
+        if actual != normalized:
+            self.assertTrue(version_only_forward(normalized, actual))
+        coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+        records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == blob]
+        self.assertEqual(len(records), 1, 'Entity label / Dynamic enrichment lacks exact-source CI review')
+        self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'], False)
+        self.assertIs(records[0]['live_evidence_required'], True)
+        actual = actual.replace(enricher, b'', 1)
+        actual = actual.replace(dyn_footer, b'', 1)
+        return actual
+
     def peel_site_promotion_controller_successor(self, actual):
         """Reverse only the independently reviewed 0.4.214 site-promotion wiring delta."""
         import sys
@@ -435,6 +470,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         parsed=version_spans(actual)
         if not parsed or version_tuple(parsed[0]) < (0,4,184):
             return actual
+        actual = self.peel_entity_label_and_dynamic_enrichment_successor(actual)
         actual = self.peel_site_promotion_controller_successor(actual)
         successor=self.git_source('b0c3bc3a3a72eb5292f4613ac3ed6a82ebe65bd5', MAIN)
         predecessor=self.git_source('1cd06274f45512ed9f7872a7e59596016f59e3f9', MAIN)
