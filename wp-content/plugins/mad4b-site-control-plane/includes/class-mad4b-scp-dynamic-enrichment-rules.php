@@ -12,17 +12,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class MAD4B_SCP_Dynamic_Enrichment_Rules {
+class MAD4B_SCP_Dynamic_Enrichment_Rules {
 
 	const OPTION_KEY = 'mad4b_scp_dynamic_enrichment_rules_v1';
-	const PAGE_SLUG = 'mad4b-scp-dynamic-enrichment';
-	const MENU_SLUG = self::PAGE_SLUG;
+	const MENU_SLUG  = 'mad4b-scp-dynamic-enrichment';
 	const PARENT_SLUG = 'mad4b-control-plane';
 	const NONCE_ACTION = 'mad4b_scp_dyn_enrich_action';
 
 	public static function register() {
-		MAD4B_SCP_Admin_Route_Registry::register( self::PAGE_SLUG, 'manage_options' );
-		MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 60 );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
@@ -534,14 +532,20 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		$editing    = $edit_id && isset( $rules[ $edit_id ] ) ? $rules[ $edit_id ] : array();
 		$notice     = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
 		$detail     = isset( $_GET['detail'] ) ? sanitize_text_field( wp_unslash( $_GET['detail'] ) ) : '';
-		$active_tab = ( isset( $_GET['tab'] ) && $_GET['tab'] === 'gate-policies' ) ? 'gate-policies' : 'rules';
+		$allowed_tabs = array( 'rules', 'gate-policies', 'quality-tracks', 'field-aliases' );
+		$req_tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'rules';
+		$active_tab   = in_array( $req_tab, $allowed_tabs, true ) ? $req_tab : 'rules';
 		$base_url   = add_query_arg( 'page', self::MENU_SLUG, admin_url( 'admin.php' ) );
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'Dynamic Enrichment', 'mad4b-scp' ); ?></h1>
 			<nav class="nav-tab-wrapper" style="margin-bottom:16px;" aria-label="<?php echo esc_attr__( 'Dynamic Enrichment sections', 'mad4b-scp' ); ?>">
-				<a class="nav-tab<?php echo $active_tab === 'rules' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'rules' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'rules', $base_url ) ); ?>"><?php echo esc_html__( 'Enrichment Rules & Queue', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab<?php echo $active_tab === 'gate-policies' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'gate-policies' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'gate-policies', $base_url ) ); ?>"><?php echo esc_html__( 'Gate Policies (Per Post Type)', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab<?php echo $active_tab === 'rules' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'rules' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'rules', $base_url ) ); ?>"><?php echo esc_html__( 'Rules & Queue', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab<?php echo $active_tab === 'gate-policies' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'gate-policies' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'gate-policies', $base_url ) ); ?>"><?php echo esc_html__( 'Gate Policies', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab<?php echo $active_tab === 'quality-tracks' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'quality-tracks' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'quality-tracks', $base_url ) ); ?>"><?php echo esc_html__( 'Quality Tracks', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab<?php echo $active_tab === 'field-aliases' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'field-aliases' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'field-aliases', $base_url ) ); ?>"><?php echo esc_html__( 'Field Aliases', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab" style="margin-inline-start:16px;opacity:.85;" href="<?php echo esc_url( admin_url( 'admin.php?page=mad4b-content-completeness' ) ); ?>"><?php echo esc_html__( 'Completeness & SEO ↗', 'mad4b-scp' ); ?></a>
+				<a class="nav-tab" style="opacity:.85;" href="<?php echo esc_url( admin_url( 'admin.php?page=mad4b-content-readiness-alerts' ) ); ?>"><?php echo esc_html__( 'Readiness Alerts ↗', 'mad4b-scp' ); ?></a>
 			</nav>
 			<?php if ( $notice ) : ?>
 				<div class="notice notice-<?php echo $notice === 'error' ? 'error' : 'success'; ?> is-dismissible">
@@ -549,9 +553,9 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 				</div>
 			<?php endif; ?>
 			<?php
-			if ( $active_tab === 'gate-policies' ) {
+			if ( in_array( $active_tab, array( 'gate-policies', 'quality-tracks', 'field-aliases' ), true ) ) {
 				if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Gate_Policies' ) ) {
-					MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::render_admin_tab( self::MENU_SLUG );
+					MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::render_admin_tab( self::MENU_SLUG, $active_tab );
 				} else {
 					echo '<div class="notice notice-error inline"><p>Gate Policies module not loaded.</p></div>';
 				}

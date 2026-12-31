@@ -592,12 +592,12 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		check_admin_referer( self::NONCE_ACTION );
 	}
 
-	private static function redirect_with_notice( $code, $msg = '' ) {
+	private static function redirect_with_notice( $code, $msg = '', $tab = 'gate-policies' ) {
 		$menu_slug = class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ? MAD4B_SCP_Dynamic_Enrichment_Rules::MENU_SLUG : 'mad4b-scp-dynamic-enrichment';
 		$url = add_query_arg(
 			array(
 				'page'   => $menu_slug,
-				'tab'    => 'gate-policies',
+				'tab'    => sanitize_key( $tab ),
 				'notice' => sanitize_key( $code ),
 				'detail' => rawurlencode( substr( (string) $msg, 0, 180 ) ),
 			),
@@ -668,7 +668,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		if ( is_wp_error( $res ) ) {
 			self::redirect_with_notice( 'error', $res->get_error_message() );
 		}
-		self::redirect_with_notice( 'track_saved', $res['id'] );
+		self::redirect_with_notice( 'track_saved', $res['id'], 'quality-tracks' );
 	}
 
 	public static function handle_track_delete() {
@@ -678,7 +678,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		if ( is_wp_error( $res ) ) {
 			self::redirect_with_notice( 'error', $res->get_error_message() );
 		}
-		self::redirect_with_notice( 'track_deleted', $id );
+		self::redirect_with_notice( 'track_deleted', $id, 'quality-tracks' );
 	}
 
 	public static function handle_alias_save() {
@@ -689,17 +689,17 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		if ( is_wp_error( $res ) ) {
 			self::redirect_with_notice( 'error', $res->get_error_message() );
 		}
-		self::redirect_with_notice( 'alias_saved', sanitize_key( (string) $field ) );
+		self::redirect_with_notice( 'alias_saved', sanitize_key( (string) $field ), 'field-aliases' );
 	}
 
 	public static function handle_alias_delete() {
 		self::verify_admin_request();
 		$field = isset( $_POST['canonical_field'] ) ? sanitize_key( wp_unslash( $_POST['canonical_field'] ) ) : '';
 		self::delete_field_alias( $field );
-		self::redirect_with_notice( 'alias_deleted', $field );
+		self::redirect_with_notice( 'alias_deleted', $field, 'field-aliases' );
 	}
 
-	public static function render_admin_tab( $menu_slug = 'mad4b-scp-dynamic-enrichment' ) {
+	public static function render_admin_tab( $menu_slug = 'mad4b-scp-dynamic-enrichment', $section = 'gate-policies' ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
@@ -710,8 +710,13 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		$rules      = class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ? MAD4B_SCP_Dynamic_Enrichment_Rules::get_rules() : array();
 		$audit_rule = isset( $_GET['audit_rule'] ) ? sanitize_title( wp_unslash( $_GET['audit_rule'] ) ) : '';
 		$audit_res  = $audit_rule !== '' ? self::audit_existing_records( $audit_rule, 200 ) : null;
-		$edit_url_base = add_query_arg( array( 'page' => $menu_slug, 'tab' => 'gate-policies' ), admin_url( 'admin.php' ) );
+		$section       = in_array( $section, array( 'gate-policies', 'quality-tracks', 'field-aliases', 'all' ), true ) ? $section : 'gate-policies';
+		$show_policies = ( $section === 'gate-policies' || $section === 'all' );
+		$show_tracks   = ( $section === 'quality-tracks' || $section === 'all' );
+		$show_aliases  = ( $section === 'field-aliases' || $section === 'all' );
+		$edit_url_base = add_query_arg( array( 'page' => $menu_slug, 'tab' => $section === 'all' ? 'gate-policies' : $section ), admin_url( 'admin.php' ) );
 		?>
+		<?php if ( $show_policies ) : ?>
 		<div class="notice notice-info inline" style="margin-top:12px;">
 			<p><strong><?php echo esc_html__( 'Extraction Gate Guardrail:', 'mad4b-scp' ); ?></strong>
 			<?php echo esc_html__( 'Every MCP / AI evidence submission is evaluated against its post-type Gate Policy. Core commercial keys', 'mad4b-scp' ); ?>
@@ -839,6 +844,8 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			$edit_alias_k  = isset( $_GET['edit_alias'] ) ? sanitize_key( wp_unslash( $_GET['edit_alias'] ) ) : '';
 			$edit_alias_v  = ( $edit_alias_k && isset( $field_aliases[ $edit_alias_k ] ) ) ? $field_aliases[ $edit_alias_k ] : array();
 			?>
+		<?php endif; ?>
+		<?php if ( $show_tracks ) : ?>
 			<div style="background:#fff;border:1px solid #c3c4c7;padding:14px 16px;margin-top:24px;">
 				<h2 style="margin-top:0;"><?php echo esc_html__( 'Quality Tracks (DB Registry)', 'mad4b-scp' ); ?></h2>
 				<table class="widefat striped">
@@ -885,6 +892,8 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 				</form>
 			</div>
 
+		<?php endif; ?>
+		<?php if ( $show_aliases ) : ?>
 			<div style="background:#fff;border:1px solid #c3c4c7;padding:14px 16px;margin-top:24px;">
 				<h2 style="margin-top:0;"><?php echo esc_html__( 'Field Aliases (DB Registry)', 'mad4b-scp' ); ?></h2>
 				<table class="widefat striped">
@@ -919,6 +928,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 				</form>
 			</div>
 
+		<?php endif; ?>
 			<p style="margin:10px 0 0;color:#555;">
 				MCP Abilities: <code>mad4b/enrichment-gate-policy-get</code>, <code>mad4b/enrichment-gate-audit-existing</code>
 			</p>
