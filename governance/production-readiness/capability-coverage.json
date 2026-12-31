@@ -13159,45 +13159,6 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "Unit media parity audit service reuses existing GOVERNANCE-01/PLATFORM-01/SECURITY-01 controls with manage_options gates.",
       "review_rationale": "PR #1354 CI-only source review for MAD4B_SCP_Unit_Media_Parity_Audit service class; verified hermetic route and permission invariants."
-    },
-    {
-      "id": "behavior:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
-      "control_ids": [
-        "GOVERNANCE-02",
-        "OAUTH-01",
-        "TICKETS-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "new_control_ids": [],
-      "coverage_reuse_rationale": "Allowlisted semantic quick-view bridge options remain within existing mapped readiness controls with no unguarded public write surface.",
-      "review_rationale": "PR #1354 behavior regression entry linked to hermetic test pr1354-semantic-adminbar-unit-media-contract.php verifying mad4b_unit_qv_bridge_enabled and mad4b_unit_qv_frame_extra_css_v1 allowlist entries."
-    },
-    {
-      "id": "behavior:wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "new_control_ids": [],
-      "coverage_reuse_rationale": "Version-only header bump (0.4.247 -> 0.4.248) matching DOMAIN_POLICIES option registration; no new write surface.",
-      "review_rationale": "PR #1354 behavior regression entry linked to hermetic test pr1354-semantic-adminbar-unit-media-contract.php verifying SCP Version 0.4.248 header alignment."
     }
   ],
   "lifecycle": [
@@ -43967,7 +43928,6 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
@@ -43989,7 +43949,6 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
