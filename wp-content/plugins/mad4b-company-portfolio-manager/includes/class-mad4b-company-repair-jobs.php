@@ -1266,7 +1266,7 @@ final class MAD4B_Company_Reconcile_Repair_Jobs_V1 {
             }
         ]);
     }
-    /** Import a bounded, digest-only, unsigned Wayfatours WP-CLI observation. */
+    /** Import a bounded, digest-only, unsigned tenant WP-CLI observation. */
     public static function import_resource_snapshot(
         string $company,string $environment,string $incident,
         string $payloadBase64,string $expectedPlanHash):array|WP_Error {

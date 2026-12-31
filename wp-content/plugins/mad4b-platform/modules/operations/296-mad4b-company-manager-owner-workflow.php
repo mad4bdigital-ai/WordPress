@@ -8,8 +8,30 @@ defined('ABSPATH') || exit;
 final class MAD4B_Manager_Owner_UI_V1 {
  const SLUG='mad4b-company-manager-operations';
  const ACT='mad4b_company_manager_owner_ui';
- const MANAGER='wo-vacation';
- const COMPANY='wayfatours';
+ const MANAGER='';
+ const COMPANY='';
+ private static function ui_cfg(): array {
+  $cfg = get_option('mad4b_company_manager_ui_profile', array());
+  return is_array($cfg) ? $cfg : array();
+ }
+ private static function manager_code(): string {
+  $c = self::ui_cfg();
+  return sanitize_key((string)($c['manager_code'] ?? self::MANAGER));
+ }
+ private static function manager_label(): string {
+  $c = self::ui_cfg();
+  $l = trim((string)($c['manager_label'] ?? ''));
+  return $l !== '' ? $l : 'Company Manager';
+ }
+ private static function company_code(): string {
+  $c = self::ui_cfg();
+  return sanitize_key((string)($c['company_code'] ?? self::COMPANY));
+ }
+ private static function company_label(): string {
+  $c = self::ui_cfg();
+  $l = trim((string)($c['company_label'] ?? ''));
+  return $l !== '' ? $l : 'Target Company';
+ }
  private static function base() {
   return class_exists('MAD4B_Company_Portfolio_Manager_V1') &&
    MAD4B_Company_Portfolio_Manager_V1::staging();
@@ -20,13 +42,15 @@ final class MAD4B_Manager_Owner_UI_V1 {
    return new WP_Error('manager_owner_browser_required','Staging owner browser session required',['status'=>403]);
   return true;
  }
- private static function record($code=self::MANAGER) {
+ private static function record($code=null) {
+  if($code===null)$code=self::manager_code();
   $catalog=MAD4B_Company_Portfolio_Manager_V1::list_managers();
   if(is_wp_error($catalog))return null;
   foreach((array)($catalog['items']??[]) as $r)if(($r['manager_code']??'')===$code)return $r;
   return null;
  }
- private static function assignment($manager_id,$company=self::COMPANY) {
+ private static function assignment($manager_id,$company=null) {
+  if($company===null)$company=self::company_code();
   $v=MAD4B_Company_Portfolio_Manager_V1::status($manager_id,$company);
   return is_wp_error($v)?$v:$v;
  }
@@ -66,7 +90,7 @@ final class MAD4B_Manager_Owner_UI_V1 {
  }
  public static function screen() {
   $p=self::permit();if(is_wp_error($p))wp_die(esc_html($p->get_error_message()),403);
-  echo '<div class="wrap"><h1>Wo Vacation — Company Manager Lifecycle</h1>';
+  echo '<div class="wrap"><h1>'.esc_html(self::manager_label()).' — Company Manager Lifecycle</h1>';
   if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( self::SLUG ); }
   echo '<p>Central Staging only. Manager identity is independent of Brand Context. No company assets, WordPress roles, remote writes or publishing rights transfer through this workflow.</p>';
   $msg=sanitize_key((string)($_GET['result']??''));
@@ -74,22 +98,22 @@ final class MAD4B_Manager_Owner_UI_V1 {
   $manager=self::record();
   if(!$manager){
    echo '<h2>Step 1: Register Manager</h2>';
-   echo '<p>Register <strong>Wo Vacation</strong> as an independent manager identity, referencing the existing Brand Context only for identity evidence.</p>';
-   self::form_start('create');self::form_end('Register Wo Vacation Manager');
+   echo '<p>Register <strong>'.esc_html(self::manager_label()).'</strong> as an independent manager identity, referencing the existing Brand Context only for identity evidence.</p>';
+   self::form_start('create');self::form_end('Register '.self::manager_label().' Manager');
    echo '</div>';return;
   }
   $id=$manager['manager_id'];
   echo '<p><strong>Manager:</strong> '.esc_html($manager['display_name']).' · <code>'.esc_html($id).'</code></p>';
-  $bound=MAD4B_Company_Portfolio_Manager_V1::company_binding(self::COMPANY);
+  $bound=MAD4B_Company_Portfolio_Manager_V1::company_binding(self::company_code());
   if(is_wp_error($bound)){
    $cutover=class_exists('MAD4B_Company_Site_Replacement_V1',false)
-    ? MAD4B_Company_Site_Replacement_V1::stage_state(self::COMPANY) : [];
+    ? MAD4B_Company_Site_Replacement_V1::stage_state(self::company_code()) : [];
    $known=!empty($cutover['new_site_uuid']) && wp_is_uuid((string)$cutover['new_site_uuid']);
    echo '<div class="notice notice-warning inline"><p><strong>Company Site Cutover:</strong> '.esc_html($known?($cutover['state']??'PENDING'):'REGISTRY_BINDING_REQUIRED').'.</p>';
    if($known)echo '<p>Replacement Site UUID: <code>'.esc_html($cutover['new_site_uuid']).'</code>. The new identity is visible; native 305 and the independent manager assignment remain pending. No old delegation is transferred.</p>';
    echo '<p>The original Site Profile and Company Registry must match before a new delegation can be proposed.</p></div></div>';return;
   }
-  echo '<h2>Step 2: Verified Company Delegation</h2><p>Wayfatours · Company Site UUID: <code>'.esc_html($bound['company_site_uuid']).'</code></p>';
+  echo '<h2>Step 2: Verified Company Delegation</h2><p>'.esc_html(self::company_label()).' · Company Site UUID: <code>'.esc_html($bound['company_site_uuid']).'</code></p>';
   $row=self::assignment($id);
   if(is_wp_error($row)){echo '<p>'.esc_html($row->get_error_message()).'</p></div>';return;}
   $state=$row['state']??'not_assigned';$rev=(int)($row['revision']??0);
@@ -105,7 +129,7 @@ final class MAD4B_Manager_Owner_UI_V1 {
    $state='not_assigned';
   }
   echo '<p><strong>Current delegation flow:</strong> '.esc_html($state).' · Revision '.(int)$rev.'</p>';
-  $values=['manager_id'=>$id,'company_code'=>self::COMPANY,'expected_revision'=>$rev];
+  $values=['manager_id'=>$id,'company_code'=>self::company_code(),'expected_revision'=>$rev];
   if(in_array($state,['not_assigned','revoked'],true)){
    self::form_start('propose',$values);
    echo '<p><label><input type="checkbox" name="rights[]" value="view_company" checked disabled> View company (always included)</label></p>';
@@ -132,23 +156,23 @@ final class MAD4B_Manager_Owner_UI_V1 {
   $member=is_array($all_members)?($all_members[$member_key]??null):null;
   if(is_array($member)&&($member['state']??'')==='active'){
    echo '<p><strong>Manager membership:</strong> active · Revision '.(int)$member['revision'].'</p>';
-   echo '<p>Wayfatours delegation for this account: '.(MAD4B_Company_Portfolio_Manager_V1::has_delegation($id,self::COMPANY,'view_company',$owner)?'ACTIVE':'DENIED').'</p>';
+   echo '<p>'.esc_html(self::company_label()).' delegation for this account: '.(MAD4B_Company_Portfolio_Manager_V1::has_delegation($id,self::company_code(),'view_company',$owner)?'ACTIVE':'DENIED').'</p>';
   } elseif($state==='active' && self::eligible_central_owner()){
-   echo '<p>Enroll the currently signed-in, Site Profile-authorized Administrator as a Wo Vacation manager member. No new WordPress role, remote credential, or provider write authority is issued.</p>';
+   echo '<p>Enroll the currently signed-in, Site Profile-authorized Administrator as a '.esc_html(self::manager_label()).' manager member. No new WordPress role, remote credential, or provider write authority is issued.</p>';
    self::form_start('member_enroll',[
-    'manager_id'=>$id,'company_code'=>self::COMPANY,
+    'manager_id'=>$id,'company_code'=>self::company_code(),
     'expected_revision'=>(int)($member['revision']??0),
     'owner_user_id'=>$owner]);
    self::form_end('Enroll Current Administrator');
   } else {
-   echo '<p>Membership not active. A logged-in, enrolled Central Administrator session and active Wayfatours delegation are required.</p>';
+   echo '<p>Membership not active. A logged-in, enrolled Central Administrator session and active '.esc_html(self::company_label()).' delegation are required.</p>';
   }
   echo '<h2>Automatic Write Readiness</h2>';
   echo '<p>Company write rights derive automatically from the active assignment and enrolled manager user. The company uses its enrolled environment (including Production when it is the only one). The native provider must independently authorize exact company writes and verify the result.</p>';
   if(class_exists('MAD4B_Manager_Auto_Write_V1')){
    echo '<table class="widefat striped" style="max-width:880px"><thead><tr><th>Scope</th><th>Automatic entitlement</th><th>Native remote execution</th></tr></thead><tbody>';
    foreach(['content.write','strategy.write','operations.write','commerce.write'] as $intent){
-    $check=MAD4B_Manager_Auto_Write_V1::entitlement($id,self::COMPANY,$intent,get_current_user_id());
+    $check=MAD4B_Manager_Auto_Write_V1::entitlement($id,self::company_code(),$intent,get_current_user_id());
     $scope=!empty($check['assignment_authorized'])?'ELIGIBLE':'DENIED';
     $remote=!empty($check['remote_write_ready'])?'READY':'BLOCKED';
     $env=(string)($check['execution_target_environment']??'unregistered');
@@ -164,14 +188,14 @@ final class MAD4B_Manager_Owner_UI_V1 {
   if(class_exists('MAD4B_Company_Operation_Admission_V1')){
    echo '<table class="widefat striped" style="max-width:880px"><thead><tr><th>Operation</th><th>Admission state</th></tr></thead><tbody>';
    foreach(['identity.inspect','environment.inspect','capability.inspect','provider.inspect','strategy.read','content.write','strategy.write','operations.write','commerce.write'] as $operation){
-    $admission=MAD4B_Company_Operation_Admission_V1::assess(self::COMPANY,$operation);
+    $admission=MAD4B_Company_Operation_Admission_V1::assess(self::company_code(),$operation);
     $state=is_wp_error($admission)?$admission->get_error_code():($admission['state']??'UNKNOWN');
     echo '<tr><td>'.esc_html($operation).'</td><td>'.esc_html($state).'</td></tr>';
    }
    echo '</tbody></table>';
   }
   $cutover=class_exists('MAD4B_Company_Site_Replacement_V1',false)
-    ? MAD4B_Company_Site_Replacement_V1::stage_state(self::COMPANY) : [];
+    ? MAD4B_Company_Site_Replacement_V1::stage_state(self::company_code()) : [];
   if(in_array(($cutover['state']??''),['PENDING_NATIVE_305','PENDING_RECONCILE'],true)){
     echo '<h2>New Site Native Enrollment</h2><p>The new Site Profile is enrolled. Native 305, executor authority and publication require independent authorization and Reconcile acceptance. The legacy Bootstrap grant cannot be renewed as a grant for the replacement site.</p>';
     echo '<p><strong>Cutover state:</strong> '.esc_html($cutover['state']).'</p>';
@@ -181,14 +205,14 @@ final class MAD4B_Manager_Owner_UI_V1 {
  }
  private static function bootstrap_screen($manager_id) {
   echo '<hr><section id="mad4b-wayfa-bootstrap"><h2>New-Site Bootstrap Authorization</h2>';
-  echo '<p>Original Central issuer for the isolated Wayfa Tours rebuild. This page issues or revokes a site-bound grant only. It does not install WordPress, migrate content, or change DNS.</p>';
+  echo '<p>Original Central issuer for the isolated '.esc_html(self::company_label()).' rebuild. This page issues or revokes a site-bound grant only. It does not install WordPress, migrate content, or change DNS.</p>';
   if (!class_exists('MAD4B_Original_New_Site_Bootstrap_Issuer_V1', false)
       || !class_exists('MAD4B_Company_Environment_Registry_V2', false)) {
     echo '<div class="notice notice-error inline"><p>Original Bootstrap Issuer or Company Registry is unavailable.</p></div></section>';
     return;
   }
-  $parent=MAD4B_Company_Environment_Registry_V2::target(self::COMPANY,'production');
-  if (!is_array($parent) || ($parent['company_id']??'')!==self::COMPANY
+  $parent=MAD4B_Company_Environment_Registry_V2::target(self::company_code(),'production');
+  if (!is_array($parent) || ($parent['company_id']??'')!==self::company_code()
       || ($parent['environment']??'')!=='production'
       || !wp_is_uuid((string)($parent['site_uuid']??''))
       || !preg_match('~^https://[a-z0-9.-]+$~D',(string)($parent['canonical_origin']??''))) {
@@ -196,18 +220,18 @@ final class MAD4B_Manager_Owner_UI_V1 {
     return;
   }
   $target=array(
-    'company'=>self::COMPANY,'environment'=>'production',
-    'site_uuid'=>'a3a7cc36-db7e-4a14-8456-b41857def05c',
-    'canonical_origin'=>'https://wayfatours.com',
-    'container'=>'wayfa-rebuild-php','database'=>'wayfa_rebuild_wp',
+    'company'=>self::company_code(),'environment'=>'production',
+    'site_uuid'=>(string)(self::ui_cfg()['site_uuid']??''),
+    'canonical_origin'=>(string)(self::ui_cfg()['canonical_origin']??''),
+    'container'=>(string)(self::ui_cfg()['container']??''),'database'=>(string)(self::ui_cfg()['database']??''),
     'parent_site_uuid'=>(string)$parent['site_uuid'],
     'parent_origin'=>(string)$parent['canonical_origin'],
   );
-  $grant=MAD4B_Original_New_Site_Bootstrap_Issuer_V1::status(self::COMPANY,'production');
+  $grant=MAD4B_Original_New_Site_Bootstrap_Issuer_V1::status(self::company_code(),'production');
   $status=(string)($grant['state']??'UNKNOWN');
   echo '<table class="widefat striped" style="max-width:920px"><tbody>';
   foreach (array(
-    'Company'=>self::COMPANY,
+    'Company'=>self::company_code(),
     'Target environment'=>'production',
     'New Site UUID'=>$target['site_uuid'],
     'New canonical origin'=>$target['canonical_origin'],
@@ -222,15 +246,15 @@ final class MAD4B_Manager_Owner_UI_V1 {
   echo '</tbody></table>';
   $actor=self::eligible_central_owner()
      && MAD4B_Company_Portfolio_Manager_V1::has_delegation(
-       (string)$manager_id,self::COMPANY,'operations_manage',get_current_user_id());
+       (string)$manager_id,self::company_code(),'operations_manage',get_current_user_id());
   if (!$actor) {
-    echo '<div class="notice notice-warning inline"><p>To issue or revoke: sign in using the enrolled Central Administrator browser session with active Wo Vacation operations_manage delegation. WP-CLI is read-only.</p></div></section>';
+    echo '<div class="notice notice-warning inline"><p>To issue or revoke: sign in using the enrolled Central Administrator browser session with active '.esc_html(self::manager_label()).' operations_manage delegation. WP-CLI is read-only.</p></div></section>';
     return;
   }
-  $url=rest_url('mad4b-central/v1/companies/'.self::COMPANY.'/new-site-bootstrap');
+  $url=rest_url('mad4b-central/v1/companies/'.self::company_code().'/new-site-bootstrap');
   $config=array(
     'endpoint'=>$url,
-    'proofEndpoint'=>rest_url('mad4b-central/v1/companies/'.self::COMPANY.'/new-site-bootstrap/prepare-proof'),
+    'proofEndpoint'=>rest_url('mad4b-central/v1/companies/'.self::company_code().'/new-site-bootstrap/prepare-proof'),
     'nonce'=>wp_create_nonce('wp_rest'),
     'target'=>$target,
   );
@@ -445,22 +469,23 @@ JS;
    wp_die('Unsupported company manager owner operation',422);
   check_admin_referer('mad4b_manager_owner_'.$action);
   if($action==='create'){
-   if(self::record())wp_die('Wo Vacation manager is already registered',409);
+   if(self::record())wp_die(esc_html(self::manager_label()).' manager is already registered',409);
    if(!class_exists('MAD4B_SCP_Context_Authority'))wp_die('Brand reference authority unavailable',503);
    $profile=MAD4B_SCP_Context_Authority::profile();
-   if(!is_array($profile)||($profile['brand_name']??'')!=='Wo Vacation'||
+   $expected_brand=trim((string)(self::ui_cfg()['manager_label']??''));
+   if(!is_array($profile)||$expected_brand===''||($profile['brand_name']??'')!==$expected_brand||
      !preg_match('/^[a-f0-9]{32}$/D',(string)($profile['brand_id']??''))||
      !wp_is_uuid((string)($profile['site_uuid']??'')))
-     wp_die('Exact Wo Vacation identity reference not available',409);
+     wp_die('Exact '.esc_html(self::manager_label()).' identity reference not available',409);
    $result=MAD4B_Company_Portfolio_Manager_V1::create_manager([
-     'manager_code'=>self::MANAGER,'display_name'=>'Wo Vacation',
+     'manager_code'=>self::manager_code(),'display_name'=>self::manager_label(),
      'reference_brand_id'=>$profile['brand_id'],'reference_site_uuid'=>$profile['site_uuid']]);
   } else {
    $mgr=self::record();
    if(!$mgr)wp_die('Manager record missing',404);
    $id=(string)wp_unslash($_POST['manager_id']??'');
    $code=sanitize_key((string)wp_unslash($_POST['company_code']??''));
-   if($id!==$mgr['manager_id']||$code!==self::COMPANY)wp_die('Exact Manager/Company scope mismatch',403);
+   if($id!==$mgr['manager_id']||$code!==self::company_code())wp_die('Exact Manager/Company scope mismatch',403);
    $expected=filter_var(wp_unslash($_POST['expected_revision']??''),FILTER_VALIDATE_INT);
    if($expected===false || $expected<0)wp_die('Exact revision required',422);
    if($action==='member_enroll'){
@@ -500,7 +525,7 @@ JS;
  public static function menu() {
   if(!self::base())return;
   add_submenu_page('mad4b-company-brand-readiness',
-   'Wo Vacation Company Manager','Wo Vacation Manager','manage_options',self::SLUG,[__CLASS__,'screen']);
+   self::manager_label().' Company Manager',self::manager_label().' Manager','manage_options',self::SLUG,[__CLASS__,'screen']);
  }
  public static function boot(){
   add_action('admin_menu',[__CLASS__,'menu'],95);
