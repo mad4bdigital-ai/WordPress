@@ -24,7 +24,7 @@ class MAD4B_SCP_Staging_Write_Authority {
 class MAD4B_SCP_Live_Acceptance_Observer {
  static $status=[
   'manifest_present'=>true,'manifest_valid'=>true,'runtime_manifest_match'=>true,
-  'stale'=>false,'provenance_mismatch'=>false
+  'stale'=>false,'provenance_mismatch'=>[]
  ];
  static $throw=false;
  static function build_provenance_status(){

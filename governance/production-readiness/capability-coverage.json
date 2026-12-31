@@ -41337,7 +41337,7 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "tests/research-intelligence-original-hermetic.php"
+        "tests/readiness-seven-original-p0-source-review.py"
       ],
       "owner_role": "MAD4B source-backed CI-only reviewer",
       "review_rationale": "Original 18-case source preflight fixture enforces typed ContentJob, provider, request SHA and artifact IDs, stops malformed sources before independent data governance and retains explicit governance rejection. Full MariaDB research lineage and provider readback require separate independently reviewed integration tests. Reproduced on PHP 7.4/8.5 with exact Git SHA. This is CI-only; no signed independent Production acceptance or live-site authorization.",
