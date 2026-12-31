@@ -360,6 +360,63 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "Exact-source CI-only successor updates current plugin version text to 0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12",
+      "prior_source_blob_sha": "97101c8175dfe225aa898bfa15101fa0f7b72327",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "084b24288394a2773235b67e5b5d230e6c4a67ff",
+      "prior_source_blob_sha": "1a4ffd15448c785465104b57aa59cbadc73edd05",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates release=0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "b6cf656eb237c789f2df968d9d5208b4009e6389",
+      "prior_source_blob_sha": "ae8fbdb3672b9f925ec11b8624b76459a9314954",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates current plugin version text to 0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
     }
   ]
 }

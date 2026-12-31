@@ -42901,6 +42901,50 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 97101c8175dfe225aa898bfa15101fa0f7b72327: bumps header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. Historical pins and fail-closed gates remain untouched.",
       "review_rationale": "CI-only exact 0.4.246 bootstrap blob review for parity audit v2 and Admin Bar Page Context v2 wiring in mad4b-site-control-plane.php; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 97101c8175dfe225aa898bfa15101fa0f7b72327: bumps header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. Historical pins and fail-closed gates remain untouched.",
+      "review_rationale": "CI-only exact 0.4.246 bootstrap blob review for parity audit v2 and Admin Bar Page Context v2 wiring in mad4b-site-control-plane.php; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "3a8d16d8e7d310d724343b15c5bf847280173a44",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 97101c8175dfe225aa898bfa15101fa0f7b72327: bumps header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. Historical pins and fail-closed gates remain untouched.",
+      "review_rationale": "CI-only exact 0.4.246 bootstrap blob review for parity audit v2 and Admin Bar Page Context v2 wiring in mad4b-site-control-plane.php; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
     }
   ],
   "code_change_rules": {
