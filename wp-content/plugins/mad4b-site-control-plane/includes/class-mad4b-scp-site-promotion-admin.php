@@ -98,6 +98,7 @@ final class MAD4B_SCP_Site_Promotion_Admin {
 		$pairs = MAD4B_SCP_Site_Promotion_Registry::list_pairs();
 		$post  = admin_url( 'admin-post.php' );
 		echo '<div class="wrap"><h1>' . esc_html__( 'MAD4B Site Promotion (Staging → Production)', 'mad4b-site-control-plane' ) . '</h1>';
+		if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
 		echo '<p><strong>Read-only governance:</strong> production_policy remains <code>deny</code>; Staging authority never carries to Production.</p>';
 		if ( is_array( $last ) ) { echo '<div class="notice notice-info"><pre style="white-space:pre-wrap;max-height:260px;overflow:auto">' . esc_html( wp_json_encode( $last, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ) . '</pre></div>'; }
 		echo '<h2>1. Register Staging ↔ Production Pair</h2><form method="post" action="' . esc_url( $post ) . '">';

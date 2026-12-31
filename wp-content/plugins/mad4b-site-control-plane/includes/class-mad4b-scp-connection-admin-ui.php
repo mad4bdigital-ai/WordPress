@@ -71,6 +71,7 @@ final class MAD4B_SCP_Connection_Admin_UI {
 
 		MAD4B_SCP_Admin_Experience::styles();
 		echo '<div class="wrap mad4b-scp-admin-page"><h1>' . esc_html__( 'MAD4B Connection', 'mad4b-site-control-plane' ) . '</h1>';
+		if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
 		echo '<p class="description">' . esc_html__( 'Read-only connection workspace. It organizes environment, MCP transport, OAuth authority, isolation and external certification without creating credentials, connecting a client, enabling mutation, granting authority or making outbound discovery requests.', 'mad4b-site-control-plane' ) . '</p>';
 		if ( is_wp_error( $status ) ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $status->get_error_message() ) . '</p></div></div>';

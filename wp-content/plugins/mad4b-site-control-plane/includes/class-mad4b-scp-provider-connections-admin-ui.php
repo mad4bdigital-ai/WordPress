@@ -38,6 +38,7 @@ final class MAD4B_SCP_Provider_Connections_Admin_UI {
                 'Original provider discovery is unavailable; no connection changes were made.' );
         }
         echo '<div class="wrap"><h1>' . esc_html__( 'Provider Connections', 'mad4b-site-control-plane' ) . '</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
         MAD4B_SCP_Firecrawl_Provider::render();
         // Signed feedback from the search-provider's native admin POST.
         if ( class_exists( 'MAD4B_SCP_Search_Provider_Connections' ) ) {

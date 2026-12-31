@@ -79,6 +79,7 @@ final class MAD4B_SCP_Assistant_Operator_Workspace {
             return;
         }
         echo '<div class="wrap"><h1>Assistant Review</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
         echo '<p>This is a read-only status view. No plugin installation, grants, model spending or Production writes are authorized here.</p>';
         echo '<table class="widefat striped"><tbody>';
         $display = array(

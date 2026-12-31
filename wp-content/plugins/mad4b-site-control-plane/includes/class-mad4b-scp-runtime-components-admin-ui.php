@@ -51,6 +51,7 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 
 		MAD4B_SCP_Admin_Experience::styles();
 		echo '<div class="wrap mad4b-scp-admin-page"><h1>' . esc_html__( 'MAD4B Runtime Components', 'mad4b-site-control-plane' ) . '</h1>';
+		if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
 		echo '<p class="description">' . esc_html__( 'Runtime inventory across WordPress Core, regular plugins, must-use plugins, bootstrap drop-ins and themes. Inspection tabs remain read-only; certified Control Plane + MCP Adapter maintenance is isolated in the Runtime Update tab.', 'mad4b-site-control-plane' ) . '</p>';
 		if ( is_wp_error( $snapshot ) ) { echo '<div class="notice notice-error"><p>' . esc_html( $snapshot->get_error_message() ) . '</p></div></div>'; return; }
 
