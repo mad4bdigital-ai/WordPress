@@ -157,6 +157,7 @@ final class MAD4B_Hub_Workflow_Operations {
         if (!self::allowed()) wp_die('Forbidden',403);
         $jobs=self::jobs(array('limit'=>50));
         echo '<div class="wrap"><h1>Content Hub — Workflow Operations</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-workflow-operations' ); }
         echo '<p>Authorized ContentJob readback. No automatic model execution, publishing, or distribution is implied.</p>';
         if (is_wp_error($jobs)) {echo '<p>'.esc_html($jobs->get_error_code()).'</p></div>';return;}
         echo '<table class="widefat striped"><thead><tr><th>Job ID</th><th>State / Stage</th><th>Revision</th><th>Next evidence / action</th></tr></thead><tbody>';

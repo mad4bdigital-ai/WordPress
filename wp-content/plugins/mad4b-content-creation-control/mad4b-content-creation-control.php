@@ -38,8 +38,7 @@ final class MAD4B_Content_Creation_Control_Bridge {
     }
 
     private static function central() {
-        $hub_cfg = function_exists('get_option') ? get_option('mad4b_central_hub_config_v1', array()) : array();
-        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1' && !(is_array($hub_cfg) && !empty($hub_cfg['enabled']))) return false;
+        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1') return false;
         if (!class_exists('MAD4B_Content_Hub') || !class_exists('MAD4B_SCP_Content_Jobs')) return false;
         $res = MAD4B_Content_Hub::status_rest();
         $data = $res instanceof WP_REST_Response ? $res->get_data() : $res;

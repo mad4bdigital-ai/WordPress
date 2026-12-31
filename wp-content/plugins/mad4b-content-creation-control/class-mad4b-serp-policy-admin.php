@@ -85,6 +85,7 @@ final class MAD4B_SERP_Policy_Admin {
         @media(max-width:600px){.mad4b-serp-layout{margin:12px 10px 40px 0}.mad4b-serp-layout .ms-panel{padding:14px}.mad4b-serp-layout .ms-metric{grid-template-columns:1fr}}
         </style>
         <?php if(isset($_GET['result'])): ?><div class="notice <?php echo sanitize_key($_GET['result'])==='saved'?'notice-success':'notice-warning'; ?> inline"><p><?php echo self::h(sanitize_text_field(wp_unslash($_GET['result']))); ?></p></div><?php endif; ?>
+        <?php if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( self::PAGE ); } ?>
         <header class="mad4b-serp-top"><h1>سياسة عرض نتائج البحث <span class="ms-en">/ SERP Evidence & Appearance</span></h1>
         <p>عرض الأدلة المرصودة، معاينة نتائج صفحاتنا، وسجل المراجعات — بدون ادعاء ترتيب غير موثق أو منح صلاحية النشر.</p></header>
         <div class="ms-flex">

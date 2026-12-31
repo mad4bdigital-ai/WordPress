@@ -54,8 +54,7 @@ final class MAD4B_Content_Hub {
         // A runtime environment label is metadata, not central identity.
         // Require the independent controller identity plus a currently
         // authority-ready enrolled Site Profile and exact origin instead.
-        $hub_cfg=function_exists('get_option')?get_option('mad4b_central_hub_config_v1',array()):array();
-        if(getenv('MAD4B_CENTRAL_HUB_ENABLED')!=='1' && !(is_array($hub_cfg)&&!empty($hub_cfg['enabled']))
+        if(getenv('MAD4B_CENTRAL_HUB_ENABLED')!=='1'
             || !class_exists('MAD4B_SCP_Site_Profile'))return false;
         $p=MAD4B_SCP_Site_Profile::status();
         $path='/run/secrets/mad4b-hub-central-identity';
@@ -74,6 +73,51 @@ final class MAD4B_Content_Hub {
             && empty($p['mutation_pending_audit']);
     }
     /** Reusable central identity fact; does not grant a user permission. */
+
+    public static function hub_nav_groups(): array {
+        return array(
+            'pipeline' => array(
+                'label' => 'Hub & Pipeline',
+                'items' => array(
+                    'mad4b-shared-content-hub'      => array( 'label' => 'Hub Bootstrap', 'url' => admin_url( 'admin.php?page=mad4b-shared-content-hub' ) ),
+                    'mad4b-hub-research-feed'       => array( 'label' => 'Research → Hub', 'url' => admin_url( 'admin.php?page=mad4b-hub-research-feed' ) ),
+                    'mad4b-hub-workflow-operations' => array( 'label' => 'Workflow Operations', 'url' => admin_url( 'admin.php?page=mad4b-hub-workflow-operations' ) ),
+                    'mad4b-hub-workflow-triggers'   => array( 'label' => 'Workflow Triggers', 'url' => admin_url( 'admin.php?page=mad4b-hub-workflow-triggers' ) ),
+                    'mad4b-hub-bulk-queue'          => array( 'label' => 'Bulk Jobs Queue', 'url' => admin_url( 'admin.php?page=mad4b-hub-bulk-queue' ) ),
+                ),
+            ),
+            'runtime_seo' => array(
+                'label' => 'Runtime & SEO',
+                'items' => array(
+                    'mad4b-hub-dynamic-runtime'     => array( 'label' => 'Dynamic Runtime', 'url' => admin_url( 'admin.php?page=mad4b-hub-dynamic-runtime' ) ),
+                    'mad4b-hub-executor-preference' => array( 'label' => 'Executor Preferences', 'url' => admin_url( 'admin.php?page=mad4b-hub-executor-preference' ) ),
+                    'mad4b-seo-cycle'               => array( 'label' => 'SEO Lifecycle', 'url' => admin_url( 'admin.php?page=mad4b-seo-cycle' ) ),
+                    'mad4b-serp-policy'             => array( 'label' => 'SERP Evidence', 'url' => admin_url( 'admin.php?page=mad4b-serp-policy' ) ),
+                ),
+            ),
+        );
+    }
+
+    public static function render_hub_nav( string $active = '' ): void {
+        $groups = self::hub_nav_groups();
+        echo '<div class="mad4b-hub-nav" role="navigation" aria-label="Shared Content Hub sections" style="margin:12px 0 16px;padding:8px 10px;background:#fcf9f2;border:1px solid #d6c39c;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
+        foreach ( $groups as $group_key => $group ) {
+            $group_active = isset( $group['items'][ $active ] );
+            echo '<div class="mad4b-hub-nav-group" data-group="' . esc_attr( $group_key ) . '" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">';
+            echo '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' . ( $group_active ? '#7a4b00' : '#646970' ) . ';min-width:126px;">' . esc_html( $group['label'] ) . '</span>';
+            foreach ( $group['items'] as $key => $item ) {
+                $is_active = ( $active === $key );
+                $style     = $is_active
+                    ? 'padding:3px 8px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;background:#7a4b00;color:#fff;'
+                    : 'padding:3px 8px;border-radius:3px;font-size:12px;text-decoration:none;background:#fff;color:#2c3338;border:1px solid #dcdcde;';
+                $current   = $is_active ? ' aria-current="page"' : '';
+                echo '<a class="mad4b-hub-link' . ( $is_active ? ' nav-tab-active' : '' ) . '"' . $current . ' style="' . esc_attr( $style ) . '" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+    }
+
     public static function central_identity_ready() {
         return self::authorized_host();
     }
@@ -265,6 +309,7 @@ final class MAD4B_Content_Hub {
         $url=rest_url('mad4b-hub/v1/candidate');
         $nonce=wp_create_nonce('wp_rest');
         echo '<div class="wrap"><h1>MAD4B Shared Content Hub — Bootstrap</h1>';
+        self::render_hub_nav( 'mad4b-shared-content-hub' );
         echo '<p>Central operator only. Explore published rate candidates and simulate a tenant markup. Nothing is published, synchronized or used by WooCommerce checkout.</p>';
         echo '<p>Source classification: existing tour-rate fields are <strong>reference retail</strong> until supplier cost is independently certified.</p>';
         echo '<label>Rate ID <input type="number" id="mad4b-hub-rate" min="1" value="61140"></label> ';

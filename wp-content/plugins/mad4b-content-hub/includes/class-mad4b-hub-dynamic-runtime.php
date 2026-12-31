@@ -462,6 +462,7 @@ final class MAD4B_Hub_Dynamic_Runtime_Resolver {
         if(!self::readable())wp_die('Forbidden');
         $stages=MAD4B_Hub_Bulk_Jobs_Queue::stages();
         echo '<div class="wrap"><h1>MAD4B — Dynamic Runtime Resolver</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-dynamic-runtime' ); }
         echo '<p>Native WordPress Ability discovery. Staging queue resolves all workflow stages and routes execution through original permissions. Registration is not execution permission.</p>';
         echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=mad4b-hub-bulk-queue')).'">Open Bulk Jobs Queue</a></p>';
         echo '<table class="widefat striped"><thead><tr><th>Stage</th><th>Discovered Abilities</th><th>Candidate</th><th>Execution policy</th></tr></thead><tbody>';

@@ -64,6 +64,7 @@ final class MAD4B_SEO_Cycle_Admin {
         <div class="wrap" style="max-width:1250px;margin:22px 16px">
          <style>.mad4b-seo-box{background:#fff;border:1px solid #d8e1ea;border-radius:12px;padding:20px;margin:16px 0}.mad4b-seo-field{display:block;margin:12px 0;max-width:820px}.mad4b-seo-field input,.mad4b-seo-field textarea{width:100%;max-width:820px}.mad4b-seo-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.mad4b-seo-muted{color:#566373}.mad4b-seo-good{color:#147444}.mad4b-seo-bad{color:#9b311e}@media(max-width:800px){.mad4b-seo-grid{grid-template-columns:1fr}}</style>
          <h1>SEO Content Lifecycle <small style="font-size:13px;color:#627286">MAD4B + Rank Math · Staging</small></h1>
+         <?php if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( self::SLUG ); } ?>
          <p>تحليل وتوليد ومعاينة وتحديث SEO لصفحة أو مقال أو مصطلح. لا يوجد نشر تلقائي، وتقييم Rank Math المحفوظ ليس تحليلًا جديدًا.</p>
          <?php if(isset($_GET['notice'])): ?><div class="notice notice-info inline"><p><?php echo esc_html(sanitize_text_field(wp_unslash($_GET['notice']))); ?></p></div><?php endif; ?>
          <section class="mad4b-seo-box">
