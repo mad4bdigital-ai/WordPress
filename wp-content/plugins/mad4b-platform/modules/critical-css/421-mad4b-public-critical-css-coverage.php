@@ -259,7 +259,7 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         if (!self::authorized() || !is_object($after) || !is_object($before)) return;
         $type=(string)($after->post_type??'');
         if (!self::supported_type($type)
-            && $type!=='elementor_library' && $type!=='tour-rates'
+            && $type!=='elementor_library'
             && $type!=='nav_menu_item') return;
         $fields=['post_status','post_type','post_title','post_content','post_excerpt','post_name','post_parent','menu_order','post_password'];
         foreach ($fields as $field) {
@@ -338,11 +338,11 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
             return;
         }
         if (!self::supported_type($type)
-            && $type!=='elementor_library' && $type!=='tour-rates') return;
+            && $type!=='elementor_library') return;
         $isElementor=in_array($key,['_elementor_data','_elementor_page_settings',
             '_elementor_template_type','_wp_page_template','_elementor_conditions'],true);
         $isVisual=$key==='_thumbnail_id'
-            || preg_match('/(?:image|gallery|photo|media|thumb|rate|price|season|tour|trip|itinerary|duration|availability|occupancy|property|destination|highlight|schedule|booking|hero|description|summary|amenities|program|rate_period)/i',$key);
+            || preg_match('/(?:image|gallery|photo|media|thumb|tour|trip|itinerary|duration|property|destination|highlight|schedule|hero|description|summary|amenities|program)/i',$key);
         if (!$isElementor && !$isVisual) return;
         $scope=$type==='elementor_library'?'template':
             ($type==='tour-rates'?'pricing':'post:'.$type);
@@ -364,7 +364,7 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
     }
     public static function term_meta_updated($meta_id,int $term_id,string $key,$value): void {
         if (!self::authorized()
-            || !preg_match('/(?:image|gallery|photo|media|thumb|hero|description|summary|destination|city|cover|sort|visibility|amenities|price|rate)/i',$key))
+            || !preg_match('/(?:image|gallery|photo|media|thumb|hero|description|summary|destination|city|cover|sort|visibility|amenities)/i',$key))
             return;
         $term=get_term($term_id);
         if (!is_object($term) || is_wp_error($term)

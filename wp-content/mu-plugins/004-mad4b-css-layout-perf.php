@@ -1,0 +1,444 @@
+<?php
+/**
+ * Plugin Name: MAD4B Adaptive CSS Rendering Engine
+ * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
+ * Version: 2.3.1
+ */
+defined('ABSPATH') || exit;
+
+if (PHP_SAPI === 'cli' || is_admin() || wp_doing_ajax() || wp_doing_cron()) {
+    return;
+}
+if (get_option('mad4b_perf_css_layout_opt_v1', 'on') !== 'on') {
+    return;
+}
+
+if (!function_exists('mad4b_css_safe_minify')) {
+    function mad4b_css_safe_minify(string $css): string {
+        $orig_len = strlen($css);
+        if ($orig_len < 256) return $css;
+        $out = '';
+        $pos = 0;
+        while (($start = strpos($css, '/*', $pos)) !== false) {
+            $out .= substr($css, $pos, $start - $pos);
+            $end = strpos($css, '*/', $start + 2);
+            if ($end === false) {
+                $out .= substr($css, $start);
+                $pos = $orig_len;
+                break;
+            }
+            if (substr($css, $start + 2, 1) === '!') {
+                $out .= substr($css, $start, ($end + 2) - $start);
+            }
+            $pos = $end + 2;
+        }
+        $out .= substr($css, $pos);
+        $r1 = preg_replace('#\s+#', ' ', $out);
+        if (!is_string($r1)) return $css;
+        $r2 = preg_replace('#\s*([{}:;,>~])\s*#', '$1', $r1);
+        if (!is_string($r2)) return $css;
+        $min = str_replace(';}', '}', trim($r2));
+        $new_len = strlen($min);
+        if ($new_len === 0 || $new_len < (int) ($orig_len * 0.45) || $new_len >= $orig_len) {
+            return $css;
+        }
+        if (stripos($min, '@font-face') !== false) {
+            $ff = preg_replace_callback(
+                '#(@font-face\{)([^}]+)(\})#i',
+                static function (array $m): string {
+                    return stripos($m[2], 'font-display') !== false
+                        ? $m[0]
+                        : ($m[1] . rtrim($m[2], ';') . ';font-display:swap' . $m[3]);
+                },
+                $min
+            );
+            if (is_string($ff)) $min = $ff;
+        }
+        return $min;
+    }
+}
+
+if (!function_exists('mad4b_css_normalize_url_path')) {
+    function mad4b_css_normalize_url_path(string $path): string {
+        $qpos = strpos($path, '?');
+        $hpos = strpos($path, '#');
+        $cut = strlen($path);
+        if ($qpos !== false && $qpos < $cut) $cut = $qpos;
+        if ($hpos !== false && $hpos < $cut) $cut = $hpos;
+        $base = substr($path, 0, $cut);
+        $suffix = substr($path, $cut);
+        $parts = [];
+        foreach (explode('/', $base) as $seg) {
+            if ($seg === '' || $seg === '.') continue;
+            if ($seg === '..') {
+                array_pop($parts);
+                continue;
+            }
+            $parts[] = $seg;
+        }
+        return '/' . implode('/', $parts) . $suffix;
+    }
+}
+
+if (!function_exists('mad4b_css_rewrite_urls')) {
+    function mad4b_css_rewrite_urls(string $css, string $base_url_dir): string {
+        $res = preg_replace_callback(
+            '#url\(\s*([\'"]?)([^\'")]+)\1\s*\)#i',
+            static function (array $m) use ($base_url_dir): string {
+                $raw = trim($m[2]);
+                if ($raw === '' || str_starts_with($raw, 'data:') || str_starts_with($raw, 'http://')
+                    || str_starts_with($raw, 'https://') || str_starts_with($raw, '//')
+                    || str_starts_with($raw, '/') || str_starts_with($raw, '#')) {
+                    return $m[0];
+                }
+                $joined = mad4b_css_normalize_url_path(rtrim($base_url_dir, '/') . '/' . ltrim($raw, '/'));
+                return 'url(' . $m[1] . $joined . $m[1] . ')';
+            },
+            $css
+        );
+        return is_string($res) ? $res : $css;
+    }
+}
+
+if (!function_exists('mad4b_css_write_bundle')) {
+    function mad4b_css_write_bundle(string $prefix, string $content, string $bundle_dir, string $bundle_url): string {
+        // Ensure LiteSpeed/Apache immutable caching .htaccess exists
+        $ht = $bundle_dir . '/.htaccess';
+        if (!is_file($ht)) {
+            @file_put_contents($ht, "<IfModule mod_headers.c>\n  Header set Cache-Control \"public, max-age=31536000, immutable\"\n</IfModule>\n", LOCK_EX);
+        }
+        $hash = substr(hash('sha256', $content), 0, 16);
+        $file = $prefix . '-' . $hash . '.css';
+        $path = $bundle_dir . '/' . $file;
+        if (!is_file($path)) {
+            $tmp = $path . '.tmp.' . getmypid();
+            if (@file_put_contents($tmp, $content, LOCK_EX) === false) {
+                @unlink($tmp);
+                return '';
+            }
+            @chmod($tmp, 0644);
+            if (!@rename($tmp, $path)) {
+                @unlink($tmp);
+                return '';
+            }
+            if (mt_rand(1, 200) === 1) {
+                $cutoff = time() - (7 * 86400);
+                foreach ((array) @glob($bundle_dir . '/*.css') as $old) {
+                    if (is_file($old) && @filemtime($old) < $cutoff) {
+                        @unlink($old);
+                    }
+                }
+            }
+        }
+        return $bundle_url . '/' . $file;
+    }
+}
+
+add_action('template_redirect', static function (): void {
+    if (defined('REST_REQUEST') && REST_REQUEST) return;
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($method !== 'GET' && $method !== 'HEAD') return;
+
+    $uploads = wp_get_upload_dir();
+    $bundle_dir = rtrim((string) ($uploads['basedir'] ?? ''), '/') . '/mad4b-css-bundles';
+    $bundle_url = rtrim(set_url_scheme((string) ($uploads['baseurl'] ?? ''), 'https'), '/') . '/mad4b-css-bundles';
+    $home_host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+    $can_bundle = ($bundle_dir !== '/mad4b-css-bundles') && (is_dir($bundle_dir) || @wp_mkdir_p($bundle_dir)) && is_writable($bundle_dir);
+
+    ob_start(static function (string $html) use ($bundle_dir, $bundle_url, $home_host, $can_bundle): string {
+        if ($html === '' || stripos($html, '</head>') === false) {
+            return $html;
+        }
+
+        $dupes_removed = 0;
+        $hoisted_count = 0;
+        $ext_bytes = 0;
+        $coalesced_count = 0;
+        $bundles_emitted = 0;
+        $bytes_saved = 0;
+
+        // Protect <noscript> blocks while transforming links
+        $ns_map = [];
+        $tmp = preg_replace_callback(
+            '#<noscript\b[^>]*>.*?</noscript>#is',
+            static function (array $m) use (&$ns_map): string {
+                $k = '<!--MAD4B_NS_' . count($ns_map) . '-->';
+                $ns_map[$k] = $m[0];
+                return $k;
+            },
+            $html
+        );
+        if (is_string($tmp)) $html = $tmp;
+
+        // 1. Deduplicate duplicate real <link rel="stylesheet"> tags
+        $seen_hrefs = [];
+        $tmp = preg_replace_callback(
+            '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#i',
+            static function (array $m) use (&$seen_hrefs, &$dupes_removed, &$bytes_saved): string {
+                $tag = $m[0];
+                if (!preg_match('#\bhref=[\'"]([^\'"]+)[\'"]#i', $tag, $hm)) return $tag;
+                $href = html_entity_decode($hm[1], ENT_QUOTES, 'UTF-8');
+                if ($href === '') return $tag;
+                if (isset($seen_hrefs[$href])) {
+                    $dupes_removed++;
+                    $bytes_saved += strlen($tag);
+                    return '';
+                }
+                $seen_hrefs[$href] = true;
+                return $tag;
+            },
+            $html
+        );
+        if (is_string($tmp)) $html = $tmp;
+
+        // 2. Lifecycle Auto-Classifier & Coalescer for local media="print" stylesheets
+        if ($can_bundle && get_option('mad4b_perf_css_coalesce_v1', 'on') === 'on') {
+            $layers = ['vendor' => [], 'mad4b' => [], 'templates' => []];
+            $tmp = preg_replace_callback(
+                '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#i',
+                static function (array $m) use (&$layers, &$coalesced_count, $home_host): string {
+                    $tag = $m[0];
+                    if (stripos($tag, 'data-no-bundle') !== false || !preg_match('#\bmedia=[\'"]print[\'"]#i', $tag)) {
+                        return $tag;
+                    }
+                    if (!preg_match('#\bhref=[\'"]([^\'"]+)[\'"]#i', $tag, $hm)) return $tag;
+                    $href = html_entity_decode($hm[1], ENT_QUOTES, 'UTF-8');
+                    $parts = wp_parse_url($href);
+                    $host = strtolower((string) ($parts['host'] ?? ''));
+                    if ($host !== '' && $host !== $home_host) return $tag;
+                    $url_path = (string) ($parts['path'] ?? '');
+                    if (!str_starts_with($url_path, '/wp-content/') && !str_starts_with($url_path, '/wp-includes/')) {
+                        return $tag;
+                    }
+                    if (!str_ends_with(strtolower($url_path), '.css')) return $tag;
+                    $abs_path = rtrim(ABSPATH, '/') . $url_path;
+                    if (!is_file($abs_path) || !is_readable($abs_path)) return $tag;
+                    $css = @file_get_contents($abs_path);
+                    if (!is_string($css) || $css === '') return $tag;
+
+                    if (str_contains($url_path, '/uploads/elementor/css/post-')) {
+                        $layer = 'templates';
+                    } elseif (str_contains($url_path, '/plugins/mad4b-')) {
+                        $layer = 'mad4b';
+                    } else {
+                        $layer = 'vendor';
+                    }
+                    $css = mad4b_css_rewrite_urls($css, dirname($url_path));
+                    $css = mad4b_css_safe_minify($css);
+                    $layers[$layer][] = '/* ' . basename($url_path) . " */\n" . $css;
+                    $coalesced_count++;
+                    return '';
+                },
+                $html
+            );
+            if (is_string($tmp)) $html = $tmp;
+
+            $bundle_tags = '';
+            foreach (['vendor', 'mad4b', 'templates'] as $layer) {
+                if (empty($layers[$layer])) continue;
+                $url = mad4b_css_write_bundle('bundle-' . $layer, implode("\n", $layers[$layer]), $bundle_dir, $bundle_url);
+                if ($url !== '') {
+                    $bundles_emitted++;
+                    $bundle_tags .= '<link rel="stylesheet" id="mad4b-bundle-' . $layer . '-v2" href="' . esc_url($url) . '" media="print" onload="this.media=\'all\'" data-mad4b-layer="' . $layer . '" data-no-optimize="1">';
+                }
+            }
+            if ($bundle_tags !== '') {
+                $hpos = stripos($html, '</head>');
+                if ($hpos !== false) {
+                    $html = substr_replace($html, $bundle_tags, $hpos, 0);
+                }
+            }
+        }
+
+        // 3. Restore <noscript> blocks
+        if ($ns_map) $html = strtr($html, $ns_map);
+
+        // 4. Safely minify inline <style> blocks
+        $tmp = preg_replace_callback(
+            '#(<style\b([^>]*)>)(.*?)(</style>)#is',
+            static function (array $m) use (&$bytes_saved): string {
+                if (stripos($m[2], 'data-no-minify') !== false) return $m[0];
+                $min = mad4b_css_safe_minify($m[3]);
+                if (strlen($min) < strlen($m[3])) {
+                    $bytes_saved += (strlen($m[3]) - strlen($min));
+                    return $m[1] . $min . $m[4];
+                }
+                return $m[0];
+            },
+            $html
+        );
+        if (is_string($tmp)) $html = $tmp;
+
+        // 5. Externalize large static core inline <style> blocks PRESERVING EXACT CASCADE POSITION
+        if ($can_bundle && get_option('mad4b_perf_css_externalize_static_v1', 'on') === 'on') {
+            $static_ids = ['astra-theme-css-inline-css', 'wp-block-navigation-inline-css', 'global-styles-inline-css', 'woocommerce-general-inline-css'];
+            $core_parts = [];
+            $anchor = '<!--MAD4B_CORE_STATIC_ANCHOR-->';
+            $anchored = false;
+            $tmp = preg_replace_callback(
+                '#<style\b([^>]*)>(.*?)</style>#is',
+                static function (array $m) use ($static_ids, &$core_parts, &$ext_bytes, &$anchored, $anchor): string {
+                    foreach ($static_ids as $sid) {
+                        if (str_contains($m[1], 'id="' . $sid . '"') || str_contains($m[1], "id='" . $sid . "'")) {
+                            $core_parts[] = '/* ' . $sid . " */\n" . $m[2];
+                            $ext_bytes += strlen($m[2]);
+                            if (!$anchored) {
+                                $anchored = true;
+                                return $anchor;
+                            }
+                            return '';
+                        }
+                    }
+                    return $m[0];
+                },
+                $html
+            );
+            if (is_string($tmp) && !empty($core_parts)) {
+                $core_url = mad4b_css_write_bundle('core-static', implode("\n", $core_parts), $bundle_dir, $bundle_url);
+                if ($core_url !== '') {
+                    $tag = '<link rel="stylesheet" id="mad4b-core-static-v2" href="' . esc_url($core_url) . '" media="all" data-no-optimize="1">';
+                    $html = str_replace($anchor, $tag, $tmp);
+                }
+            }
+        }
+
+        // 6. Hoist & deduplicate mid-body <style> blocks (PROTECTING <script>, <template>, <noscript>)
+        if (get_option('mad4b_perf_css_hoist_body_v1', 'on') === 'on') {
+            $hpos = stripos($html, '</head>');
+            if ($hpos !== false) {
+                $head = substr($html, 0, $hpos);
+                $body = substr($html, $hpos);
+                $masks = [];
+                $body_masked = preg_replace_callback(
+                    '#<(script|template|noscript)\b[^>]*>.*?</\1>#is',
+                    static function (array $m) use (&$masks): string {
+                        $k = '<!--MAD4B_BM_' . count($masks) . '-->';
+                        $masks[$k] = $m[0];
+                        return $k;
+                    },
+                    $body
+                );
+                if (is_string($body_masked)) {
+                    $seen_body_css = [];
+                    $hoisted = [];
+                    $body_clean = preg_replace_callback(
+                        '#<style\b([^>]*)>(.*?)</style>#is',
+                        static function (array $m) use (&$seen_body_css, &$hoisted, &$hoisted_count, &$bytes_saved): string {
+                            if (stripos($m[1], 'data-no-hoist') !== false) return $m[0];
+                            $css = trim($m[2]);
+                            $hoisted_count++;
+                            if ($css === '') return '';
+                            $sig = sha1($css);
+                            if (isset($seen_body_css[$sig])) {
+                                $bytes_saved += strlen($css);
+                                return '';
+                            }
+                            $seen_body_css[$sig] = true;
+                            $hoisted[] = $css;
+                            return '';
+                        },
+                        $body_masked
+                    );
+                    if (is_string($body_clean) && !empty($hoisted)) {
+                        if ($masks) $body_clean = strtr($body_clean, $masks);
+                        $body_css = implode("\n", $hoisted);
+                        $body_ext_url = $can_bundle ? mad4b_css_write_bundle('body-consolidated', $body_css, $bundle_dir, $bundle_url) : '';
+                        if ($body_ext_url !== '') {
+                            $ext_bytes += strlen($body_css);
+                            $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="all" data-no-optimize="1">';
+                        } else {
+                            $consolidated = '<style id="mad4b-body-consolidated-v2">' . $body_css . '</style>';
+                        }
+                        $html = $head . $consolidated . $body_clean;
+                    }
+                }
+            }
+        }
+
+        // 6b. Safely defer non-critical below-the-fold <head> stylesheets (cut Network dependency tree)
+        $deferred_head = 0;
+        if (get_option('mad4b_perf_css_defer_head_v1', 'on') === 'on') {
+            $defer_patterns = ['swiper.min.css', 'widget-icon-list.min.css', 'custom-widget-icon-list.min.css', 'custom-jet-blocks.css', 'jet-blog', 'fluent-forms', 'wc-blocks'];
+            $hpos = stripos($html, '</head>');
+            if ($hpos !== false) {
+                $head = substr($html, 0, $hpos);
+                $rest = substr($html, $hpos);
+                $head_new = preg_replace_callback(
+                    '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#i',
+                    static function (array $m) use ($defer_patterns, &$deferred_head): string {
+                        $tag = $m[0];
+                        if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false) {
+                            return $tag;
+                        }
+                        foreach ($defer_patterns as $pat) {
+                            if (stripos($tag, $pat) !== false) {
+                                $deferred_head++;
+                                $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
+                                if (!is_string($t)) return $tag;
+                                return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'">';
+                            }
+                        }
+                        return $tag;
+                    },
+                    $head
+                );
+                if (is_string($head_new)) {
+                    $html = $head_new . $rest;
+                }
+            }
+        }
+
+        // 6c. Focus mobile bandwidth on the single true LCP image (max 1 preload image & 1 fetchpriority=high <img>)
+        $lcp_trimmed = 0;
+        if (get_option('mad4b_perf_single_lcp_v1', 'on') === 'on') {
+            $hpos = stripos($html, '</head>');
+            if ($hpos !== false) {
+                $head = substr($html, 0, $hpos);
+                $rest = substr($html, $hpos);
+                $seen_preload_img = false;
+                $head_new = preg_replace_callback(
+                    '#<link\b[^>]*\brel=[\'"]preload[\'"][^>]*\bas=[\'"]image[\'"][^>]*>#i',
+                    static function (array $m) use (&$seen_preload_img, &$lcp_trimmed): string {
+                        if (!$seen_preload_img) {
+                            $seen_preload_img = true;
+                            return $m[0];
+                        }
+                        $lcp_trimmed++;
+                        return '';
+                    },
+                    $head
+                );
+                if (is_string($head_new)) $head = $head_new;
+
+                $seen_fp_high = false;
+                $rest_new = preg_replace_callback(
+                    '#<img\b[^>]*\bfetchpriority=[\'"]high[\'"][^>]*>#i',
+                    static function (array $m) use (&$seen_fp_high, &$lcp_trimmed): string {
+                        if (!$seen_fp_high) {
+                            $seen_fp_high = true;
+                            return $m[0];
+                        }
+                        $lcp_trimmed++;
+                        $t = preg_replace('#\s*\bfetchpriority=[\'"]high[\'"]#i', '', $m[0]);
+                        return is_string($t) ? $t : $m[0];
+                    },
+                    $rest
+                );
+                if (is_string($rest_new)) $rest = $rest_new;
+                $html = $head . $rest;
+            }
+        }
+
+        // 7. Mobile-safe below-the-fold content-visibility
+        $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4):not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto 700px}}[data-elementor-type="wp-page"] .jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}</style>';
+        $hpos = stripos($html, '</head>');
+        if ($hpos !== false && !str_contains($html, 'mad4b-btf-css-opt-v1')) {
+            $html = substr_replace($html, $cv_css, $hpos, 0);
+        }
+
+        if (!headers_sent()) {
+            header('X-MAD4B-CSS-Engine: v2.3;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+        }
+        return $html;
+    });
+}, 1);
