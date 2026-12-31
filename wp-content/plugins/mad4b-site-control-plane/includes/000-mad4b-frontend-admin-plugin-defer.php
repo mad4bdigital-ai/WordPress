@@ -63,6 +63,17 @@ defined('ABSPATH') || exit;
         'wp-file-manager/file_folder_manager.php',
         'wpml-import/plugin.php',
         'wpml-meta-id-mapper-ui/wpml-meta-id-mapper-ui.php',
+        'collaboration-registry/collaboration-registry.php',
+        'mad4b-company-execution-reports/mad4b-company-execution-reports.php',
+        'mad4b-content-creation-control/mad4b-content-creation-control.php',
+        'mad4b-control-plane-notifications/mad4b-control-plane-notifications.php',
+        'mad4b-deploy-canary/mad4b-deploy-canary.php',
+        'mad4b-distribution-connectors/mad4b-distribution-connectors.php',
+        'mad4b-lifecycle-orchestrator/mad4b-lifecycle-orchestrator.php',
+        'mad4b-marketplace-sequential-runner/mad4b-marketplace-sequential-runner.php',
+        'mad4b-provider-qualification-bridge/mad4b-provider-qualification-bridge.php',
+        'mad4b-seo-opportunities/mad4b-seo-opportunities.php',
+        'mcp-adapter/mcp-adapter.php',
     ];
 
     $auto_classify = static function (array $plugins, array $baseline_map): array {
@@ -115,8 +126,17 @@ defined('ABSPATH') || exit;
             return $plugins;
         }
         $running = true;
-        $skip = array_flip($baseline);
+        $extra_raw = function_exists('get_option') ? get_option('mad4b_perf_defer_plugins_extra_v1', []) : [];
+        $excl_raw  = function_exists('get_option') ? get_option('mad4b_perf_defer_plugins_exclude_v1', []) : [];
+        $eff_base  = array_values(array_unique(array_merge($baseline, is_array($extra_raw) ? array_map('strval', $extra_raw) : [])));
+        if (is_array($excl_raw) && $excl_raw) {
+            $eff_base = array_values(array_diff($eff_base, array_map('strval', $excl_raw)));
+        }
+        $skip = array_flip($eff_base);
         $auto = $auto_classify($plugins, $skip);
+        if (is_array($excl_raw) && $excl_raw) {
+            $auto = array_values(array_diff($auto, array_map('strval', $excl_raw)));
+        }
         $auto_map = array_flip($auto);
         $filtered = [];
         $deferred = 0;

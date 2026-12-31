@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.3.1
+ * Version: 2.4.0
  */
 defined('ABSPATH') || exit;
 
@@ -345,7 +345,7 @@ add_action('template_redirect', static function (): void {
                         $body_ext_url = $can_bundle ? mad4b_css_write_bundle('body-consolidated', $body_css, $bundle_dir, $bundle_url) : '';
                         if ($body_ext_url !== '') {
                             $ext_bytes += strlen($body_css);
-                            $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="all" data-no-optimize="1">';
+                            $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="print" onload="this.media=\'all\'" data-no-optimize="1"><noscript><link rel="stylesheet" href="' . esc_url($body_ext_url) . '" data-no-optimize="1"></noscript>';
                         } else {
                             $consolidated = '<style id="mad4b-body-consolidated-v2">' . $body_css . '</style>';
                         }
@@ -355,19 +355,34 @@ add_action('template_redirect', static function (): void {
             }
         }
 
-        // 6b. Safely defer non-critical below-the-fold <head> stylesheets (cut Network dependency tree)
+        // 6b. Device-aware, self-discovering async CSS defer (<head> + ALL <body> stylesheets)
         $deferred_head = 0;
+        $deferred_body = 0;
         if (get_option('mad4b_perf_css_defer_head_v1', 'on') === 'on') {
-            $defer_patterns = ['swiper.min.css', 'widget-icon-list.min.css', 'custom-widget-icon-list.min.css', 'custom-jet-blocks.css', 'jet-blog', 'fluent-forms', 'wc-blocks'];
+            $is_mob = function_exists('wp_is_mobile') && wp_is_mobile();
+            $is_ar  = (bool) preg_match('#<html\b[^>]*\blang=[\'"]ar#i', substr($html, 0, 1200));
+            $defer_patterns = [
+                'swiper.min.css', 'e-swiper', 'widget-icon-list.min.css', 'custom-widget-icon-list.min.css',
+                'custom-jet-blocks.css', 'jet-blog', 'fluent-forms', 'fluentform', 'wc-blocks',
+                'nested-tabs', 'shapes.min.css', 'animated-headline', 'astra-addon',
+            ];
+            if ($is_mob) {
+                $defer_patterns[] = 'widget-mega-menu';
+                $defer_patterns[] = 'hfe-mega-menu';
+                if (!$is_ar) {
+                    $defer_patterns[] = 'cairo.css';
+                }
+            }
             $hpos = stripos($html, '</head>');
             if ($hpos !== false) {
                 $head = substr($html, 0, $hpos);
                 $rest = substr($html, $hpos);
                 $head_new = preg_replace_callback(
-                    '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#i',
+                    '#<noscript\b[^>]*>.*?</noscript>|<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
                     static function (array $m) use ($defer_patterns, &$deferred_head): string {
                         $tag = $m[0];
-                        if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false) {
+                        if (stripos($tag, '<noscript') === 0) return $tag;
+                        if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false || stripos($tag, 'onload=') !== false) {
                             return $tag;
                         }
                         foreach ($defer_patterns as $pat) {
@@ -382,9 +397,26 @@ add_action('template_redirect', static function (): void {
                     },
                     $head
                 );
-                if (is_string($head_new)) {
-                    $html = $head_new . $rest;
-                }
+                if (is_string($head_new)) $head = $head_new;
+
+                // Auto-defer ALL non-noscript <body> <link rel="stylesheet"> tags
+                $rest_new = preg_replace_callback(
+                    '#<noscript\b[^>]*>.*?</noscript>|<script\b[^>]*>.*?</script>|<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
+                    static function (array $m) use (&$deferred_body): string {
+                        $tag = $m[0];
+                        if (stripos($tag, '<noscript') === 0 || stripos($tag, '<script') === 0) return $tag;
+                        if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false || stripos($tag, 'onload=') !== false) {
+                            return $tag;
+                        }
+                        $deferred_body++;
+                        $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
+                        if (!is_string($t)) return $tag;
+                        return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'">';
+                    },
+                    $rest
+                );
+                if (is_string($rest_new)) $rest = $rest_new;
+                $html = $head . $rest;
             }
         }
 
@@ -430,14 +462,14 @@ add_action('template_redirect', static function (): void {
         }
 
         // 7. Mobile-safe below-the-fold content-visibility
-        $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4):not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto 700px}}[data-elementor-type="wp-page"] .jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}</style>';
+        $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+3),[data-elementor-type="wp-page"]>.elementor-section:nth-child(n+3),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 700px}.jet-listing-grid__item:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 360px}}@media (min-width:1025px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 650px}.jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}}</style>';
         $hpos = stripos($html, '</head>');
         if ($hpos !== false && !str_contains($html, 'mad4b-btf-css-opt-v1')) {
             $html = substr_replace($html, $cv_css, $hpos, 0);
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.3;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.4;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
