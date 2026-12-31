@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.6.1
+ * Version: 2.8.0
  */
 defined('ABSPATH') || exit;
 
@@ -382,7 +382,41 @@ add_action('template_redirect', static function (): void {
                 $default_keep[] = 'cairo.css';
             }
             // Self-discovering ATF widget scan on Desktop (prevents frame-1 FOUC/shift in header, hero, tabs, headline, wave shapes)
-            $atf_detected = 0;
+            // Universal (Mobile + Desktop) state-hiding / overlay / card-geometry guard:
+            // Never defer CSS that hides dropdown submenus (WPML/WCML), styles consent overlays, or locks ATF city card geometry.
+            $state_keep = 0;
+            if (get_option('mad4b_perf_css_state_hide_guard_v1', 'on') === 'on') {
+                $univ_map = [
+                    'wpml-ls'        => ['wpml-legacy-dropdown', 'wcml-dropdown'],
+                    'mad4b-consent'  => ['mad4b-consent-gateway'],
+                    'mad4b-city'     => ['mad4b-city-geometry-parity'],
+                    'company-header' => ['header-control-appearance'],
+                    'header-control' => ['header-control-appearance'],
+                    'hero-poster'       => ['mad4b-hero-poster'],
+                    'jet-smart-filters' => ['mad4b-bundle-mad4b-v2', 'mad4b-body-consolidated-v2'],
+                    'jet-checkboxes'    => ['mad4b-bundle-mad4b-v2', 'mad4b-body-consolidated-v2'],
+                    'jet-listing-grid'  => ['jet-engine-frontend', 'mad4b-bundle-mad4b-v2'],
+                    'swiper'            => ['swiper-css', 'e-swiper-css'],
+                ];
+                // On Desktop, also keep mad4b-bundle-templates-v2 sync if filters/grids/price widgets exist
+                if (!$is_mob && (stripos($html, 'jet-smart-filters') !== false || stripos($html, 'jet-listing-grid') !== false || stripos($html, 'price-amount') !== false || stripos($html, 'mad4b-price') !== false)) {
+                    if (!in_array('mad4b-bundle-templates-v2', $default_keep, true)) {
+                        $default_keep[] = 'mad4b-bundle-templates-v2';
+                        $state_keep++;
+                    }
+                }
+                foreach ($univ_map as $marker => $handles) {
+                    if (stripos($html, $marker) !== false) {
+                        foreach ($handles as $h) {
+                            if (!in_array($h, $default_keep, true)) {
+                                $default_keep[] = $h;
+                                $state_keep++;
+                            }
+                        }
+                    }
+                }
+            }
+            $atf_detected = $state_keep;
             $desktop_atf_sync = (!$is_mob) && (get_option('mad4b_perf_css_desktop_atf_sync_v1', 'on') === 'on');
             if ($desktop_atf_sync) {
                 $bpos = stripos($html, '<body');
@@ -416,6 +450,7 @@ add_action('template_redirect', static function (): void {
                         'elementor-widget-image'  => ['widget-image'],
                         'etg-dfsb'                => ['etg-dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
+                        'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
                     foreach ($atf_map as $marker => $handles) {
                         if (stripos($atf_slice, $marker) !== false) {
@@ -546,7 +581,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.6.1;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.8;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });

@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
- * Version: 1.1.0
+ * Version: 1.3.0
  * Description: Self-discovering, device-aware, inline-dependency-safe JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
  */
 if (!defined('ABSPATH')) {
@@ -128,6 +128,47 @@ add_action('template_redirect', static function (): void {
                         'elementor/assets/lib/swiper/v8/swiper.min.js',
                     ];
                 }
+                // Universal (Mobile + Desktop) DOM-driven filter/calendar/rebind JS guard
+                $univ_dom_js_map = [
+                    'jet-smart-filters' => [
+                        'jet-engine/assets/js/frontend/modules/jet-smart-filters.js',
+                        'jet-engine/assets/js/frontend/modules/calendar.js',
+                        'dynamic-filter-seo-bridge/assets/js/ajax-filter-state.js',
+                        'dynamic-filter-seo-bridge/assets/js/ajax-taxonomy-reconcile.js',
+                        'dynamic-filter-seo-bridge/assets/js/jsf-native-rebind.js',
+                    ],
+                ];
+                foreach ($univ_dom_js_map as $marker => $needles) {
+                    if (stripos($html, $marker) !== false) {
+                        foreach ($needles as $needle) {
+                            if (!in_array($needle, $keep_sync_default, true)) {
+                                $keep_sync_default[] = $needle;
+                                $dep_keep++;
+                            }
+                        }
+                    }
+                }
+                // Desktop-only header/hero widget JS guard
+                if ($desktop_atf_js) {
+                    $desk_dom_js_map = [
+                        'jet-blocks' => [
+                            'jet-blocks/assets/js/jet-blocks.min.js',
+                        ],
+                        'jet-elements' => [
+                            'jet-elements/assets/js/jet-elements.min.js',
+                        ],
+                    ];
+                    foreach ($desk_dom_js_map as $marker => $needles) {
+                        if (stripos($html, $marker) !== false) {
+                            foreach ($needles as $needle) {
+                                if (!in_array($needle, $keep_sync_default, true)) {
+                                    $keep_sync_default[] = $needle;
+                                    $dep_keep++;
+                                }
+                            }
+                        }
+                    }
+                }
                 foreach ($dep_map as $global_token => $needles) {
                     if (strpos($inline_js, $global_token) !== false) {
                         foreach ($needles as $needle) {
@@ -214,7 +255,7 @@ add_action('template_redirect', static function (): void {
 
         if (!headers_sent()) {
             $mode = $is_mob ? 'mobile_dep_guard' : 'desktop_dep_guard';
-            header('X-MAD4B-JS-Guard: v1.1;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+            header('X-MAD4B-JS-Guard: v1.3;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
         }
         return $html;
     });
