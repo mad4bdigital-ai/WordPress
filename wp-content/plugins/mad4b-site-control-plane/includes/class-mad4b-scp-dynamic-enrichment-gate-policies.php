@@ -23,6 +23,10 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		add_action( 'admin_post_mad4b_scp_gate_policy_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_gate_policy_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_gate_policy_reset', array( __CLASS__, 'handle_reset' ) );
+		add_action( 'admin_post_mad4b_scp_quality_track_save', array( __CLASS__, 'handle_track_save' ) );
+		add_action( 'admin_post_mad4b_scp_quality_track_delete', array( __CLASS__, 'handle_track_delete' ) );
+		add_action( 'admin_post_mad4b_scp_field_alias_save', array( __CLASS__, 'handle_alias_save' ) );
+		add_action( 'admin_post_mad4b_scp_field_alias_delete', array( __CLASS__, 'handle_alias_delete' ) );
 	}
 
 	public static function default_policies() {
@@ -191,7 +195,20 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 			'min_completeness_pct' => max( 0, min( 100, (int) ( $input['min_completeness_pct'] ?? 70 ) ) ),
 			'strict_mode'          => ! empty( $input['strict_mode'] ),
 		);
-		$policies        = self::get_policies();
+		$policies = self::get_policies();
+		$prev     = isset( $policies[ $pt ] ) && is_array( $policies[ $pt ] ) ? $policies[ $pt ] : array();
+		$override_keys = array();
+		foreach ( self::get_quality_tracks() as $tr ) {
+			if ( ! empty( $tr['policy_fields_key'] ) ) { $override_keys[] = sanitize_key( (string) $tr['policy_fields_key'] ); }
+			if ( ! empty( $tr['policy_min_score_key'] ) ) { $override_keys[] = sanitize_key( (string) $tr['policy_min_score_key'] ); }
+		}
+		foreach ( array_unique( $override_keys ) as $ok ) {
+			if ( array_key_exists( $ok, $input ) ) {
+				$policy[ $ok ] = $input[ $ok ];
+			} elseif ( array_key_exists( $ok, $prev ) ) {
+				$policy[ $ok ] = $prev[ $ok ];
+			}
+		}
 		$policies[ $pt ] = $policy;
 		update_option( self::OPTION_KEY, $policies, false );
 		return $policy;
@@ -628,6 +645,60 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 		self::redirect_with_notice( 'policies_reset', 'default_policies_restored' );
 	}
 
+	public static function handle_track_save() {
+		self::verify_admin_request();
+		$aliases_raw = isset( $_POST['track_aliases_json'] ) ? trim( (string) wp_unslash( $_POST['track_aliases_json'] ) ) : '';
+		$aliases     = $aliases_raw !== '' ? json_decode( $aliases_raw, true ) : array();
+		$ls_raw      = isset( $_POST['track_language_sources_json'] ) ? trim( (string) wp_unslash( $_POST['track_language_sources_json'] ) ) : '';
+		$ls          = $ls_raw !== '' ? json_decode( $ls_raw, true ) : array();
+		$res         = self::upsert_quality_track( array(
+			'id'                   => isset( $_POST['track_id'] ) ? wp_unslash( $_POST['track_id'] ) : '',
+			'label'                => isset( $_POST['track_label'] ) ? wp_unslash( $_POST['track_label'] ) : '',
+			'mode'                 => isset( $_POST['track_mode'] ) ? wp_unslash( $_POST['track_mode'] ) : 'fields',
+			'enabled'              => ! empty( $_POST['track_enabled'] ),
+			'fields'               => isset( $_POST['track_fields'] ) ? wp_unslash( $_POST['track_fields'] ) : '',
+			'aliases'              => is_array( $aliases ) ? $aliases : array(),
+			'score_field'          => isset( $_POST['track_score_field'] ) ? wp_unslash( $_POST['track_score_field'] ) : '',
+			'min_score'            => isset( $_POST['track_min_score'] ) ? (int) $_POST['track_min_score'] : 0,
+			'policy_fields_key'    => isset( $_POST['track_policy_fields_key'] ) ? wp_unslash( $_POST['track_policy_fields_key'] ) : '',
+			'policy_min_score_key' => isset( $_POST['track_policy_min_score_key'] ) ? wp_unslash( $_POST['track_policy_min_score_key'] ) : '',
+			'language_sources'     => is_array( $ls ) ? $ls : array(),
+			'excluded_post_types'  => isset( $_POST['track_excluded_post_types'] ) ? wp_unslash( $_POST['track_excluded_post_types'] ) : '',
+		) );
+		if ( is_wp_error( $res ) ) {
+			self::redirect_with_notice( 'error', $res->get_error_message() );
+		}
+		self::redirect_with_notice( 'track_saved', $res['id'] );
+	}
+
+	public static function handle_track_delete() {
+		self::verify_admin_request();
+		$id  = isset( $_POST['track_id'] ) ? sanitize_key( wp_unslash( $_POST['track_id'] ) ) : '';
+		$res = self::delete_quality_track( $id );
+		if ( is_wp_error( $res ) ) {
+			self::redirect_with_notice( 'error', $res->get_error_message() );
+		}
+		self::redirect_with_notice( 'track_deleted', $id );
+	}
+
+	public static function handle_alias_save() {
+		self::verify_admin_request();
+		$field   = isset( $_POST['canonical_field'] ) ? wp_unslash( $_POST['canonical_field'] ) : '';
+		$aliases = self::parse_field_list( isset( $_POST['field_aliases'] ) ? wp_unslash( $_POST['field_aliases'] ) : '' );
+		$res     = self::upsert_field_alias( $field, $aliases );
+		if ( is_wp_error( $res ) ) {
+			self::redirect_with_notice( 'error', $res->get_error_message() );
+		}
+		self::redirect_with_notice( 'alias_saved', sanitize_key( (string) $field ) );
+	}
+
+	public static function handle_alias_delete() {
+		self::verify_admin_request();
+		$field = isset( $_POST['canonical_field'] ) ? sanitize_key( wp_unslash( $_POST['canonical_field'] ) ) : '';
+		self::delete_field_alias( $field );
+		self::redirect_with_notice( 'alias_deleted', $field );
+	}
+
 	public static function render_admin_tab( $menu_slug = 'mad4b-scp-dynamic-enrichment' ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -760,6 +831,94 @@ class MAD4B_SCP_Dynamic_Enrichment_Gate_Policies {
 					</p>
 				<?php endif; ?>
 			<?php endif; ?>
+			<?php
+			$tracks        = self::get_quality_tracks();
+			$edit_track_id = isset( $_GET['edit_track'] ) ? sanitize_key( wp_unslash( $_GET['edit_track'] ) ) : '';
+			$edit_track    = ( $edit_track_id && isset( $tracks[ $edit_track_id ] ) ) ? $tracks[ $edit_track_id ] : array();
+			$field_aliases = self::get_field_aliases();
+			$edit_alias_k  = isset( $_GET['edit_alias'] ) ? sanitize_key( wp_unslash( $_GET['edit_alias'] ) ) : '';
+			$edit_alias_v  = ( $edit_alias_k && isset( $field_aliases[ $edit_alias_k ] ) ) ? $field_aliases[ $edit_alias_k ] : array();
+			?>
+			<div style="background:#fff;border:1px solid #c3c4c7;padding:14px 16px;margin-top:24px;">
+				<h2 style="margin-top:0;"><?php echo esc_html__( 'Quality Tracks (DB Registry)', 'mad4b-scp' ); ?></h2>
+				<table class="widefat striped">
+					<thead><tr><th>ID</th><th>Label</th><th>Mode</th><th>Status</th><th>Fields</th><th>Score / Policy Keys</th><th>Excluded Types</th><th>Actions</th></tr></thead>
+					<tbody>
+					<?php foreach ( $tracks as $tid => $tr ) : ?>
+						<tr>
+							<td><code><?php echo esc_html( $tid ); ?></code></td>
+							<td><?php echo esc_html( (string) ( $tr['label'] ?? $tid ) ); ?></td>
+							<td><?php echo esc_html( (string) ( $tr['mode'] ?? 'fields' ) ); ?></td>
+							<td><?php echo ! empty( $tr['enabled'] ) ? '<strong style="color:#00a32a;">Enabled</strong>' : 'Disabled'; ?></td>
+							<td><small><?php echo esc_html( implode( ', ', (array) ( $tr['fields'] ?? array() ) ) ); ?></small></td>
+							<td><small><?php echo esc_html( (string) ( $tr['score_field'] ?? '' ) . ' >= ' . (int) ( $tr['min_score'] ?? 0 ) . ' | ' . (string) ( $tr['policy_fields_key'] ?? '' ) . ' / ' . (string) ( $tr['policy_min_score_key'] ?? '' ) ); ?></small></td>
+							<td><small><?php echo esc_html( implode( ', ', (array) ( $tr['excluded_post_types'] ?? array() ) ) ); ?></small></td>
+							<td>
+								<a class="button button-small" href="<?php echo esc_url( add_query_arg( 'edit_track', $tid, $edit_url_base ) ); ?>">Edit</a>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;" onsubmit="return confirm('Delete track <?php echo esc_js( $tid ); ?>?');">
+									<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+									<input type="hidden" name="action" value="mad4b_scp_quality_track_delete">
+									<input type="hidden" name="track_id" value="<?php echo esc_attr( $tid ); ?>">
+									<button type="submit" class="button button-small">Delete</button>
+								</form>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				<h3><?php echo $edit_track ? esc_html( 'Edit Quality Track: ' . $edit_track_id ) : esc_html__( 'Add / Update Quality Track', 'mad4b-scp' ); ?></h3>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+					<input type="hidden" name="action" value="mad4b_scp_quality_track_save">
+					<table class="form-table">
+						<tr><th><label for="qt_id">Track ID</label></th><td><input id="qt_id" name="track_id" type="text" class="regular-text" required value="<?php echo esc_attr( (string) ( $edit_track['id'] ?? '' ) ); ?>"></td></tr>
+						<tr><th><label for="qt_label">Label</label></th><td><input id="qt_label" name="track_label" type="text" class="regular-text" value="<?php echo esc_attr( (string) ( $edit_track['label'] ?? '' ) ); ?>"></td></tr>
+						<tr><th><label for="qt_mode">Mode</label></th><td><select id="qt_mode" name="track_mode"><option value="fields" <?php selected( (string) ( $edit_track['mode'] ?? 'fields' ), 'fields' ); ?>>fields</option><option value="languages" <?php selected( (string) ( $edit_track['mode'] ?? 'fields' ), 'languages' ); ?>>languages</option></select> &nbsp; <label><input type="checkbox" name="track_enabled" value="1" <?php checked( ! $edit_track || ! empty( $edit_track['enabled'] ) ); ?>> Enabled</label></td></tr>
+						<tr><th><label for="qt_fields">Fields / Languages</label></th><td><textarea id="qt_fields" name="track_fields" rows="2" class="large-text"><?php echo esc_textarea( implode( ', ', (array) ( $edit_track['fields'] ?? array() ) ) ); ?></textarea></td></tr>
+						<tr><th><label for="qt_score">Score Field / Min Score</label></th><td><input id="qt_score" name="track_score_field" type="text" placeholder="e.g. rank_math_seo_score" value="<?php echo esc_attr( (string) ( $edit_track['score_field'] ?? '' ) ); ?>"> <input name="track_min_score" type="number" min="0" max="100" value="<?php echo esc_attr( (string) ( $edit_track['min_score'] ?? 0 ) ); ?>" style="width:80px;"></td></tr>
+						<tr><th><label for="qt_pfk">Policy Override Keys</label></th><td><input id="qt_pfk" name="track_policy_fields_key" type="text" placeholder="policy_fields_key" value="<?php echo esc_attr( (string) ( $edit_track['policy_fields_key'] ?? '' ) ); ?>"> <input name="track_policy_min_score_key" type="text" placeholder="policy_min_score_key" value="<?php echo esc_attr( (string) ( $edit_track['policy_min_score_key'] ?? '' ) ); ?>"></td></tr>
+						<tr><th><label for="qt_excl">Excluded Post Types</label></th><td><input id="qt_excl" name="track_excluded_post_types" type="text" class="large-text" placeholder="comma separated" value="<?php echo esc_attr( implode( ', ', (array) ( $edit_track['excluded_post_types'] ?? array() ) ) ); ?>"></td></tr>
+						<tr><th><label for="qt_aliases">Aliases (JSON)</label></th><td><textarea id="qt_aliases" name="track_aliases_json" rows="2" class="large-text code"><?php echo esc_textarea( ! empty( $edit_track['aliases'] ) ? wp_json_encode( $edit_track['aliases'] ) : '' ); ?></textarea></td></tr>
+						<tr><th><label for="qt_ls">Language Sources (JSON)</label></th><td><textarea id="qt_ls" name="track_language_sources_json" rows="2" class="large-text code"><?php echo esc_textarea( ! empty( $edit_track['language_sources'] ) ? wp_json_encode( $edit_track['language_sources'] ) : '' ); ?></textarea></td></tr>
+					</table>
+					<?php submit_button( $edit_track ? 'Update Quality Track' : 'Save Quality Track' ); ?>
+				</form>
+			</div>
+
+			<div style="background:#fff;border:1px solid #c3c4c7;padding:14px 16px;margin-top:24px;">
+				<h2 style="margin-top:0;"><?php echo esc_html__( 'Field Aliases (DB Registry)', 'mad4b-scp' ); ?></h2>
+				<table class="widefat striped">
+					<thead><tr><th>Canonical Field</th><th>Aliases</th><th>Actions</th></tr></thead>
+					<tbody>
+					<?php foreach ( $field_aliases as $cf => $al ) : ?>
+						<tr>
+							<td><code><?php echo esc_html( $cf ); ?></code></td>
+							<td><small><?php echo esc_html( implode( ', ', (array) $al ) ); ?></small></td>
+							<td>
+								<a class="button button-small" href="<?php echo esc_url( add_query_arg( 'edit_alias', $cf, $edit_url_base ) ); ?>">Edit</a>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;" onsubmit="return confirm('Delete alias for <?php echo esc_js( $cf ); ?>?');">
+									<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+									<input type="hidden" name="action" value="mad4b_scp_field_alias_delete">
+									<input type="hidden" name="canonical_field" value="<?php echo esc_attr( $cf ); ?>">
+									<button type="submit" class="button button-small">Delete</button>
+								</form>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				<h3><?php echo $edit_alias_k ? esc_html( 'Edit Field Alias: ' . $edit_alias_k ) : esc_html__( 'Add / Update Field Alias', 'mad4b-scp' ); ?></h3>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+					<input type="hidden" name="action" value="mad4b_scp_field_alias_save">
+					<table class="form-table">
+						<tr><th><label for="fa_field">Canonical Field</label></th><td><input id="fa_field" name="canonical_field" type="text" class="regular-text" required value="<?php echo esc_attr( $edit_alias_k ); ?>"></td></tr>
+						<tr><th><label for="fa_list">Aliases</label></th><td><textarea id="fa_list" name="field_aliases" rows="2" class="large-text" placeholder="comma or newline separated"><?php echo esc_textarea( implode( ', ', (array) $edit_alias_v ) ); ?></textarea></td></tr>
+					</table>
+					<?php submit_button( $edit_alias_k ? 'Update Field Alias' : 'Save Field Alias' ); ?>
+				</form>
+			</div>
+
 			<p style="margin:10px 0 0;color:#555;">
 				MCP Abilities: <code>mad4b/enrichment-gate-policy-get</code>, <code>mad4b/enrichment-gate-audit-existing</code>
 			</p>

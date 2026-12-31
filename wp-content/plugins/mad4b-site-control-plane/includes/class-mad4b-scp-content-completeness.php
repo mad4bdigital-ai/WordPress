@@ -411,6 +411,12 @@ final class MAD4B_SCP_Content_Completeness {
             esc_textarea(wp_json_encode($settings['rules'],JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).
             '</textarea>';
         echo '<p class="description">Rule: id, target=post|term, post_type or taxonomy, field, optional meta_key, language=*, min_chars, severity. Optional explicit inherit_from_meta/inherit_post_type and conditional_meta/conditional_value. No HTML execution.</p>';
+        $seoMap = self::get_seo_map();
+        echo '<p><label for="mad4b_ccr_seo_map"><strong>SEO Provider Meta Map (JSON)</strong></label></p>';
+        echo '<textarea id="mad4b_ccr_seo_map" name="seo_map_json" rows="10" style="width:100%;max-width:1100px;font-family:monospace;">'.
+            esc_textarea(wp_json_encode($seoMap,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).
+            '</textarea>';
+        echo '<p class="description">Keys: provider, options_key, meta_keys (map field=&gt;meta_key), template_fields (map field=&gt;option_suffix).</p>';
         submit_button('Save completeness rules');
         echo '</form><p><a href="'.esc_url(admin_url('admin.php?page=mad4b-content-readiness-alerts')).'">View issue registry</a></p></div>';
     }
@@ -425,6 +431,15 @@ final class MAD4B_SCP_Content_Completeness {
         update_option(self::OPTION,$proposed,false);
         if(self::revision(self::settings())!==self::revision($proposed))
             wp_die('Rules readback mismatch.',500);
+        if(isset($_POST['seo_map_json'])){
+            $mapRaw=trim((string)wp_unslash($_POST['seo_map_json']));
+            if($mapRaw!==''){
+                $decodedMap=json_decode($mapRaw,true);
+                if(!is_array($decodedMap)||empty($decodedMap['meta_keys'])||!is_array($decodedMap['meta_keys']))
+                    wp_die('SEO map rejected: invalid JSON or empty meta_keys.',400);
+                update_option(self::SEO_MAP_OPTION,$decodedMap,false);
+            }
+        }
         wp_safe_redirect(add_query_arg(array('page'=>self::PAGE,'saved'=>1),admin_url('admin.php')));exit;
     }
     public static function routes() {
