@@ -812,18 +812,6 @@
       ],
       "read_file_count": 1
     },
-    "mad4b_unit_qv_bridge_enabled": {
-      "files": [
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-unit-quickview-bridge-v1.php"
-      ],
-      "read_file_count": 1
-    },
-    "mad4b_unit_qv_frame_extra_css_v1": {
-      "files": [
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-unit-quickview-bridge-v1.php"
-      ],
-      "read_file_count": 1
-    },
     "mad4b_woocommerce_public_experience_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-woocommerce-shop-visibility.php"
@@ -878,9 +866,9 @@
     "hidden_postmeta_with_writer": 48,
     "hidden_termmeta_orphans": 0,
     "hidden_termmeta_reads": 3,
-    "option_orphans": 36,
+    "option_orphans": 34,
     "option_reads": 94,
-    "option_with_scp_ref": 35,
+    "option_with_scp_ref": 37,
     "option_with_writer": 26
   }
 }

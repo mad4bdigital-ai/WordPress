@@ -43948,6 +43948,48 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php"
       ],
       "review_rationale": "PR #1353 exact-source review: 161-line admin trait for dynamic enrichment rules with 5 WP guard patterns; php -l clean, zero dangerous sinks."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "10b99c1b6a7e16abbe0d00050f6974c219253b79",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "PR #1354 exact-source review: registers allowlisted semantic quick-view bridge options (mad4b_unit_qv_bridge_enabled, mad4b_unit_qv_frame_extra_css_v1) in SCP DOMAIN_POLICIES.",
+      "prior_source_blob_sha": "190e4b5e2926becd2cc65948fa4da5f10782cdb3"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "a7b988cfcbea9176063713a740d6f84be7bec002",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Version-only bump (0.4.247 -> 0.4.248) matching DOMAIN_POLICIES option registration; no new write surface.",
+      "review_rationale": "PR #1354 exact-source review: SCP 0.4.248 version bump accompanying unit-qv semantic option registration.",
+      "prior_source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12"
     }
   ],
   "code_change_rules": {

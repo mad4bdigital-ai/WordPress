@@ -129,6 +129,8 @@ final class MAD4B_SCP_Site_Policy_Operations
         'tour-css-delivery-policy' => 'mad4b_tour_css_delivery_policy_v1',
         'tour-css-segments-policy' => 'mad4b_tour_css_segments_policy_v2',
         'cwv-settings' => 'mad4b_scp_cwv_settings_v1',
+        'unit-qv-bridge-enabled' => 'mad4b_unit_qv_bridge_enabled',
+        'unit-qv-frame-extra-css' => 'mad4b_unit_qv_frame_extra_css_v1',
     ];
 
     public const GOVERNED_POSTMETA_KEYS = [
