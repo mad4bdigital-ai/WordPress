@@ -18,8 +18,6 @@ PREFIXES = (
     ".github/workflows/",
 )
 
-_RUN_CACHE: dict[str, dict] | None = None
-
 
 def source_bytes(repo: Path, path: str, manifest_path: str) -> bytes:
     if not isinstance(path, str) or not path:
@@ -52,15 +50,11 @@ def reviewed_archival_successor(repo: Path, path: str, recorded_sha: object,
         validator = HERE / "validate.py"
         if validator.is_symlink() or not validator.is_file():
             return False
-        module = _RUN_CACHE["validator"].get(str(validator)) if _RUN_CACHE is not None else None
-        if module is None:
-            spec = importlib.util.spec_from_file_location("feature007_delivery_validator", validator)
-            if spec is None or spec.loader is None:
-                return False
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            if _RUN_CACHE is not None:
-                _RUN_CACHE["validator"][str(validator)] = module
+        spec = importlib.util.spec_from_file_location("feature007_delivery_validator", validator)
+        if spec is None or spec.loader is None:
+            return False
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
         return module.matches_immutable_delivery_source(
             repo, path, recorded_sha, recorded_bytes
         )
@@ -101,14 +95,9 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
             return True
     import subprocess
     try:
-        blob_key = (str(repo.resolve()), path)
-        blob = _RUN_CACHE["git_blob"].get(blob_key) if _RUN_CACHE is not None else None
-        if blob is None:
-            blob = subprocess.check_output(
-                ["git", "rev-parse", "HEAD:" + path], cwd=repo,
-                stderr=subprocess.DEVNULL, timeout=8).decode().strip()
-            if _RUN_CACHE is not None:
-                _RUN_CACHE["git_blob"][blob_key] = blob
+        blob = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:" + path], cwd=repo,
+            stderr=subprocess.DEVNULL, timeout=8).decode().strip()
         identity = hashlib.sha1(
             b"blob " + str(len(current)).encode() + bytes([0]) + current
         ).hexdigest()
@@ -126,20 +115,13 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
             ancestors += ("307281911258139e1280c36ef86974152cc6f355",)
         archive_verified = False
         for ancestor in ancestors:
-            show_key = (str(repo.resolve()), ancestor, path)
-            cached_old = _RUN_CACHE["git_show"].get(show_key) if _RUN_CACHE is not None else None
-            if cached_old is None:
-                old = subprocess.run(
-                    ["git", "show", ancestor + ":" + path], cwd=repo,
-                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                    timeout=8, check=False)
-                cached_old = (old.returncode, old.stdout)
-                if _RUN_CACHE is not None:
-                    _RUN_CACHE["git_show"][show_key] = cached_old
-            old_rc, old_stdout = cached_old
-            if (old_rc == 0
-                    and (historic_bytes is None or len(old_stdout) == historic_bytes)
-                    and hashlib.sha256(old_stdout).hexdigest() == historic_sha):
+            old = subprocess.run(
+                ["git", "show", ancestor + ":" + path], cwd=repo,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=8, check=False)
+            if (old.returncode == 0
+                    and (historic_bytes is None or len(old.stdout) == historic_bytes)
+                    and hashlib.sha256(old.stdout).hexdigest() == historic_sha):
                 archive_verified = True
                 break
         if not archive_verified:
@@ -153,12 +135,7 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
             "competitive-experience/ci-successor-source-reviews.json",
         )
         for name in registry_paths:
-            reg_key = (str(repo.resolve()), name)
-            document = _RUN_CACHE["registry"].get(reg_key) if _RUN_CACHE is not None else None
-            if document is None:
-                document = json.loads((repo / name).read_text(encoding="utf-8"))
-                if _RUN_CACHE is not None:
-                    _RUN_CACHE["registry"][reg_key] = document
+            document = json.loads((repo / name).read_text(encoding="utf-8"))
             workflow_registry = name.endswith("ci-workflow-source-reviews.json")
             if workflow_registry:
                 if (document.get("contract") != "mad4b.ci-workflow-source-reviews.v1"
@@ -222,50 +199,44 @@ def refresh(repo: Path = REPO, write: bool = False) -> dict:
         # The tracked G1-G9/UI manifests are archival evidence; --write is
         # intentionally limited to disposable fixture repositories.
         raise ValueError("immutable_repository_delivery_rebind_forbidden")
-    global _RUN_CACHE
-    previous_cache = _RUN_CACHE
-    _RUN_CACHE = {"validator": {}, "git_blob": {}, "git_show": {}, "registry": {}}
     results, pending = [], []
-    try:
-        for manifest in documents:
-            if manifest.is_symlink():
-                raise ValueError("delivery_manifest_symlink_forbidden")
-            relative = manifest.relative_to(repo).as_posix()
-            payload = json.loads(manifest.read_text(encoding="utf-8"))
-            seen, drift, count = set(), [], 0
-            for group in GROUPS:
-                for entry in payload.get(group, []):
-                    if isinstance(entry, str):  # Legacy inventories bind through evidence_integrity.
-                        continue
-                    if not isinstance(entry, dict) or "sha256" not in entry:
-                        raise ValueError("delivery_fingerprint_record_invalid:" + relative)
-                    path = entry.get("path")
-                    raw = source_bytes(repo, path, relative)
-                    if path in seen:
-                        raise ValueError("delivery_fingerprint_duplicate:" + path)
-                    seen.add(path)
-                    count += 1
-                    digest = hashlib.sha256(raw).hexdigest()
-                    byte_match = "bytes" not in entry or entry["bytes"] == len(raw)
-                    exact = entry["sha256"] == digest and byte_match
-                    if not exact and not (
-                        reviewed_archival_successor(
-                            repo, path, entry["sha256"], entry.get("bytes"), raw
-                        ) or reviewed_ci_successor(
-                            repo, path, entry["sha256"], entry.get("bytes"), raw
-                        )
-                    ):
-                        drift.append(path)
-                        entry["sha256"] = digest
-                        if "bytes" in entry:
-                            entry["bytes"] = len(raw)
-            if not count:
-                raise ValueError("delivery_fingerprint_inventory_missing:" + relative)
-            if write and drift:
-                pending.append((manifest, json.dumps(payload, indent=2) + "\n"))
-            results.append({"manifest": relative, "bindings": count, "drift_paths": drift})
-    finally:
-        _RUN_CACHE = previous_cache
+    for manifest in documents:
+        if manifest.is_symlink():
+            raise ValueError("delivery_manifest_symlink_forbidden")
+        relative = manifest.relative_to(repo).as_posix()
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        seen, drift, count = set(), [], 0
+        for group in GROUPS:
+            for entry in payload.get(group, []):
+                if isinstance(entry, str):  # Legacy inventories bind through evidence_integrity.
+                    continue
+                if not isinstance(entry, dict) or "sha256" not in entry:
+                    raise ValueError("delivery_fingerprint_record_invalid:" + relative)
+                path = entry.get("path")
+                raw = source_bytes(repo, path, relative)
+                if path in seen:
+                    raise ValueError("delivery_fingerprint_duplicate:" + path)
+                seen.add(path)
+                count += 1
+                digest = hashlib.sha256(raw).hexdigest()
+                byte_match = "bytes" not in entry or entry["bytes"] == len(raw)
+                exact = entry["sha256"] == digest and byte_match
+                if not exact and not (
+                    reviewed_archival_successor(
+                        repo, path, entry["sha256"], entry.get("bytes"), raw
+                    ) or reviewed_ci_successor(
+                        repo, path, entry["sha256"], entry.get("bytes"), raw
+                    )
+                ):
+                    drift.append(path)
+                    entry["sha256"] = digest
+                    if "bytes" in entry:
+                        entry["bytes"] = len(raw)
+        if not count:
+            raise ValueError("delivery_fingerprint_inventory_missing:" + relative)
+        if write and drift:
+            pending.append((manifest, json.dumps(payload, indent=2) + "\n"))
+        results.append({"manifest": relative, "bindings": count, "drift_paths": drift})
     # Complete admission for every document before any source file is changed.
     # A malformed later inventory must not partially rebind earlier manifests.
     for manifest, content in pending:

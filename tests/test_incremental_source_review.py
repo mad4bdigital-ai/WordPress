@@ -14,6 +14,39 @@ import production_readiness_registry as reg
 
 
 class IncrementalReviewTests(unittest.TestCase):
+    def test_version_marker_reuses_only_reviewed_bytes(self):
+        import hashlib
+        sys.path.insert(0, str(ROOT / reg.PLUGIN / "tests"))
+        import historical_source_successor as successor
+        bootstrap = reg.PLUGIN + "mad4b-site-control-plane.php"
+        current = b" * Version: 1.2.4\ndefine( 'MAD4B_SCP_VERSION', '1.2.4' );\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / bootstrap).parent.mkdir(parents=True)
+            (root / bootstrap).write_bytes(current)
+            with mock.patch.object(subprocess, "check_output", return_value=current):
+                for path, (prefix, suffix) in successor._MARKERS.items():
+                    old = prefix + b"1.2.3" + suffix + b"\n"
+                    new = old.replace(b"1.2.3", b"1.2.4")
+                    sha = hashlib.sha1(b"blob %d\0" % len(old) + old).hexdigest()
+                    row = {"path": path, "source_blob_sha": sha, "review_rationale": "release 1.2.3"}
+                    check = successor._marker_predecessor
+                    self.assertEqual(check(root, path, new, [row]), sha)
+                    for bad in (new + new, new + b"extra", old, new.replace(b"1.2.4", b"1.2.5")):
+                        self.assertIsNone(check(root, path, bad, [row]))
+                    self.assertIsNone(check(root, path, new, [{**row, "source_blob_sha": "0"*40}]))
+                    self.assertIsNone(check(root, bootstrap, new, [row]))
+
+    def test_dependency_review_queue_preserves_each_signature(self):
+        sys.path.insert(0, str(ROOT / "ops/company-code-release-v1"))
+        from native_dependency_contract_gate import review_queue
+        rows = [{"state": state, "path": "source.php", "caller": "save", "classes": ["hook"],
+                 "signature": str(n)} for n, state in enumerate((
+                    "new_dependency_review_required", "review_fixture_failed", "review_fixture_passed"))]
+        queue = review_queue(rows)
+        self.assertEqual(len(queue), 1)
+        self.assertEqual([x["signature"] for x in queue[0]["callables"]], ["0", "1"])
+
     def test_real_git_delta_and_historical_evidence(self):
         policy = json.loads((ROOT / reg.COVERAGE).read_text())
         path = reg.PLUGIN + "includes/fixture-review.php"

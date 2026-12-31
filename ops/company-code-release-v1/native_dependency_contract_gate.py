@@ -264,6 +264,16 @@ def verify_review_tests(repo, head, rows, reviews, runner=subprocess.run):
                             else "review_fixture_failed")
     return results
 
+def review_queue(rows):
+    """Group work by source without collapsing distinct callable evidence."""
+    grouped = collections.defaultdict(list)
+    for row in rows:
+        if row["state"] in {"new_dependency_review_required", "review_fixture_failed"}:
+            grouped[row["path"]].append({k: row[k] for k in ("caller", "signature", "classes", "state")})
+    return [{"path": path, "pending": len(group), "callables": group}
+            for path, group in sorted(grouped.items(), key=lambda pair: (-len(pair[1]), pair[0]))]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--repo", type=Path, required=True)
@@ -295,7 +305,10 @@ def main():
     counts = dict(collections.Counter(r["state"] for r in review))
     gap_count = len(base["gaps"])+len(head["gaps"])
     blocked = bool(gap_count or counts.get("new_dependency_review_required") or counts.get("review_fixture_failed"))
-    out = {"contract": SCHEMA, "base_commit": a.base, "head_commit": a.head,
+    queue = review_queue(review)
+    for item in queue:
+        print("DEPENDENCY_REVIEW", item["pending"], json.dumps(item["path"]))
+    out = {"pending_source_count": len(queue), "review_queue": queue, "contract": SCHEMA, "base_commit": a.base, "head_commit": a.head,
            "base_files": len(base["files"]), "head_files": len(head["files"]),
            "source_extraction_complete": not gap_count, "gaps": base["gaps"]+head["gaps"],
            "dependency_classes": dict(collections.Counter(c for p in head["profiles"] for c in p["classes"])),

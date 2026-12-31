@@ -292,6 +292,54 @@ HISTORIC_NON_RUNTIME_REVIEWABLE = frozenset({
 })
 
 
+_SCP = "wp-content/plugins/mad4b-site-control-plane/"
+_MARKERS = {
+    _SCP + "MAD4B-RUNTIME-BUILD.txt": (b"release=", b""),
+    _SCP + "README.md": (b"Current plugin version: **", b"**."),
+}
+
+
+def _marker_predecessor(root, path, contents, reviews):
+    """Only a forward numeric release edit to the last reviewed marker.
+
+    Reconstruct the prior Git blob byte for byte. A rationale supplies a
+    version hint only. Never infer equivalence for PHP or arbitrary text.
+    """
+    if path not in _MARKERS:
+        return None
+    prior = next((r for r in reversed(reviews) if r.get("path") == path), None)
+    if not prior:
+        return None
+    prefix, suffix = _MARKERS[path]
+    number = rb"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}"
+    matches = list(re.finditer(rb"^" + re.escape(prefix) + rb"(" + number +
+                               rb")" + re.escape(suffix) + rb"$", contents, re.M))
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    version = match.group(1)
+    bootstrap = _SCP + "mad4b-site-control-plane.php"
+    try:
+        raw = subprocess.check_output(["git", "show", "HEAD:" + bootstrap],
+                                      cwd=root, stderr=subprocess.DEVNULL, timeout=8)
+        if ((root / bootstrap).is_symlink() or (root / bootstrap).read_bytes() != raw
+                or re.findall(rb"^ \* Version: (.*)$", raw, re.M) != [version]
+                or re.findall(rb"^define\( 'MAD4B_SCP_VERSION', '([^']+)' \);$", raw, re.M) != [version]):
+            return None
+    except (OSError, subprocess.SubprocessError):
+        return None
+    hints = re.findall(rb"(?<![0-9.])" + number + rb"(?![0-9]|\.[0-9])",
+                       str(prior.get("review_rationale", "")).encode())
+    for previous in hints:
+        if tuple(map(int, previous.split(b"."))) >= tuple(map(int, version.split(b"."))):
+            continue
+        restored = contents[:match.start(1)] + previous + contents[match.end(1):]
+        identity = hashlib.sha1(b"blob %d\0" % len(restored) + restored).hexdigest()
+        if identity == prior.get("source_blob_sha"):
+            return identity
+    return None
+
+
 def is_exact_historical_delivery_successor(root, path, contents, historic_sha, historic_bytes):
     """Allow only an exact CI-reviewed successor to an exact archived G6/G8/G9 file.
 
@@ -366,6 +414,13 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
     ).hexdigest()
     if current_git_blob != blob:
         return False
+    # Archive digest, checkout and verifier identity were checked above.
+    # The original control and regression requirements apply in both cases.
+    if path in _MARKERS and not any(r.get("path") == path and r.get("source_blob_sha") == blob
+                                    for r in review_rows):
+        blob = _marker_predecessor(root, path, contents, review_rows)
+        if blob is None:
+            return False
     tests_prefix = "wp-content/plugins/mad4b-site-control-plane/tests/"
     for entry in review_rows:
         if (entry.get("path") != path or entry.get("source_blob_sha") != blob
