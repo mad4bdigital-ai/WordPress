@@ -42904,7 +42904,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-assistant-operator-workspace.php",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-NAV-01"
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -42923,7 +42923,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-admin-ui.php",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-NAV-01"
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43023,7 +43023,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-external-providers.php",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-NAV-01"
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43042,7 +43042,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-acceptance.php",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-NAV-01"
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43177,7 +43177,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-security-forensics.php",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-NAV-01"
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43322,7 +43322,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-host-v3-root-trust.php",
       "control_ids": [
         "SECURITY-01",
-        "HOST-TRUST-01"
+        "GOVERNANCE-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43421,8 +43421,8 @@
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-jsf-css-guarantee.php",
       "control_ids": [
-        "FRONTEND-01",
-        "PERF-01"
+        "GOVERNANCE-01",
+        "ADMIN-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43439,8 +43439,8 @@
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-language-consistency-guard.php",
       "control_ids": [
-        "I18N-01",
-        "FRONTEND-01"
+        "ADMIN-01",
+        "GOVERNANCE-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
