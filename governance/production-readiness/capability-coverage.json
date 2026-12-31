@@ -43297,6 +43297,184 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "prior_source_blob_sha": "74f8e25d1b5073387ac87d4f0067760d89258955"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/420-mad4b-host-v3-owner-console.php",
+      "source_blob_sha": "38d204d26ab88a7d8f941806f9b9eef73e52a8cc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Source change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "PR #1353 exact-source review: TRUST_SHA updated to match exact SHA-256 of 000-mad4b-host-v3-root-trust.php (1ed39034...); local __DIR__ resolution for same-directory root trust file.",
+      "prior_source_blob_sha": "b6cf76164fad49e93a62143386096ef9fd971c46"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-host-v3-root-trust.php",
+      "control_ids": [
+        "SECURITY-01",
+        "HOST-TRUST-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Reviewed exact Git blob for CI-only readiness coverage; no production authorization.",
+      "source_blob_sha": "f293957ded626d390cbd0f3b0dfaa9e8b66efc9a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: read-only root-pinned public verifier constants with ABSPATH and collision guards; no credentials, enrollment, or write authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "4e18b16c70dceb7b65da7073ce81df1523460b04",
+      "prior_source_blob_sha": "88d42a1da5bfc00adc54cec7bf6273264502d978",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: updated 5 SHA-256 integrity pins for shared-product-core files.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "SHA-256 pin sync for presentation-company-destination-facet-v1.php stays within existing provider and execution controls."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "97101c8175dfe225aa898bfa15101fa0f7b72327",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 848bc665b6d1c15711f0468e41c8fda26a57b32a: loads bounded ID->Title/Name entity label enricher and registers Dynamic Enrichment Rules & Gate Policies (manage_options submenu registered through MAD4B_SCP_Admin_Route_Registry). Historical pins and fail-closed gates remain untouched.",
+      "review_rationale": "PR #1353 exact-source review: plugin version bump (0.4.221 -> 0.4.245) and bootstrap loader requires for dynamic enrichment modules.",
+      "prior_source_blob_sha": "ba4069e57fd4587a22670fb9071eddd767aa669f"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-model-router.php",
+      "source_blob_sha": "1c17fe9b866755728d802757e45aadc2d5e4ef97",
+      "control_ids": [
+        "PLATFORM-01",
+        "SECURITY-01",
+        "GOVERNANCE-01",
+        "AI-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B source security reviewer; Local Lab inference trial only",
+      "review_rationale": "PR #1353 exact-source review: adds mcp_chat_session default route and read-only available_connectors_summary() without exposing secret values.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "76dd0b9e6ac6e082a8943ff00a24cc5fb85568a2"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "190e4b5e2926becd2cc65948fa4da5f10782cdb3",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no unguarded public write surface.",
+      "review_rationale": "PR #1353 exact-source review: registers allowlisted option, postmeta, and termmeta governance key constants only.",
+      "prior_source_blob_sha": "dfd33b200069c6da4f67c274dfa66bde9c9e9ec8"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-jsf-css-guarantee.php",
+      "control_ids": [
+        "FRONTEND-01",
+        "PERF-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Reviewed exact Git blob for CI-only readiness coverage; no production authorization.",
+      "source_blob_sha": "1dffde3033fe286a90ab21405f736087c7c12d58",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: conditionally enqueues registered jet-smart-filters stylesheet on matching frontend views."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-language-consistency-guard.php",
+      "control_ids": [
+        "I18N-01",
+        "FRONTEND-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Reviewed exact Git blob for CI-only readiness coverage; no production authorization.",
+      "source_blob_sha": "4f895aaf70689a43e4561997266a113e11509174",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: emits regex-validated Content-Language header and tags mixed-language ti-review-item containers with lang/translate='no'."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php",
+      "source_blob_sha": "1cfc1e281cdf17dff40a74748c909ceeabc29a6e",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Small admin UI presentation update (3 lines changed vs archival ancestor) under existing governance/platform controls.",
+      "review_rationale": "PR #1353 exact-source review: escaped infra_nav_groups() and render_infra_nav() UI navigation helpers.",
+      "prior_source_blob_sha": "b039b513e5f592c2b0c169f3540aadf8ffca50ca"
     }
   ],
   "code_change_rules": {
