@@ -4,8 +4,8 @@
   "reviewed_base_sha": "e3e974a88c118b89d4da59f5bd4c3e0edf387948",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 275,
-  "changed_paths_sha256": "cbe999fa41a5573a8e300d40dc938811e1c09fe4e6f821ef76b2875d0ef82d81",
+  "changed_file_count": 292,
+  "changed_paths_sha256": "e5f6353e74a971c2d70d2e4b84c9b53ed7f76bd64da50edb033559afc0780ab6",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -15915,9 +15915,26 @@
         "plugins/mad4b-wordpress/skills/tour-orchestrate-lifecycle/SKILL.md",
         "wp-content/plugins/mad4b-site-control-plane/skill-seeds/tour-orchestrate-lifecycle/SKILL.md"
       ]
+    },
+    {
+      "id": "pr1353-ci-gate-groups",
+      "semantic_unit": "Exact-head CI qualification and grouped guard execution",
+      "revert_boundary": "Revert the PR trigger migration, routing tests and gate reports together. Preserve independent release and boundary checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-mcp-skills-coverage.yml",
+        ".github/workflows/mad4b-static-guards.yml",
+        ".github/workflows/slider-css-overflow-guard.yml",
+        "tools/capture_exact_head_action_jobs.py",
+        "tools/ci_gate_groups.py",
+        "tools/ci_qualification_plan.py",
+        "tools/ci_static_guards.py",
+        "tools/ci_verdict_observation.py",
+        "tools/test_ci_gate_groups.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2879,
-  "source_cohort_added_slice_count": 186
+  "source_cohort_added_path_count": 2888,
+  "source_cohort_added_slice_count": 187
 }

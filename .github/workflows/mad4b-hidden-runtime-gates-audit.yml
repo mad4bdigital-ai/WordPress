@@ -1,13 +1,7 @@
 name: Hidden runtime gates audit
 
 on:
-  pull_request:
-    paths:
-      - 'wp-content/plugins/mad4b-commerce/**'
-      - 'wp-content/plugins/mad4b-site-control-plane/**'
-      - 'tools/audit_hidden_runtime_gates.py'
-      - 'governance/hidden-runtime-gates-baseline.json'
-      - '.github/workflows/mad4b-hidden-runtime-gates-audit.yml'
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches:
       - master

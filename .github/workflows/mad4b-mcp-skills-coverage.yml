@@ -1,14 +1,7 @@
 name: MCP Control Plane & Skills Coverage Guard
 
 on:
-  pull_request:
-    paths:
-      - "wp-content/plugins/**"
-      - "wp-content/mu-plugins/**"
-      - "plugins/**"
-      - "tools/audit_mcp_skills_coverage.py"
-      - "tools/audit_remote_surface_gaps.py"
-      - ".github/workflows/mad4b-mcp-skills-coverage.yml"
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches:
       - master

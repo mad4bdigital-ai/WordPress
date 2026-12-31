@@ -1,14 +1,6 @@
 name: Pricing surface parity audit
 on:
-  pull_request:
-    paths:
-      - 'wp-content/plugins/mad4b-commerce/**'
-      - 'wp-content/mu-plugins/**'
-      - 'tools/audit_pricing_surface_parity.py'
-      - 'tools/audit_mu_plugin_drift.py'
-      - 'tools/mu_plugin_drift_baseline.json'
-      - 'tests/test_pricing_surface_parity_contract.py'
-      - '.github/workflows/pricing-surface-parity-audit.yml'
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches: [master]
 permissions:
