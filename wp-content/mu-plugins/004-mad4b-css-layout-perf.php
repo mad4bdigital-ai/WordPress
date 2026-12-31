@@ -598,8 +598,46 @@ add_action('template_redirect', static function (): void {
         }
 
         // 7. Mobile-safe below-the-fold content-visibility
-        $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+3),[data-elementor-type="wp-page"]>.elementor-section:nth-child(n+3),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 700px}.jet-listing-grid__item:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 360px}}@media (min-width:1025px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 650px}.jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}}</style>';
+        $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+3),[data-elementor-type="wp-page"]>.elementor-section:nth-child(n+3),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 700px}.jet-listing-grid__items:not(.jet-listing-grid__masonry):not(.swiper-wrapper)>.jet-listing-grid__item:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 360px}}@media (min-width:1025px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 650px}.jet-listing-grid__items:not(.jet-listing-grid__masonry):not(.swiper-wrapper)>.jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}}</style>';
         $hpos = stripos($html, '</head>');
+        // 7b. Site-wide self-generalizing SSR pre-init Swiper geometry guard (all pages & sliders)
+        if ($hpos !== false && str_contains($html, 'jet-listing-grid__slider') && !str_contains($html, 'mad4b-ssr-slider-geometry-guard')) {
+            $kit_id = function_exists('get_option') ? (int) get_option('elementor_active_kit', 0) : 0;
+            $kit_ps = ($kit_id > 0 && function_exists('get_post_meta')) ? get_post_meta($kit_id, '_elementor_page_settings', true) : [];
+            $bp_mob = (is_array($kit_ps) && !empty($kit_ps['viewport_mobile'])) ? (int) $kit_ps['viewport_mobile'] : 767;
+            $bp_tab = (is_array($kit_ps) && !empty($kit_ps['viewport_tablet'])) ? (int) $kit_ps['viewport_tablet'] : 991;
+            if ($bp_mob < 480 || $bp_mob > 1024) $bp_mob = 767;
+            if ($bp_tab <= $bp_mob || $bp_tab > 1440) $bp_tab = 991;
+            $bp_desk_min = $bp_tab + 1;
+            $bp_tab_min  = $bp_mob + 1;
+            $s = '.jet-listing-grid__slider:not(.swiper-initialized)';
+            $rules = [
+                "{$s}{overflow:hidden!important}",
+                "{$s}>.swiper-wrapper{display:flex!important;flex-wrap:nowrap!important}",
+            ];
+            $d_rules = [];
+            for ($c = 1; $c <= 6; $c++) {
+                $w = ($c === 1) ? '100%' : "calc(100% / {$c})";
+                $d_rules[] = "{$s}>.swiper-wrapper.grid-col-desk-{$c}>.swiper-slide{flex:0 0 {$w}!important;width:{$w}!important;max-width:{$w}!important;box-sizing:border-box!important}";
+            }
+            $t_rules = [];
+            for ($c = 1; $c <= 4; $c++) {
+                $w = ($c === 1) ? '100%' : "calc(100% / {$c})";
+                $t_rules[] = "{$s}>.swiper-wrapper.grid-col-tablet-{$c}>.swiper-slide{flex:0 0 {$w}!important;width:{$w}!important;max-width:{$w}!important;box-sizing:border-box!important}";
+            }
+            $m_rules = [];
+            for ($c = 1; $c <= 3; $c++) {
+                $w = ($c === 1) ? '100%' : "calc(100% / {$c})";
+                $m_rules[] = "{$s}>.swiper-wrapper.grid-col-mobile-{$c}>.swiper-slide{flex:0 0 {$w}!important;width:{$w}!important;max-width:{$w}!important;box-sizing:border-box!important}";
+            }
+            $rules[] = "@media (min-width:{$bp_desk_min}px){" . implode('', $d_rules) . "}";
+            $rules[] = "@media (min-width:{$bp_tab_min}px) and (max-width:{$bp_tab}px){" . implode('', $t_rules) . "}";
+            $rules[] = "@media (max-width:{$bp_mob}px){" . implode('', $m_rules) . "}";
+            $sg_css = '<style id="mad4b-ssr-slider-geometry-guard" data-no-optimize="1" data-bp-mob="' . $bp_mob . '" data-bp-tab="' . $bp_tab . '">' . implode('', $rules) . '</style>';
+            $html = substr_replace($html, $sg_css, $hpos, 0);
+            $hpos += strlen($sg_css);
+        }
+
         if ($hpos !== false && !str_contains($html, 'mad4b-btf-css-opt-v1')) {
             $html = substr_replace($html, $cv_css, $hpos, 0);
         }
@@ -647,7 +685,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.2;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.4;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
