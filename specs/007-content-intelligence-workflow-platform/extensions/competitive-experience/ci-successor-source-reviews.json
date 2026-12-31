@@ -285,6 +285,24 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "Exact-source CI-only successor updates one verifier pin to the final reviewed rebind blob; the prior base-source check remains unchanged. Existing exact-source and tamper regressions exercise the gate. No permissions, deployments, owner approval or production authority changed."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "d12a385c5ea88efd69e348114add6cb82814683a",
+      "prior_source_blob_sha": "7fdacb5aa0649aadddfbbad849085ab86201ea93",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor adds admin-suite-nav-contract.py verification in the contract step. No permissions, deployments, owner approval, or production authority changed."
     }
   ]
 }
