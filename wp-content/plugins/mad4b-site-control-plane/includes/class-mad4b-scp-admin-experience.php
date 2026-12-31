@@ -177,6 +177,7 @@ final class MAD4B_SCP_Admin_Experience {
 					'mad4b-runtime-components'         => array( 'label' => __( 'Runtime Components', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-runtime-components' ) ),
 					'mad4b-site-promotion'             => array( 'label' => __( 'Site Promotion', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-site-promotion' ) ),
 					'mad4b-operational-remediation'    => array( 'label' => __( 'Operational Remediation', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-operational-remediation' ) ),
+					'mad4b-adaptive-assets'            => array( 'label' => __( 'Adaptive Assets', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-adaptive-assets' ) ),
 				),
 			),
 			'access' => array(

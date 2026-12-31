@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class MAD4B_SCP_Dynamic_Enrichment_Rules {
+class MAD4B_SCP_Dynamic_Enrichment_Rules {
 
 	const OPTION_KEY = 'mad4b_scp_dynamic_enrichment_rules_v1';
 	const MENU_SLUG  = 'mad4b-scp-dynamic-enrichment';
@@ -20,8 +20,7 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 	const NONCE_ACTION = 'mad4b_scp_dyn_enrich_action';
 
 	public static function register() {
-		MAD4B_SCP_Admin_Route_Registry::register( 'mad4b-scp-dynamic-enrichment', 'manage_options' );
-		MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ), 60 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 60 );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_mad4b_scp_dyn_enrich_toggle', array( __CLASS__, 'handle_toggle' ) );
@@ -36,7 +35,7 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 			__( 'Dynamic Enrichment Rules', 'mad4b-scp' ),
 			__( 'Dynamic Enrichment', 'mad4b-scp' ),
 			'manage_options',
-			'mad4b-scp-dynamic-enrichment',
+			self::MENU_SLUG,
 			array( __CLASS__, 'render_page' )
 		);
 	}
@@ -546,6 +545,8 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 					'mad4b-dfsb-environments'     => array( 'label' => __( 'Dynamic SEO Envs', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-dfsb-environments' ) ),
 					'mad4b-market-profiles'       => array( 'label' => __( 'Market Profiles', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-market-profiles' ) ),
 					'mad4b-season-calendar'       => array( 'label' => __( 'Season Calendar', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-season-calendar' ) ),
+					'mad4b-seo-opportunities'     => array( 'label' => __( 'SEO Opportunities', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-seo-opportunities' ) ),
+					'mad4b-company-market-portfolio' => array( 'label' => __( 'Market Portfolio', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-company-market-portfolio' ) ),
 				),
 			),
 			'research' => array(

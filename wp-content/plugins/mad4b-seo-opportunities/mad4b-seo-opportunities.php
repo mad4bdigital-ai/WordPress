@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B SEO Opportunities
  * Description: Site-wide review-only SEO opportunity intelligence. No automatic content jobs or publication.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires PHP: 8.0
  */
 defined('ABSPATH') || exit;
@@ -306,7 +306,7 @@ final class MAD4B_SEO_Opportunities {
     public static function admin():void {
         if(!current_user_can('manage_options'))wp_die('Not allowed');
         $result=self::listing(1,50);
-        echo '<div class="wrap"><h1>SEO Opportunities</h1><p>All published public content. Read-only opportunities; use approved WP-CLI to scan. No automatic Content Jobs or publication.</p>';
+        echo '<div class="wrap"><h1>SEO Opportunities</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-seo-opportunities' ); } echo '<p>All published public content. Read-only opportunities; use approved WP-CLI to scan. No automatic Content Jobs or publication.</p>';
         echo '<p>Open opportunities: <strong>'.(int)$result['total'].'</strong></p><table class="widefat striped"><thead><tr><th>Page</th><th>Opportunity</th><th>Priority</th></tr></thead><tbody>';
         foreach($result['items']as $row)echo '<tr><td><a href="'.esc_url($row['url']).'">'.esc_html($row['title']).'</a><br>'.esc_html($row['post_type']).'</td><td>'.esc_html($row['recommendation']).'</td><td>'.(int)$row['priority'].'</td></tr>';
         echo '</tbody></table></div>';

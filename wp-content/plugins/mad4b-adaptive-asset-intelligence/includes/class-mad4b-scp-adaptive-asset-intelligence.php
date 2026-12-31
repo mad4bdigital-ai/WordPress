@@ -472,6 +472,7 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   if(!current_user_can('manage_options'))wp_die('Forbidden',403);
   $s=self::summary();
   echo '<div class="wrap"><h1>MAD4B Adaptive Asset Intelligence</h1>';
+  if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE ); }
   echo '<p>Company-scoped Staging/Production. The native WordPress source only queues and reports; browser analysis requires a local VPS Worker. No unsolicited external notification delivery.</p>';
   $provider=$s['litespeed_provider'];
   echo '<p><strong>LiteSpeed compatibility:</strong> '.esc_html($provider['mode']??'unavailable').
