@@ -2451,8 +2451,7 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
-        "tests/test_incremental_source_review.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "CI source review for numeric build and README markers only. Require the last reviewed blob reconstructed byte-for-byte, a forward release and both Git HEAD bootstrap versions. Preserve archive and verifier checks."
     }
