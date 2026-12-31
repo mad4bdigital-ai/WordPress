@@ -42899,6 +42899,404 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, and security controls cover context authority sync and route refactoring.",
       "review_rationale": "PR #1353 exact-source review: added register_foreign_recycle_rest_routes() exposing 10 fail-closed REST routes under mad4b/v1/context/* with Policy::can_read/can_write (fallback __return_false), SHA-256 regex/enum arg validation, and confirm_remove gate. Verified by pr1346-readiness-regression-contract.py (PR1346_REGRESSION_PASS)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-assistant-operator-workspace.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-NAV-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Single-line UI navigation render call added to existing admin view; no authority or data mutation change.",
+      "source_blob_sha": "c56b6d9c4cc6ea84187cc0550daadec86f1a0776",
+      "prior_source_blob_sha": "f6e560aa93263f6a5478327ebd25c25203ee29c0",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-admin-ui.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-NAV-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Single-line UI navigation render call added to existing admin view; no authority or data mutation change.",
+      "source_blob_sha": "d04623738af623a025a56884c67244d69ddfb630",
+      "prior_source_blob_sha": "9a3a61c3619c710f7495a6c4fe677c26997d8be9",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "2c09a211271937fa97f5efb39ed5298e8864ae14",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed.",
+      "prior_source_blob_sha": "1676598bbede5e74ed5bd92be324c72acf64dddc"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dfsb-environment-policy.php",
+      "source_blob_sha": "55827048cd873faa9029e543f2531b8cedcb17b5",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B first-party source/risk reviewer for exact original runtime \u2014 CI only",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "deca45f9b18a1218829f2d5fcedd3f7d71e0f1c7"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-firecrawl-crawl-integration-v1.php",
+      "source_blob_sha": "80ff22ee9624dd829cad741be41f6f89aa9c9afe",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B first-party source behavioral reviewer \u2014 CI only",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "7503ef6f6995f85f1a6616b47618d63dd22a4653"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-frontend-impact-priority.php",
+      "source_blob_sha": "ac10b1cd638ddc9576bee53b3b684a149b095c3a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B first-party Frontend Impact Priority live-page evidence reviewer \u2014 source CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Original Platform, Governance, Security and Execution controls cover read-only page evidence and strictly bounded HTTP. It creates no new WordPress writer, SEO translator, automatic publisher or unrestricted external crawl.",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "prior_source_blob_sha": "c999e9a285835db9976750bf21a6f08ce8cb45d6"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-external-providers.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-NAV-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Single-line UI navigation render call added to existing admin view; no authority or data mutation change.",
+      "source_blob_sha": "bbf44f321bb4372116f9e27d2bb7cd4a64af754f",
+      "prior_source_blob_sha": "df55546a6f099f68c3890addb75e71ffc338fc79",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-acceptance.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-NAV-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Single-line UI navigation render call added to existing admin view; no authority or data mutation change.",
+      "source_blob_sha": "75c3a11ee3f9e40b5a0ef3c7a0ef5a864ab7889f",
+      "prior_source_blob_sha": "4d30a9dcffdcbbf87ac701909c1a07ca3fbff72c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php",
+      "source_blob_sha": "fe47bac1277c40e64ff71e788ba912bd18c1a411",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B original first-party provenance and behavioral source reviewer \u2014 CI only",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "e65ba3014b80db38b52574e00283ddc2c69123d0"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-search-console.php",
+      "source_blob_sha": "5171cd12dad7954f1327d53b5e98c5e7ec41099e",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B first-party site-neutral GSC PHP 7.4 compatibility and OAuth scope source reviewer \u2014 CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Current source originally introduced a standalone read-only GSC adapter with existing Google Workspace/MCP rights. This revision replaces five PHP 8-only string operations without changing external OAuth, admin or authorization contracts.",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "prior_source_blob_sha": "bf8ba3c673041489ded19f994fb7dd479cce1947"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-connections-admin-ui.php",
+      "source_blob_sha": "016d2be9d3ae42dd0191820caf9acee9ba43224b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B original first-party provider/UI source reviewer \u2014 CI evidence only",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "722eb41776f7fd8ced445bd141e74e50a5caf473"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-workflow-options.php",
+      "source_blob_sha": "c0a36328118f760528316cc9ebce4e8afa772160",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B nonauthorizing original-source CI reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed.",
+      "prior_source_blob_sha": "27cd65412e45cb8e76fcced056bf50557a72309c"
+    },
+    {
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-components-admin-ui.php",
+      "source_blob_sha": "000dc4c97297cffaebf856aa18cca00b612788d3",
+      "prior_source_blob_sha": "3164e949e9adb4201e64576899ad8fad107cc388"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-season-calendar.php",
+      "source_blob_sha": "d25838c6c718f5f2777224e4ec47014f84796dc7",
+      "control_ids": [
+        "PLATFORM-01",
+        "ADMIN-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B repository source security reviewer; CI evidence only, not the site or Production owner",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "ed9da6be7fcd8426ccdc06742d91f0c5ef7f490b"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-security-forensics.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-NAV-01"
+      ],
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
+      "coverage_reuse_rationale": "Single-line UI navigation render call added to existing admin view; no authority or data mutation change.",
+      "source_blob_sha": "49e007e1eab83d665250cc630dc6f8ffed4785a6",
+      "prior_source_blob_sha": "8e5119e150ced51eb387d99311a1c87e7c604380",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
+      "source_blob_sha": "87459148fde7d24b9edd2169fe64f80284afa444",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "prior_source_blob_sha": "f6d3353558364491fc8496969f7b747173001db2"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
+      "source_blob_sha": "2722a8537ee851d755b66f5f0437042eca21b035",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "prior_source_blob_sha": "5fbd5a2f0a8f0b8dd4fe3b19743d5f2a8efcd755"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-source-hub.php",
+      "source_blob_sha": "4660113488707a374a3d59efa1f1a42303009f4c",
+      "control_ids": [
+        "PLATFORM-01",
+        "ADMIN-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "MAD4B repository source security reviewer; CI evidence only, not the site or Production owner",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "65c4c54961bdf35b45a212fc4b5197d9279bb80b"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-provider-connection.php",
+      "source_blob_sha": "c7d37bbaa658bd85a27e91611fccdd94e2ca50d3",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new grant, expanded control scope or live approval is inferred.",
+      "execution_note": "Exact source 0653d8a48681833f99e3ec42761d96c1413803ea; VPS requests ce1a2356df804bdab237f0a1c75e6923, f2a47d5c86f0434a91be37d582c019fa, d88f46a2c11b431d9e2ab0746f6e19a2, bd3a28bf3d244cb4a1ae836bdf0014aa: relevant isolated regressions passed; no live site mutation.",
+      "prior_source_blob_sha": "389143872bc440cd648dea67d95ed8eb85ba3b96"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-experience.php",
+      "source_blob_sha": "27b461477a5e0eadb87cadd67f83d47a20accc62",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "review_rationale": "PR #1353 exact-source review: single-line render_infra_nav/render_suite_nav UI navigation call guarded by class_exists(); no auth, REST, or state mutation changes.",
+      "owner_role": "Plugin maintainer / automated CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "74f8e25d1b5073387ac87d4f0067760d89258955"
     }
   ],
   "code_change_rules": {
