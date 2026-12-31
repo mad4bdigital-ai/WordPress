@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Content Hub (Central Controller)
  * Description: Central-only candidate discovery and cost-safe tenant pricing simulation.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;

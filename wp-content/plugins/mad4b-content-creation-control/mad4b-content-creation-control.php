@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Content Creation Control Bridge
  * Description: Central ContentJob inspection, governed first-party intake, native company assignment and event-scoped review backlog.
- * Version: 0.2.11
+ * Version: 0.2.12
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
