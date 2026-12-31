@@ -1,0 +1,18 @@
+{
+  "contract": "mad4b.journey-css-static-related-editor-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+  "prior_source_blob_sha": "1b51dbc2329b96ba5da21f8e3899d03befe3e5b9",
+  "prior_source_review": "docs/release-coverage/pr1311-tour-highlights-css-portability-successor-20261221.json",
+  "prior_source_review_sha256": "b8a90b718504092f029dd4fddae17e68a983246aefd7738ca26c964e6870e320",
+  "current_source_blob_sha": "72c256a4f24083f61df6cf49f86461561cd63632",
+  "current_source_sha256": "2e06596c54b3bf456e9ebbe4b509dfe79c7a62b3799634864239589de1bc44e7",
+  "current_source_bytes": 34028,
+  "authorizing": false,
+  "production_authorized": false,
+  "live_evidence_required": true,
+  "regression_tests": [
+    "tests/test_tour_highlights_css_semantic_slots.py",
+    "tests/test_tour_highlights_source_delta.py"
+  ],
+  "review_summary": "Additive CI-only exact CSS successor from pr1311 portability review. Only change is switching .jd-v2.tour-journey--split .tour-journey-related-editor from position:sticky;top:96px to position:static while keeping align-self:start and all semantic slot rules intact. No Production authority granted."
+}

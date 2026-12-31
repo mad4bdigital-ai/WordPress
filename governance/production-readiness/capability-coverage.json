@@ -42778,6 +42778,45 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Exact additive bootstrap wiring vs 848bc665b6d1c15711f0468e41c8fda26a57b32a: loads bounded ID->Title/Name entity label enricher and registers Dynamic Enrichment Rules & Gate Policies (manage_options submenu registered through MAD4B_SCP_Admin_Route_Registry). Historical pins and fail-closed gates remain untouched.",
       "review_rationale": "CI-only exact normalized 0.4.214 bootstrap blob review for entity label enricher and Dynamic Enrichment wiring in mad4b-site-control-plane.php; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "72c256a4f24083f61df6cf49f86461561cd63632",
+      "prior_source_blob_sha": "1b51dbc2329b96ba5da21f8e3899d03befe3e5b9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_css_semantic_slots.py",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "CI-only exact CSS successor changing only .tour-journey-related-editor position from sticky;top:96px to static; pr1311 historical certificate preserved unchanged. No Production authority.",
+      "review_rationale": "CI-only exact CSS successor changing only .tour-journey-related-editor position from sticky;top:96px to static; pr1311 historical certificate preserved unchanged. No Production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-v1.php",
+      "source_blob_sha": "3048942725a70370352f1d222ec92eb386142d6d",
+      "prior_source_blob_sha": "37794313c7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "UI-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "CI-only exact PHP successor adding read-only helper is_inside_related_group():bool inspecting self::$relatedGroupStack; pr814 historical certificate preserved unchanged. No Production authority.",
+      "review_rationale": "CI-only exact PHP successor adding read-only helper is_inside_related_group():bool inspecting self::$relatedGroupStack; pr814 historical certificate preserved unchanged. No Production authority."
     }
   ],
   "code_change_rules": {

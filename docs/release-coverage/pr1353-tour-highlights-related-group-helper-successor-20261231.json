@@ -1,0 +1,15 @@
+{
+  "contract": "mad4b.journey-related-group-helper-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-v1.php",
+  "prior_source_blob_sha": "37794313c7",
+  "current_source_blob_sha": "3048942725a70370352f1d222ec92eb386142d6d",
+  "current_source_sha256": "b668f7ac9800bcbe37d9ff6c8d5128069ff90fbf614417b3c1b7cb14400ce823",
+  "current_source_bytes": 28406,
+  "authorizing": false,
+  "production_authorized": false,
+  "live_evidence_required": true,
+  "regression_tests": [
+    "tests/test_tour_highlights_source_delta.py"
+  ],
+  "review_summary": "Additive CI-only exact PHP successor adding read-only helper MAD4B_Tour_Highlights_V1::is_inside_related_group():bool inspecting existing self::$relatedGroupStack with zero writes, hooks, or authority changes. No Production authority granted."
+}

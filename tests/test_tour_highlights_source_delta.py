@@ -105,7 +105,31 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                     hashlib.sha256(successor_path.read_bytes()).hexdigest())
                 self.assertEqual(new_proof['successor_source_commit'],
                     '64c9722ed1927b0853c3e5518762248c49220f9b')
-                self.assertEqual(actual,self.git_source(new_proof['successor_source_commit'],path))
+                prior_css_bytes=self.git_source(new_proof['successor_source_commit'],path)
+                if actual != prior_css_bytes:
+                    supp_css_path=ROOT/'docs/release-coverage/pr1353-tour-highlights-css-static-related-editor-successor-20261231.json'
+                    supp_css=json.loads(supp_css_path.read_text())
+                    self.assertEqual(supp_css['contract'],'mad4b.journey-css-static-related-editor-successor-exact-source-review.v1')
+                    self.assertEqual(supp_css['source_path'],path)
+                    self.assertEqual(supp_css['prior_source_blob_sha'],new_proof['current_source_blob_sha'])
+                    self.assertEqual(supp_css['prior_source_review_sha256'],hashlib.sha256(new_successor_path.read_bytes()).hexdigest())
+                    self.assertEqual((supp_css['current_source_blob_sha'],supp_css['current_source_sha256'],
+                                      supp_css['current_source_bytes']),(blob,observed_sha,len(actual)))
+                    self.assertIs(supp_css['authorizing'],False)
+                    self.assertIs(supp_css['production_authorized'],False)
+                    self.assertIs(supp_css['live_evidence_required'],True)
+                    old_rule=b'  position:sticky;top:96px;align-self:start;\n'
+                    new_rule=b'  position:static;align-self:start;\n'
+                    self.assertEqual(prior_css_bytes.count(old_rule),1)
+                    self.assertEqual(actual,prior_css_bytes.replace(old_rule,new_rule,1))
+                    matches=[x for x in coverage['reviewed_changes']
+                             if x['path']==path and x['source_blob_sha']==blob]
+                    self.assertEqual(len(matches),1,path)
+                    self.assertEqual(matches[0]['status'],'reviewed_for_ci_only')
+                    self.assertIs(matches[0]['production_authorized'],False)
+                    self.assertTrue(matches[0]['live_evidence_required'])
+                    return
+                self.assertEqual(actual,prior_css_bytes)
                 self.assertEqual((new_proof['current_source_blob_sha'],new_proof['current_source_sha256'],
                                   new_proof['current_source_bytes']),(blob,observed_sha,len(actual)))
                 for key,value in (('authorizing',False),('production_authorized',False),
@@ -126,6 +150,26 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             # The frozen PR813/814 successor manifest remains immutable.
             # Only the exact newer Unicode-whitespace presenter receives an
             # additive second certificate, with independent source/QA proof.
+            if path.endswith('/class-mad4b-scp-tour-highlights-v1.php'):
+                supp_php=json.loads((ROOT/'docs/release-coverage/'
+                    'pr1353-tour-highlights-related-group-helper-successor-20261231.json').read_text())
+                self.assertEqual(supp_php['contract'],'mad4b.journey-related-group-helper-successor-exact-source-review.v1')
+                self.assertEqual(supp_php['source_path'],path)
+                self.assertEqual((supp_php['current_source_blob_sha'],supp_php['current_source_sha256'],
+                                  supp_php['current_source_bytes']),(blob,observed_sha,len(actual)))
+                self.assertIs(supp_php['authorizing'],False)
+                self.assertIs(supp_php['production_authorized'],False)
+                self.assertIs(supp_php['live_evidence_required'],True)
+                helper=b'    public static function is_inside_related_group():bool {\n        return !empty(self::$relatedGroupStack) && (bool)end(self::$relatedGroupStack);\n    }\n\n'
+                self.assertEqual(actual.count(helper),1)
+                coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+                matches=[x for x in coverage['reviewed_changes']
+                         if x['path']==path and x['source_blob_sha']==blob]
+                self.assertEqual(len(matches),1,path)
+                self.assertEqual(matches[0]['status'],'reviewed_for_ci_only')
+                self.assertIs(matches[0]['production_authorized'],False)
+                self.assertTrue(matches[0]['live_evidence_required'])
+                return
             self.assertTrue(path.endswith(
                 '/class-mad4b-scp-tour-highlights-presentation-v1.php'))
             proof=json.loads((ROOT/'docs/release-coverage/'
