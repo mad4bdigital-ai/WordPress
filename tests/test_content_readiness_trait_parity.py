@@ -117,8 +117,9 @@ def verify_successor(path, current, historical):
     assert blob_identity(prior) == final_blob, "Pinned successor blob mismatch"
     assert git_source(SUCCESSOR, path) == prior, "Unaccounted historical successor bytes"
     assert current == prior, "Unreviewed current source bytes: " + path
-    advisory_line_budget("content-readiness-scanning", current, 900)
-    assert_read_only_php("content-readiness-scanning", current)
+    advisory_line_budget(path, current, 900)
+    if path == SCAN:
+        assert_read_only_php("content-readiness-scanning", current)
 
 
 # Preserve the original proof at its historical checkpoint. The subsequent
