@@ -25,6 +25,7 @@ CHECKS = [
     ("feature007_inherited_review", [sys.executable, "tests/test_feature007_inherited_source_review.py"]),
     ("g9_delivery_contract", [sys.executable, "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"]),
     ("admin_suite_nav_contract", [sys.executable, "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-contract.py"]),
+    ("capability_blob_drift", [sys.executable, "tools/check_capability_blob_drift.py"]),
 ]
 
 

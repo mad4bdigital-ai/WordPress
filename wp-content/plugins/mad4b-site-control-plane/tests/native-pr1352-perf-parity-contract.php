@@ -138,12 +138,19 @@ pr1352_assert( $report['checks']['image_delivery_hygiene']['ok'] === false, 'tru
 MAD4B_SCP_Perf_Parity_Audit::ensure_cron();
 MAD4B_SCP_Perf_Parity_Audit::ensure_cron();
 pr1352_assert( count( $GLOBALS['pr1352_schedule_calls'] ) === 1, 'daily cron registration must be idempotent' );
-pr1352_assert( $GLOBALS['pr1352_schedule_calls'][0] === array( 'daily', 'mad4b_scp_perf_parity_audit_cron' ), 'cron hook and recurrence must match' );
+pr1352_assert( $GLOBALS['pr1352_schedule_calls'][0] === array( 'hourly', 'mad4b_scp_perf_parity_audit_cron' ), 'cron hook and recurrence must match' );
 
 MAD4B_SCP_Perf_Parity_Audit::register_rest();
-pr1352_assert( count( $GLOBALS['pr1352_routes'] ) === 2, 'both protected read routes should be registered' );
+pr1352_assert( count( $GLOBALS['pr1352_routes'] ) === 3, 'two protected GET routes and POST auto-heal route should be registered' );
+$expected_methods = array(
+	'/perf-parity'           => 'GET',
+	'/perf-parity/last'      => 'GET',
+	'/perf-parity/auto-heal' => 'POST',
+);
 foreach ( $GLOBALS['pr1352_routes'] as $route ) {
-	pr1352_assert( $route[2]['methods'] === 'GET', 'audit routes must remain GET-only' );
+	$path = $route[1];
+	pr1352_assert( isset( $expected_methods[ $path ] ), 'unexpected REST route registered: ' . $path );
+	pr1352_assert( $route[2]['methods'] === $expected_methods[ $path ], 'unexpected HTTP method for route: ' . $path );
 	pr1352_assert( $route[2]['permission_callback'] === array( 'MAD4B_SCP_Perf_Parity_Audit', 'can_manage' ), 'REST routes must use manage_options permission callback' );
 }
 $GLOBALS['pr1352_can_manage'] = false;

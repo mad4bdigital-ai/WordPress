@@ -172,6 +172,13 @@ $disabled=$c::ensure_content_actor($oauth);
 owner_check(is_wp_error($disabled) &&MAD4B_SCP_Agent_Registry::$lookups===1,
  'Explicit write scope still observes production environment deny before any actor provisioning');
 $GLOBALS['mock_environment']='staging';
+MAD4B_SCP_Policy::$gate=[
+ 'effective'=>true,
+ 'environment'=>'staging',
+ 'site_profile_configured'=>true,
+ 'site_profile_governed_write_ready'=>true,
+ 'explicit_kill_switch'=>false,
+];
 foreach(['unreadable',1,new stdClass(),new WP_Error('db_error')] as $unknown_binding){
  MAD4B_SCP_Agent_Registry::$binding=$unknown_binding;
  MAD4B_SCP_Agent_Registry::$created=0;
