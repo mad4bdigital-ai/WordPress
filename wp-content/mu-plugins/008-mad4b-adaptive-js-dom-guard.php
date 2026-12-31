@@ -1,0 +1,136 @@
+<?php
+/**
+ * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
+ * Version: 1.0.0
+ * Description: Self-discovering, fail-closed JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
+ */
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+add_action('template_redirect', static function (): void {
+    if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) {
+        return;
+    }
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        return;
+    }
+    if (is_user_logged_in()) {
+        return;
+    }
+    if (function_exists('is_cart') && is_cart()) return;
+    if (function_exists('is_checkout') && is_checkout()) return;
+    if (function_exists('is_account_page') && is_account_page()) return;
+    if (get_option('mad4b_perf_js_auto_defer_v1', 'on') !== 'on') {
+        return;
+    }
+
+    $keep_sync_default = [
+        'jquery-core',
+        'jquery.min.js',
+        '/jquery.js',
+        'jquery-migrate',
+        'wp-polyfill',
+        'regenerator-runtime',
+        'wp-hooks',
+        'wp-i18n',
+        'elementor-webpack-runtime',
+        'webpack.runtime',
+        'jquery-ui-core',
+        'ui/core.min.js',
+        'js.stripe.com',
+        'paypal.com/sdk',
+        'recaptcha',
+        'turnstile',
+        'challenges.cloudflare',
+    ];
+    $extra_keep = get_option('mad4b_perf_js_keep_sync_v1', []);
+    if (is_array($extra_keep)) {
+        $keep_sync_default = array_values(array_unique(array_merge($keep_sync_default, array_filter(array_map('strval', $extra_keep)))));
+    }
+
+    ob_start(static function (string $html) use ($keep_sync_default): string {
+        if (strlen($html) < 512 || stripos($html, '<html') === false) {
+            return $html;
+        }
+        $auto_deferred = 0;
+        $kept_sync = 0;
+
+        // Protect <noscript> and <template> blocks while scanning all <script src="..."> tags
+        $new_html = preg_replace_callback(
+            '#<noscript\b[^>]*>.*?</noscript>|<template\b[^>]*>.*?</template>|<script\b([^>]*)>#is',
+            static function (array $m) use ($keep_sync_default, &$auto_deferred, &$kept_sync): string {
+                $full = $m[0];
+                if (stripos($full, '<noscript') === 0 || stripos($full, '<template') === 0) {
+                    return $full;
+                }
+                $attrs = $m[1] ?? '';
+                if ($attrs === '' || !preg_match('#\bsrc\s*=#i', $attrs)) {
+                    return $full;
+                }
+                if (preg_match('#\b(?:defer|async|data-no-defer)\b#i', $attrs)) {
+                    return $full;
+                }
+                if (preg_match('#\btype\s*=\s*[\'"]?module\b#i', $attrs)) {
+                    return $full;
+                }
+                if (preg_match('#data-cfasync\s*=\s*[\'"]?false\b#i', $attrs)) {
+                    $kept_sync++;
+                    return $full;
+                }
+                foreach ($keep_sync_default as $needle) {
+                    if ($needle !== '' && stripos($attrs, $needle) !== false) {
+                        $kept_sync++;
+                        return $full;
+                    }
+                }
+                $auto_deferred++;
+                return '<script defer data-mad4b-js-defer="auto"' . $attrs . '>';
+            },
+            $html
+        );
+        if (is_string($new_html)) {
+            $html = $new_html;
+        }
+
+        // Dynamic heavy-DOM detection & zero-:has() containment for massive tour/archive pages
+        $dom_tags = (int) preg_match_all('#<[a-zA-Z]#', $html);
+        $heavy_cv = 0;
+        if ($dom_tags > 4500 && stripos($html, 'mad4b-heavy-dom-cv-v1') === false) {
+            $heavy_cv = 1;
+            $heavy_css = '<style id="mad4b-heavy-dom-cv-v1" data-no-optimize="1">'
+                . '.elementor-accordion-item:nth-child(n+3),'
+                . '.jet-accordion__item:nth-child(n+3),'
+                . '.jet-toggle:nth-child(n+3),'
+                . '.mad4b-itinerary-day:nth-child(n+3),'
+                . '.comment-list>li:nth-child(n+4)'
+                . '{content-visibility:auto;contain-intrinsic-size:auto 240px}'
+                . '</style>';
+            $hpos = stripos($html, '</head>');
+            if ($hpos !== false) {
+                $html = substr_replace($html, $heavy_css, $hpos, 0);
+            }
+
+            // Record heavy route in bounded object-cache ring (max 25 routes, zero DB bloat)
+            $req_path = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+            if ($req_path !== '' && strpos($req_path, '/wp-') !== 0 && function_exists('wp_cache_get')) {
+                $ring = wp_cache_get('heavy_dom_routes', 'mad4b_perf_telemetry_v1');
+                if (!is_array($ring)) {
+                    $ring = [];
+                }
+                $ring[$req_path] = ['dom_tags' => $dom_tags, 'bytes' => strlen($html), 'ts' => time()];
+                if (count($ring) > 25) {
+                    uasort($ring, static fn($a, $b) => ($b['dom_tags'] ?? 0) <=> ($a['dom_tags'] ?? 0));
+                    $ring = array_slice($ring, 0, 25, true);
+                }
+                wp_cache_set('heavy_dom_routes', $ring, 'mad4b_perf_telemetry_v1', 86400);
+            }
+        }
+
+        if (!headers_sent()) {
+            header('X-MAD4B-JS-Guard: v1.0;auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+        }
+        return $html;
+    });
+}, 2);

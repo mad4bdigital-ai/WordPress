@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.4.0
+ * Version: 2.5.0
  */
 defined('ABSPATH') || exit;
 
@@ -355,23 +355,30 @@ add_action('template_redirect', static function (): void {
             }
         }
 
-        // 6b. Device-aware, self-discovering async CSS defer (<head> + ALL <body> stylesheets)
+        // 6b. Self-discovering allowlist CSS auto-classifier (zero manual defer lists!)
         $deferred_head = 0;
         $deferred_body = 0;
         if (get_option('mad4b_perf_css_defer_head_v1', 'on') === 'on') {
             $is_mob = function_exists('wp_is_mobile') && wp_is_mobile();
             $is_ar  = (bool) preg_match('#<html\b[^>]*\blang=[\'"]ar#i', substr($html, 0, 1200));
-            $defer_patterns = [
-                'swiper.min.css', 'e-swiper', 'widget-icon-list.min.css', 'custom-widget-icon-list.min.css',
-                'custom-jet-blocks.css', 'jet-blog', 'fluent-forms', 'fluentform', 'wc-blocks',
-                'nested-tabs', 'shapes.min.css', 'animated-headline', 'astra-addon',
+            $default_keep = [
+                'astra-theme-css',
+                'mad4b-core-static',
+                'elementor-frontend',
+                'elementor-post-',
+                'company-header-context-controls',
+                'company-native-mobile-navigation',
+                'mad4b-header-tour-ux',
+                'hfe-nav-menu-widget',
+                'tour-rate-native-display',
+                'shared-presentation-price-first',
             ];
-            if ($is_mob) {
-                $defer_patterns[] = 'widget-mega-menu';
-                $defer_patterns[] = 'hfe-mega-menu';
-                if (!$is_ar) {
-                    $defer_patterns[] = 'cairo.css';
-                }
+            if ($is_ar) {
+                $default_keep[] = 'cairo.css';
+            }
+            $extra_keep = get_option('mad4b_perf_css_keep_sync_v1', []);
+            if (is_array($extra_keep)) {
+                $default_keep = array_values(array_unique(array_merge($default_keep, array_filter(array_map('strval', $extra_keep)))));
             }
             $hpos = stripos($html, '</head>');
             if ($hpos !== false) {
@@ -379,21 +386,25 @@ add_action('template_redirect', static function (): void {
                 $rest = substr($html, $hpos);
                 $head_new = preg_replace_callback(
                     '#<noscript\b[^>]*>.*?</noscript>|<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
-                    static function (array $m) use ($defer_patterns, &$deferred_head): string {
+                    static function (array $m) use ($default_keep, $is_mob, &$deferred_head): string {
                         $tag = $m[0];
                         if (stripos($tag, '<noscript') === 0) return $tag;
                         if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false || stripos($tag, 'onload=') !== false) {
                             return $tag;
                         }
-                        foreach ($defer_patterns as $pat) {
-                            if (stripos($tag, $pat) !== false) {
-                                $deferred_head++;
-                                $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
-                                if (!is_string($t)) return $tag;
-                                return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'">';
+                        // Mobile never needs desktop mega-menu CSS blocking initial paint
+                        $force_mob_defer = $is_mob && (stripos($tag, 'mega-menu') !== false);
+                        if (!$force_mob_defer) {
+                            foreach ($default_keep as $keep) {
+                                if ($keep !== '' && stripos($tag, $keep) !== false) {
+                                    return $tag;
+                                }
                             }
                         }
-                        return $tag;
+                        $deferred_head++;
+                        $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
+                        if (!is_string($t)) return $tag;
+                        return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'" data-mad4b-css-defer="auto">';
                     },
                     $head
                 );
@@ -469,7 +480,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.4;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.5;mode=auto_allowlist;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
