@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.9.0
+ * Version: 2.9.2
  */
 defined('ABSPATH') || exit;
 
@@ -461,7 +461,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'dfsb'                    => ['dfsb-container-background'],
+                        'etg-dfsb'                => ['etg-dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
@@ -501,8 +501,8 @@ add_action('template_redirect', static function (): void {
                             if (stripos($tag, 'data-no-defer') === false && (stripos($tag, 'mad4b-bundle-') !== false || stripos($tag, 'mad4b-body-consolidated') !== false)) {
                                 foreach ($default_keep as $keep) {
                                     if ($keep !== '' && stripos($tag, $keep) !== false) {
-                                        $p = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
-                                        $p = preg_replace('#\s+onload=[\'"][^\'"]*[\'"]#i', '', (string) $p);
+                                        $p = preg_replace('#\s+media=(?:"[^"]*"|\'[^\']*\')#i', '', $tag);
+                                        $p = preg_replace('#\s+onload=(?:"[^"]*"|\'[^\']*\')#i', '', (string) $p);
                                         $p = rtrim(substr((string) $p, 0, -1), " \t\r\n/") . ' media="all" data-mad4b-bundle-promoted="1">';
                                         return $p;
                                     }
@@ -604,8 +604,50 @@ add_action('template_redirect', static function (): void {
             $html = substr_replace($html, $cv_css, $hpos, 0);
         }
 
+        // Single-page / mobile-layout runtime guard: never defer mobile-layout runtime CSS or tour template layout CSS
+        $is_single_or_mob_rt = (stripos($html, 'data-mad4b-mobile-layout-runtime="1"') !== false)
+            || (stripos($html, 'elementor-location-single') !== false)
+            || (stripos($html, 'single-tours') !== false);
+        if ($is_single_or_mob_rt) {
+            $html = preg_replace_callback(
+                '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
+                static function (array $mm): string {
+                    $t = $mm[0];
+                    if (stripos($t, 'media="print"') === false && stripos($t, "media='print'") === false) {
+                        return $t;
+                    }
+                    if (stripos($t, 'data-mad4b-mobile-layout-runtime') !== false
+                        || stripos($t, 'mad4b-tour-toc-native-') !== false
+                        || stripos($t, 'mad4b-bundle-templates-') !== false
+                        || stripos($t, 'mobile-layout.css') !== false) {
+                        $p = preg_replace('#\s+media=(?:"[^"]*"|\'[^\']*\')#i', '', $t);
+                        $p = preg_replace('#\s+onload=(?:"[^"]*"|\'[^\']*\')#i', '', (string) $p);
+                        $p = preg_replace('#\s+data-mad4b-css-defer=(?:"[^"]*"|\'[^\']*\')#i', '', (string) $p);
+                        return rtrim(substr((string) $p, 0, -1), " \t\r\n/") . ' media="all" data-mad4b-single-promoted="1">';
+                    }
+                    return $t;
+                },
+                $html
+            ) ?? $html;
+        }
+
+        // Self-healing critical state guard: JSF hidden checkbox input (missing from some mobile vendor bundles) + FX view safety
+        $guard_css = '';
+        if (stripos($html, 'jet-checkboxes-list__input') !== false && stripos($html, 'mad4b-jsf-cb-guard') === false) {
+            $guard_css .= '.jet-checkboxes-list .jet-checkboxes-list__item .jet-checkboxes-list__input{outline:0;visibility:hidden;margin:0;float:left;font-size:inherit;width:0;height:0;display:none!important}';
+        }
+        if (stripos($html, 'class="m4-money"') !== false) {
+            $guard_css .= '.m4-money>.m4-unit{display:none!important}.m4-money[data-m4-view="base"]>.m4-default{display:inline!important}.m4-money[data-m4-view="USD"]>.m4-USD{display:inline!important}.m4-money[data-m4-view="EUR"]>.m4-EUR{display:inline!important}.m4-money[data-m4-view="GBP"]>.m4-GBP{display:inline!important}.m4-money[data-m4-view="EGP"]>.m4-EGP{display:inline!important}';
+        }
+        if ($guard_css !== '' && stripos($html, 'id="mad4b-jsf-cb-guard"') === false) {
+            $hp = stripos($html, '</head>');
+            if ($hp !== false) {
+                $html = substr_replace($html, '<style id="mad4b-jsf-cb-guard" data-no-optimize="1">' . $guard_css . '</style>', $hp, 0);
+            }
+        }
+
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.2;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });

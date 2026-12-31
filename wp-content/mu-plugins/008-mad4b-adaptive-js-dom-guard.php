@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
- * Version: 1.4.0
+ * Version: 1.5.1
  * Description: Self-discovering, device-aware, inline-dependency-safe JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
  */
 if (!defined('ABSPATH')) {
@@ -40,6 +40,12 @@ add_action('template_redirect', static function (): void {
         'wp-hooks',
         'wp-i18n',
         'elementor-webpack-runtime',
+        'id="elementor-frontend-js"',
+        "id='elementor-frontend-js'",
+        'id="elementor-frontend-modules-js"',
+        'id="elementor-pro-frontend-js"',
+        'mad4b-elementor-anchor-coalesced-',
+        'id="jet-plugins-js"',
         'webpack.runtime',
         'jquery-ui-core',
         'ui/core.min.js',
@@ -72,6 +78,8 @@ add_action('template_redirect', static function (): void {
         $auto_deferred = 0;
         $kept_sync = 0;
         $dep_keep = 0;
+        $undelayed = 0;
+        $undelay_needles = [];
 
         // Self-discovering inline-script global dependency scanner
         if ($inline_dep_guard) {
@@ -127,6 +135,53 @@ add_action('template_redirect', static function (): void {
                     $dep_map['Swiper'] = [
                         'elementor/assets/lib/swiper/v8/swiper.min.js',
                     ];
+                }
+                // Universal (Mobile + Desktop) DOM-driven un-delay guard for text/mad4b-delay scripts
+                $undelay_dom_map = [
+                    'jet-listing-grid' => [
+                        'jet-engine/assets/js/frontend/frontend.js',
+                        'jet-engine/assets/lib/slick/slick.min.js',
+                        'elementor/assets/lib/swiper/v8/swiper.min.js',
+                        'wp-includes/js/imagesloaded.min.js',
+                        'jet-engine/assets/lib/macy/macy.js',
+                    ],
+                    'swiper' => [
+                        'elementor/assets/lib/swiper/v8/swiper.min.js',
+                        'jet-woo-product-gallery/assets/lib/swiper/swiper.min.js',
+                    ],
+                    'jet-smart-filters' => [
+                        'jet-engine/assets/js/frontend/modules/jet-smart-filters.js',
+                        'jet-engine/assets/js/frontend/modules/calendar.js',
+                        'dynamic-filter-seo-bridge/assets/js/ajax-filter-state.js',
+                        'dynamic-filter-seo-bridge/assets/js/ajax-taxonomy-reconcile.js',
+                        'dynamic-filter-seo-bridge/assets/js/jsf-native-rebind.js',
+                    ],
+                    'etg-dfsb-container-background' => [
+                        'dynamic-filter-seo-bridge/assets/js/container-dynamic-background.js',
+                    ],
+                    'uael-' => [
+                        'ultimate-elementor/assets/min-js/uael-frontend.min.js',
+                        'ultimate-elementor/assets/lib/isotope/isotope.min.js',
+                        'ultimate-elementor/assets/lib/jquery-element-resize/jquery_resize.min.js',
+                    ],
+                    'jet-elements' => [
+                        'jet-elements/assets/js/jet-elements.min.js',
+                    ],
+                    'jet-blocks' => [
+                        'jet-blocks/assets/js/jet-blocks.min.js',
+                    ],
+                    'jet-tabs' => [
+                        'jet-tabs/assets/js/jet-tabs-frontend.min.js',
+                    ],
+                ];
+                foreach ($undelay_dom_map as $u_marker => $u_needles) {
+                    if (stripos($html, $u_marker) !== false) {
+                        foreach ($u_needles as $u_n) {
+                            if (!in_array($u_n, $undelay_needles, true)) {
+                                $undelay_needles[] = $u_n;
+                            }
+                        }
+                    }
                 }
                 // Universal (Mobile + Desktop) DOM-driven filter/calendar/rebind JS guard
                 $univ_dom_js_map = [
@@ -198,13 +253,36 @@ add_action('template_redirect', static function (): void {
         // Protect <noscript> and <template> blocks while scanning all <script src="..."> tags
         $new_html = preg_replace_callback(
             '#<noscript\b[^>]*>.*?</noscript>|<template\b[^>]*>.*?</template>|<script\b([^>]*)>#is',
-            static function (array $m) use ($keep_sync_default, &$auto_deferred, &$kept_sync): string {
+            static function (array $m) use ($keep_sync_default, $undelay_needles, &$auto_deferred, &$kept_sync, &$undelayed): string {
                 $full = $m[0];
                 if (stripos($full, '<noscript') === 0 || stripos($full, '<template') === 0) {
                     return $full;
                 }
                 $attrs = $m[1] ?? '';
-                if ($attrs === '' || !preg_match('#\bsrc\s*=#i', $attrs)) {
+                if ($attrs === '') {
+                    return $full;
+                }
+                if (stripos($attrs, 'text/mad4b-delay') !== false && preg_match('#\bdata-mad4b-src\s*=\s*([\'"])(.*?)\1#i', $attrs, $dm)) {
+                    $d_src = $dm[2];
+                    $should_undelay = false;
+                    foreach ($undelay_needles as $u_n) {
+                        if ($u_n !== '' && stripos($d_src, $u_n) !== false) {
+                            $should_undelay = true;
+                            break;
+                        }
+                    }
+                    if ($should_undelay) {
+                        $restored = preg_replace('#\s+type\s*=\s*([\'"])text/mad4b-delay\1#i', '', $attrs);
+                        $restored = preg_replace('#\bdata-mad4b-src\s*=#i', 'src=', (string) $restored, 1);
+                        if (!preg_match('#\b(?:defer|async)\b#i', (string) $restored)) {
+                            $restored = ' defer' . $restored;
+                        }
+                        $undelayed++;
+                        return '<script data-mad4b-undelayed="1"' . $restored . '>';
+                    }
+                    return $full;
+                }
+                if (!preg_match('#\bsrc\s*=#i', $attrs)) {
                     return $full;
                 }
                 if (preg_match('#\b(?:defer|async|data-no-defer)\b#i', $attrs)) {
@@ -268,7 +346,7 @@ add_action('template_redirect', static function (): void {
 
         if (!headers_sent()) {
             $mode = $is_mob ? 'mobile_dep_guard' : 'desktop_dep_guard';
-            header('X-MAD4B-JS-Guard: v1.4;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+            header('X-MAD4B-JS-Guard: v1.5.1;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';undelayed=' . $undelayed . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
         }
         return $html;
     });
