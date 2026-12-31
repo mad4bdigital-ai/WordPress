@@ -109,8 +109,9 @@ add_action('wp_head', static function (): void {
     $muted_aa = mad4b_a11y_darken_same_hue('#9FA1AC', '#F9F7F5', 4.60);
     $css = ":root{--mad4b-aa-link:{$link_aa};--mad4b-aa-accent:{$accent_aa};--mad4b-aa-muted:{$muted_aa}}"
          . "a.jet-listing-dynamic-link__link,a.jet-listing-dynamic-terms__link{color:var(--mad4b-aa-link)}"
-         . ".elementor-element-4bb9a68 .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-muted)}"
-         . ".elementor-39895 .elementor-element-a5bdf01 .jet-listing-dynamic-terms__link,.elementor-39895 .elementor-element-b76e755 .jet-listing-dynamic-terms__link,.elementor-39900 .elementor-element-a5bdf01 .jet-listing-dynamic-terms__link,.elementor-39900 .elementor-element-b76e755 .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-accent)}";
+         . ".mad4b-a11y-muted .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-muted)}"
+         . ".mad4b-a11y-accent .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-accent)}"
+         . (string) apply_filters("mad4b_a11y_contrast_extra_css", (string) get_option("mad4b_a11y_extra_selectors_css_v1", ""));
     echo '<style id="mad4b-a11y-contrast-v1" data-no-optimize="1">' . $css . '</style>' . "
 ";
 }, 99);

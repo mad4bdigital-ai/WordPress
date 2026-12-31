@@ -23,8 +23,9 @@
     note:'Disposizioni indicative; categoria, nave e disponibilità da confermare.'}
  };
  const t=copy[lang]||copy.en;
- const nativeClass='.elementor-element-a6f421b';
- const gridClass='.elementor-element-e6f341a';
+ const unitCfg=window.MAD4BUnitPreviewConfig||{};
+ const nativeClass=unitCfg.nativeSelector||'.mad4b-unit-host';
+ const gridClass=unitCfg.gridSelector||'.mad4b-unit-grid';
  function nestDemoInActualProperty(){
   const sample=document.getElementById('mad4b-staging-units-sample');
   if(!sample)return;

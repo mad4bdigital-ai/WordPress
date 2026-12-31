@@ -10,7 +10,10 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
  const KEY='mad4b_unit_quickview';
  const MAX_RELATIONS=120;
  public static function source():bool {
-  return untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com';
+  $opt=apply_filters('mad4b_unit_qv_bridge_enabled',get_option('mad4b_unit_qv_bridge_enabled',null));
+  if($opt!==null)return in_array($opt,[true,1,'1','on','yes'],true);
+  $env=function_exists('wp_get_environment_type')?wp_get_environment_type():'production';
+  return in_array($env,['staging','development','local'],true);
  }
  public static function numeric($v):int {
   if(!is_scalar($v)||is_bool($v)||!preg_match('/^[1-9][0-9]{0,10}$/D',(string)$v))return 0;
@@ -262,28 +265,28 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
    .'.mad4b-unit-frame-content{max-width:1050px;margin:0 auto;padding:clamp(12px,2vw,24px)}'
    .'.mad4b-unit-frame-kicker{font-size:12px;font-weight:700;color:#b28b4d;margin-bottom:8px}'
    .'.mad4b-unit-frame-content h2{font-family:inherit;font-size:clamp(20px,2.5vw,30px);margin:4px 0 14px;color:#153c4b}'
-   .'.mad4b-unit-frame-content .elementor-37527{max-width:100%}'
-   .'.mad4b-unit-frame-content .elementor-element-a938df0{display:none!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-root{max-width:100%}'
+   .'.mad4b-unit-frame-content .mad4b-qv-hide{display:none!important}'
    .'.mad4b-unit-frame-content .jet-listing-not-found{display:none!important}'
    .'.mad4b-unit-frame-footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:22px 0}'
    .'.mad4b-unit-frame-select{border:1px solid #174a55;background:#174a55;border-radius:9px;padding:12px 18px;min-height:44px;color:white;font-size:15px;font-weight:700;cursor:pointer}'
    .'.mad4b-unit-frame-select:focus-visible{outline:3px solid #b48d50;outline-offset:3px}'
    .'.mad4b-unit-frame-status{font-size:13px;color:#624e25}'
    .'.mad4b-unit-frame-qa{padding:9px 0;margin:0 0 16px;border-bottom:1px solid #e6e9eb;font-size:12px;line-height:1.55;color:#5a7077}'
-   .'.mad4b-unit-frame-content .elementor-element-60139ae{display:none!important}'
-   .'.mad4b-unit-frame-content .elementor-element-775c04f{min-width:0!important;overflow:hidden;border-radius:12px}'
-   .'.mad4b-unit-frame-content .elementor-element-9286b3b{min-height:240px!important;overflow:hidden;border-radius:11px!important;display:block!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-meta-hide{display:none!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-media{min-width:0!important;overflow:hidden;border-radius:12px}'
+   .'.mad4b-unit-frame-content .mad4b-qv-gallery{min-height:240px!important;overflow:hidden;border-radius:11px!important;display:block!important}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-image{display:block;width:100%;height:100%;min-height:240px;max-height:400px;object-fit:cover;border-radius:11px}'
-   .'.mad4b-unit-frame-content .elementor-element-5faa3e2{min-width:0;max-width:100%}'
-   .'.mad4b-unit-frame-content .elementor-element-29a3de0{width:100%;min-width:0}'
+   .'.mad4b-unit-frame-content .mad4b-qv-details{min-width:0;max-width:100%}'
+   .'.mad4b-unit-frame-content .mad4b-qv-specs{width:100%;min-width:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 0;padding:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec{padding:12px;border-radius:9px;border:1px solid #e6ebed;background:#f8fbfb;min-width:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec dt{font-size:12px;color:#5c747b;font-weight:500}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec dd{font-size:16px;color:#154a54;font-weight:700;margin:3px 0 0}'
    .'@media(max-width:420px){.mad4b-unit-frame-content .mad4b-native-unit-specs{gap:7px}.mad4b-unit-frame-content .mad4b-native-unit-spec{padding:9px}}'
    .'.mad4b-unit-frame-content .jet-listing-not-found{display:none!important}'
-   .'@media(max-width:767px){.mad4b-unit-frame-content .elementor-37527{min-width:0}.mad4b-unit-frame-content{padding:12px}}'
-   .'</style></head><body class="mad4b-native-unit-quickview-frame">'
+   .'@media(max-width:767px){.mad4b-unit-frame-content .mad4b-qv-root{min-width:0}.mad4b-unit-frame-content{padding:12px}}'
+   .(string)apply_filters('mad4b_unit_qv_frame_extra_css',(string)get_option('mad4b_unit_qv_frame_extra_css_v1','')).'</style></head><body class="mad4b-native-unit-quickview-frame">'
    .'<main class="mad4b-unit-frame-content"><div class="mad4b-unit-frame-kicker">'
    .esc_html($qa?'Cabin layout preview':'Room & cabin details').'</div>'
    .'<h2>'.esc_html($title).'</h2>';

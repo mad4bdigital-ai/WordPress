@@ -33,8 +33,12 @@
  };
  const lang=String(document.documentElement.lang||'en').split(/[-_]/)[0].toLowerCase();
  const i18n=strings[lang]||strings.en;
- const marker='.elementor-element-a6f421b';
- const unitRowSelector='.elementor-element-e6f341a .jet-listing-grid__item[data-post-id]';
+ const unitCfg=window.MAD4BUnitPreviewConfig||{};
+ const marker=unitCfg.nativeSelector||'.mad4b-unit-host';
+ const gridSel=unitCfg.gridSelector||'.mad4b-unit-grid';
+ const actionsSel=unitCfg.actionsSelector||'.mad4b-unit-actions';
+ const typeSel=unitCfg.typeSelector||'.mad4b-unit-type';
+ const unitRowSelector=gridSel+' .jet-listing-grid__item[data-post-id]';
  const optionsById=(unitId,scope)=>[...(scope?.querySelectorAll(unitRowSelector)||[])]
    .filter(el=>asId(el.dataset.postId)===unitId);
  function itemContext(button) {
@@ -84,7 +88,7 @@
  }
  function status(info,message){
   const card=info.row.querySelector('.mad4b-rate-unit-original-style')||info.row;
-  const actions=card.querySelector('.elementor-element-2bbf4c1');
+  const actions=card.querySelector(actionsSel);
   if(!actions)return;
   let output=actions.querySelector('.mad4b-unit-selection-status');
   if(!output){output=document.createElement('output');output.className='mad4b-unit-selection-status';
@@ -102,14 +106,14 @@
       if(!/cabin|suite/i.test(name))name+=' Cabin';
       title.textContent=name;
      }
-     const type=row.querySelector('.elementor-element-d712bef .jet-listing-dynamic-field__content');
+     const type=row.querySelector(typeSel+' .jet-listing-dynamic-field__content');
      if(type){
       const raw=type.textContent.trim();
       if(raw==='Twin Room')type.textContent='Twin Cabin';
       if(raw==='Family Room')type.textContent='Family Cabin';
      }
     }
-    const unitType=row.querySelector('.elementor-element-d712bef .jet-listing-dynamic-field__content');
+    const unitType=row.querySelector(typeSel+' .jet-listing-dynamic-field__content');
     if(unitType){
      const raw=unitType.textContent.trim();
      if(/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(raw)){
@@ -378,7 +382,7 @@
  }
  document.addEventListener('click',event=>{
   const clicked=event.target.closest?.(
-   '.elementor-element-a6f421b .elementor-element-2bbf4c1 .elementor-button');
+   marker+' '+actionsSel+' .elementor-button');
   if(!clicked)return;
   if(clicked.closest('.mad4b-rate-unit-preview-btn')){
    event.preventDefault();event.stopPropagation();
@@ -402,8 +406,8 @@
  document.addEventListener('jet-engine/listing-grid/after-lazy-load',schedule);
  const observer=new MutationObserver(records=>{
   if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&
-    (node.matches?.('.elementor-element-a6f421b,.elementor-element-2bbf4c1,.jet-listing-grid__item')||
-     node.querySelector?.('.elementor-element-a6f421b,.elementor-element-2bbf4c1')))))schedule();
+    (node.matches?.(marker+','+actionsSel+',.jet-listing-grid__item')||
+     node.querySelector?.(marker+','+actionsSel)))))schedule();
  });
  const observe=()=>document.body&&observer.observe(document.body,{subtree:true,childList:true});
  if(document.body)observe();else document.addEventListener('DOMContentLoaded',observe,{once:true});
