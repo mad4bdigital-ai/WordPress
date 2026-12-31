@@ -48,9 +48,9 @@ class DeveloperPolicyV2Review(unittest.TestCase):
                         ['git','-C',str(ROOT),'show','46c0c77b93:'+name],
                         capture_output=True,check=True,timeout=20).stdout
                     self.assertEqual(SHA(historical),digest)
-                    self.assertEqual(current.count(b'const SEED_VERSION = 34;'),1)
+                    self.assertEqual(current.count(b'const SEED_VERSION = 35;'),1)
                     self.assertEqual(current.replace(
-                        b'const SEED_VERSION = 34;',
+                        b'const SEED_VERSION = 35;',
                         b'const SEED_VERSION = 30;',1),historical)
                     ledger=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
                     blob=subprocess.run(['git','-C',str(ROOT),'rev-parse','HEAD:'+name],
@@ -70,8 +70,8 @@ class DeveloperPolicyV2Review(unittest.TestCase):
                     self.assertEqual(SHA(historical),digest)
                     added=(b"# Current seed manifest and seeder must be one exact checkpointed epoch.\n"
                            b"assert seed_manifest['contract'] == 'mad4b.skill-seed-manifest.v1'\n"
-                           b"assert seed_manifest['seed_version'] == 34\n"
-                           b"assert re.search(r'const\\s+SEED_VERSION\\s*=\\s*34\\s*;', seeder)\n"
+                           b"assert seed_manifest['seed_version'] == 35\n"
+                           b"assert re.search(r'const\\s+SEED_VERSION\\s*=\\s*35\\s*;', seeder)\n"
                            b"assert len({row['name'] for row in seed_manifest['skills']}) == len(seed_manifest['skills'])\n")
                     self.assertEqual(current.count(added),1)
                     self.assertEqual(current.replace(added,b'',1),historical)
@@ -119,7 +119,7 @@ class DeveloperPolicyV2Review(unittest.TestCase):
         names={x['name'] for x in manifest['skills']}
         self.assertEqual(record['entry_count'],8)
         self.assertEqual(record['canonical_manifest_count'],21)
-        self.assertEqual(len(names),21)
+        self.assertEqual(len(names),22)
         self.assertTrue(record['git_object_verified'])
         self.assertFalse(record['live_site_modified'])
         self.assertEqual({x['skill'] for x in record['source_git_objects']},
