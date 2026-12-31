@@ -63,12 +63,12 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-acceptance.php",
-      "sha256": "b487272d21ad0e3353ea7f9ee1618776853dbe777aafe800f0d1a8d73a5b78e0",
-      "bytes": 17219
+      "sha256": "c49de164746cbda91a9a34689e8b573a61921ecbe420335056e00dc477057995",
+      "bytes": 17358
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "40c3fcf8642c27172a78a329d63f6befd3395b2af26fcf84be2b4b5cf1ef3465",
+      "sha256": "f12caaea0df1e9ab51c0df14f71bac649bb52a0786a14a5a2775b8d5803897c3",
       "bytes": 73211
     },
     {
