@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
- * Version: 1.0.0
- * Description: Self-discovering, fail-closed JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
+ * Version: 1.1.0
+ * Description: Self-discovering, device-aware, inline-dependency-safe JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -26,6 +26,10 @@ add_action('template_redirect', static function (): void {
         return;
     }
 
+    $is_mob = function_exists('wp_is_mobile') && wp_is_mobile();
+    $desktop_atf_js = (!$is_mob) && (get_option('mad4b_perf_js_desktop_atf_sync_v1', 'on') === 'on');
+    $inline_dep_guard = (get_option('mad4b_perf_js_inline_dep_guard_v1', 'on') === 'on');
+
     $keep_sync_default = [
         'jquery-core',
         'jquery.min.js',
@@ -45,17 +49,97 @@ add_action('template_redirect', static function (): void {
         'turnstile',
         'challenges.cloudflare',
     ];
+    if ($desktop_atf_js) {
+        $keep_sync_default = array_merge($keep_sync_default, [
+            'header-context-controls.js',
+            'header-market-country-search.js',
+            'container-dynamic-background.js',
+            'recipe-registry.js',
+            'frontend-form-recipe.js',
+            'themes/astra/assets/js/minified/frontend.min.js',
+            'uploads/astra-addon/astra-addon-',
+        ]);
+    }
     $extra_keep = get_option('mad4b_perf_js_keep_sync_v1', []);
     if (is_array($extra_keep)) {
         $keep_sync_default = array_values(array_unique(array_merge($keep_sync_default, array_filter(array_map('strval', $extra_keep)))));
     }
 
-    ob_start(static function (string $html) use ($keep_sync_default): string {
+    ob_start(static function (string $html) use ($keep_sync_default, $is_mob, $desktop_atf_js, $inline_dep_guard): string {
         if (strlen($html) < 512 || stripos($html, '<html') === false) {
             return $html;
         }
         $auto_deferred = 0;
         $kept_sync = 0;
+        $dep_keep = 0;
+
+        // Self-discovering inline-script global dependency scanner
+        if ($inline_dep_guard) {
+            $inline_js = '';
+            if (preg_match_all('#<script\b([^>]*)>(.*?)</script>#is', $html, $im, PREG_SET_ORDER)) {
+                foreach ($im as $hit) {
+                    $attrs_i = $hit[1] ?? '';
+                    if (preg_match('#\bsrc\s*=#i', $attrs_i)) {
+                        continue;
+                    }
+                    if (preg_match('#type\s*=\s*[\'"]?application/ld\+json#i', $attrs_i)) {
+                        continue;
+                    }
+                    $inline_js .= $hit[2] . "\n";
+                }
+            }
+            if ($inline_js !== '') {
+                $dep_map = [
+                    'elementorFrontend' => [
+                        'elementor/assets/js/frontend-modules.min.js',
+                        'elementor/assets/js/frontend.min.js',
+                    ],
+                    'elementorProFrontend' => [
+                        'elementor-pro/assets/js/frontend',
+                    ],
+                    'JetEngine' => [
+                        'jet-search/assets/lib/jet-plugins/jet-plugins.js',
+                        'jet-engine/assets/js/frontend/frontend.js',
+                    ],
+                    'flatpickr' => [
+                        'flatpickr',
+                    ],
+                    'intlTelInput' => [
+                        'intlTelInput',
+                    ],
+                ];
+                if ($desktop_atf_js) {
+                    $dep_map['astra'] = [
+                        'themes/astra/assets/js/minified/frontend.min.js',
+                        'uploads/astra-addon/astra-addon-',
+                    ];
+                    $dep_map['JetTabs'] = [
+                        'jet-tabs/assets/js/jet-tabs-frontend.min.js',
+                    ];
+                    $dep_map['fluentForm'] = [
+                        'fluentform/assets/js/form-submission.js',
+                        'fluentform/assets/js/fluent-forms-elementor-widget.js',
+                    ];
+                    $dep_map['fluent_form'] = [
+                        'fluentform/assets/js/form-submission.js',
+                        'fluentform/assets/js/fluent-forms-elementor-widget.js',
+                    ];
+                    $dep_map['Swiper'] = [
+                        'elementor/assets/lib/swiper/v8/swiper.min.js',
+                    ];
+                }
+                foreach ($dep_map as $global_token => $needles) {
+                    if (strpos($inline_js, $global_token) !== false) {
+                        foreach ($needles as $needle) {
+                            if (!in_array($needle, $keep_sync_default, true)) {
+                                $keep_sync_default[] = $needle;
+                                $dep_keep++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Protect <noscript> and <template> blocks while scanning all <script src="..."> tags
         $new_html = preg_replace_callback(
@@ -129,7 +213,8 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-JS-Guard: v1.0;auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+            $mode = $is_mob ? 'mobile_dep_guard' : 'desktop_dep_guard';
+            header('X-MAD4B-JS-Guard: v1.1;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
         }
         return $html;
     });

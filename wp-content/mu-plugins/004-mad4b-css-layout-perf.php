@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.5.0
+ * Version: 2.6.1
  */
 defined('ABSPATH') || exit;
 
@@ -345,7 +345,12 @@ add_action('template_redirect', static function (): void {
                         $body_ext_url = $can_bundle ? mad4b_css_write_bundle('body-consolidated', $body_css, $bundle_dir, $bundle_url) : '';
                         if ($body_ext_url !== '') {
                             $ext_bytes += strlen($body_css);
-                            $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="print" onload="this.media=\'all\'" data-no-optimize="1"><noscript><link rel="stylesheet" href="' . esc_url($body_ext_url) . '" data-no-optimize="1"></noscript>';
+                            $is_mob_body = function_exists('wp_is_mobile') && wp_is_mobile();
+                            if ($is_mob_body) {
+                                $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="print" onload="this.media=\'all\'" data-no-optimize="1"><noscript><link rel="stylesheet" href="' . esc_url($body_ext_url) . '" data-no-optimize="1"></noscript>';
+                            } else {
+                                $consolidated = '<link rel="stylesheet" id="mad4b-body-consolidated-v2" href="' . esc_url($body_ext_url) . '" media="all" data-no-optimize="1" data-mad4b-atf-keep="desktop">';
+                            }
                         } else {
                             $consolidated = '<style id="mad4b-body-consolidated-v2">' . $body_css . '</style>';
                         }
@@ -375,6 +380,60 @@ add_action('template_redirect', static function (): void {
             ];
             if ($is_ar) {
                 $default_keep[] = 'cairo.css';
+            }
+            // Self-discovering ATF widget scan on Desktop (prevents frame-1 FOUC/shift in header, hero, tabs, headline, wave shapes)
+            $atf_detected = 0;
+            $desktop_atf_sync = (!$is_mob) && (get_option('mad4b_perf_css_desktop_atf_sync_v1', 'on') === 'on');
+            if ($desktop_atf_sync) {
+                $bpos = stripos($html, '<body');
+                // Scan header/mega-menu slice PLUS first 160 KB of main content so mega-menu HTML never hides hero/headline/shape widgets
+                $atf_slice = '';
+                if ($bpos !== false) {
+                    $atf_slice = substr($html, $bpos, 450000);
+                    foreach (['data-elementor-type="wp-page"', 'data-elementor-type="archive"', 'data-elementor-type="single"', '<main'] as $main_marker) {
+                        $mpos = stripos($html, $main_marker, $bpos);
+                        if ($mpos !== false && $mpos > ($bpos + 290000)) {
+                            $atf_slice .= substr($html, $mpos, 160000);
+                            break;
+                        }
+                    }
+                }
+                if ($atf_slice !== '') {
+                    $atf_map = [
+                        'icon-list'               => ['widget-icon-list', 'custom-widget-icon-list', 'hfe-icons-list'],
+                        'e-n-tabs'                => ['nested-tabs'],
+                        'nested-tabs'             => ['nested-tabs'],
+                        'elementor-headline'      => ['animated-headline'],
+                        'animated-headline'       => ['animated-headline'],
+                        'elementor-shape'         => ['e-shapes', 'shapes.min.css'],
+                        'e-shape'                 => ['e-shapes', 'shapes.min.css'],
+                        'ast-desktop'             => ['astra-addon'],
+                        'jet-blocks'              => ['jet-blocks'],
+                        'mad4b-body-consolidated' => ['mad4b-body-consolidated'],
+                        'header-control'          => ['header-control-appearance'],
+                        'company-header'          => ['header-control-appearance'],
+                        'elementor-widget-heading'=> ['widget-heading'],
+                        'elementor-widget-image'  => ['widget-image'],
+                        'etg-dfsb'                => ['etg-dfsb-container-background'],
+                        'hero-poster'             => ['mad4b-hero-poster'],
+                    ];
+                    foreach ($atf_map as $marker => $handles) {
+                        if (stripos($atf_slice, $marker) !== false) {
+                            foreach ($handles as $h) {
+                                if (!in_array($h, $default_keep, true)) {
+                                    $default_keep[] = $h;
+                                    $atf_detected++;
+                                }
+                            }
+                        }
+                    }
+                    // Always keep desktop mega-menu, body-consolidated & icon-list if header exists above the fold
+                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster'] as $dk) {
+                        if (!in_array($dk, $default_keep, true)) {
+                            $default_keep[] = $dk;
+                        }
+                    }
+                }
             }
             $extra_keep = get_option('mad4b_perf_css_keep_sync_v1', []);
             if (is_array($extra_keep)) {
@@ -413,11 +472,18 @@ add_action('template_redirect', static function (): void {
                 // Auto-defer ALL non-noscript <body> <link rel="stylesheet"> tags
                 $rest_new = preg_replace_callback(
                     '#<noscript\b[^>]*>.*?</noscript>|<script\b[^>]*>.*?</script>|<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
-                    static function (array $m) use (&$deferred_body): string {
+                    static function (array $m) use (&$deferred_body, $desktop_atf_sync, $default_keep): string {
                         $tag = $m[0];
                         if (stripos($tag, '<noscript') === 0 || stripos($tag, '<script') === 0) return $tag;
                         if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false || stripos($tag, 'onload=') !== false) {
                             return $tag;
+                        }
+                        if ($desktop_atf_sync) {
+                            foreach ($default_keep as $keep) {
+                                if ($keep !== '' && stripos($tag, $keep) !== false) {
+                                    return $tag;
+                                }
+                            }
                         }
                         $deferred_body++;
                         $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
@@ -480,7 +546,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.5;mode=auto_allowlist;dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.6.1;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
