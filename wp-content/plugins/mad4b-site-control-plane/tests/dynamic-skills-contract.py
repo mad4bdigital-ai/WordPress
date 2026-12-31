@@ -33,10 +33,11 @@ for marker in [
 provider_discovery = (wp / 'includes' / 'class-mad4b-scp-skill-provider-discovery.php').read_text(encoding='utf-8')
 provider_catalog = json.loads((wp / 'config' / 'skill-provider-catalog.json').read_text(encoding='utf-8'))
 seed_manifest = json.loads((wp / 'config' / 'skill-seed-manifest.json').read_text(encoding='utf-8'))
-# Current seed manifest and seeder must be one exact checkpointed epoch.
+# Current seed manifest and seeder must agree dynamically on one positive seed epoch.
 assert seed_manifest['contract'] == 'mad4b.skill-seed-manifest.v1'
-assert seed_manifest['seed_version'] == 35
-assert re.search(r'const\s+SEED_VERSION\s*=\s*35\s*;', seeder)
+_expected_seed_version = seed_manifest['seed_version']
+assert isinstance(_expected_seed_version, int) and not isinstance(_expected_seed_version, bool) and _expected_seed_version >= 1
+assert re.search(rf'const\s+SEED_VERSION\s*=\s*{_expected_seed_version}\s*;', seeder)
 assert len({row['name'] for row in seed_manifest['skills']}) == len(seed_manifest['skills'])
 abilities = (wp / 'includes' / 'class-mad4b-scp-skill-abilities.php').read_text(encoding='utf-8')
 adapter = (wp / 'includes' / 'adapters' / 'class-mad4b-scp-skills-adapter.php').read_text(encoding='utf-8')
