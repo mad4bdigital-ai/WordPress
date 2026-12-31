@@ -67,6 +67,7 @@ final class MAD4B_Manager_Owner_UI_V1 {
  public static function screen() {
   $p=self::permit();if(is_wp_error($p))wp_die(esc_html($p->get_error_message()),403);
   echo '<div class="wrap"><h1>Wo Vacation — Company Manager Lifecycle</h1>';
+  if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( self::SLUG ); }
   echo '<p>Central Staging only. Manager identity is independent of Brand Context. No company assets, WordPress roles, remote writes or publishing rights transfer through this workflow.</p>';
   $msg=sanitize_key((string)($_GET['result']??''));
   if($msg!=='')echo '<div class="notice notice-info"><p>'.esc_html($msg).'</p></div>';

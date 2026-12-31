@@ -751,6 +751,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $allow=self::permission();
   if(is_wp_error($allow))wp_die(esc_html($allow->get_error_message()),403);
   echo '<div class="wrap"><h1>Company Reconcile / Start Company</h1>';
+  if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-reconcile-start' ); }
   echo '<p>Source-owned code vs company-owned options. Inspect independent Staging/Production identities and repair plans. '
       .'Local WP-CLI observations are NOT Original 313 signed receipts. This screen never clones or writes.</p>';
   echo '<p><a href="'.esc_url(admin_url('tools.php?page=mad4b-tourism-company-launch')).'">Start Company applications</a></p>';

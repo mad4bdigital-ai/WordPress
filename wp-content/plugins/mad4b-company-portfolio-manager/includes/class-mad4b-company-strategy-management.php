@@ -491,6 +491,7 @@ final class MAD4B_Company_Strategy_V1 {
   $b=$code!==''?self::guard($code):self::error('no_company','No verified company',404);
   $r=is_wp_error($b)?$b:self::current($b);
   echo '<div class="wrap"><h1>MAD4B · Company Strategy Management</h1>';
+  if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-strategy' ); }
   echo '<p>Company strategy controls business operations and commercial policy; it never replaces Brand Context or grants brand approval.</p>';
   echo '<nav class="nav-tab-wrapper">';
   foreach($list as $x){

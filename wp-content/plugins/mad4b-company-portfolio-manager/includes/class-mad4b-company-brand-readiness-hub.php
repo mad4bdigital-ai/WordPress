@@ -12,6 +12,51 @@ final class MAD4B_Company_Brand_Readiness_Hub {
     const CONTRACT='mad4b.company-brand-hub-preferences.v1';
     const LANG=array('en','ar','fr','de','it','es');
     const CURRENCY=array('USD','EUR','GBP','EGP','AED','SAR');
+    public static function company_nav_groups(): array {
+        return array(
+            'readiness' => array(
+                'label' => 'Readiness & Strategy',
+                'items' => array(
+                    'mad4b-company-brand-readiness'       => array( 'label' => 'Brand Readiness Hub', 'url' => admin_url( 'admin.php?page=mad4b-company-brand-readiness' ) ),
+                    'mad4b-company-strategy'              => array( 'label' => 'Company Strategy', 'url' => admin_url( 'admin.php?page=mad4b-company-strategy' ) ),
+                    'mad4b-company-portability-readiness' => array( 'label' => 'Portability Readiness', 'url' => admin_url( 'admin.php?page=mad4b-company-portability-readiness' ) ),
+                    'mad4b-company-network-membership'    => array( 'label' => 'Network Membership', 'url' => admin_url( 'admin.php?page=mad4b-company-network-membership' ) ),
+                    'mad4b-company-distribution'          => array( 'label' => 'Distribution', 'url' => admin_url( 'admin.php?page=mad4b-company-distribution' ) ),
+                ),
+            ),
+            'operations' => array(
+                'label' => 'Operations & Catalog',
+                'items' => array(
+                    'mad4b-company-reconcile-start'    => array( 'label' => 'Start / Reconcile', 'url' => admin_url( 'admin.php?page=mad4b-company-reconcile-start' ) ),
+                    'mad4b-company-repair-jobs'        => array( 'label' => 'Repair Jobs', 'url' => admin_url( 'admin.php?page=mad4b-company-repair-jobs' ) ),
+                    'mad4b-company-service-catalog'    => array( 'label' => 'Service Catalog', 'url' => admin_url( 'admin.php?page=mad4b-company-service-catalog' ) ),
+                    'mad4b-company-site-operations'    => array( 'label' => 'Control Plane Mgr', 'url' => admin_url( 'admin.php?page=mad4b-company-site-operations' ) ),
+                    'mad4b-company-manager-operations' => array( 'label' => 'Manager Lifecycle', 'url' => admin_url( 'admin.php?page=mad4b-company-manager-operations' ) ),
+                ),
+            ),
+        );
+    }
+
+    public static function render_company_nav( string $active = '' ): void {
+        $groups = self::company_nav_groups();
+        echo '<div class="mad4b-company-nav" role="navigation" aria-label="Company and Brand Readiness sections" style="margin:12px 0 16px;padding:8px 10px;background:#f2fbf6;border:1px solid #9bd1b5;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
+        foreach ( $groups as $group_key => $group ) {
+            $group_active = isset( $group['items'][ $active ] );
+            echo '<div class="mad4b-company-nav-group" data-group="' . esc_attr( $group_key ) . '" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">';
+            echo '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' . ( $group_active ? '#135e3e' : '#50575e' ) . ';min-width:154px;">' . esc_html( $group['label'] ) . '</span>';
+            foreach ( $group['items'] as $key => $item ) {
+                $is_active = ( $active === $key );
+                $style     = $is_active
+                    ? 'padding:3px 8px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;background:#135e3e;color:#fff;'
+                    : 'padding:3px 8px;border-radius:3px;font-size:12px;text-decoration:none;background:#fff;color:#1d2327;border:1px solid #c3c4c7;';
+                $current   = $is_active ? ' aria-current="page"' : '';
+                echo '<a class="mad4b-company-link' . ( $is_active ? ' nav-tab-active' : '' ) . '"' . $current . ' style="' . esc_attr( $style ) . '" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+    }
+
     public static function init(){
         add_action('rest_api_init',array(__CLASS__,'routes'),70);
         add_action('admin_menu',array(__CLASS__,'menu'),90);
@@ -339,6 +384,7 @@ final class MAD4B_Company_Brand_Readiness_Hub {
         $existing=self::stored($code);
         $nonce=wp_create_nonce('wp_rest');
         echo '<div class="wrap"><h1>Company &amp; Brand Readiness — Content Hub</h1>';
+        self::render_company_nav( 'mad4b-company-brand-readiness' );
         echo '<p>Choose content preferences here. Woo Vacation supplies upstream candidates; only canonical, approved Content Hub assets can later be distributed to companies.</p>';
         echo '<form method="get"><input type="hidden" name="page" value="mad4b-company-brand-readiness"><label>Company <select name="company">';
         foreach($users as $key=>$v)if(!empty($v['host_binding_verified'])){

@@ -1367,7 +1367,7 @@ final class MAD4B_Company_Reconcile_Repair_Jobs_V1 {
     public static function screen():void {
         if(!self::read_owner())wp_die('Company Manager administrator required',403);
         $policy=MAD4B_Company_Reconcile_Work_Plan_V1::original_policy();
-        echo '<div class="wrap"><h1>Company Repair Jobs</h1>'
+        echo '<div class="wrap"><h1>Company Repair Jobs</h1>'; if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-repair-jobs' ); } echo ''
             .'<p>Dynamic trusted Provider Registry. Inspect an exact incident and '
             .'environment without issuing a native Job, Grant or target write.</p>'
             .'<form id="mad4b-repair-plan" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
