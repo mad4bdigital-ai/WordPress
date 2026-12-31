@@ -65,7 +65,7 @@ if (!function_exists('mad4b_commerce_native_rate_runtime_ensure_v1')) {
   $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
   // The full original Commerce runtime belongs to the original ordered map.
   // This is strictly a *read-only presentation* fallback for site companies.
-  if(!$presentation || $commerce)return;
+  if(!$presentation && !$commerce)return;
   if(function_exists('tour_rate_native_card_price_value') &&
      function_exists('shared_product_rate_selection_actions_markup') &&
      function_exists('tk_tour_rates_dynamic_function_cb'))return;

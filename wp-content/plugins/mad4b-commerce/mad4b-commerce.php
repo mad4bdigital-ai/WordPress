@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.91
+ * Version: 0.1.92
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -71,6 +71,7 @@ if (is_readable(__DIR__ . '/modules/presentation/shared-tour-card-price-recovery
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
 if (is_readable(__DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/mad4b-unit-quickview-elementor-v1.php')) { require_once __DIR__ . '/modules/presentation/mad4b-unit-quickview-elementor-v1.php'; }
 if (is_readable(__DIR__ . '/modules/presentation/native-package-context-v1.php')) { require_once __DIR__ . '/modules/presentation/native-package-context-v1.php'; }
 // Rate locale policy is independent of the optional Ordered MU Router.
 if (is_readable(__DIR__ . '/modules/presentation/native-rate-language-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-language-loader-v1.php'; }
@@ -176,7 +177,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.91';
+ public const VERSION='0.1.92';
  public static function installed():bool {return true;}
 }
 

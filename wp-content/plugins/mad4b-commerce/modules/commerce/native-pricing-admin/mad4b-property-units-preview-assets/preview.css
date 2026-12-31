@@ -22,7 +22,7 @@
 .mad4b-property-units-disclosure[open] .mad4b-property-units-summary::after {content:"−"}
 .mad4b-property-units-summary:focus-visible {outline:3px solid #e3ab23;outline-offset:-3px}
 .mad4b-property-units-count {font-size:12px;color:#567783;font-weight:500}
-.mad4b-property-units-body {padding:12px;min-width:0;overflow:hidden}
+.mad4b-property-units-body {padding:12px;min-width:0;overflow-x:hidden;overflow-y:visible}
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__items {max-width:100%}
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__item {min-width:0}
 /* Unit cards have legacy nested price queries whose empty labels do not belong in Rate exploration. */
@@ -42,8 +42,8 @@
  width:100%!important; max-width:100%!important; min-width:0!important;
  box-sizing:border-box;
 }
-.elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider {overflow:hidden!important}
-.elementor-element:has(> .mad4b-property-units-disclosure) .swiper-slide {min-width:0;max-width:100%}
+.elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider {overflow-x:hidden!important;overflow-y:visible!important;height:auto!important}
+.elementor-element:has(> .mad4b-property-units-disclosure) .swiper-slide {min-width:0;max-width:100%;height:auto!important;overflow:visible!important}
 /* Keep original JetEngine navigation, but move it below the single Unit card. */
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid {
  position:relative!important;
@@ -166,7 +166,7 @@
   box-shadow: 0 2px 10px rgba(15, 46, 74, 0.06) !important;
 }
 /* Hero property image banner: prevent 0px collapse into a thin sliver */
-.booking-choice-list .booking-choice-item .e-con:first-child {
+.booking-choice-list .booking-choice-item > .e-con:first-child {
   width: 100% !important;
   min-height: 185px !important;
   height: 185px !important;
@@ -176,7 +176,7 @@
   overflow: hidden !important;
   flex: 0 0 auto !important;
 }
-.booking-choice-list .booking-choice-item .e-con:first-child::before {
+.booking-choice-list .booking-choice-item > .e-con:first-child::before {
   opacity: 0.12 !important;
 }
 /* Keep radio dot visible cleanly over the hero image */
@@ -238,8 +238,28 @@
   border-color: #cbd5e1 !important;
 }
 @media (max-width: 767px) {
-  .booking-choice-list .booking-choice-item .e-con:first-child {
+  .booking-choice-list .booking-choice-item > .e-con:first-child {
     min-height: 150px !important;
     height: 150px !important;
   }
+}
+
+/* 2026-12-31: Never clip tall 70099 unit cards vertically inside Swiper */
+.elementor-element:has(> .mad4b-property-units-disclosure) .swiper-wrapper {
+  height: auto !important;
+  align-items: stretch !important;
+}
+.elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid {
+  padding-bottom: 46px !important;
+}
+.elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-rate-unit-original-style,
+.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-1043139,
+.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-04e9606 {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-0c669ff {
+  min-height: 150px !important;
+  height: 100% !important;
 }

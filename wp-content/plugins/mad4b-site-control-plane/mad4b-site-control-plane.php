@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.245
+ * Version: 0.4.246
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -1065,3 +1065,9 @@ MAD4B_SCP_Dynamic_Enrichment_Rules::register();
 
 require_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php';
 MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::register();
+
+require_once __DIR__ . '/includes/class-mad4b-scp-unit-media-parity-audit.php';
+MAD4B_SCP_Unit_Media_Parity_Audit::register();
+
+require_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';
+MAD4B_SCP_Admin_Bar_Page_Context::register();
