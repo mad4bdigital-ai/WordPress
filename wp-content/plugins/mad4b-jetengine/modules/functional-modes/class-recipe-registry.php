@@ -192,6 +192,7 @@ final class MAD4B_JetEngine_Recipe_Registry_V1 {
         $data = self::registry();
         $status = sanitize_key($_GET['recipe_status'] ?? '');
         echo '<div class="wrap"><h1>MAD4B · JetEngine Recipe Registry</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( 'mad4b-jetengine-recipe-registry' ); }
         echo '<p>One presentation authority. Inherit Global → Interface → CPT / Options Page / Form → Field Group → Field. ';
         echo 'Original JetEngine fields, native save and frontend form handlers are never replaced.</p>';
         if (in_array($status, ['saved', 'deleted', 'invalid', 'limit'], true)) {

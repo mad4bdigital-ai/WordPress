@@ -168,6 +168,7 @@ final class MAD4B_Pricing_Workspace_V1 {
         if(!self::permitted())wp_die('Pricing Workspace permission required',403);
         $url=static fn($slug)=>admin_url('admin.php?page='.$slug);
         echo '<div class="wrap mad4b-pricing-workspace-page"><h1>Pricing Workspace</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( self::SLUG ); }
         echo '<p class="description">Use one set of tabs to manage Rate sources, dynamic controls, strategy drafts and policy inheritance. Each tool keeps its original permissions, saves and pricing engine.</p>';
         do_action('mad4b/pricing-workspace/before-cards');
         echo '<div class="mad4b-pricing-unified-cards">';

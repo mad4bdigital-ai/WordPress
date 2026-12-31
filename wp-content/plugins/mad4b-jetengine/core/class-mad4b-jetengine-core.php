@@ -12,6 +12,49 @@ final class MAD4B_JetEngine_Core_V1 {
     private static array $status = [];
     private static bool $booted = false;
 
+    public static function jetengine_nav_groups(): array {
+        return array(
+            'jetengine' => array(
+                'label' => 'JetEngine & UI',
+                'items' => array(
+                    'mad4b-jetengine'                 => array( 'label' => 'Modules', 'url' => admin_url( 'admin.php?page=mad4b-jetengine' ) ),
+                    'mad4b-jetengine-field-modes'     => array( 'label' => 'Functional Modes', 'url' => admin_url( 'admin.php?page=mad4b-jetengine-field-modes' ) ),
+                    'mad4b-jetengine-recipe-registry' => array( 'label' => 'Recipe Workspace', 'url' => admin_url( 'admin.php?page=mad4b-jetengine-recipe-registry' ) ),
+                    'mad4b-wp-native-ui-inventory'    => array( 'label' => 'Native WP UI', 'url' => admin_url( 'admin.php?page=mad4b-wp-native-ui-inventory' ) ),
+                ),
+            ),
+            'pricing' => array(
+                'label' => 'Pricing Workspace',
+                'items' => array(
+                    'mad4b-pricing-workspace'  => array( 'label' => 'Overview', 'url' => admin_url( 'admin.php?page=mad4b-pricing-workspace' ) ),
+                    'mad4b-pricing-currencies' => array( 'label' => 'Currencies & Markets', 'url' => admin_url( 'admin.php?page=mad4b-pricing-currencies' ) ),
+                    'mad4b-pricing-lab'        => array( 'label' => 'Pricing Lab', 'url' => admin_url( 'admin.php?page=mad4b-pricing-lab' ) ),
+                    'mad4b-policy-bindings'    => array( 'label' => 'Policy Bindings', 'url' => admin_url( 'admin.php?page=mad4b-policy-bindings' ) ),
+                ),
+            ),
+        );
+    }
+
+    public static function render_jetengine_nav( string $active = '' ): void {
+        $groups = self::jetengine_nav_groups();
+        echo '<div class="mad4b-jetengine-nav" role="navigation" aria-label="MAD4B JetEngine and Pricing sections" style="margin:12px 0 16px;padding:8px 10px;background:#f6f2fb;border:1px solid #c5b0e3;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
+        foreach ( $groups as $group_key => $group ) {
+            $group_active = isset( $group['items'][ $active ] );
+            echo '<div class="mad4b-jetengine-nav-group" data-group="' . esc_attr( $group_key ) . '" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">';
+            echo '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' . ( $group_active ? '#4c2a85' : '#50575e' ) . ';min-width:136px;">' . esc_html( $group['label'] ) . '</span>';
+            foreach ( $group['items'] as $key => $item ) {
+                $is_active = ( $active === $key );
+                $style     = $is_active
+                    ? 'padding:3px 8px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;background:#4c2a85;color:#fff;'
+                    : 'padding:3px 8px;border-radius:3px;font-size:12px;text-decoration:none;background:#fff;color:#1d2327;border:1px solid #c3c4c7;';
+                $current   = $is_active ? ' aria-current="page"' : '';
+                echo '<a class="mad4b-jetengine-link' . ( $is_active ? ' nav-tab-active' : '' ) . '"' . $current . ' style="' . esc_attr( $style ) . '" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+    }
+
     public static function root(): string { return self::$root; }
     public static function modules(): array { return self::$modules; }
     public static function status(): array { return self::$status; }
@@ -106,6 +149,7 @@ final class MAD4B_JetEngine_Core_V1 {
             echo '<div class="notice notice-success"><p>Module settings saved. Reload this page to inspect the new runtime state.</p></div>';
         }
         echo '<div class="wrap"><h1>MAD4B JetEngine · Modules</h1>';
+        self::render_jetengine_nav( 'mad4b-jetengine' );
         echo '<p>Modules are discovered automatically. Each company controls activation independently.</p>';
         echo '<form method="post">';
         wp_nonce_field('mad4b_jetengine_modules_save');

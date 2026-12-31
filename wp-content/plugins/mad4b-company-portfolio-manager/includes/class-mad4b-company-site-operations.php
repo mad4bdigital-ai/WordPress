@@ -634,6 +634,7 @@ final class MAD4B_Company_Site_Operations_V1 {
           'Control Plane Manager','manage_options','mad4b-company-site-operations',[__CLASS__,'page']);
     }
     public static function page():void {
+        if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { echo '<div class="wrap">'; MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-site-operations' ); echo '</div>'; }
         MAD4B_Company_Site_Operations_Dashboard_V1::render();
     }
     public static function admin_request():void {

@@ -217,6 +217,7 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
             }
         }
         echo '<div class="wrap"><h1>JetEngine · Functional Modes</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( 'mad4b-jetengine-field-modes' ); }
         echo '<p>Each mode changes the editing interface, not the original field name, type, storage or commerce logic.</p>';
         echo '<p><label>Options Page <select onchange="location.href=this.value">';
         foreach ($pages as $id => $page) {

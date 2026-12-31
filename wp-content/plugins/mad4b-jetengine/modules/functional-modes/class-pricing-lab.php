@@ -169,6 +169,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
     public static function page(): void {
         if(!self::permitted())wp_die('Forbidden');
         echo '<div class="wrap mad4b-pricing-lab-page"><h1>MAD4B Pricing Lab</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( 'mad4b-pricing-lab' ); }
         echo '<p>Design a group, compare published prices, save a versioned Draft and stage disabled Booking Experience assignments for review. Nothing here directly alters Tour Rate prices or activates checkout rules.</p>';
         if(current_user_can('manage_options')){
             echo '<p><a class="button button-secondary" href="#mad4b-pricing-lab-quote-testing">Open Quote Testing · Tour / Accommodation</a></p>';
