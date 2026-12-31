@@ -150,6 +150,7 @@ final class MAD4B_SCP_Readiness_Workflow_Options {
             if(true===user_can($user,'edit_others_posts'))
                 $users[(int)$user->ID]=$user->display_name.' (#'.$user->ID.')';
         echo '<div class="wrap"><h1>Content Follow-up &amp; Notifications</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Company-local configuration. Source scans and dashboard alerts are independent of external task creation and outbound notifications.</p>';
         if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Settings saved and verified.</p></div>';
         echo '<p><strong>Current site:</strong> '.esc_html(home_url()).' | <strong>Governed task write:</strong> '.($authorized?'Ready':'Blocked').'</p>';

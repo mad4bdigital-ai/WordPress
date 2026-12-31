@@ -521,6 +521,30 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		self::redirect_with_notice( 'staged', 'created=' . $res['created'] . ', reused=' . $res['reused'] );
 	}
 
+	public static function render_suite_nav( $active = 'rules' ) {
+		$enrichment_url = add_query_arg( 'page', self::MENU_SLUG, admin_url( 'admin.php' ) );
+		$items = array(
+			'rules'                            => array( 'label' => __( 'Rules & Queue', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'rules', $enrichment_url ) ),
+			'gate-policies'                    => array( 'label' => __( 'Gate Policies', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'gate-policies', $enrichment_url ) ),
+			'quality-tracks'                   => array( 'label' => __( 'Quality Tracks', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'quality-tracks', $enrichment_url ) ),
+			'field-aliases'                    => array( 'label' => __( 'Field Aliases', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'field-aliases', $enrichment_url ) ),
+			'mad4b-content-completeness'       => array( 'label' => __( 'Completeness & SEO', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-completeness' ), 'group_start' => true ),
+			'mad4b-content-readiness-alerts'   => array( 'label' => __( 'Readiness Alerts', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-readiness-alerts' ) ),
+			'mad4b-content-readiness-workflow' => array( 'label' => __( 'Follow-up & Notifications', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-readiness-workflow' ) ),
+			'mad4b-source-hub'                 => array( 'label' => __( 'Source Hub', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-source-hub' ) ),
+			'mad4b-firecrawl-provider'         => array( 'label' => __( 'Research Providers', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-firecrawl-provider' ) ),
+		);
+		echo '<nav class="nav-tab-wrapper" style="margin-bottom:16px;flex-wrap:wrap;display:flex;gap:2px;" aria-label="' . esc_attr__( 'Control Plane sections', 'mad4b-scp' ) . '">';
+		foreach ( $items as $key => $item ) {
+			$is_active = ( $active === $key );
+			$classes   = 'nav-tab' . ( $is_active ? ' nav-tab-active' : '' );
+			$style     = ! empty( $item['group_start'] ) ? ' style="margin-inline-start:14px;"' : '';
+			$current   = $is_active ? ' aria-current="page"' : '';
+			echo '<a class="' . esc_attr( $classes ) . '"' . $style . $current . ' href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+		}
+		echo '</nav>';
+	}
+
 	public static function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -539,14 +563,7 @@ class MAD4B_SCP_Dynamic_Enrichment_Rules {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'Dynamic Enrichment', 'mad4b-scp' ); ?></h1>
-			<nav class="nav-tab-wrapper" style="margin-bottom:16px;" aria-label="<?php echo esc_attr__( 'Dynamic Enrichment sections', 'mad4b-scp' ); ?>">
-				<a class="nav-tab<?php echo $active_tab === 'rules' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'rules' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'rules', $base_url ) ); ?>"><?php echo esc_html__( 'Rules & Queue', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab<?php echo $active_tab === 'gate-policies' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'gate-policies' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'gate-policies', $base_url ) ); ?>"><?php echo esc_html__( 'Gate Policies', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab<?php echo $active_tab === 'quality-tracks' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'quality-tracks' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'quality-tracks', $base_url ) ); ?>"><?php echo esc_html__( 'Quality Tracks', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab<?php echo $active_tab === 'field-aliases' ? ' nav-tab-active' : ''; ?>"<?php echo $active_tab === 'field-aliases' ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'tab', 'field-aliases', $base_url ) ); ?>"><?php echo esc_html__( 'Field Aliases', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab" style="margin-inline-start:16px;opacity:.85;" href="<?php echo esc_url( admin_url( 'admin.php?page=mad4b-content-completeness' ) ); ?>"><?php echo esc_html__( 'Completeness & SEO ↗', 'mad4b-scp' ); ?></a>
-				<a class="nav-tab" style="opacity:.85;" href="<?php echo esc_url( admin_url( 'admin.php?page=mad4b-content-readiness-alerts' ) ); ?>"><?php echo esc_html__( 'Readiness Alerts ↗', 'mad4b-scp' ); ?></a>
-			</nav>
+			<?php self::render_suite_nav( $active_tab ); ?>
 			<?php if ( $notice ) : ?>
 				<div class="notice notice-<?php echo $notice === 'error' ? 'error' : 'success'; ?> is-dismissible">
 					<p><?php echo esc_html( strtoupper( $notice ) . ( $detail ? ': ' . $detail : '' ) ); ?></p>

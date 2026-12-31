@@ -266,7 +266,7 @@ final class MAD4B_SCP_Source_Hub {
  public static function admin_page(){
   if(!current_user_can('manage_options'))wp_die('Denied');
   $status=self::status();$langs=MAD4B_SCP_Market_Profiles::enabled_languages();
-  echo '<div class="wrap"><h1>MAD4B Source Hub</h1><p>Source authority for public calendars, tourism RSS/Atom, JSON Feed and local-provider updates. Source approval allows retrieval only, not publication.</p>';
+  echo '<div class="wrap"><h1>MAD4B Source Hub</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-source-hub' ); } echo '<p>Source authority for public calendars, tourism RSS/Atom, JSON Feed and local-provider updates. Source approval allows retrieval only, not publication.</p>';
   echo '<p>Approved sources: '.(int)$status['approved_sources'].' / '.(int)$status['sources'].' | Pending items: '.(int)$status['pending_items'].' | Brand Context: '.esc_html($status['brand_context_state']).'</p>';
   echo '<h2>Registered sources</h2><table class="widefat striped"><thead><tr><th>Source</th><th>Adapter</th><th>Market</th><th>State / Revision</th><th>Import</th></tr></thead><tbody>';
   foreach(self::sources() as $r){

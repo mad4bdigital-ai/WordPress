@@ -732,6 +732,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $flash=get_transient('mad4b_readiness_result_'.get_current_user_id());
         delete_transient('mad4b_readiness_result_'.get_current_user_id());
         echo '<div class="wrap"><h1>Content Readiness &amp; Alerts</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Source-backed issue ledger. Approved local scheduler reconciles issues; external tasks and messages remain governed separately.</p>';
         echo '<p><a class="button button-secondary" href="'.esc_url(admin_url('admin.php?page='.MAD4B_SCP_Readiness_Workflow_Options::PAGE)).'">Follow-up &amp; Notifications Settings</a></p>';
         if($flash)echo '<div class="notice notice-info"><pre>'.esc_html(wp_json_encode($flash)).'</pre></div>';
