@@ -7,7 +7,8 @@ def check(cond, msg):
     if not cond:
         print(f"FAIL: {msg}", file=sys.stderr); sys.exit(1)
 main_php = (ROOT / "mad4b-site-control-plane.php").read_text(encoding="utf-8")
-check(bool(re.search(r"Version:\s*0\.4\.214\b", main_php)), "Expected SCP Version: 0.4.214")
+build_ver = (ROOT / "MAD4B-RUNTIME-BUILD.txt").read_text(encoding="utf-8").strip().split()[0].split("=", 1)[-1]
+check(bool(re.search(r"Version:\s*" + re.escape(build_ver) + r"\b", main_php)), f"Expected SCP Version: {build_ver}")
 abilities = (ROOT / "includes/class-mad4b-scp-abilities.php").read_text(encoding="utf-8")
 check("class MAD4B_SCP_Abilities" in abilities, "Missing MAD4B_SCP_Abilities")
 authority = (ROOT / "includes/class-mad4b-scp-context-authority.php").read_text(encoding="utf-8")
