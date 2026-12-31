@@ -7,47 +7,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 trait MAD4B_SCP_Dynamic_Enrichment_Rules_Admin_Trait {
-	public static function suite_nav_groups() {
-		$enrichment_url = add_query_arg( 'page', self::MENU_SLUG, admin_url( 'admin.php' ) );
-		return array(
-			'enrichment' => array(
-				'label' => __( 'Enrichment & Quality', 'mad4b-scp' ),
-				'items' => array(
-					'rules'                            => array( 'label' => __( 'Rules & Queue', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'rules', $enrichment_url ) ),
-					'gate-policies'                    => array( 'label' => __( 'Gate Policies', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'gate-policies', $enrichment_url ) ),
-					'quality-tracks'                   => array( 'label' => __( 'Quality Tracks', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'quality-tracks', $enrichment_url ) ),
-					'field-aliases'                    => array( 'label' => __( 'Field Aliases', 'mad4b-scp' ), 'url' => add_query_arg( 'tab', 'field-aliases', $enrichment_url ) ),
-					'mad4b-content-completeness'       => array( 'label' => __( 'Completeness & SEO', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-completeness' ) ),
-					'mad4b-content-readiness-alerts'   => array( 'label' => __( 'Readiness Alerts', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-readiness-alerts' ) ),
-					'mad4b-content-readiness-workflow' => array( 'label' => __( 'Follow-up & Notifications', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-content-readiness-workflow' ) ),
-					'mad4b-frontend-impact-priority'   => array( 'label' => __( 'Impact Priority', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-frontend-impact-priority' ) ),
-				),
-			),
-			'seo' => array(
-				'label' => __( 'SEO & Search', 'mad4b-scp' ),
-				'items' => array(
-					'mad4b-search-intelligence'   => array( 'label' => __( 'Search Intelligence', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-search-intelligence' ) ),
-					'mad4b-native-search-console' => array( 'label' => __( 'Search Console', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-native-search-console' ) ),
-					'mad4b-dfsb-environments'     => array( 'label' => __( 'Dynamic SEO Envs', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-dfsb-environments' ) ),
-					'mad4b-market-profiles'       => array( 'label' => __( 'Market Profiles', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-market-profiles' ) ),
-					'mad4b-season-calendar'       => array( 'label' => __( 'Season Calendar', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-season-calendar' ) ),
-					'mad4b-seo-opportunities'     => array( 'label' => __( 'SEO Opportunities', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-seo-opportunities' ) ),
-					'mad4b-company-market-portfolio' => array( 'label' => __( 'Market Portfolio', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-company-market-portfolio' ) ),
-				),
-			),
-			'research' => array(
-				'label' => __( 'Research & AI', 'mad4b-scp' ),
-				'items' => array(
-					'mad4b-source-hub'             => array( 'label' => __( 'Source Hub', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-source-hub' ) ),
-					'mad4b-firecrawl-provider'     => array( 'label' => __( 'Research Providers', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-firecrawl-provider' ) ),
-					'mad4b-firecrawl-crawl-pages'  => array( 'label' => __( 'Crawl Pages', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-firecrawl-crawl-pages' ) ),
-					'mad4b-growth-providers'       => array( 'label' => __( 'Growth Providers', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-growth-providers' ) ),
-					'mad4b-ai-knowledge-workspace' => array( 'label' => __( 'AI & Knowledge', 'mad4b-scp' ), 'url' => admin_url( 'admin.php?page=mad4b-ai-knowledge-workspace' ) ),
-				),
-			),
-		);
-	}
-
 	public static function render_suite_nav( $active = 'rules' ) {
 		$groups = self::suite_nav_groups();
 		echo '<div class="mad4b-suite-nav" role="navigation" aria-label="' . esc_attr__( 'Control Plane suite sections', 'mad4b-scp' ) . '" style="margin:12px 0 16px;padding:8px 10px;background:#fff;border:1px solid #c3c4c7;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
