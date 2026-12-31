@@ -42817,6 +42817,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "CI-only exact PHP successor adding read-only helper is_inside_related_group():bool inspecting self::$relatedGroupStack; pr814 historical certificate preserved unchanged. No Production authority.",
       "review_rationale": "CI-only exact PHP successor adding read-only helper is_inside_related_group():bool inspecting self::$relatedGroupStack; pr814 historical certificate preserved unchanged. No Production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "e8e9135f4cbcdb901b9fcfe927effa30f68e0d52",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/test_content_readiness_trait_parity.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Adds guarded read-only MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ) call on Content Readiness admin screen without altering write/REST boundaries.",
+      "review_rationale": "Exact-source review for 1-line read-only suite nav bar call added over d3dc7745699ccf54c8866eaa97deb68f11342b04; verified by browser extraction byte-parity test (19/19 approved changes). CI source review only."
     }
   ],
   "code_change_rules": {
