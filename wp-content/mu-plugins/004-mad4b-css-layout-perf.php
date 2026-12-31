@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.8.1
+ * Version: 2.9.0
  */
 defined('ABSPATH') || exit;
 
@@ -304,6 +304,17 @@ add_action('template_redirect', static function (): void {
 
         // 6. Hoist & deduplicate mid-body <style> blocks (PROTECTING <script>, <template>, <noscript>)
         if (get_option('mad4b_perf_css_hoist_body_v1', 'on') === 'on') {
+            $fx_hoisted = 0;
+            $hpos0 = stripos($html, '</head>');
+            if ($hpos0 !== false && preg_match('#<style\b[^>]*id=[\'"]mad4b-fx-views[\'"][^>]*>.*?</style>#is', $html, $fxm, PREG_OFFSET_CAPTURE)) {
+                $fx_tag = $fxm[0][0];
+                $fx_off = $fxm[0][1];
+                if ($fx_off > $hpos0) {
+                    $html = substr_replace($html, '', $fx_off, strlen($fx_tag));
+                    $html = substr_replace($html, $fx_tag, $hpos0, 0);
+                    $fx_hoisted = 1;
+                }
+            }
             $hpos = stripos($html, '</head>');
             if ($hpos !== false) {
                 $head = substr($html, 0, $hpos);
@@ -399,10 +410,12 @@ add_action('template_redirect', static function (): void {
                     'swiper'            => ['swiper-css', 'e-swiper-css'],
                 ];
                 // On Desktop, also keep mad4b-bundle-templates-v2 sync if filters/grids/price widgets exist
-                if (!$is_mob && (stripos($html, 'jet-smart-filters') !== false || stripos($html, 'jet-listing-grid') !== false || stripos($html, 'price-amount') !== false || stripos($html, 'mad4b-price') !== false)) {
-                    if (!in_array('mad4b-bundle-templates-v2', $default_keep, true)) {
-                        $default_keep[] = 'mad4b-bundle-templates-v2';
-                        $state_keep++;
+                if (!$is_mob && (stripos($html, 'jet-smart-filters') !== false || stripos($html, 'jet-listing-grid') !== false || stripos($html, 'price-amount') !== false || stripos($html, 'mad4b-price') !== false || stripos($html, 'm4-money') !== false)) {
+                    foreach (['mad4b-bundle-templates-v2', 'mad4b-bundle-vendor-v2'] as $dbundle) {
+                        if (!in_array($dbundle, $default_keep, true)) {
+                            $default_keep[] = $dbundle;
+                            $state_keep++;
+                        }
                     }
                 }
                 foreach ($univ_map as $marker => $handles) {
@@ -490,7 +503,7 @@ add_action('template_redirect', static function (): void {
                                     if ($keep !== '' && stripos($tag, $keep) !== false) {
                                         $p = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
                                         $p = preg_replace('#\s+onload=[\'"][^\'"]*[\'"]#i', '', (string) $p);
-                                        $p = rtrim(substr((string) $p, 0, -1)) . ' media="all" data-mad4b-bundle-promoted="1">';
+                                        $p = rtrim(substr((string) $p, 0, -1), " \t\r\n/") . ' media="all" data-mad4b-bundle-promoted="1">';
                                         return $p;
                                     }
                                 }
@@ -509,7 +522,7 @@ add_action('template_redirect', static function (): void {
                         $deferred_head++;
                         $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
                         if (!is_string($t)) return $tag;
-                        return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'" data-mad4b-css-defer="auto">';
+                        return rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'" data-mad4b-css-defer="auto">';
                     },
                     $head
                 );
@@ -534,7 +547,7 @@ add_action('template_redirect', static function (): void {
                         $deferred_body++;
                         $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
                         if (!is_string($t)) return $tag;
-                        return rtrim(substr($t, 0, -1)) . ' media="print" onload="this.media=\'all\'">';
+                        return rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'">';
                     },
                     $rest
                 );
@@ -592,7 +605,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.8.1;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });

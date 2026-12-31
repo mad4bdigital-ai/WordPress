@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
- * Version: 1.3.0
+ * Version: 1.4.0
  * Description: Self-discovering, device-aware, inline-dependency-safe JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
  */
 if (!defined('ABSPATH')) {
@@ -157,6 +157,19 @@ add_action('template_redirect', static function (): void {
                         'jet-elements' => [
                             'jet-elements/assets/js/jet-elements.min.js',
                         ],
+                        'jet-listing-grid' => [
+                            'jet-engine/assets/lib/slick/slick.min.js',
+                            'wp-includes/js/imagesloaded.min.js',
+                            'jet-engine/assets/lib/macy/macy.js',
+                        ],
+                        'uael-' => [
+                            'ultimate-elementor/assets/min-js/uael-frontend.min.js',
+                            'ultimate-elementor/assets/lib/isotope/isotope.min.js',
+                            'ultimate-elementor/assets/lib/jquery-element-resize/jquery_resize.min.js',
+                        ],
+                        'swiper' => [
+                            'jet-woo-product-gallery/assets/lib/swiper/swiper.min.js',
+                        ],
                     ];
                     foreach ($desk_dom_js_map as $marker => $needles) {
                         if (stripos($html, $marker) !== false) {
@@ -255,7 +268,7 @@ add_action('template_redirect', static function (): void {
 
         if (!headers_sent()) {
             $mode = $is_mob ? 'mobile_dep_guard' : 'desktop_dep_guard';
-            header('X-MAD4B-JS-Guard: v1.3;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+            header('X-MAD4B-JS-Guard: v1.4;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
         }
         return $html;
     });
