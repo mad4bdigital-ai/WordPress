@@ -43022,8 +43022,11 @@
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-external-providers.php",
       "control_ids": [
+        "ADMIN-01",
+        "EXECUTION-01",
         "GOVERNANCE-01",
-        "ADMIN-01"
+        "MCP-01",
+        "PROVIDERS-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
@@ -43176,8 +43179,12 @@
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-security-forensics.php",
       "control_ids": [
+        "ADMIN-01",
         "GOVERNANCE-01",
-        "ADMIN-01"
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "TICKETS-01"
       ],
       "needs_new_control": false,
       "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
