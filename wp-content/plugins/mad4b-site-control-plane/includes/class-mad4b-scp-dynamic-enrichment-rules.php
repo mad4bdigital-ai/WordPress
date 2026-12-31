@@ -846,4 +846,24 @@ final class MAD4B_SCP_Dynamic_Enrichment_Rules {
 			),
 		);
 	}
+
+	public static function render_suite_nav( $active = 'rules' ) {
+		$groups = self::suite_nav_groups();
+		echo '<div class="mad4b-suite-nav" role="navigation" aria-label="' . esc_attr__( 'Control Plane suite sections', 'mad4b-scp' ) . '" style="margin:12px 0 16px;padding:8px 10px;background:#fff;border:1px solid #c3c4c7;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
+		foreach ( $groups as $group_key => $group ) {
+			$group_active = isset( $group['items'][ $active ] );
+			echo '<div class="mad4b-suite-nav-group" data-group="' . esc_attr( $group_key ) . '" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">';
+			echo '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' . ( $group_active ? '#1d2327' : '#646970' ) . ';min-width:142px;">' . esc_html( $group['label'] ) . '</span>';
+			foreach ( $group['items'] as $key => $item ) {
+				$is_active = ( $active === $key );
+				$style     = $is_active
+					? 'padding:3px 8px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;background:#2271b1;color:#fff;'
+					: 'padding:3px 8px;border-radius:3px;font-size:12px;text-decoration:none;background:#f6f7f7;color:#2c3338;border:1px solid #dcdcde;';
+				$current   = $is_active ? ' aria-current="page"' : '';
+				echo '<a class="mad4b-suite-link' . ( $is_active ? ' nav-tab-active' : '' ) . '"' . $current . ' style="' . esc_attr( $style ) . '" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
 }
