@@ -100,7 +100,7 @@ APPROVED_CHANGES = [
                 if($terms)$last_term_id=(int)end($terms)->term_id;
 """),
     ("""        echo '<div class="wrap"><h1>Content Readiness &amp; Alerts</h1>';
-        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) && method_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules', 'render_suite_nav' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Source-backed issue ledger.""", """        echo '<div class="wrap"><h1>Content Readiness &amp; Alerts</h1>';
         echo '<p>Source-backed issue ledger."""),
 ]
