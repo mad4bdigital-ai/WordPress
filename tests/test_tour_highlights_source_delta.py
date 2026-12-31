@@ -481,7 +481,26 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_unit_media_parity_and_admin_bar_bootstrap(self, actual):
+        block = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-unit-media-parity-audit.php';\n"
+            b"MAD4B_SCP_Unit_Media_Parity_Audit::register();\n"
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';\n"
+            b"MAD4B_SCP_Admin_Bar_Page_Context::register();\n"
+        )
+        if block in actual:
+            self.assertEqual(actual.count(block), 1, 'Unit parity/admin bar bootstrap count invalid')
+            raw_blob = hashlib.sha1(b'blob ' + str(len(actual)).encode('ascii') + b'\0' + actual).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == raw_blob]
+            self.assertEqual(len(records), 1, 'Unit parity/admin bar bootstrap lacks exact-source CI review')
+            self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'], False)
+            actual = actual.replace(block, b'', 1)
+        return actual
+
     def peel_agentic_alerts_bootstrap(self, actual):
+        actual = self.peel_unit_media_parity_and_admin_bar_bootstrap(actual)
         agentic_alerts = (
             b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';\n"
             b"MAD4B_SCP_Agentic_Discovery_Alerts::register();\n"
