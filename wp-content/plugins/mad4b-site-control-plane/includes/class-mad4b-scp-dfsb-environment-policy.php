@@ -99,6 +99,7 @@ final class MAD4B_SCP_DFSB_Environment_Policy {
         if ( ! current_user_can( 'manage_options' ) ) return;
         $env = self::environment();
         echo '<div class="wrap"><h1>Dynamic SEO — Environment Policy</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-dfsb-environments' ); }
         echo '<p>Source: MAD4B Site Profile. Each site and environment has an independent policy. ';
         echo 'Enabling a mode does not bypass DFSB, WPML, shared presentation, Rank Math, provider verification, or SEO approval gates.</p>';
         echo '<p><strong>Effective environment:</strong> ' . esc_html( $env ? $env : 'unresolved' ) . '</p>';

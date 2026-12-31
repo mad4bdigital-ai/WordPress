@@ -185,7 +185,7 @@ final class MAD4B_SCP_G5_External_Providers {
 		if ( ! self::can_manage() ) return;
 		$model = self::inventory();
 		if ( is_wp_error( $model ) ) return;
-		echo '<div class="wrap"><h1>' . esc_html__( 'Growth Providers', 'mad4b-site-control-plane' ) . '</h1><p>' . esc_html__( 'Review retained analytics and research evidence. New scopes need external consent. Paid captures use a Search Profile and its account budget.', 'mad4b-site-control-plane' ) . '</p>';
+		echo '<div class="wrap"><h1>' . esc_html__( 'Growth Providers', 'mad4b-site-control-plane' ) . '</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE_SLUG ); } echo '<p>' . esc_html__( 'Review retained analytics and research evidence. New scopes need external consent. Paid captures use a Search Profile and its account budget.', 'mad4b-site-control-plane' ) . '</p>';
 		if ( ! $model['providers'] ) echo '<p>' . esc_html__( 'No reviewed analytics or research adapter is registered. Register and certify a provider adapter before requesting reports.', 'mad4b-site-control-plane' ) . '</p>';
 		foreach ( $model['providers'] as $provider ) echo '<p><strong>' . esc_html( $provider['provider_id'] ) . '</strong>: ' . esc_html( $provider['state'] ) . '</p>';
 		if ( $model['search_mesh'] ) {

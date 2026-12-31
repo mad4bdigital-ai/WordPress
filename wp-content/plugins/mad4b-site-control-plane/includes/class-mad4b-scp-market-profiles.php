@@ -193,7 +193,7 @@ final class MAD4B_SCP_Market_Profiles {
   if(!current_user_can('manage_options'))wp_die('Not authorized');
   $visibility=self::language_visibility();$languages=$visibility['public'];$selected=sanitize_key((string)($_GET['market_lang']??''));if($selected&&!isset($languages[$selected]))$selected='';
   $suggestions=self::suggestions($selected);
-  echo '<div class="wrap"><h1>MAD4B — Market Profiles</h1><p>Country-language suggestions derive from enabled site languages and bundled CLDR language-territory data. They are proposals only. Speaking a language does not make a country an approved commercial market.</p>';
+  echo '<div class="wrap"><h1>MAD4B — Market Profiles</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-market-profiles' ); } echo '<p>Country-language suggestions derive from enabled site languages and bundled CLDR language-territory data. They are proposals only. Speaking a language does not make a country an approved commercial market.</p>';
   echo '<p>Contract: <code>'.esc_html(self::CONTRACT).'</code> | Approved: '.count(self::approved_list()).' | Suggested pairs: '.count(self::suggestions()).'</p>';
   if(!empty($visibility['hidden']))echo '<p><strong>Languages hidden by WPML:</strong> '.esc_html(implode(', ',$visibility['hidden'])).'. Installed, but excluded from suggestions, approval and runtime targeting.</p>';
   echo '<h2>Configured markets</h2><table class="widefat striped"><tr><th>Profile</th><th>Country</th><th>Language</th><th>Status</th><th>Revision</th></tr>';

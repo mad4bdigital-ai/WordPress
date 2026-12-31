@@ -67,6 +67,7 @@ final class MAD4B_SCP_Firecrawl_Crawl_Integration_V1 {
  public static function render(){
   if(!current_user_can('manage_options'))wp_die('Administrator required.');
   echo '<div class="wrap"><h1>Firecrawl — Content Hub Crawl Pages</h1>';
+  if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::MENU ); }
   echo '<p>Review-only capture inventory. No automatic publishing. Multi-page capture respects source robots rules.</p>';
   $runs=get_option('mad4b_firecrawl_owned_crawl_runs_v1',[]);
   if(!is_array($runs))$runs=[];
