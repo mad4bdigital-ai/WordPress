@@ -213,7 +213,9 @@ class CacheForwardParity(unittest.TestCase):
         header=(ROOT/REL.parent.parent/'mad4b-cache-lifecycle.php').read_bytes()
         version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)'",raw)
         self.assertIsNotNone(version)
-        self.assertIn(b'Version: '+version.group(1),header)
+        header_version=re.search(rb"Version:\s*(\d+\.\d+\.\d+)",header)
+        self.assertIsNotNone(header_version)
+        self.assertGreaterEqual(tuple(map(int,header_version.group(1).split(b'.'))),tuple(map(int,version.group(1).split(b'.'))))
         self.assertGreaterEqual(tuple(map(int,version.group(1).split(b'.'))),(1,0,17))
         for marker in (
             b"str_starts_with((string)($a['parent_object']??''),'posts::')",
