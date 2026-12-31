@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive CSS Rendering Engine
  * Description: Self-discovering, lifecycle-classified CSS engine (v2.1.0): preserves exact cascade order for externalized core-static CSS, protects script/template/noscript during body style hoisting, normalizes ../ URLs, deduplicates links, coalesces local media=print stylesheets into 3 lifecycle bundles (vendor/mad4b/templates), writes immutable .htaccess for LiteSpeed/Apache, and applies mobile-safe content-visibility.
- * Version: 2.8.0
+ * Version: 2.8.1
  */
 defined('ABSPATH') || exit;
 
@@ -484,6 +484,17 @@ add_action('template_redirect', static function (): void {
                         $tag = $m[0];
                         if (stripos($tag, '<noscript') === 0) return $tag;
                         if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false || stripos($tag, 'data-no-defer') !== false || stripos($tag, 'onload=') !== false) {
+                            // Promote already-emitted async bundles/consolidated CSS to media="all" when guarded by $default_keep
+                            if (stripos($tag, 'data-no-defer') === false && (stripos($tag, 'mad4b-bundle-') !== false || stripos($tag, 'mad4b-body-consolidated') !== false)) {
+                                foreach ($default_keep as $keep) {
+                                    if ($keep !== '' && stripos($tag, $keep) !== false) {
+                                        $p = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
+                                        $p = preg_replace('#\s+onload=[\'"][^\'"]*[\'"]#i', '', (string) $p);
+                                        $p = rtrim(substr((string) $p, 0, -1)) . ' media="all" data-mad4b-bundle-promoted="1">';
+                                        return $p;
+                                    }
+                                }
+                            }
                             return $tag;
                         }
                         // Mobile never needs desktop mega-menu CSS blocking initial paint
@@ -581,7 +592,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.8;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.8.1;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
