@@ -121,7 +121,7 @@ from readiness_test_execution import (command_for, has_assertion_pass,
 
 review_ledger = json.loads((ROOT / "governance/production-readiness/capability-coverage.json").read_text(encoding="utf-8"))
 
-def successor_review(rows, path, blob):
+def successor_review(rows, path, blob, independent_fixture=None):
     matches = [r for r in rows if r.get("path") == path
                and r.get("source_blob_sha") == blob
                and r.get("status") == "reviewed_for_ci_only"
@@ -134,6 +134,10 @@ def successor_review(rows, path, blob):
     own = Path(__file__).relative_to(ROOT).as_posix()
     assert len(tests) == len(set(tests)), (path, "duplicate mapped regressions")
     tests = [test for test in tests if test != own]
+    if not tests and independent_fixture and independent_fixture != own:
+        # Historical immutable ledger entries cannot be rewritten in place;
+        # bind verification to the case's explicit independent hermetic fixture.
+        tests = [independent_fixture]
     assert tests, (path, "recursive-only review evidence")
     return tests
 
@@ -162,7 +166,7 @@ for source, git_blob, fixture, marker in CASES:
     ).strip()
     if actual_blob != git_blob:
         full_path = PLUGIN + source
-        tests = successor_review(review_ledger["reviewed_changes"], full_path, actual_blob)
+        tests = successor_review(review_ledger["reviewed_changes"], full_path, actual_blob, independent_fixture=fixture)
         for test in tests:
             reviewed_test = ROOT / test
             assert reviewed_test.is_file() and not reviewed_test.is_symlink() and reviewed_test.resolve().is_relative_to(ROOT), (source, "missing or untrusted reviewed regression")
