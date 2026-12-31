@@ -13041,6 +13041,124 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "The scheduled task is an opt-in/diagnostic performance audit using existing Automation and Performance controls; it does not authorize deployment, external delivery, or production promotion.",
       "review_rationale": "Exact PR #1352 source review: ensure_cron idempotently schedules mad4b_scp_perf_parity_audit_cron daily; run_scheduled_audit persists a bounded diagnostic report only to mad4b_scp_last_perf_parity_audit and logs changed alerts. The hermetic PHP fixture verifies the cron hook/recurrence and explicit write boundary. No live runtime or production authorization is asserted."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/page-context",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only admin-bar page context REST route gated by logged-in manage_options or edit_others_posts capability check.",
+      "review_rationale": "PR #1354 CI-only source review: MAD4B_SCP_Admin_Bar_Page_Context registers mad4b-scp/v1/page-context with explicit permission_callback requiring is_user_logged_in() and manage_options|edit_others_posts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/staff-notes-index",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "SECURITY-02",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Admin-bar staff notes index REST route gated by logged-in manage_options or edit_others_posts capability check; no unguarded public write surface.",
+      "review_rationale": "PR #1354 CI-only source review: MAD4B_SCP_Admin_Bar_Page_Context registers mad4b-scp/v1/staff-notes-index with explicit permission_callback requiring is_user_logged_in() and manage_options|edit_others_posts."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-bar-page-context.php",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Admin-bar page context service reuses existing ADMIN-01/BROWSER-01/SECURITY-02 controls with logged-in capability gates.",
+      "review_rationale": "PR #1354 CI-only source review for MAD4B_SCP_Admin_Bar_Page_Context service class; verified hermetic route and permission invariants."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/unit-media-parity-audit",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Diagnostic unit media parity audit REST route gated strictly by current_user_can('manage_options').",
+      "review_rationale": "PR #1354 CI-only source review: MAD4B_SCP_Unit_Media_Parity_Audit registers mad4b-scp/v1/unit-media-parity-audit with manage_options permission_callback."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/unit-media-parity-remediate",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Unit media parity remediation REST route gated strictly by current_user_can('manage_options').",
+      "review_rationale": "PR #1354 CI-only source review: MAD4B_SCP_Unit_Media_Parity_Audit registers mad4b-scp/v1/unit-media-parity-remediate with manage_options permission_callback."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Unit media parity audit service reuses existing GOVERNANCE-01/PLATFORM-01/SECURITY-01 controls with manage_options gates.",
+      "review_rationale": "PR #1354 CI-only source review for MAD4B_SCP_Unit_Media_Parity_Audit service class; verified hermetic route and permission invariants."
     }
   ],
   "lifecycle": [
@@ -43810,7 +43928,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -43831,7 +43950,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -43861,6 +43981,64 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Selector-only portability rename replacing 4 legacy Elementor element IDs with semantic mad4b-* classes; no behavioral or write-surface change.",
       "review_rationale": "PR #1354 exact-source CI-only successor review for tour-highlights-v1.css (commit b178890746); matches docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-frontend-admin-plugin-defer.php",
+      "source_blob_sha": "00bd6ef7ad2952a5ab557c16826c603bf9f2eb48",
+      "prior_source_blob_sha": "88db616fa4d23d1cb873ce74802ebfa1cc51ea69",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Defer module remains within existing ADMIN-01/BROWSER-01/SECURITY-02 controls with ABSPATH guard and no public write surface.",
+      "review_rationale": "PR #1354 exact-source CI-only review for unified 000-mad4b-frontend-admin-plugin-defer.php (blob 00bd6ef7ad)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-bar-page-context.php",
+      "source_blob_sha": "38a9c0250fd966d9573ed1c1fed62c340daf9e02",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Admin-bar page context and staff-notes-index REST endpoints enforce logged-in capability gates.",
+      "review_rationale": "PR #1354 exact-source CI-only review for class-mad4b-scp-admin-bar-page-context.php (blob 38a9c0250f)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php",
+      "source_blob_sha": "1689b891f134b17232ab1436993e5aef3a4b3355",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Unit media parity audit and remediate REST endpoints enforce manage_options capability gate.",
+      "review_rationale": "PR #1354 exact-source CI-only review for class-mad4b-scp-unit-media-parity-audit.php (blob 1689b891f1)."
     }
   ],
   "code_change_rules": {
