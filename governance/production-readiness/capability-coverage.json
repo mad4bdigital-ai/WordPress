@@ -42736,6 +42736,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing platform bootstrap and tenant native ownership loader controls apply; no new runtime write authority or production approval is granted.",
       "review_rationale": "Exact version-normalized (0.4.214) bootstrap reviewed for tenant native ownership bridge include after peeling agentic alerts and perf parity/planner includes; downstream CI regressions and independent owner authorization remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-direct-profile.php",
+      "source_blob_sha": "b3511ad888bd9f102b1933bf3ba09f278017f27f",
+      "control_ids": [
+        "MCP-01",
+        "SECURITY-01",
+        "GOVERNANCE-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/direct-mcp-same-endpoint-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "owner_role": "Repository source/CI reviewer \u2014 CI-only; no Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Only change vs reviewed blob d451f54f75c35b0956c61190a2c0298a9d2ec547 is rendering the shared read-only Infrastructure & Governance navigation bar inside the existing manage_options admin view. OAuth bearer, allowlist, capability checks, and direct-write fail-closed behavior are unchanged.",
+      "review_rationale": "CI-only exact blob review for v0.4.244 grouped Infrastructure & Governance navigation bar addition in MAD4B_SCP_Direct_Profile; preserves all preexisting security, capability, and non-authorizing invariants. No Production authority granted."
     }
   ],
   "code_change_rules": {

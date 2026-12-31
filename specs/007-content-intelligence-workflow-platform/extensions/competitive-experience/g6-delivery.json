@@ -68,7 +68,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "f12caaea0df1e9ab51c0df14f71bac649bb52a0786a14a5a2775b8d5803897c3",
+      "sha256": "faad087b2133625accdf01b41067122f6a415bfa016d25d5164b1830d7a819b1",
       "bytes": 73211
     },
     {
@@ -105,8 +105,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
-      "sha256": "afb093bd5ef92b81f8f129e5de9cb67a465157f70f11c4a2750290cfbb1cd265",
-      "bytes": 21182
+      "sha256": "3aa83509f5fa8eb04b4a133e6db6108c03a43edda266def11ac44a30b72b67e2",
+      "bytes": 21295
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g6-delivery-integrity.py",
