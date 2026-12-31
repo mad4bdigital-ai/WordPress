@@ -42785,7 +42785,7 @@
       "prior_source_blob_sha": "1b51dbc2329b96ba5da21f8e3899d03befe3e5b9",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-01"
+        "ADMIN-01"
       ],
       "regression_tests": [
         "tests/test_tour_highlights_css_semantic_slots.py",
@@ -42805,7 +42805,7 @@
       "prior_source_blob_sha": "37794313c7",
       "control_ids": [
         "GOVERNANCE-01",
-        "UI-01"
+        "ADMIN-01"
       ],
       "regression_tests": [
         "tests/test_tour_highlights_source_delta.py"
