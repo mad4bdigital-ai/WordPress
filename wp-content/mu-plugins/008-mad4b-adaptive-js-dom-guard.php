@@ -156,7 +156,7 @@ add_action('template_redirect', static function (): void {
                         'dynamic-filter-seo-bridge/assets/js/ajax-taxonomy-reconcile.js',
                         'dynamic-filter-seo-bridge/assets/js/jsf-native-rebind.js',
                     ],
-                    'etg-dfsb-container-background' => [
+                    'dfsb-container-background' => [
                         'dynamic-filter-seo-bridge/assets/js/container-dynamic-background.js',
                     ],
                     'uael-' => [

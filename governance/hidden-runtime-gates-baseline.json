@@ -663,9 +663,10 @@
     },
     "mad4b_booking_form_id": {
       "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-extra-form6-preferences-v1.php"
       ],
-      "read_file_count": 1
+      "read_file_count": 2
     },
     "mad4b_booking_ops_form_id": {
       "files": [
@@ -676,12 +677,6 @@
     "mad4b_commercial_admin_audit_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/compat/company-commercial-admin-rest-v1.php"
-      ],
-      "read_file_count": 1
-    },
-    "mad4b_company_global_profit_policy_v1": {
-      "files": [
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-pricing-breakdown-v1.php"
       ],
       "read_file_count": 1
     },
@@ -817,6 +812,18 @@
       ],
       "read_file_count": 1
     },
+    "mad4b_unit_qv_bridge_enabled": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-unit-quickview-bridge-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_unit_qv_frame_extra_css_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-unit-quickview-bridge-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "mad4b_woocommerce_public_experience_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-woocommerce-shop-visibility.php"
@@ -863,17 +870,17 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 73,
-    "hidden_postmeta_non_mad4b_orphans": 20,
-    "hidden_postmeta_orphans": 93,
-    "hidden_postmeta_reads": 133,
-    "hidden_postmeta_with_scp_ref": 11,
-    "hidden_postmeta_with_writer": 30,
+    "hidden_postmeta_mad4b_orphans": 71,
+    "hidden_postmeta_non_mad4b_orphans": 19,
+    "hidden_postmeta_orphans": 90,
+    "hidden_postmeta_reads": 156,
+    "hidden_postmeta_with_scp_ref": 19,
+    "hidden_postmeta_with_writer": 48,
     "hidden_termmeta_orphans": 0,
-    "hidden_termmeta_reads": 2,
-    "option_orphans": 35,
-    "option_reads": 62,
-    "option_with_scp_ref": 16,
-    "option_with_writer": 14
+    "hidden_termmeta_reads": 3,
+    "option_orphans": 36,
+    "option_reads": 94,
+    "option_with_scp_ref": 35,
+    "option_with_writer": 26
   }
 }

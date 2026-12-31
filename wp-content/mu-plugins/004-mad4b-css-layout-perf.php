@@ -461,7 +461,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'etg-dfsb'                => ['etg-dfsb-container-background'],
+                        'dfsb'                    => ['dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
