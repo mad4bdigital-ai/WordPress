@@ -1,0 +1,214 @@
+/* MAD4B Scenic Card Counter & Shape Modes (v1.2.0)
+ * Driven by html[data-scenic-shape] and html[data-scenic-layout] — zero !important.
+ */
+
+/* --- Shape: circle_center --- */
+html[data-scenic-shape="circle_center"] body .elementor-element-da46eb4 {
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+}
+html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .jet-listing-grid__item .elementor-element-95d1c9c,
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c,
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  border-radius: 50%;
+  padding: 20px;
+  gap: 6px;
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: 100%;
+}
+html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .jet-listing-grid__item .elementor-element-95d1c9c .elementor-element-3b68b75,
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+  order: 1;
+  width: auto;
+  max-width: 90%;
+  text-align: center;
+  position: static;
+  inset: auto;
+  transform: none;
+  margin: 0 auto;
+  align-self: center;
+  z-index: 2;
+}
+html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .elementor-element-3b68b75 .jet-listing-dynamic-link__link,
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75 .jet-listing-dynamic-link__link,
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 .jet-listing-dynamic-field__content {
+  text-align: center;
+  justify-content: center;
+  line-height: 1.25;
+  white-space: normal;
+}
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  position: static;
+  inset: auto;
+  transform: none;
+  justify-content: center;
+  text-align: center;
+  width: auto;
+  max-width: 90%;
+  margin: 4px auto 0;
+  z-index: 2;
+}
+html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row .jet-listing-dynamic-field__content {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(8, 30, 43, 0.72);
+  color: #fff;
+  line-height: 1.2;
+  text-shadow: none;
+}
+@media (max-width: 767px) {
+  html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c {
+    padding: 14px;
+    gap: 4px;
+  }
+}
+
+/* --- Shape: rounded_bottom --- */
+html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: center;
+  border-radius: 20px;
+  padding: 20px 14px 24px;
+  gap: 6px;
+}
+html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
+html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+  width: 100%;
+  text-align: center;
+  position: static;
+  margin: 0;
+}
+html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="rounded_bottom"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+  justify-content: center;
+}
+
+/* --- Shape: rounded_center --- */
+html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  border-radius: 20px;
+  padding: 20px;
+  gap: 6px;
+}
+html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
+html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+  width: 100%;
+  text-align: center;
+  position: static;
+  margin: 0;
+}
+html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="rounded_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+  justify-content: center;
+}
+
+/* --- Layout: below_title_center --- */
+html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+  order: 1;
+  position: static;
+  margin: 0;
+}
+html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
+html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+  order: 2;
+  position: static;
+  justify-content: center;
+  text-align: center;
+}
+
+/* --- Layout: below_title_bottom --- */
+html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 {
+  justify-content: flex-end;
+  padding-bottom: 24px;
+}
+html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+  order: 1;
+  position: static;
+  margin: 0;
+}
+html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
+html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+  order: 2;
+  position: static;
+  justify-content: center;
+  text-align: center;
+}
+
+/* --- Layout: below_title_start --- */
+html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 {
+  align-items: flex-start;
+  text-align: start;
+  padding: 20px;
+}
+html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+  order: 1;
+  position: static;
+  margin: 0;
+  text-align: start;
+}
+html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
+html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+  order: 2;
+  position: static;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* --- Layout: top_corner_badge --- */
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0,
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c {
+  position: relative;
+}
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 14px;
+  bottom: auto;
+  z-index: 3;
+  justify-content: flex-end;
+}
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: auto;
+  z-index: 3;
+}
+
+/* --- Layout: hidden --- */
+html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
+html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb,
+html[data-scenic-layout="hidden"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="hidden"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+  display: none;
+}
