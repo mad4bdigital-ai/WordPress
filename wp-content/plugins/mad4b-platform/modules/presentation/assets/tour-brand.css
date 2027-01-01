@@ -54,3 +54,11 @@ body.single-tours-and-activities .mad4b-tour-section-anchor {
 body.single-tours-and-activities .e-con:empty {
   display: none !important;
 }
+
+/* MAD4B: Mobile-only radius inheriting Brand Look & Feel / Elementor Kit */
+@media (max-width: 767px) {
+  body .elementor .mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
+    border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+    --border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+  }
+}
