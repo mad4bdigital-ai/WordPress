@@ -5253,5 +5253,271 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
     ]
+  },
+  "b6bb6db5219f4603005cca414b9cbdc7146b6beb4ee7409f766e182f40882a3c": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_field_alias: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "8ee3dbc3b54d807400d845a32c15ed2c166a2153342136e74b526ce51a8e989b": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_policy: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "3b66e0c8397c5ee569f305731190d5af23758c094cfe25a724d45a269712fce8": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_quality_track: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "92cc3f5692b0ca8492f45519f7a1af701d6515e4975d64b65d3e76dcd6ec16e0": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_field_aliases: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "e6e93aaab385ec22de32f6c7c153da3db6f78edea61dc98e755ea9189f369606": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_policies: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "293d0619dfd422a6ec92169250db300419aeb7022001cb3023217e9b0335129b": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_quality_tracks: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "96eea58d216c0652a808a1a2cb977d36896040f27e3e230b0755ebaecf96fe96": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::reset_policies: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "69a11b5ed3836e341564104bc1a69958a4d528e28fe6b2ffebd1477c99f088ee": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_field_alias: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0c1f2dc3382478e0d5fc39cfc279969bba6b0b4895be6353b20e717b8382fbee": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_policy: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "5c11c1a91c5143d3a484342bdda968eeed22d89be73673b9ee08fc3ad832e681": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_quality_track: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "9a1181694973551066b1e400d214c9fbd347a784844f7d36a6e002e52a75aee8": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::auto_reconcile_component_variant: field_storage, hook, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "3c0f46fa5e16efa9992e9e146be1adb84656266c3a5b9402434e67bf36e6138c": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::auto_reconcile_tour_rate: field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "f09c7a736895598677e2476bccc79b65824fb1cb1b2c4784f80dee5826a64cb8": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::bitflows_bridge_status: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "8bec4072e0abaeab592f996612badf24412e4b28a51be2db2e8e5213f4a501c5": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::find_affected_tour_rates: dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "95f984bac87b52c3c1af008a8983a5b675b2df482332dc448c466e2ad8e2e356": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::handle_component_change: configuration, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "136e95f2b6f233f68181e3d38445d9ee7c87a2fa53af43827c88e74c10639dd4": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::record_bitflows_event: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "6687635dfb808772ba486a5d0c0c89a9cc8f3aa0cccb64da98045d975dbebcc4": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::render_policy_admin_page: actor_context, configuration, native_schema)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "faffddd2d78a2a4b740c6a063af433944813815ba73aeac2271bc9b69f1dae00": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::sync_control_plane_awareness: configuration, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "627a23c8fd9a81273d5f5387f9f6d76e914d74448c738ed6ed2501b58cdd67dd": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::verification_gate: configuration, dynamic_dispatch, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b213a26c3c8bc1be1377f4b2b02273f80827418ab2b7da56d1075770f8015c86": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::inspect_component_rate_cpts: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "ce632fc2cc10554c4638eb013dfb13a030251dc1d9400b3982b4f91b1be6388b": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::maybe_override_rate_meta: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "2896bd0b545426425a5840ba1e7a871b6aedaaeb6a981e25654f3f9962a8a2f7": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::reconcile_rates_for_component: field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "60929e307e6262b62c207880e0223b6509c5c5d1e1446cfcc196d3552e30a189": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_approve_component_rate: actor_context, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "a7c5f4af512ba84de375dfe4baebac2446b13ae8f7a1ab9f0265ffe90c55e0e2": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_trigger_enrichment_jobs: configuration, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "a78583d1bdab1eae59e91b15f57297e63600aa98f1b7fa74bac579694e0df39b": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_update_config: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "d518623d7f992d31977f239bf6b3be976b7d1fd4096fc1447d0a7183e6ce31a0": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::run_audit_and_persist_alerts: configuration, dynamic_dispatch, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "032a0bbf75b7b270b3de4fb6f9eb8db0a529ae8c033f3cb6b145eb373d66cf3e": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::apply: field_storage, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "fbce4ac7e45eaae8bf81d278c44bf57b319c4f091ae57d77b93e32b7d6ff6951": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::prune_stale_rates: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b4cb9edae66e16b829a4016453962583fab3b153ef7c24cdd5025a0347e98cd7": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::record_job: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "e2488de52c932bd35f1bd3318dee9f5f866b4a3d7bf31d9be7bf4aa8c8fd3a41": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::restore_pruned_batch: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "4e45e16d6861fa7fdf5ac9c5e00c44892d14bca0ecbcff6501d24471b3a32ace": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::sync_package_levels: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b6d05c26460c0170aa780ca10778f58f2e44bd2bcc2945e4eba9f8eb89e37708": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::sync_seasons: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "7d382db890cb982dd6a401c4877a9c1fefc2c43820a939b0701fb063d39dfde3": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::delete_rule: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0db527d82083e7983b36cf470b9b4ab5f8dd2fa42ea7f183b932947a9d6310ef": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::get_rules: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0bc49f7e419aba165a692ee9e4a147df003f5a3e3c44abc443c859a91802b89a": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::handle_set_ai_route: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "d5449e67f2a11af655ce17df72cbe60917fda07297423c4a64a36fe64f23c4d0": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::site_uuid: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "47038ace0eb93b4b7cc2afd51f8eede74c49d71cb21e620027390681a1aa04a0": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::stage_rule_gaps: actor_context, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "f9781dd2108e0385edfc32670e341a96b6e210606d5947436ea126d77456f61f": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::upsert_rule: configuration, dynamic_dispatch, native_schema, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
   }
 }
