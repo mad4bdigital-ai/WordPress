@@ -1071,3 +1071,20 @@ MAD4B_SCP_Unit_Media_Parity_Audit::register();
 
 require_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';
 MAD4B_SCP_Admin_Bar_Page_Context::register();
+
+// Report the denial reason and rating provenance only to the protected preview.
+add_filter('mad4b_stay_preview_diagnostics',static function(array $report,int $rate):array{
+    if(!current_user_can('commerce_manage_pricing'))return $report;
+    $report['rate_guarded']=(bool)get_post_meta($rate,'_mad4b_booking_guard',true);
+    foreach($report['stages'] as $key=>$stage){
+        foreach($stage['eligible'] as $id){
+            $rating=get_post_meta($id,'_mad4b_web_rating_source_v1',true);
+            if(is_string($rating))$rating=json_decode($rating,true);
+            $report['stages'][$key]['properties'][$id]=[
+                'guarded'=>(bool)get_post_meta($id,'_mad4b_booking_guard',true),
+                'verified_stars'=>(int)($rating['stars']??0)
+            ];
+        }
+    }
+    return $report;
+},10,2);

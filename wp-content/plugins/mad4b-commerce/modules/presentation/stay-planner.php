@@ -105,7 +105,7 @@ function diagnose($rate){
     if($p)$out['stages']['cruise']=['eligible'=>$p['ids'],'policy'=>$p['policy']];
     foreach($cat['stages']??[] as $key=>$s)$out['stages'][$key]=['eligible'=>array_column($s['items'],'id'),'policy'=>$cat['policy'],'missing_prices'=>array_column(array_filter($s['items'],static fn($v)=>!$v['prices']),'id')];
     if(!$out['stages'])$out['reason']=ready($rate)?'disabled_or_inconsistent_plan':'rate_unavailable';
-    return $out;
+    return apply_filters('mad4b_stay_preview_diagnostics',$out,$rate);
 }
 add_action('rest_api_init',static function(){
     register_rest_route('mad4b-pricing/v1','/stay-preferences/(?P<rate>[0-9]+)',[
@@ -223,7 +223,7 @@ add_action('woocommerce_before_order_object_save',static function($order){
     $entry=(int)get_post_meta($parent,'_mad4b_ff_entry_id',true);
     if(!$entry||!defined('FLUENTFORM'))return;
     global $wpdb;
-    $data=json_decode((string)$wpdb->get_var($wpdb->prepare("SELECT response FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d AND form_id=6",$entry)),true);
+    $data=json_decode((string)$wpdb->get_var($wpdb->prepare("SELECT response FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d AND form_id=%d",$entry,(int)apply_filters('mad4b_stay_inquiry_form_id',6))),true);
     foreach([FIELD,'mad4b_vessel_request'] as $field){
         $v=json_decode((string)($data[$field]??''),true);
         if(!empty($v['tour'])&&!empty($v['rate'])&&(int)get_post_meta((int)$v['rate'],'related_tour_id',true)===(int)$v['tour']&&(!empty($v['rooms'])||!empty($v['vessels']))){
