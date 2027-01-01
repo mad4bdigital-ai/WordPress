@@ -14,20 +14,19 @@ final class MAD4B_Tour_Card_WPML_Conversion {
     }
 
     public function convert( $data, $document_id ) {
-        if ( ! in_array( (int) $document_id, [ 33747, 33753 ], true )
-            || has_filter( 'wpml_pb_elementor_widget_dynamic_id_converters' ) ) {
+        if ( has_filter( 'wpml_pb_elementor_widget_dynamic_id_converters' ) || ! is_array( $data ) || empty( $data ) ) {
             return $this->converter->convert( $data );
         }
-        $language = apply_filters( 'wpml_current_language', null );
-        if ( ! in_array( $language, [ 'en', 'es' ], true ) ) {
+        $language = (string) apply_filters( 'wpml_current_language', null );
+        if ( $language === '' ) {
             return $this->converter->convert( $data );
         }
-        $key = $document_id . ':' . $language . ':' . hash( 'sha256', serialize( $data ) );
+        $key = (int) $document_id . ':' . $language . ':' . hash( 'sha256', serialize( $data ) );
         if ( isset( $this->results[ $key ] ) ) {
             return unserialize( $this->results[ $key ], [ 'allowed_classes' => false ] );
         }
         $converted = $this->converter->convert( $data );
-        if ( count( $this->results ) < 4 ) {
+        if ( count( $this->results ) < 32 ) {
             // Store a snapshot so downstream filters cannot modify a later card's input.
             $this->results[ $key ] = serialize( $converted );
         }
