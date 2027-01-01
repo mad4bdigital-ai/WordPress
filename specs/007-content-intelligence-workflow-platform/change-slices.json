@@ -15994,6 +15994,22 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1353-stay-selection-and-form-inquiry",
+      "semantic_unit": "Rate ownership, stay eligibility and Fluent Form room preferences",
+      "revert_boundary": "Revert the inquiry adapters, their loader references and the corresponding fixtures together.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/central-stay-preferences.php",
+        "tests/stay-preferences-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.js",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-preview-ability.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/unit-preference.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.js",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

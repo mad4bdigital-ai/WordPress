@@ -120,7 +120,9 @@ if args.candidate:
     active_quote = active["presentation-fluent-quote-v1.js"]
     for part in ("renderOriginalPriceChoices", "nativeTierAvailable", "SharedPresentationSelectionV1",
                  "shared-stay-source-selection", "sole_property_form_projection", "state.occupancy.value=best;",
-                 "setVisible(row,values.length!==1)", "setVisible(unitLabel", "setVisible(boardLabel",
+                 "setVisible(row,true)", "const sole=values.length===1;", "promptOpt.disabled=sole;promptOpt.hidden=sole;",
+                 "if(control.value!==soleVal)control.value=soleVal;", "control.setAttribute('aria-readonly','true')",
+                 "row.dataset.soleIncluded='1'", "control.removeAttribute('aria-readonly')", "delete row.dataset.soleIncluded", "setVisible(unitLabel", "setVisible(boardLabel",
                  "setVisible(roomsLabel", "stayOptionsEndpoint", "Number of rooms", "shared.form6.stay-ui.v1",
                  "verified_catalog_only", "const visibleStages=stages.filter(needsStayDetail);",
                  "for(const stage of visibleStages)", "if(!units.length)", "state.stayCatalog.delete(token);",
