@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Booking Experience
  * Description: Cross-environment Inquiry/Booking form presentation and configurable advance-payment previews. Never creates payment, booking or cart mutation.
- * Version: 0.7.17
+ * Version: 0.7.18
  * Requires PHP: 8.1
  * License: Proprietary
  */

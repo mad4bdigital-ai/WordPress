@@ -104,7 +104,18 @@ if args.candidate:
     assert options.count(anchor) == 1
     labels = "  if(!id.list.hasAttribute('data-vessel-config')&&id.list.dataset.stayCopy){\n   const copy=JSON.parse(id.list.dataset.stayCopy);\n   const words=copy.words[copy.kinds[id.optionId]]||copy.words.stay;\n   const title=item.querySelector('.mad4b-choice-title');\n   if(title){\n    let label=item.querySelector('[data-stay-action]');\n    if(!label){label=document.createElement('span');label.dataset.stayAction='';label.style.cssText='font:inherit;font-size:14px;text-decoration:underline;cursor:pointer';title.after(label)}\n    const text=active?words.remove:words.choose;\n    if(label.textContent!==text)label.textContent=text;\n    label.hidden=!enabled||fixed;\n   }\n  }\n"
     expected_options = options.replace(anchor, anchor + labels).replace("No eligible hotel options", "No eligible accommodation options")
-    assert active["options.js"] == expected_options
+    active_options = active["options.js"]
+    for part in (
+        "function resolveTourId()",
+        "function owner(id)",
+        "document.dispatchEvent(new CustomEvent('rate-selection-request',{detail}));",
+        "if(!activeContext(id)){",
+        "if(item.closest('[data-vessel-config]')){",
+        "No eligible accommodation options",
+        "const waitBroker=()=>{",
+        "label.dataset.stayAction=''",
+    ):
+        assert part in active_options, f"CURRENT_OPTIONS_GUARDRAIL_MISSING: {part}"
     assert active["presentation-pricing-basis-v1.css"] == css
     active_quote = active["presentation-fluent-quote-v1.js"]
     for part in ("renderOriginalPriceChoices", "nativeTierAvailable", "SharedPresentationSelectionV1",

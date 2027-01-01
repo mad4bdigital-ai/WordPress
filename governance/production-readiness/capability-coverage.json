@@ -44497,6 +44497,27 @@
       "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; rejecting explicit mismatched non-empty site_uuid cookies preserves cross-site isolation while allowing decoupled visitor preference reads without site_uuid.",
       "review_rationale": "Exact-source CI-only review of 1b78bb74d864d2f6fcce5bfb9ac4edf92d08ad4b vs 7388b62b3927cf82a4ceb4762ae60c214e6fae64: checks contract and uses hash_equals to reject any cookie carrying an explicit non-empty mismatched site_uuid while permitting decoupled local reads when site_uuid is absent.",
       "execution_note": "Verified locally via php -l, php tests/switchers/test-market-compatibility.php (13/13 PASS incl. OTHER_SITE_COOKIE_REJECTED=PASS), and PYTHONPATH=tests python3 -m unittest tests/test_tour_highlights_source_delta.py (12/12 OK)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "34627b45312cd4c7b3d7eecb1b491584997aaab8",
+      "prior_source_blob_sha": "23135d13d35a05eb4d0ce097e38d70b082043c54",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; additive bootstrap wiring for read-only/governed modules creates no new authority, deployment permission or Production certification.",
+      "review_rationale": "Exact-source CI-only review of 34627b45312cd4c7b3d7eecb1b491584997aaab8 vs 23135d13d35a05eb4d0ce097e38d70b082043c54 (commit a4b1ea509a): adds read-only mad4b_stay_preview_diagnostics filter gated by current_user_can('commerce_manage_pricing') to surface guarded status and verified_stars provenance inside protected previews only.",
+      "execution_note": "Verified locally via php -l and integration-pr415-pr416-pr420-pr421-contract.py (PASS, evidence_bindings=18)."
     }
   ],
   "code_change_rules": {
