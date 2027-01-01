@@ -983,34 +983,60 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                AND p.post_type IN ('elementor_library', 'jet-engine', 'page')"
         );
         $counts['template_scan_total_published'] = $total_published;
-        if ($total_published > 600) {
-            $counts['template_scan_truncated'] = $total_published - 600;
+
+
+        // Cursor-based batched scan over all published Elementor documents (zero silent truncation)
+        $rows = [];
+        $cursor_id = 0;
+        $batch_size = 250;
+        $max_batches = 20; // safety ceiling = 5,000 published docs
+        $batches_run = 0;
+        while ($batches_run < $max_batches) {
+            $batch = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT p.ID, p.post_title, p.post_type, pm.meta_value
+                     FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+                     WHERE pm.meta_key = '_elementor_data'
+                       AND p.post_status = 'publish'
+                       AND p.post_type IN ('elementor_library', 'jet-engine', 'page')
+                       AND p.ID > %d
+                     ORDER BY p.ID ASC
+                     LIMIT %d",
+                    $cursor_id,
+                    $batch_size
+                ),
+                ARRAY_A
+            );
+            $batches_run++;
+            if (empty($batch)) {
+                break;
+            }
+            foreach ($batch as $b_row) {
+                $rows[] = $b_row;
+                $cursor_id = max($cursor_id, (int) $b_row['ID']);
+            }
+            if (count($batch) < $batch_size) {
+                break;
+            }
+        }
+        $scanned_count = count($rows);
+        if ($total_published > $scanned_count) {
+            $counts['template_scan_truncated'] = $total_published - $scanned_count;
             $issues[] = self::issue(
                 'site',
                 0,
                 'pres_template_scan_truncated',
                 'medium',
-                'Template surface scan truncated at 600 of ' . $total_published . ' published Elementor documents.',
+                'Template surface scan truncated at ' . $scanned_count . ' of ' . $total_published . ' published Elementor documents.',
                 [
-                    'scanned_limit' => 600,
+                    'scanned_count' => $scanned_count,
                     'total_published' => $total_published,
-                    'unscanned_count' => $total_published - 600,
+                    'unscanned_count' => $total_published - $scanned_count,
                     'remediation_job' => 'template_scan_pagination_audit',
                 ]
             );
         }
-
-        $rows = $wpdb->get_results(
-            "SELECT p.ID, p.post_title, p.post_type, pm.meta_value
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
-             WHERE pm.meta_key = '_elementor_data'
-               AND p.post_status = 'publish'
-               AND p.post_type IN ('elementor_library', 'jet-engine', 'page')
-             ORDER BY p.ID ASC
-             LIMIT 600",
-            ARRAY_A
-        );
 
         $unreg = [];
         $sel_typos = [];
