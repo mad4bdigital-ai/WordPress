@@ -33,5 +33,5 @@ assert(styles.includes('.jd-split-v3__panel[hidden]{display:none!important;}'));
 assert(styles.includes('@media(prefers-reduced-motion:reduce)'));
 assert(styles.includes('.jd-modes-v3') && styles.includes('.tour-journey-discovery'));
 const highlight=fs.readFileSync(path.resolve(root,'tour-highlights-v1.css'),'utf8');
-assert(highlight.includes('.elementor-element-d90c3d1') && highlight.includes('.tour-hl-ui'));
+assert(highlight.includes('.mad4b-tour-highlights') && highlight.includes('.tour-hl-ui'));
 console.log('PASS: JOURNEY_ASSET_BOOTSTRAP no-widget safety, Elementor lifecycle and source-scoped CSS');
