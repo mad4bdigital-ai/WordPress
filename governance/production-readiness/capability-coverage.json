@@ -13050,7 +13050,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -13073,7 +13073,7 @@
         "TICKETS-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -13092,7 +13092,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -13111,7 +13111,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -13130,7 +13130,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -13149,7 +13149,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -43928,7 +43928,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -43949,7 +43949,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -43990,7 +43990,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -44009,7 +44009,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
@@ -44028,7 +44028,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
       "status": "reviewed_for_ci_only",
