@@ -1131,9 +1131,15 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 // 4) Listing card heading with dynamic title but no link (and no wrapper link)
                 if ($is_listing && !$listing_has_wrapper_link && $el_type === 'widget' && $widget_type === 'heading') {
                     $dyn = is_array($s['__dynamic__'] ?? null) ? $s['__dynamic__'] : [];
-                    $has_dyn_title = !empty($dyn['title']);
+                    $dyn_title = is_string($dyn['title'] ?? null) ? $dyn['title'] : '';
+                    $is_entity_title = $dyn_title !== '' && (
+                        (bool)preg_match('/name="post-title"/i', $dyn_title)
+                        || ((bool)preg_match('/name="jet-term-field"/i', $dyn_title)
+                            && strpos($dyn_title, 'term_field%22%3A%22name') !== false
+                            && strpos($dyn_title, 'schudle-days-of-weak') === false)
+                    );
                     $has_link = !empty($dyn['link']) || (!empty($s['link']['url']) && is_string($s['link']['url']));
-                    if ($has_dyn_title && !$has_link) {
+                    if ($is_entity_title && !$has_link) {
                         $k = $post_id . '|' . $el_id;
                         $missing_links[$k] = [
                             'post_id' => $post_id,
