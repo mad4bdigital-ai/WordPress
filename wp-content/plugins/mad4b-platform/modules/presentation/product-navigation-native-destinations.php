@@ -988,8 +988,7 @@ add_filter('elementor/widget/render_content',static function(string $html,$widge
  if(!is_object($widget)||$widget->get_name()!=='mega-menu'||strpos($html,'native-destinations-tabs')===false||strpos($html,'mad4b-native-dest-seeall')!==false)return $html;
  $dt=strpos($html,'native-destinations-tabs');$bp=strrpos(substr($html,0,$dt),'<button');
  if($bp===false)return $html;
- $url=(get_post_type_archive_link('tours-and-activities')?:home_url('/'));
- if(preg_match('/<a[^>]*class="[^"]*elementor-button-link[^"]*"[^>]*href="([^"]+)"/i',$html,$m))$url=$m[1];
+ $url=native_destinations_general_archive_url(native_destination_language());
  $pill='<a class="mad4b-native-dest-seeall" href="'.esc_url($url).'" onclick="event.stopPropagation();">'.esc_html__('See all >','mad4b-platform').'</a>';
  return substr($html,0,$bp).$pill.substr($html,$bp);
 },20,2);
