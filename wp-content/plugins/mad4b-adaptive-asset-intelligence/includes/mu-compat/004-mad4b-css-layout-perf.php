@@ -715,8 +715,179 @@ add_action('template_redirect', static function (): void {
             }
         }
 
+        // v2.9.9: 1) Device-scoped ATF Critical CSS extractor (Header + first 2 sections on mobile / 3 on desktop)
+        // Extracts matching rules from local deferred bundle-templates-*.css so widgets like nested-tabs paint final colors at T0.
+        $atf_css_bytes = 0;
+        $atf_scope = $is_mob ? 'mobile_2sec' : 'desktop_3sec';
+        $atf_max_sec = $is_mob ? 2 : 3;
+        $atf_cap_bytes = $is_mob ? 24576 : 36864;
+        if (stripos($html, 'id="mad4b-atf-critical-v1"') === false
+            && preg_match('#<link\b[^>]*id=["\']mad4b-bundle-templates-v2["\'][^>]*>#i', $html, $tbm_tag) && stripos($tbm_tag[0], 'media="print"') !== false && preg_match('#\bhref=["\']([^"\']+)["\']#i', $tbm_tag[0], $tbm)
+        ) {
+            $tpl_url = html_entity_decode($tbm[1], ENT_QUOTES, 'UTF-8');
+            $tpl_path = '';
+            if (preg_match('#(/wp-content/uploads/mad4b-css-bundles/bundle-templates-[a-f0-9]+\.css)#i', $tpl_url, $pm)) {
+                $cand = (defined('ABSPATH') ? rtrim(ABSPATH, '/') : '') . $pm[1];
+                if ($cand !== '' && is_file($cand) && is_readable($cand)) {
+                    $tpl_path = $cand;
+                }
+            }
+            if ($tpl_path !== '') {
+                $bpos = stripos($html, '<body');
+                $atf_dom = '';
+                if ($bpos !== false) {
+                    // Header region
+                    if (preg_match('#<(?:header\b|[^>]*data-elementor-type=["\']header["\'][^>]*>).*?(?:</header>|(?=<div[^>]*data-elementor-type=["\'](?:wp-page|archive|single)["\'])|<main\b)#is', substr($html, $bpos), $hm)) {
+                        $atf_dom .= $hm[0];
+                    } else {
+                        $atf_dom .= substr($html, $bpos, 180000);
+                    }
+                    // First N top-level sections inside main/page container
+                    $main_off = $bpos;
+                    foreach (['data-elementor-type="wp-page"', 'data-elementor-type="archive"', 'data-elementor-type="single"', '<main'] as $mk) {
+                        $mp = stripos($html, $mk, $bpos);
+                        if ($mp !== false) {
+                            $main_off = $mp;
+                            break;
+                        }
+                    }
+                    $main_tail = substr($html, $main_off, 520000);
+                    $sec_pos = [];
+                    if (preg_match_all('#class=["\'][^"\']*\b(?:e-parent|elementor-section)\b[^"\']*["\']#i', $main_tail, $sm, PREG_OFFSET_CAPTURE)) {
+                        foreach ($sm[0] as $match) {
+                            $sec_pos[] = $match[1];
+                            if (count($sec_pos) > $atf_max_sec) {
+                                break;
+                            }
+                        }
+                    }
+                    if (count($sec_pos) > $atf_max_sec) {
+                        $atf_dom .= substr($main_tail, 0, $sec_pos[$atf_max_sec]);
+                    } else {
+                        $atf_dom .= substr($main_tail, 0, 260000);
+                    }
+                }
+                if ($atf_dom !== '') {
+                    $has_tabs = (stripos($atf_dom, 'e-n-tab-title') !== false || stripos($atf_dom, 'elementor-widget-nested-tabs') !== false);
+                    $el_ids = [];
+                    if (preg_match_all('#\belementor-element-([a-f0-9]{6,10})\b#i', $atf_dom, $em)) {
+                        foreach (array_unique($em[1]) as $eid) {
+                            $el_ids['elementor-element-' . strtolower($eid)] = true;
+                        }
+                    }
+                    $raw_css = (string) file_get_contents($tpl_path);
+                    if ($raw_css !== '' && ($has_tabs || !empty($el_ids))) {
+                        $out_rules = [];
+                        $out_len = 0;
+                        // Extract non-nested CSS rule blocks safely (top-level selector{decls})
+                        if (preg_match_all('#([^{}]+)\{([^{}]+)\}#', $raw_css, $rm, PREG_SET_ORDER)) {
+                            foreach ($rm as $rule) {
+                                $sel = trim($rule[1]);
+                                $decl = trim($rule[2]);
+                                if ($sel === '' || $decl === '' || strpos($sel, '@') === 0) {
+                                    continue;
+                                }
+                                $keep = false;
+                                if ($has_tabs && stripos($sel, 'e-n-tab-title') !== false) {
+                                    $keep = true;
+                                }
+                                if (!$keep && !empty($el_ids) && stripos($sel, 'elementor-element-') !== false) {
+                                    if (preg_match_all('#\belementor-element-([a-f0-9]{6,10})\b#i', $sel, $sem)) {
+                                        foreach ($sem[1] as $seid) {
+                                            if (isset($el_ids['elementor-element-' . strtolower($seid)])) {
+                                                $keep = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                if ($keep) {
+                                    $chunk = $sel . '{' . $decl . '}';
+                                    $clen = strlen($chunk);
+                                    if (($out_len + $clen) > $atf_cap_bytes) {
+                                        break;
+                                    }
+                                    $out_rules[] = $chunk;
+                                    $out_len += $clen;
+                                }
+                            }
+                        }
+                        if (!empty($out_rules)) {
+                            $hp = stripos($html, '</head>');
+                            if ($hp !== false) {
+                                $css_tag = '<style id="mad4b-atf-critical-v1" data-no-optimize="1" data-atf-scope="' . $atf_scope . '">' . implode('', $out_rules) . '</style>';
+                                $html = substr_replace($html, $css_tag, $hp, 0);
+                                $atf_css_bytes = $out_len;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // v2.9.9: 2) Region-based Header media priority — remove loading="lazy" / fetchpriority="low" on header logos, flags & icons
+        $hdr_eager = 0;
+        $bpos_h = stripos($html, '<body');
+        if ($bpos_h !== false) {
+            $body_part = substr($html, $bpos_h);
+            $h_new = preg_replace_callback(
+                '#<header\b[^>]*>.*?</header>#is',
+                static function (array $hm) use (&$hdr_eager): string {
+                    return (string) preg_replace_callback(
+                        '#<img\b[^>]*>#is',
+                        static function (array $im) use (&$hdr_eager): string {
+                            $tag = $im[0];
+                            if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false) {
+                                return $tag;
+                            }
+                            $t = preg_replace('#\s+loading=(?:"lazy"|\'lazy\')#i', ' loading="eager"', $tag);
+                            $t = preg_replace('#\s+decoding=(?:"async"|\'async\')#i', ' decoding="sync"', (string) $t);
+                            $t = preg_replace('#\s+fetchpriority=(?:"low"|\'low\')#i', '', (string) $t);
+                            if ($t !== $tag) {
+                                $hdr_eager++;
+                            }
+                            return (string) $t;
+                        },
+                        $hm[0]
+                    );
+                },
+                $body_part
+            );
+            if (is_string($h_new)) {
+                // Also upgrade any WPML flag or cropped logo outside <header> (e.g. Elementor header container)
+                $h_new = (string) preg_replace_callback(
+                    '#<img\b[^>]*>#is',
+                    static function (array $im) use (&$hdr_eager): string {
+                        $tag = $im[0];
+                        if (stripos($tag, 'mad4b-footer-logo') !== false) {
+                            return $tag;
+                        }
+                        $is_flag_or_logo = (stripos($tag, 'wpml-ls-flag') !== false)
+                            || (stripos($tag, 'cropped-') !== false && stripos($tag, 'footer') === false);
+                        if (!$is_flag_or_logo) {
+                            return $tag;
+                        }
+                        if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false) {
+                            return $tag;
+                        }
+                        $t = preg_replace('#\s+loading=(?:"lazy"|\'lazy\')#i', ' loading="eager"', $tag);
+                        $t = preg_replace('#\s+decoding=(?:"async"|\'async\')#i', ' decoding="sync"', (string) $t);
+                        $t = preg_replace('#\s+fetchpriority=(?:"low"|\'low\')#i', '', (string) $t);
+                        if ($t !== $tag) {
+                            $hdr_eager++;
+                        }
+                        return (string) $t;
+                    },
+                    $h_new
+                );
+                if ($hdr_eager > 0) {
+                    $html = substr($html, 0, $bpos_h) . $h_new;
+                }
+            }
+        }
+
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.8;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.9;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';atf_scope=' . $atf_scope . ';atf_css_b=' . $atf_css_bytes . ';hdr_eager=' . $hdr_eager . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
