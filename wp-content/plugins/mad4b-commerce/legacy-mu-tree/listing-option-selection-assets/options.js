@@ -20,15 +20,22 @@
   if(!list||!group||!option||!list.contains(option))return null;
   return {list,group,optionId:option.dataset.postId,stageKey:group.dataset.bookingChoiceStage,contextId:context?.dataset.postId||'',key:[context?.dataset.postId||'page',list.dataset.id||'list',group.dataset.bookingChoiceStage].join(':')};
  }
+ function resolveTourId(){
+  const snapTour=Number(window.SharedPresentationSelectionV1?.getSnapshot?.()?.tourId||0);
+  if(Number.isSafeInteger(snapTour)&&snapTour>0)return snapTour;
+  const domTour=Number(document.querySelector('[data-tour-id]')?.dataset?.tourId||document.querySelector('input[name="tour_id"]')?.value||0);
+  return Number.isSafeInteger(domTour)&&domTour>0?domTour:0;
+ }
  function owner(id){
-  if(!id||id.list.dataset.bookingChoiceStatus!=='ready')return null;
-  const rate=Number(id.contextId),snapshot=window.SharedPresentationSelectionV1?.getSnapshot?.();
-  if(!Number.isSafeInteger(rate)||rate<1||!snapshot?.tourId)return null;
-  let plan;try{plan=JSON.parse(id.list.dataset.bookingChoicePlan)}catch{return null}
-  if(!plan.stages?.some(s=>s.key===id.stageKey&&s.properties?.some(p=>String(p)===id.optionId)))return null;
+  const status=id?.list?.dataset?.bookingChoiceStatus||'';
+  if(!id||(status!=='ready'&&status!=='incomplete'))return null;
+  const rate=Number(id.contextId),tourId=resolveTourId();
+  if(!Number.isSafeInteger(rate)||rate<1||!tourId)return null;
+  let plan;try{plan=JSON.parse(id.list.dataset.bookingChoicePlan||'null')}catch{return null}
+  if(!plan?.stages?.some(s=>s.key===id.stageKey&&Array.isArray(s.properties)&&s.properties.some(p=>String(p)===String(id.optionId))))return null;
   const button=document.querySelector('.mad4b-rate-header-select[data-rate-id="'+rate+'"]');
   if(button&&(button.disabled||button.getAttribute('aria-disabled')==='true'))return null;
-  return {tourId:Number(snapshot.tourId),rateId:rate,remove:false};
+  return {tourId,rateId:rate,remove:false};
  }
  function soleProperty(id){
   let plan;try{plan=JSON.parse(id?.list?.dataset.bookingChoicePlan||'null');}catch{return false;}
@@ -130,7 +137,14 @@
    const detail=owner(id);if(!detail)return;
    document.dispatchEvent(new CustomEvent('rate-selection-request',{detail}));
    syncRate();
-   if(!activeContext(id)||soleProperty(id))return;
+   if(!activeContext(id)){
+    queueMicrotask(()=>{
+     syncRate();
+     if(activeContext(id)&&!soleProperty(id))choose(item,false);
+    });
+    return;
+   }
+   if(soleProperty(id))return;
    toggle=false;
   }
   const clear=toggle&&selected.get(id.key)===id.optionId;
@@ -214,5 +228,15 @@
  // New JetEngine listing rows can arrive after a Rate was selected.
  document.addEventListener('jet-filter-content-rendered',()=>queueMicrotask(refreshRate));
  document.addEventListener('booking-component-context-change',()=>queueMicrotask(refreshRate));
+ document.addEventListener('DOMContentLoaded',()=>queueMicrotask(refreshRate),{once:true});
+ window.addEventListener('load',()=>queueMicrotask(refreshRate),{once:true});
+ if(!resolveTourId()){
+  let tries=0;
+  const waitBroker=()=>{
+   if(resolveTourId()){refreshRate();return;}
+   if(++tries<25)window.setTimeout(waitBroker,150);
+  };
+  window.setTimeout(waitBroker,100);
+ }
  new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)initialize(node);}).observe(document.body,{childList:true,subtree:true});
 })();
