@@ -15926,6 +15926,7 @@
         ".github/workflows/mad4b-mcp-skills-coverage.yml",
         ".github/workflows/mad4b-static-guards.yml",
         ".github/workflows/slider-css-overflow-guard.yml",
+        "scripts/ci/check-widget-dynamic-hierarchy-guard.py",
         "tools/capture_exact_head_action_jobs.py",
         "tools/ci_gate_groups.py",
         "tools/ci_qualification_plan.py",
