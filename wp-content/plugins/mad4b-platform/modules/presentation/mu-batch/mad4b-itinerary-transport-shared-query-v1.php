@@ -23,14 +23,15 @@ final class MAD4B_Itinerary_Transport_Shared_Query_V1 {
         return self::$canonical[$term] = (($m instanceof WP_Term) ? (int) $m->term_id : $term);
     }
     private static function concrete(int $term): bool {
+        if (class_exists('MAD4B_Extras_Policy_Profiles_V1', false)) {
+            return MAD4B_Extras_Policy_Profiles_V1::is_concrete_itinerary_destination($term);
+        }
         $term = self::english($term);
         $t = $term ? get_term($term, 'destinations') : null;
         if (!($t instanceof WP_Term)) return false;
-        if (!$t->parent || count(get_ancestors($term,'destinations','taxonomy'))<2 ||
-            in_array($t->slug, ['egypt','africa-containent','africa','world','global'], true)) return false;
-        // A country-level common parent must not make all Egyptian transport appear relevant.
-        if (in_array((string)$t->name, ['Egypt', 'مصر'], true)) return false;
-        return true;
+        $dt = strtolower(trim((string) get_term_meta($term, 'destination_type', true)));
+        if (in_array($dt, ['continent', 'country'], true)) return false;
+        return ($t->parent > 0 && count(get_ancestors($term, 'destinations', 'taxonomy')) >= 2);
     }
     private static function termIds($raw): array {
         if (is_string($raw)) {

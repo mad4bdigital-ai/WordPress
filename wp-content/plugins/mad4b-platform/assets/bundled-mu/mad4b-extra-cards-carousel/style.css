@@ -99,3 +99,36 @@ body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-car
   body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow {top:8px!important;left:10px!important;right:auto!important;}
   body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow {top:8px!important;right:10px!important;left:auto!important;}
 }
+
+/* mad4b-single-city-visibility-v1: ensure single-governorate link in #single_tour_government (Listing #48562) is always readable next to the location arrow icon */
+.mad4b-extra-cards-carousel #single_tour_government .elementor-48562 .elementor-element-5d6d5c1 .jet-listing-dynamic-link__link {
+  color: #165564 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  min-height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  padding-inline: 2px !important;
+  text-decoration: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.mad4b-extra-cards-carousel #single_tour_government .elementor-48562 .elementor-element-5d6d5c1 .jet-listing-dynamic-link__link:hover {
+  color: #0e3d49 !important;
+  text-decoration: underline !important;
+}
+.mad4b-extra-cards-carousel #single_tour_government .jet-listing-grid__items {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 2px 4px !important;
+  margin: 0 !important;
+  width: 100% !important;
+}
+.mad4b-extra-cards-carousel #single_tour_government .jet-listing-grid__item {
+  width: auto !important;
+  max-width: none !important;
+  flex: 0 0 auto !important;
+  padding: 0 !important;
+}

@@ -8,6 +8,7 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once __DIR__ . '/mad4b-extras-policy-profiles-v1.php';
 require_once __DIR__ . '/mad4b-cruise-rate-generator-v1.php';
 require_once __DIR__ . '/mad4b-unit-tier-pricing-bridge-v1.php';
 require_once __DIR__ . '/mad4b-self-discovery-enrichment-queue-v1.php';
@@ -54,7 +55,7 @@ if (!class_exists('MAD4B_Reactive_Rate_Cascade_V1', false)) {
             add_action('mad4b/scp/rate-workflow-awareness', static function (array $alerts_payload): void {
                 self::record_bitflows_event('mad4b/scp/rate-workflow-awareness', $alerts_payload);
             }, 90);
-            if (function_exists('add_shortcode')) { add_shortcode('mad4b_flow_stages_widget', [self::class, 'render_flow_stages_widget']); }
+            add_shortcode('mad4b_flow_stages_widget', [self::class, 'render_flow_stages_widget']);
         }
 
         public static function config(): array {
@@ -1211,15 +1212,7 @@ require_once __DIR__ . "/mad4b-cruise-runs-resolver-v1.php";
 
 require_once __DIR__ . "/mad4b-completeness-gates-v1.php";
 
-foreach ([
-    "mad4b-composite-product-configurator-engine-v1.php",
-    "mad4b-composite-product-configurator-widget-v1.php",
-    "mad4b-stage-timeline-widget-v1.php",
-] as $_mad4b_pres_file) {
-    $_mad4b_pres_path = dirname(__DIR__, 2) . "/presentation/" . $_mad4b_pres_file;
-    if (file_exists($_mad4b_pres_path)) {
-        require_once $_mad4b_pres_path;
-    }
-}
-unset($_mad4b_pres_file, $_mad4b_pres_path);
+require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php";
+require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-widget-v1.php";
+require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php";
 require_once __DIR__ . "/mad4b-component-rollup-mode-v1.php";

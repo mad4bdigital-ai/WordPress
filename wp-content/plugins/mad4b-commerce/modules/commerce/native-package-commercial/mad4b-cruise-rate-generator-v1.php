@@ -17,8 +17,8 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
                 'allow_default_season_fallback' => false,
                 'duration_to_program_map' => [168 => 2348, 169 => 2349, 444 => 2350],
                 'seasons' => [
-                    ['slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
-                    ['slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
+                    ['term_id' => 2731, 'slug' => 'summer', 'label' => 'Summer', 'start_date' => '2026-05-01', 'end_date' => '2026-09-30'],
+                    ['term_id' => 2736, 'slug' => 'winter', 'label' => 'Winter', 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'],
                 ],
             ];
             $saved = get_option(self::CONFIG_OPT, []);
@@ -268,17 +268,10 @@ if (!class_exists('MAD4B_Cruise_Rate_Generator_V1', false)) {
             $t_seasons = wp_get_object_terms($tour_id, 'season');
             if (!is_wp_error($t_seasons) && !empty($t_seasons)) {
                 $by_tid = [];
-                $by_slug = [];
-                foreach ((array) $cfg['seasons'] as $sd) {
-                    if (!empty($sd['term_id'])) { $by_tid[(int) $sd['term_id']] = $sd; }
-                    if (!empty($sd['slug'])) { $by_slug[(string) $sd['slug']] = $sd; }
-                }
+                foreach ((array) $cfg['seasons'] as $sd) { $by_tid[(int) $sd['term_id']] = $sd; }
                 foreach ($t_seasons as $st) {
                     $tid = (int) $st->term_id;
-                    $matched = $by_tid[$tid] ?? ($by_slug[(string) $st->slug] ?? null);
-                    $seasons[] = is_array($matched)
-                        ? array_merge($matched, ['term_id' => $tid])
-                        : ['term_id' => $tid, 'slug' => $st->slug, 'label' => $st->name, 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'];
+                    $seasons[] = $by_tid[$tid] ?? ['term_id' => $tid, 'slug' => $st->slug, 'label' => $st->name, 'start_date' => '2026-10-01', 'end_date' => '2027-04-30'];
                 }
             } elseif (!empty($cfg['allow_default_season_fallback'])) {
                 $seasons = (array) $cfg['seasons'];
@@ -1432,7 +1425,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 'require_destination_match' => true,
                 'require_country_fence' => true,
                 'broad_destination_types' => ['continent', 'country'],
-                'excluded_root_slugs' => ['africa-containent', 'africa', 'egypt'],
+                'excluded_root_slugs' => ['africa-continent', 'africa', 'egypt'],
                 'default_en_post_ids' => [82876, 82883, 82890, 82897, 82904, 82920],
                 'updated_at' => gmdate('c'),
             ];
@@ -1752,7 +1745,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
             $candidates = (array) ($cfg['default_en_post_ids'] ?? []);
             if (!empty($cfg['require_destination_match'])) {
                 $tour_dests = self::post_destination_ids($post_id);
-                $excluded = (array) ($cfg['excluded_root_slugs'] ?? ['africa-containent', 'africa', 'egypt']);
+                $excluded = (array) ($cfg['excluded_root_slugs'] ?? ['africa-continent', 'africa', 'egypt']);
                 $country_fence = !empty($cfg['require_country_fence']);
                 $candidates = self::filter_candidates_by_destination_tree($candidates, $tour_dests, $excluded, $country_fence);
                 if (empty($candidates)) {
@@ -1830,8 +1823,8 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                     'require_country_fence' => true,
                     'respect_required_country_ids' => true,
                     'excluded_root_slugs' => [
-                        'africa-containent', 'africa',
-                        'asia-containent', 'asia',
+                        'africa-continent', 'africa',
+                        'asia-continent', 'asia',
                         'egypt', 'jordan', 'saudi-arabia', 'uae',
                     ],
                     'updated_at' => gmdate('c'),
@@ -1901,8 +1894,8 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                     $terms = wp_get_post_terms($post_id, 'destinations', ['fields' => 'all']);
                     if (!is_wp_error($terms) && is_array($terms)) {
                         foreach ($terms as $t) {
-                            if (in_array(strtolower((string) $t->slug), ['egypt', 'jordan', 'saudi-arabia', 'uae'], true)) {
-                                $ids[] = (int) $t->term_id;
+                            if (class_exists('MAD4B_Extras_Policy_Profiles_V1', false) ? MAD4B_Extras_Policy_Profiles_V1::destination_type((int)$t->term_id) === 'country' : false) {
+                                $ids[] = MAD4B_Extras_Policy_Profiles_V1::canonical_term_id((int)$t->term_id, 'destinations');
                             }
                         }
                     }
@@ -1916,7 +1909,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 $out = [];
                 if (!is_wp_error($terms) && is_array($terms)) {
                     foreach ($terms as $t) {
-                        if (!in_array(strtolower((string) $t->slug), $excluded_slugs, true)) {
+                        if (class_exists('MAD4B_Extras_Policy_Profiles_V1', false) ? !MAD4B_Extras_Policy_Profiles_V1::is_broad_destination((int)$t->term_id) : !in_array(strtolower((string)$t->slug), $excluded_slugs, true)) {
                             $out[] = (int) $t->term_id;
                         }
                     }
@@ -2134,8 +2127,8 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
         {
             public const CONTRACT = 'mad4b.itinerary-extension-plan.v1';
             private const EXCLUDED_ROOTS = [
-                'africa-containent', 'africa',
-                'asia-containent', 'asia',
+                'africa-continent', 'africa',
+                'asia-continent', 'asia',
                 'egypt', 'jordan', 'saudi-arabia', 'uae',
             ];
 
@@ -2146,7 +2139,7 @@ if (!class_exists('MAD4B_Cruise_Default_Optional_Extras_V1')) {
                 if (!is_wp_error($terms) && is_array($terms)) {
                     foreach ($terms as $t) {
                         $slug = strtolower((string) $t->slug);
-                        if (in_array($slug, self::EXCLUDED_ROOTS, true)) {
+                        if (class_exists('MAD4B_Extras_Policy_Profiles_V1', false) ? MAD4B_Extras_Policy_Profiles_V1::is_broad_destination((int)$t->term_id) : in_array($slug, self::EXCLUDED_ROOTS, true)) {
                             continue;
                         }
                         $out[(int) $t->term_id] = [
@@ -2703,7 +2696,7 @@ if (!class_exists('MAD4B_Property_Reference_Fallback_Policy_V1')) {
                         'fingerprint' => $fp,
                         'source' => 'mad4b-component-pricing-v1',
                         'site' => 'central',
-                        'domain' => (string) (wp_parse_url(home_url(), PHP_URL_HOST) ?: ''),
+                        'domain' => 'tours.dev.mad4b.com',
                         'code' => 'unit_web_reference_fallback_active',
                         'severity' => 'medium',
                         'title' => sprintf('[central] Unit #%d (%s) using %s pending Reservations cost (%s %s)', $unit_id, trim(html_entity_decode((string) get_the_title($unit_id), ENT_QUOTES, 'UTF-8')), $res['price_source'], $res['amount'], $res['currency']),
@@ -3005,7 +2998,7 @@ if (!class_exists('MAD4B_Tour_Component_Rate_Engine_V1', false)) {
         public static function scan_and_notify_gaps(array $focus_tour_ids = [60617, 60437]): array
         {
             global $wpdb;
-            $domain = (string) (wp_parse_url(home_url(), PHP_URL_HOST) ?: '');
+            $domain = 'tours.dev.mad4b.com';
             $src = 'mad4b-component-pricing-v1';
             $notifs = [];
             $mk = static function (string $code, string $key, string $severity, string $title, int $count, array $samples = []) use ($domain, $src): array {
