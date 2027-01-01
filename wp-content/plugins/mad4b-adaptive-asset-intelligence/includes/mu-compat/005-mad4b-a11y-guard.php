@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive Accessibility & Best-Practices Guard
  * Description: Self-discovering, dynamic, server-agnostic (Nginx, LiteSpeed, Apache) guard (v1.2.0): labels empty/icon-only links (including jet-add-to-store with real localized titles) and buttons, fixes heading-order skips non-destructively via ARIA role="heading" aria-level, labels unlabeled form inputs/selects/textareas, adds title to untitled iframes, and ensures target="_blank" links include rel="noopener noreferrer", and enforces WCAG AA (>= 4.5:1) same-hue contrast on light-background dynamic card links/terms without changing hue.
- * Version: 1.3.1
+ * Version: 1.4.0
  */
 defined('ABSPATH') || exit;
 
@@ -102,18 +102,184 @@ if (!function_exists('mad4b_a11y_darken_same_hue')) {
     }
 }
 
+if (!function_exists('mad4b_a11y_brand_kit_colors')) {
+    function mad4b_a11y_brand_kit_colors(): array {
+        static $cache = null;
+        if (is_array($cache)) return $cache;
+        $map = [
+            'primary' => '#102D40',
+            'secondary' => '#204C50',
+            'text' => '#102D40',
+            'accent' => '#B48A46',
+            'light' => '#F9F7F5',
+            'white' => '#FFFFFF',
+            'muted' => '#474035',
+            'link' => '#DC834E',
+        ];
+        $kit_id = (int) get_option('elementor_active_kit', 0);
+        if ($kit_id > 0) {
+            $settings = get_post_meta($kit_id, '_elementor_page_settings', true);
+            if (is_array($settings)) {
+                $colors = array_merge(
+                    (array) ($settings['system_colors'] ?? []),
+                    (array) ($settings['custom_colors'] ?? [])
+                );
+                $best_light = null;
+                $best_light_lum = -1.0;
+                $best_dark = null;
+                $best_dark_lum = 2.0;
+                foreach ($colors as $c) {
+                    if (!is_array($c) || empty($c['color']) || !is_string($c['color'])) continue;
+                    $id = strtolower((string) ($c['_id'] ?? ''));
+                    $hex = strtoupper(trim($c['color']));
+                    if (!preg_match('/^#[0-9A-F]{3}([0-9A-F]{3})?$/', $hex)) continue;
+                    if (strlen($hex) === 4) {
+                        $hex = '#' . $hex[1].$hex[1].$hex[2].$hex[2].$hex[3].$hex[3];
+                    }
+                    if (isset($map[$id])) $map[$id] = $hex;
+                    if ($id === '80789f7') $map['light'] = $hex;
+                    if ($id === '0ce0fb4') $map['white'] = $hex;
+                    if ($id === '36b053a') $map['muted'] = $hex;
+                    $lum = mad4b_a11y_rel_lum($hex);
+                    if ($lum > $best_light_lum) { $best_light_lum = $lum; $best_light = $hex; }
+                    if ($lum < $best_dark_lum) { $best_dark_lum = $lum; $best_dark = $hex; }
+                }
+                if ($best_light !== null && mad4b_a11y_rel_lum($map['white']) < 0.85) $map['white'] = $best_light;
+                if ($best_dark !== null && mad4b_a11y_rel_lum($map['text']) > 0.25) $map['text'] = $best_dark;
+            }
+        }
+        $cache = $map;
+        return $cache;
+    }
+}
+
 add_action('wp_head', static function (): void {
     if (get_option('mad4b_a11y_contrast_guard_v1', 'on') !== 'on') return;
-    $link_aa  = mad4b_a11y_darken_same_hue('#DC834E', '#F9F7F5', 4.60);
-    $accent_aa = mad4b_a11y_darken_same_hue('#B48A46', '#F9F7F5', 4.60);
-    $muted_aa = mad4b_a11y_darken_same_hue('#9FA1AC', '#F9F7F5', 4.60);
-    $css = ":root{--mad4b-aa-link:{$link_aa};--mad4b-aa-accent:{$accent_aa};--mad4b-aa-muted:{$muted_aa}}"
+    $kit = mad4b_a11y_brand_kit_colors();
+    $bg_ref = $kit['light'];
+    $link_aa = mad4b_a11y_darken_same_hue($kit['link'], $bg_ref, 4.60);
+    $accent_aa = mad4b_a11y_darken_same_hue($kit['accent'], $bg_ref, 4.60);
+    $muted_aa = mad4b_a11y_darken_same_hue($kit['muted'], $bg_ref, 4.60);
+    $text_aa = mad4b_a11y_darken_same_hue($kit['text'], $bg_ref, 4.60);
+    $css = ":root{--mad4b-aa-link:{$link_aa};--mad4b-aa-accent:{$accent_aa};--mad4b-aa-muted:{$muted_aa};--mad4b-aa-text:{$text_aa};--mad4b-aa-light:{$kit['white']}}"
          . "a.jet-listing-dynamic-link__link,a.jet-listing-dynamic-terms__link{color:var(--mad4b-aa-link)}"
-         . ".mad4b-a11y-muted .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-muted)}"
-         . ".mad4b-a11y-accent .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-accent)}"
-         . (string) apply_filters("mad4b_a11y_contrast_extra_css", (string) get_option("mad4b_a11y_extra_selectors_css_v1", ""));
-    echo '<style id="mad4b-a11y-contrast-v1" data-no-optimize="1">' . $css . '</style>' . "
-";
+         . ".mad4b-muted-terms .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-muted)}"
+         . ".mad4b-accent-terms .jet-listing-dynamic-terms__link{color:var(--mad4b-aa-accent)}"
+         . ".jet-checkboxes-list__button,.jet-checkboxes-list__label,.jet-radio-list__label,.jet-filter-label{color:var(--e-global-color-text,var(--mad4b-aa-text))}";
+    echo '<style id="mad4b-a11y-contrast-v1" data-no-optimize="1">' . $css . '</style>' . "\n";
+}, 99);
+
+add_action('wp_footer', static function (): void {
+    if (get_option('mad4b_a11y_contrast_guard_v1', 'on') !== 'on') return;
+    $kit = mad4b_a11y_brand_kit_colors();
+    $cfg = wp_json_encode([
+        'darkText' => mad4b_a11y_darken_same_hue($kit['text'], $kit['white'], 4.60),
+        'lightText' => $kit['white'],
+        'primary' => $kit['primary'],
+    ]);
+    echo '<script id="mad4b-a11y-contrast-auto-v1" data-no-optimize="1">'
+       . '(function(){'
+       . "'use strict';"
+       . 'var CFG=' . $cfg . ';'
+       . 'var SEL="a,button,label,span,div,p,li,h1,h2,h3,h4,h5,h6,.jet-checkboxes-list__label,.jet-checkboxes-list__button,.jet-radio-list__label,.jet-filter-label,.mad4b-rate-facet-summary,.mad4b-rate-facet-summary__label,.mad4b-rate-facet-summary__value";'
+       . 'var SKIP="script,style,noscript,svg,path,img,video,audio,canvas,iframe,input,select,textarea,option";'
+       . 'function parseRGBA(s){'
+       . '  var m=String(s||"").match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s\/]+([\d.]+))?\s*\)/i);'
+       . '  if(!m)return null;'
+       . '  return {r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]};'
+       . '}'
+       . 'function hexToRGB(h){'
+       . '  h=String(h||"").replace("#","");'
+       . '  if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];'
+       . '  if(h.length!==6)return null;'
+       . '  return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16),a:1};'
+       . '}'
+       . 'function lum(c){'
+       . '  var arr=[c.r/255,c.g/255,c.b/255].map(function(v){return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});'
+       . '  return 0.2126*arr[0]+0.7152*arr[1]+0.0722*arr[2];'
+       . '}'
+       . 'function ratio(c1,c2){var l1=lum(c1),l2=lum(c2);return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);}'
+       . 'function blend(fg,bg){var a=fg.a;return {r:fg.r*a+bg.r*(1-a),g:fg.g*a+bg.g*(1-a),b:fg.b*a+bg.b*(1-a),a:1};}'
+       . 'function rgbToHsl(c){'
+       . '  var r=c.r/255,g=c.g/255,b=c.b/255,max=Math.max(r,g,b),min=Math.min(r,g,b),h=0,s=0,l=(max+min)/2;'
+       . '  if(max!==min){var d=max-min;s=l>0.5?d/(2-max-min):d/(max+min);h=max===r?(g-b)/d+(g<b?6:0):max===g?(b-r)/d+2:(r-g)/d+4;h/=6;}'
+       . '  return {h:h,s:s,l:l};'
+       . '}'
+       . 'function hslToRgb(h,s,l){'
+       . '  function q(p,q,t){if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}'
+       . '  if(s===0){var v=Math.round(l*255);return {r:v,g:v,b:v,a:1};}'
+       . '  var qq=l<0.5?l*(1+s):l+s-l*s,pp=2*l-qq;'
+       . '  return {r:Math.round(q(pp,qq,h+1/3)*255),g:Math.round(q(pp,qq,h)*255),b:Math.round(q(pp,qq,h-1/3)*255),a:1};'
+       . '}'
+       . 'function effectiveBg(el){'
+       . '  var stack=[],cur=el;'
+       . '  while(cur&&cur.nodeType===1){'
+       . '    var cs=getComputedStyle(cur);'
+       . '    if(cs.backgroundImage&&cs.backgroundImage!=="none"){var bc0=parseRGBA(cs.backgroundColor);if(!bc0||bc0.a<0.85)return null;}'
+       . '    var bc=parseRGBA(cs.backgroundColor);'
+       . '    if(bc&&bc.a>0){stack.push(bc);if(bc.a>=0.99)break;}'
+       . '    cur=cur.parentElement;'
+       . '  }'
+       . '  var bg={r:255,g:255,b:255,a:1};'
+       . '  for(var i=stack.length-1;i>=0;i--){bg=blend(stack[i],bg);}'
+       . '  return bg;'
+       . '}'
+       . 'function hasDirectText(el){'
+       . '  for(var i=0;i<el.childNodes.length;i++){var n=el.childNodes[i];if(n.nodeType===3&&n.nodeValue.trim().length>0)return true;}'
+       . '  return false;'
+       . '}'
+       . 'function darkenSameHue(fg,bg,minR){'
+       . '  var hsl=rgbToHsl(fg),cand=fg;'
+       . '  for(var nl=hsl.l;nl>=0.04;nl-=0.02){cand=hslToRgb(hsl.h,hsl.s,nl);if(ratio(cand,bg)>=minR)return cand;}'
+       . '  return hexToRGB(CFG.darkText)||cand;'
+       . '}'
+       . 'function scan(root){'
+       . '  var nodes=(root||document).querySelectorAll(SEL);'
+       . '  var scanned=0,fixed=0,samples=[];'
+       . '  var lightRGB=hexToRGB(CFG.lightText)||{r:255,g:255,b:255,a:1};'
+       . '  var darkRGB=hexToRGB(CFG.darkText)||{r:16,g:45,b:64,a:1};'
+       . '  for(var i=0;i<nodes.length;i++){'
+       . '    var el=nodes[i];'
+       . '    if(el.dataset.mad4bContrastFixed==="1")continue;'
+       . '    if(el.closest("#wpadminbar,[aria-hidden=\\"true\\"],.screen-reader-text"))continue;'
+       . '    if(SKIP.indexOf(el.tagName.toLowerCase())!==-1)continue;'
+       . '    if(!hasDirectText(el))continue;'
+       . '    var r=el.getBoundingClientRect();'
+       . '    if(r.width===0||r.height===0)continue;'
+       . '    var cs=getComputedStyle(el);'
+       . '    if(cs.visibility==="hidden"||cs.display==="none"||parseFloat(cs.opacity)<0.1)continue;'
+       . '    var fg=parseRGBA(cs.color);if(!fg)continue;'
+       . '    var bg=effectiveBg(el);if(!bg)continue;'
+       . '    if(fg.a<1)fg=blend(fg,bg);'
+       . '    var fs=parseFloat(cs.fontSize)||16,fw=parseInt(cs.fontWeight,10)||400;'
+       . '    var minR=(fs>=24||(fs>=18.66&&fw>=700))?3.1:4.6;'
+       . '    scanned++;'
+       . '    var curR=ratio(fg,bg);'
+       . '    if(curR>=minR)continue;'
+       . '    var next=null;'
+       . '    if(lum(bg)<0.35){'
+       . '      next=ratio(lightRGB,bg)>=minR?lightRGB:{r:255,g:255,b:255,a:1};'
+       . '    }else{'
+       . '      var d=darkenSameHue(fg,bg,minR);'
+       . '      next=ratio(d,bg)>=minR?d:darkRGB;'
+       . '    }'
+       . '    el.style.setProperty("color","rgb("+Math.round(next.r)+","+Math.round(next.g)+","+Math.round(next.b)+")","important");'
+       . '    el.dataset.mad4bContrastFixed="1";'
+       . '    fixed++;'
+       . '    if(samples.length<12)samples.push({tag:el.tagName.toLowerCase(),cls:String(el.className||"").slice(0,80),before:Math.round(curR*100)/100,after:Math.round(ratio(next,bg)*100)/100});'
+       . '  }'
+       . '  window.__mad4bContrastReport={scanned:scanned,fixed:fixed,samples:samples};'
+       . '}'
+       . 'var timer=0;'
+       . 'function schedule(){if(timer)return;timer=setTimeout(function(){timer=0;scan(document);},180);}'
+       . 'if(window.requestIdleCallback)window.requestIdleCallback(function(){scan(document);},{timeout:1500});'
+       . 'else window.addEventListener("load",function(){setTimeout(function(){scan(document);},150);});'
+       . 'document.addEventListener("jet-filter-content-rendered",schedule);'
+       . 'window.addEventListener("visitor-market:changed",schedule);'
+       . 'var obs=new MutationObserver(function(muts){for(var i=0;i<muts.length;i++){if(muts[i].addedNodes&&muts[i].addedNodes.length){schedule();break;}}});'
+       . 'if(document.body)obs.observe(document.body,{childList:true,subtree:true});'
+       . '})();'
+       . '</script>' . "\n";
 }, 99);
 
 add_action('template_redirect', static function (): void {
