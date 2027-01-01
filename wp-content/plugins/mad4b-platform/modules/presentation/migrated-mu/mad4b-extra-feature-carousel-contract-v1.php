@@ -254,18 +254,20 @@ final class MAD4B_Extra_Feature_Carousel_Contract_V1 {
         if(!$id || self::mode($id)!=='carousel')return;
         echo '<style id="mad4b-extra-feature-source-parity-v1">'
           .'.mad4b-extra-feature-cards-v1{display:flex;align-items:stretch;gap:0;max-width:100%;min-width:0;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex:0 0 '.self::DESKTOP_INTRO_PCT.'%;width:'.self::DESKTOP_INTRO_PCT.'%;min-width:0;box-sizing:border-box;padding:24px;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 '.self::DESKTOP_CARDS_PCT.'%;width:'.self::DESKTOP_CARDS_PCT.'%;min-width:0;box-sizing:border-box;}'
+          .'body.single-tours-and-activities #you_may_like{padding-inline:0!important;margin-inline:-10px!important;width:calc(100% + 20px)!important;max-width:none!important;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex:0 0 '.self::DESKTOP_INTRO_PCT.'%;width:'.self::DESKTOP_INTRO_PCT.'%;min-width:0;box-sizing:border-box;padding:24px;z-index:auto!important;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 '.self::DESKTOP_CARDS_PCT.'%;width:'.self::DESKTOP_CARDS_PCT.'%;min-width:0;box-sizing:border-box;overflow:visible;position:relative;z-index:2;}'
           .'.mad4b-extra-feature-cards-v1 .jet-listing-grid,.mad4b-extra-feature-cards-v1 .jet-listing-grid__items{min-width:0;max-width:100%;}'
           // Wayfa's saved Elementor post-53521.css still contains the legacy
           // -120px widget margin and off-grid arrow coordinates. Runtime
           // design projection uses the newer source geometry; override only
           // the authored Feature widget, not other shared Tour cards.
           .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel > .elementor-widget-container{margin:0!important;padding:0!important;min-width:0!important;width:100%!important;max-width:100%!important;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon{z-index:5!important;}'
           .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow{left:10px!important;right:auto!important;}'
           .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{right:10px!important;left:auto!important;}'
           .'@media(max-width:1024px){.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex-basis:32%;width:32%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex-basis:68%;width:68%;}}'
-          .'@media(max-width:767px){.mad4b-extra-feature-cards-v1{flex-direction:column;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 100%;width:100%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{padding:20px;}}'
+          .'@media(max-width:767px){.mad4b-extra-feature-cards-v1{flex-direction:column;gap:0!important;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 100%;width:100%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{padding:20px;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{padding-top:8px!important;}.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow,.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{top:8px!important;}}'
           .'</style>';
     }
 }
