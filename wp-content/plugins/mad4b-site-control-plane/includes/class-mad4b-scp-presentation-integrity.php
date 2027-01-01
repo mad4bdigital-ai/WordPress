@@ -1354,7 +1354,11 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $theme_slug = function_exists('get_template') ? (string) get_template() : '';
         if (strcasecmp($theme_slug, 'astra') === 0) {
             $override_found = false;
-            $override_paths = glob(WP_CONTENT_DIR . '/plugins/mad4b-*/assets/*brand*.css');
+            $override_paths = array_merge(
+                glob(WP_CONTENT_DIR . '/plugins/mad4b-*/assets/*brand*.css') ?: [],
+                glob(WP_CONTENT_DIR . '/plugins/mad4b-*/modules/*/assets/*brand*.css') ?: [],
+                glob(WP_CONTENT_DIR . '/plugins/mad4b-*/legacy-mu-tree/assets/*brand*.css') ?: []
+            );
             if (is_array($override_paths)) {
                 foreach ($override_paths as $op) {
                     $osrc = self::read_bounded_source($op, 262144);
