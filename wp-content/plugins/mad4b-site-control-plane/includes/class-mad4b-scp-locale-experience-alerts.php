@@ -130,7 +130,7 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         $surfaces=(array)($snapshot['surfaces']??array());
         if(!$surfaces||count($surfaces)>4||
            array_values(array_unique($surfaces))!==$surfaces||
-           array_diff($surfaces,array('home','archive')))return null;
+           array_diff($surfaces,array('home','archive','single')))return null;
         $screens=(array)($snapshot['screens']??array());
         if(count($screens)>128 || count($screens)!==count($active)*2*count($surfaces))
             return null;
@@ -353,7 +353,15 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
     }
     public static function discover() {
         $snapshot=self::current();
-        if(!$snapshot)return array('complete'=>true,'fresh'=>false,'issues'=>array());
+        if(!$snapshot){
+            $stale=self::issue('all','browser_snapshot_stale','high',90,
+                'Browser locale observation snapshot is missing or expired (monitoring blind spot)',
+                array('fresh'=>false,'max_age_seconds'=>self::MAX_AGE,
+                    'remediation_auto_authorized'=>false,
+                    'remediation_job'=>'locale_browser_recheck',
+                    'source'=>'browser_observation_stale_guard'));
+            return array('complete'=>true,'fresh'=>false,'issues'=>array($stale));
+        }
         $screens=$snapshot['screens'];$source=$snapshot['source_language'];
         $issues=array();
         foreach($snapshot['languages'] as $lang) {

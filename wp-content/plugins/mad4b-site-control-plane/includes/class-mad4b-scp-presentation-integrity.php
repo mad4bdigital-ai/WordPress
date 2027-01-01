@@ -967,6 +967,38 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         $counts['card_heading_missing_link'] = 0;
         $counts['native_loader_only_in_migrated_mu'] = 0;
         $counts['native_loader_completely_missing'] = 0;
+        $counts['template_scan_total_published'] = 0;
+        $counts['template_scan_truncated'] = 0;
+        $counts['cta_blend_mode_contrast_risk'] = 0;
+        $counts['astra_page_builder_padding_drift'] = 0;
+        $counts['brand_kit_missing_radius_tokens'] = 0;
+        $counts['mu_plugin_syntax_errors'] = 0;
+
+        $total_published = (int) $wpdb->get_var(
+            "SELECT COUNT(*)
+             FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+             WHERE pm.meta_key = '_elementor_data'
+               AND p.post_status = 'publish'
+               AND p.post_type IN ('elementor_library', 'jet-engine', 'page')"
+        );
+        $counts['template_scan_total_published'] = $total_published;
+        if ($total_published > 600) {
+            $counts['template_scan_truncated'] = $total_published - 600;
+            $issues[] = self::issue(
+                'site',
+                0,
+                'pres_template_scan_truncated',
+                'medium',
+                'Template surface scan truncated at 600 of ' . $total_published . ' published Elementor documents.',
+                [
+                    'scanned_limit' => 600,
+                    'total_published' => $total_published,
+                    'unscanned_count' => $total_published - 600,
+                    'remediation_job' => 'template_scan_pagination_audit',
+                ]
+            );
+        }
 
         $rows = $wpdb->get_results(
             "SELECT p.ID, p.post_title, p.post_type, pm.meta_value
@@ -1272,6 +1304,147 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                         ]
                     );
                 }
+            }
+        }
+
+        // 6) Compiled Elementor CSS mix-blend-mode / CTA contrast risk scan (bounded, read-only)
+        $uploads = function_exists('wp_upload_dir') ? wp_upload_dir() : [];
+        $el_css_dir = (!empty($uploads['basedir']) ? rtrim((string) $uploads['basedir'], '/') : WP_CONTENT_DIR . '/uploads') . '/elementor/css';
+        if (is_dir($el_css_dir)) {
+            $css_files = glob($el_css_dir . '/post-*.css');
+            $blend_hits = [];
+            if (is_array($css_files)) {
+                foreach (array_slice($css_files, 0, 400) as $cf) {
+                    $css = self::read_bounded_source($cf, 262144);
+                    if ($css === null || stripos($css, 'mix-blend-mode') === false) {
+                        continue;
+                    }
+                    if (preg_match('/elementor-(?:cta__bg-overlay|widget-call-to-action)[^{}]*\{[^}]*mix-blend-mode\s*:\s*(?!normal)([a-z-]+)/i', $css, $bm)) {
+                        $pid = 0;
+                        if (preg_match('/post-(\d+)\.css$/', $cf, $pm)) {
+                            $pid = (int) $pm[1];
+                        }
+                        $blend_hits[] = [
+                            'post_id' => $pid,
+                            'file' => basename($cf),
+                            'blend_mode' => strtolower($bm[1]),
+                        ];
+                    }
+                }
+            }
+            $counts['cta_blend_mode_contrast_risk'] = count($blend_hits);
+            if ($blend_hits) {
+                $first = $blend_hits[0];
+                $issues[] = self::issue(
+                    'elementor_library',
+                    (int) $first['post_id'],
+                    'pres_cta_blend_mode_contrast_risk',
+                    'high',
+                    count($blend_hits) . ' compiled Elementor CSS file(s) apply non-normal mix-blend-mode on CTA overlays (contrast risk).',
+                    [
+                        'affected_count' => count($blend_hits),
+                        'samples' => array_slice($blend_hits, 0, 20),
+                        'remediation_job' => 'cta_scrim_contrast_audit',
+                    ]
+                );
+            }
+        }
+
+        // 7) Astra page-builder-template padding override presence check (read-only)
+        $theme_slug = function_exists('get_template') ? (string) get_template() : '';
+        if (strcasecmp($theme_slug, 'astra') === 0) {
+            $override_found = false;
+            $override_paths = glob(WP_CONTENT_DIR . '/plugins/mad4b-*/assets/*brand*.css');
+            if (is_array($override_paths)) {
+                foreach ($override_paths as $op) {
+                    $osrc = self::read_bounded_source($op, 262144);
+                    if ($osrc !== null && strpos($osrc, 'ast-page-builder-template') !== false) {
+                        $override_found = true;
+                        break;
+                    }
+                }
+            }
+            if (!$override_found) {
+                $counts['astra_page_builder_padding_drift'] = 1;
+                $issues[] = self::issue(
+                    'site',
+                    0,
+                    'pres_astra_page_builder_padding_drift',
+                    'medium',
+                    'Astra theme is active without an explicit ast-page-builder-template mobile padding override in brand CSS.',
+                    [
+                        'theme' => $theme_slug,
+                        'remediation_job' => 'astra_padding_override_audit',
+                    ]
+                );
+            }
+        }
+
+        // 8) Active Elementor Brand Kit radius token completeness check (read-only)
+        $active_kit_id = (int) get_option('elementor_active_kit', 0);
+        if ($active_kit_id > 0) {
+            $kit_settings = get_post_meta($active_kit_id, '_elementor_page_settings', true);
+            $kit_settings = is_array($kit_settings) ? $kit_settings : [];
+            $has_radius = false;
+            foreach ($kit_settings as $k => $v) {
+                if (stripos((string) $k, 'radius') !== false && !empty($v)) {
+                    $has_radius = true;
+                    break;
+                }
+            }
+            if (!$has_radius) {
+                $kit_title = function_exists('get_the_title') ? (string) get_the_title($active_kit_id) : '';
+                $counts['brand_kit_missing_radius_tokens'] = 1;
+                $issues[] = self::issue(
+                    'elementor_library',
+                    $active_kit_id,
+                    'pres_brand_kit_missing_radius_tokens',
+                    'medium',
+                    'Active Elementor Kit ' . $active_kit_id . ($kit_title !== '' ? ' ("' . $kit_title . '")' : '') . ' defines no border-radius tokens for inherited components.',
+                    [
+                        'kit_id' => $active_kit_id,
+                        'kit_title' => $kit_title,
+                        'remediation_job' => 'brand_kit_radius_token_audit',
+                    ]
+                );
+            }
+        }
+
+        // 9) Pure-PHP syntax check for mu-plugins/*.php using token_get_all(..., TOKEN_PARSE) (no shell exec)
+        $mu_dir = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+        if (is_dir($mu_dir) && defined('TOKEN_PARSE')) {
+            $mu_files = glob(rtrim($mu_dir, '/') . '/*.php');
+            $syntax_errs = [];
+            if (is_array($mu_files)) {
+                foreach (array_slice($mu_files, 0, 120) as $mf) {
+                    $msrc = self::read_bounded_source($mf, 524288);
+                    if ($msrc === null) {
+                        continue;
+                    }
+                    try {
+                        token_get_all($msrc, TOKEN_PARSE);
+                    } catch (Throwable $e) {
+                        $syntax_errs[] = [
+                            'file' => basename($mf),
+                            'line' => (int) $e->getLine(),
+                            'error' => substr($e->getMessage(), 0, 160),
+                        ];
+                    }
+                }
+            }
+            $counts['mu_plugin_syntax_errors'] = count($syntax_errs);
+            if ($syntax_errs) {
+                $issues[] = self::issue(
+                    'site',
+                    0,
+                    'pres_mu_plugin_syntax_error',
+                    'critical',
+                    count($syntax_errs) . ' mu-plugin file(s) failed PHP syntax validation.',
+                    [
+                        'errors' => array_slice($syntax_errs, 0, 10),
+                        'remediation_job' => 'mu_plugin_syntax_quarantine',
+                    ]
+                );
             }
         }
     }

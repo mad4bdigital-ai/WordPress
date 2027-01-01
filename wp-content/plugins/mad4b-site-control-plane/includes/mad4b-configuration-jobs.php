@@ -27,6 +27,11 @@ final class MAD4B_Configuration_Jobs {
         add_action('admin_post_mad4b_config_promote', [__CLASS__, 'admin_promote']);
         add_action('admin_post_mad4b_config_progress', [__CLASS__, 'admin_progress']);
         add_action('admin_init', [__CLASS__, 'schedule_if_missing'], 90);
+        add_action('init', static function(): void {
+            if ((defined('DOING_CRON') && DOING_CRON) || (defined('WP_CLI') && WP_CLI)) {
+                self::schedule_if_missing();
+            }
+        }, 95);
         add_action('mad4b_configuration_jobs_scan', [__CLASS__, 'scan']);
         add_action('mad4b/configuration_jobs/report', [__CLASS__, 'ingest_event'], 10, 1);
         add_action('wp_mail_failed', [__CLASS__, 'mail_failure'], 10, 1);
