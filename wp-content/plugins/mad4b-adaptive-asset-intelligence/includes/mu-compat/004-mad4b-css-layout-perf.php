@@ -779,17 +779,67 @@ add_action('template_redirect', static function (): void {
                     if ($raw_css !== '' && ($has_tabs || !empty($el_ids))) {
                         $out_rules = [];
                         $out_len = 0;
-                        // Extract non-nested CSS rule blocks safely (top-level selector{decls})
-                        if (preg_match_all('#([^{}]+)\{([^{}]+)\}#', $raw_css, $rm, PREG_SET_ORDER)) {
-                            $pass1 = [];
-                            $pass2 = [];
-                            foreach ($rm as $rule) {
-                                $sel = trim($rule[1]);
-                                $decl = trim($rule[2]);
-                                if ($sel === '' || $decl === '' || strpos($sel, '@') === 0) {
+                        // Extract CSS rules while preserving @media / @supports / @container wrappers natively
+                        $parse_css_rules = static function (string $css_text, string $media_ctx = '') use (&$parse_css_rules): array {
+                            $rules_out = [];
+                            $len = strlen($css_text);
+                            $pos = 0;
+                            while ($pos < $len) {
+                                $open = strpos($css_text, '{', $pos);
+                                if ($open === false) {
+                                    break;
+                                }
+                                $header = trim(substr($css_text, $pos, $open - $pos));
+                                $depth = 1;
+                                $cur = $open + 1;
+                                while ($cur < $len && $depth > 0) {
+                                    $ch = $css_text[$cur];
+                                    if ($ch === '{') {
+                                        $depth++;
+                                    } elseif ($ch === '}') {
+                                        $depth--;
+                                    }
+                                    $cur++;
+                                }
+                                if ($depth !== 0) {
+                                    break;
+                                }
+                                $body = substr($css_text, $open + 1, ($cur - $open) - 2);
+                                $pos = $cur;
+                                if ($header === '') {
                                     continue;
                                 }
-                                $chunk = $sel . '{' . $decl . '}';
+                                if (strpos($header, '@') === 0) {
+                                    $h_low = strtolower($header);
+                                    if (strpos($h_low, '@media') === 0 || strpos($h_low, '@supports') === 0 || strpos($h_low, '@container') === 0 || strpos($h_low, '@layer') === 0) {
+                                        $nested_ctx = ($media_ctx === '') ? $header : ($media_ctx . '{' . $header);
+                                        foreach ($parse_css_rules($body, $nested_ctx) as $nr) {
+                                            $rules_out[] = $nr;
+                                        }
+                                    }
+                                    continue;
+                                }
+                                $body_t = trim($body);
+                                if ($body_t === '') {
+                                    continue;
+                                }
+                                $rules_out[] = [$header, $body_t, $media_ctx];
+                            }
+                            return $rules_out;
+                        };
+                        $parsed_rules = $parse_css_rules($raw_css);
+                        if (!empty($parsed_rules)) {
+                            $pass1 = [];
+                            $pass2 = [];
+                            foreach ($parsed_rules as $rule) {
+                                [$sel, $decl, $media_ctx] = $rule;
+                                $inner = $sel . '{' . $decl . '}';
+                                if ($media_ctx !== '') {
+                                    $parts = explode('{', $media_ctx);
+                                    $chunk = implode('{', $parts) . '{' . $inner . str_repeat('}', count($parts));
+                                } else {
+                                    $chunk = $inner;
+                                }
                                 // PASS 1: nested-tabs / aria-selected / pill styling (highest priority — prevents dark-teal -> gold/white flash!)
                                 if ($has_tabs && stripos($sel, 'native-destinations-tabs') === false && (stripos($sel, 'e-n-tab-title') !== false || stripos($sel, 'e-n-tabs-heading') !== false || stripos($decl, '--n-tabs-title-') !== false)) {
                                     $pass1[] = $chunk;
