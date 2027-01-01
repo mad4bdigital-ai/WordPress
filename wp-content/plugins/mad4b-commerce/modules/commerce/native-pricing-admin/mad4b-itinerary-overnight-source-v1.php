@@ -28,6 +28,45 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
         if(!$source) return new WP_Error('overnight_not_a_tour');
         return self::projectRows($source,get_post_meta($source,'itinerary_item',true));
     }
+    public static function allowedHotelDestinations(int $tourId = 0): array {
+        $base = ['cairo', 'luxor', 'aswan', 'sharm', 'hurghada'];
+        $map = array_fill_keys($base, true);
+        if (function_exists('taxonomy_exists') && taxonomy_exists('destinations')) {
+            if ($tourId > 0 && function_exists('wp_get_post_terms')) {
+                $terms = wp_get_post_terms($tourId, 'destinations', ['fields' => 'slugs']);
+                if (is_array($terms)) {
+                    foreach ($terms as $slug) {
+                        $k = sanitize_key((string)$slug);
+                        if ($k !== '') {
+                            $map[$k] = true;
+                            $map[str_replace('-', '_', $k)] = true;
+                        }
+                    }
+                }
+            }
+            if (function_exists('get_terms')) {
+                $all = get_terms([
+                    'taxonomy' => 'destinations',
+                    'hide_empty' => false,
+                    'fields' => 'slugs',
+                ]);
+                if (is_array($all)) {
+                    foreach ($all as $slug) {
+                        $k = sanitize_key((string)$slug);
+                        if ($k !== '') {
+                            $map[$k] = true;
+                            $map[str_replace('-', '_', $k)] = true;
+                        }
+                    }
+                }
+            }
+        }
+        $keys = array_keys($map);
+        if (function_exists('apply_filters')) {
+            $keys = (array)apply_filters('mad4b/itinerary_overnight_allowed_destinations', $keys, 'hotel', $tourId);
+        }
+        return array_values(array_unique(array_map('sanitize_key', $keys)));
+    }
     /** Pure parser: test and preview without mutating live WordPress data. */
     public static function projectRows(int $post,$raw) {
         $source=self::canonical($post);
@@ -48,9 +87,10 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
             }elseif($kind==='none'||$dest==='none'){
                 return new WP_Error('overnight_non_departure_day_without_night',['day'=>$i+1]);
             }
+            $hotel_dests=self::allowedHotelDestinations($source);
             $allowed=[
-                'hotel'=>['cairo','luxor','aswan','sharm','hurghada'],
-                'resort'=>['cairo','luxor','aswan','sharm','hurghada'],
+                'hotel'=>$hotel_dests,
+                'resort'=>$hotel_dests,
                 'cruise'=>['nile_cruise'],
                 'sleeper_train'=>['train'],
                 'none'=>['none']
