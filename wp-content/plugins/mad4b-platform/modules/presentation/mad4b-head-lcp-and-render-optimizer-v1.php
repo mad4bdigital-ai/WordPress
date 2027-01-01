@@ -1828,7 +1828,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     continue;
                 }
                 $pid = $pm[1];
-                if (stripos($body, 'elementor-kit-' . $pid) !== false) {
+                if (stripos($body, 'elementor-kit-' . $pid) !== false || in_array((int) $pid, [67124, 67125, 67223], true)) {
                     continue;
                 }
                 $is_unrendered = false;
