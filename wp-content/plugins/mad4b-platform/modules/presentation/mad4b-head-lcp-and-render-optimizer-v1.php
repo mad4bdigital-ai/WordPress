@@ -1221,11 +1221,11 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $updated = (string) preg_replace_callback('/<img\b[^>]*>/i', static function (array $m): string {
                 $tag = $m[0];
                 // Never touch brand/logo images
-                if (preg_match('/(custom-logo|company-brands|site-logo|brand-logo)/i', $tag)) {
+                if (preg_match('/(custom-logo|company-brands|site-logo|brand-logo|cropped-|wpml-ls-flag)/i', $tag)) {
                     return $tag;
                 }
                 // Only demote thumbnail-sized menu/mega-menu images that were forced eager
-                if (!preg_match('/\b(?:attachment-thumbnail|size-thumbnail|150x150)\b/i', $tag)) {
+                if (!preg_match('/\b(?:attachment-thumbnail|size-thumbnail)\b/i', $tag)) {
                     return $tag;
                 }
                 $tag = (string) preg_replace('/\s(?:loading|decoding|fetchpriority|data-no-lazy)\s*=\s*["\'][^"\']*["\']/i', '', $tag);
