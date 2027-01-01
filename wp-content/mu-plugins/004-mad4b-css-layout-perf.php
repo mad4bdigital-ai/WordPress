@@ -409,15 +409,7 @@ add_action('template_redirect', static function (): void {
                     'jet-listing-grid'  => ['jet-engine-frontend', 'mad4b-bundle-mad4b-v2'],
                     'swiper'            => ['swiper-css', 'e-swiper-css'],
                 ];
-                // On Desktop, also keep mad4b-bundle-templates-v2 sync if filters/grids/price widgets exist
-                if (!$is_mob && (stripos($html, 'jet-smart-filters') !== false || stripos($html, 'jet-listing-grid') !== false || stripos($html, 'price-amount') !== false || stripos($html, 'mad4b-price') !== false || stripos($html, 'm4-money') !== false)) {
-                    foreach (['mad4b-bundle-templates-v2', 'mad4b-bundle-vendor-v2'] as $dbundle) {
-                        if (!in_array($dbundle, $default_keep, true)) {
-                            $default_keep[] = $dbundle;
-                            $state_keep++;
-                        }
-                    }
-                }
+                // v2.9.6: bundle-vendor-v2 (~942KB) and bundle-templates-v2 (~498KB) contain zero Hero/ATF templates; keep them async (media="print" onload="all") to cut render-blocking CSS by ~1.44MB.
                 foreach ($univ_map as $marker => $handles) {
                     if (stripos($html, $marker) !== false) {
                         foreach ($handles as $h) {
@@ -461,7 +453,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'dfsb'                    => ['dfsb-container-background'],
+                        'etg-dfsb'                => ['etg-dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
@@ -476,7 +468,7 @@ add_action('template_redirect', static function (): void {
                         }
                     }
                     // Always keep desktop mega-menu, body-consolidated & icon-list if header exists above the fold
-                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster'] as $dk) {
+                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'etg-dfsb-container-background'] as $dk) {
                         if (!in_array($dk, $default_keep, true)) {
                             $default_keep[] = $dk;
                         }
@@ -527,6 +519,17 @@ add_action('template_redirect', static function (): void {
                     $head
                 );
                 if (is_string($head_new)) $head = $head_new;
+                // v2.9.6: Remove HFE stock twin CSS when Elementor custom-breakpoint copies are already active in <head>
+                $twin_map = [
+                    'widget-icon-list-css' => 'hfe-icons-list-css',
+                    'widget-mega-menu-css' => 'hfe-mega-menu-css',
+                ];
+                foreach ($twin_map as $custom_id => $stock_id) {
+                    if (stripos($head, $custom_id) !== false && stripos($head, $stock_id) !== false) {
+                        $head = (string) preg_replace('#<link\b[^>]*\bid=[\'"]' . preg_quote($stock_id, '#') . '[\'"][^>]*>#i', '', $head, 1);
+                        $dupes_removed++;
+                    }
+                }
 
                 // Auto-defer ALL non-noscript <body> <link rel="stylesheet"> tags
                 $rest_new = preg_replace_callback(
@@ -600,6 +603,7 @@ add_action('template_redirect', static function (): void {
         // 7. Mobile-safe below-the-fold content-visibility
         $cv_css = '<style id="mad4b-btf-css-opt-v1">@media (max-width:1024px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+3),[data-elementor-type="wp-page"]>.elementor-section:nth-child(n+3),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 700px}.jet-listing-grid__items:not(.jet-listing-grid__masonry):not(.swiper-wrapper)>.jet-listing-grid__item:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 360px}}@media (min-width:1025px){[data-elementor-type="wp-page"]>.e-con.e-parent:nth-child(n+4),[data-elementor-type="footer"],footer.site-footer{content-visibility:auto;contain-intrinsic-size:auto 650px}.jet-listing-grid__items:not(.jet-listing-grid__masonry):not(.swiper-wrapper)>.jet-listing-grid__item:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 380px}}</style>';
         $hpos = stripos($html, '</head>');
+        
         // 7b. Site-wide self-generalizing SSR pre-init Swiper geometry guard (all pages & sliders)
         if ($hpos !== false && str_contains($html, 'jet-listing-grid__slider') && !str_contains($html, 'mad4b-ssr-slider-geometry-guard')) {
             $kit_id = function_exists('get_option') ? (int) get_option('elementor_active_kit', 0) : 0;
@@ -644,8 +648,7 @@ add_action('template_redirect', static function (): void {
 
         // Single-page / mobile-layout runtime guard: never defer mobile-layout runtime CSS or tour template layout CSS
         $is_single_or_mob_rt = (stripos($html, 'data-mad4b-mobile-layout-runtime="1"') !== false)
-            || (stripos($html, 'elementor-location-single') !== false)
-            || (stripos($html, 'single-tours') !== false);
+            || (function_exists('is_singular') && is_singular('tours-and-activities'));
         if ($is_single_or_mob_rt) {
             $html = preg_replace_callback(
                 '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
@@ -685,7 +688,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.4;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.7;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
