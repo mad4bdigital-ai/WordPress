@@ -168,7 +168,7 @@ add_shortcode('booking_tour_stay_options',static function($attrs){
   let restored=null;try{const data=JSON.parse(sessionStorage.getItem(stateKey)||sessionStorage.getItem(legacyStateKey)||'null');if(data&&data.schema===1&&Date.now()-data.savedAt<86400000){restored=data;const exists=[...rate.options].some(x=>x.value===String(data.rate));if(exists)rate.value=String(data.rate);departure.value=data.departure||'';}}catch(e){}
   function stageCard(stage,properties,simple){
    const part=el('fieldset','tour-stay-stage');part.dataset.stageKey=stage.key;
-   part.append(el('legend','',stage.label+(simple?' · choose one hotel':' · days '+(stage.day_offset+1)+'–'+(stage.day_offset+stage.nights))));
+   part.append(el('legend','',stage.label+(simple?' · choose one option':' · days '+(stage.day_offset+1)+'–'+(stage.day_offset+stage.nights))));
    const [propWrap,prop]=makeSelect('stage-property','Property',stage.properties.map(id=>({id,label:properties[id]?.name||('Property #'+id)})),'Select a property');part.append(propWrap);
    const [unitWrap,unit]=makeSelect('stage-unit','Unit / room',[],'Select a property first');part.append(unitWrap);
    const [rateWrap,rateSel]=makeSelect('stage-unit-rate','Property Rate',[],'Inquiry only / no Rate');part.append(rateWrap);
@@ -205,7 +205,7 @@ add_shortcode('booking_tour_stay_options',static function($attrs){
   async function load(){const version=++requestNumber;out.textContent='';stages.textContent='Loading accommodation choices…';trans.replaceChildren();
    try{const response=await fetch(endpoints.options+'?rate_id='+encodeURIComponent(rate.value));const data=await response.json();if(version!==requestNumber)return;
     if(!response.ok)throw Error(data.code||'unavailable');catalog=data;stages.replaceChildren();
-    const stageItems=data.plan.mode==='simple_or'?[{key:'simple',label:'Hotel alternatives',properties:data.plan.properties}]:data.plan.stages;
+    const stageItems=data.plan.mode==='simple_or'?[{key:'simple',label:'Accommodation options',properties:data.plan.properties}]:data.plan.stages;
     for(const stage of stageItems)stages.append(stageCard(stage,data.properties,data.plan.mode==='simple_or'));
     for(const item of data.internal_transportations||[]){const label=el('label','tour-stay-transport-line');const cb=el('input','transport-choice');cb.type='checkbox';cb.value=String(item.id);
      const q=el('input','transport-qty');q.type='number';q.min='1';q.max='999';q.value='1';q.step='1';

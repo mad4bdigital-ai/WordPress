@@ -7,6 +7,55 @@
     cfg.scope!=='tour_single_booking'||
     !document.body.classList.contains('single-tours-and-activities')||
     !cfg.formScopeSelector)return;
+ // All accommodation requests share the tour's display currency and current party.
+ const stayCurrency=()=>{
+  const picker=document.querySelector('.pricing-currency-select');
+  const cookie=(document.cookie.match(/(?:^|;\s*)wcml_client_currency=([A-Z]{3})(?:;|$)/)||[])[1];
+  for(const candidate of [new URLSearchParams(location.search).get('wcmlc'),picker?.value,cfg.displayCurrency,cookie,cfg.currency]){
+   const code=String(candidate||'').trim().toUpperCase();
+   if(/^[A-Z]{3}$/.test(code))return code;
+  }
+  return 'USD';
+ };
+ const stayAdults=()=>Math.max(1,Number(document.querySelector('#fluentform_6 [name="no_of_adults"],form.fluent_form_6 [name="no_of_adults"]')?.value)||2);
+ const stayKey=(rate,n,c)=>[rate,n,c].join(':');
+ const stayRequests=new Map();
+ const currentStayPrices=new Map();
+ function shipPrices(rate){
+  const entry=currentStayPrices.get(Number(rate));
+  if(!entry||entry.key!==stayKey(rate,stayAdults(),stayCurrency()))return null;
+  const state=states.get(document.querySelector('#fluentform_6'));
+  return {prices:entry.prices,occupancy:state?.occupancy?.value||''};
+ }
+ function stayData(rate,adults,currency){
+  const key=stayKey(rate,adults,currency);
+  if(stayRequests.has(key))return stayRequests.get(key);
+  const params=new URLSearchParams({tour_id:cfg.tourId||0,rate_id:rate,adults,currency});
+  const task=fetch('/wp-json/mad4b-pricing/v1/ops/hotel-alternatives?'+params)
+   .then(r=>r.ok?r.json():null)
+   .then(d=>{
+    if(!d||!Array.isArray(d.items)||(d.currency&&d.currency!==currency))return null;
+    if(d.items.some(i=>(i.currency&&i.currency!==currency)||(i.units||[]).some(u=>u.currency&&u.currency!==currency)))return null;
+    if(key===stayKey(rate,stayAdults(),stayCurrency())){
+     const prices=new Map();
+     for(const row of d.items){
+      const amounts={};
+      for(const unit of row.units||[]){
+       if(['single','double','triple'].includes(unit.occupancy)&&Number.isFinite(Number(unit.amount))&&Number(unit.amount)>0)
+        amounts[unit.occupancy]=Number(unit.amount);
+      }
+      prices.set(Number(row.property_id),amounts);
+     }
+     currentStayPrices.set(Number(rate),{key,prices});
+     document.dispatchEvent(new CustomEvent('mad4b-stay-prices-ready',{detail:{rateId:Number(rate)}}));
+    }
+    return d;
+   }).finally(()=>stayRequests.delete(key));
+  stayRequests.set(key,task);
+  return task;
+ }
+
+
  const activeUrlContext=()=>{
   const p=new URLSearchParams(location.search);
   const out={};
@@ -692,6 +741,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    const baseShown=Number(wooTax?wooTax.total_with_tax:(data.display_amount??data.total));
    state.output.dataset.baseTotal=Number.isFinite(baseShown)?String(baseShown):'';
    state.output.dataset.currency=String(data.currency||'USD');
+   if(state.hotelDeltaCurrency&&state.hotelDeltaCurrency!==state.output.dataset.currency)state.hotelDeltas={};
    const sumHotelDelta=Object.values(state.hotelDeltas||{}).reduce((acc,v)=>acc+(Number.isFinite(Number(v))?Number(v):0),0);
    label.textContent=amount(Number.isFinite(baseShown)?baseShown+sumHotelDelta:(wooTax?wooTax.total_with_tax:(data.display_amount??data.total)),data.currency);
    state.output.append(label);
@@ -725,7 +775,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
      state.output.dataset.baseSubtotal=String(baseSub);
      state.output.dataset.baseTax=String(baseTax);
      state.output.dataset.taxRate=String(taxRate);
-     const hotelTerms={en:'Hotel adjustment',ar:'فرق الفندق',es:'Ajuste de hotel',fr:'Ajustement hôtel',de:'Hotelzuschlag',it:'Adeguamento hotel'};
+     const hotelTerms={en:'Accommodation adjustment',ar:'فرق سعر الإقامة',es:'Ajuste de alojamiento',fr:'Ajustement hébergement',de:'Preisanpassung der Unterkunft',it:'Adeguamento alloggio'};
      const values=[];
      if(baseLineAmt>0){
        values.push(['base',itemLabels[0],baseLineAmt]);
@@ -820,7 +870,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
 
  function applyHotelDeltaTotal(state){
    const baseRaw=state?.output?.dataset?.baseTotal;
-   const cur=state?.output?.dataset?.currency||'USD';
+   const cur=state?.output?.dataset?.currency||stayCurrency();
+   if(cur!==stayCurrency())return;
    if(!baseRaw)return;
    const baseVal=Number(baseRaw);
    if(!Number.isFinite(baseVal))return;
@@ -831,8 +882,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    if(note){
      if(delta!==0){
        note.textContent=language==='ar'
-         ?'يشمل فرق الفندق التقديري ('+(delta>0?'+':'')+amount(delta,cur)+') · يخضع للتأكيد'
-         :'Includes est. hotel adjustment ('+(delta>0?'+':'')+amount(delta,cur)+') · subject to confirmation';
+         ?'يشمل فرق سعر الإقامة التقديري ('+(delta>0?'+':'')+amount(delta,cur)+') · يخضع للتأكيد'
+         :'Includes estimated accommodation adjustment ('+(delta>0?'+':'')+amount(delta,cur)+') · subject to confirmation';
      }else if(state.output.dataset.origScope){
        note.textContent=state.output.dataset.origScope;
      }
@@ -876,9 +927,11 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
      const tBase=Number(target.dataset.mad4bBaseAmount);
      if(!Number.isFinite(tBase))continue;
      const tCur=String(target.dataset.mad4bCurrency||((/EGP|ج\.م/i.test(target.dataset.mad4bBaseText))?'EGP':cur)).toUpperCase();
-     const fx=(tCur===cur)?1:(Number(fxCache[tCur])>0?Number(fxCache[tCur]):1);
-     const tDelta=(tCur===cur)?delta:(fx>1?delta*fx:delta);
-     if(delta!==0 && (tCur===cur||fx>1)){
+     const toFx=tCur==='USD'?1:Number(fxCache[tCur]);
+     const fromFx=cur==='USD'?1:Number(fxCache[cur]);
+     const fx=tCur===cur?1:(toFx>0&&fromFx>0?toFx/fromFx:0);
+     const tDelta=delta*fx;
+     if(delta!==0 && fx>0){
        const nextAmt=tCur==='EGP'?Math.round(tBase+tDelta):Number((tBase+tDelta).toFixed(2));
        target.textContent=amount(nextAmt,tCur);
        target.dataset.mad4bDeltaApplied=String(Number(tDelta.toFixed(2)));
@@ -906,7 +959,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    }
    const ctrl=new AbortController();
    state.hotelDeltaCtrl[key]=ctrl;
-   const cur=String(state?.output?.dataset?.currency||cfg.currency||'USD').toUpperCase();
+   const cur=stayCurrency();
    const nights=Math.max(1,Number(stage.nights||1));
    const note=state.output?.querySelector?.('.shared-price-scope');
    if(note&&!state.output.dataset.origScope)state.output.dataset.origScope=note.textContent||'';
@@ -917,16 +970,18 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
      });
      if(!res.ok)throw new Error('http');
      const d=await res.json();
+     if(ctrl.signal.aborted||state.hotelDeltaCtrl[key]!==ctrl||cur!==stayCurrency()||(d?.currency&&d.currency!==cur))return;
      if(d&&d.status==='estimate_preview_only'&&Number.isFinite(Number(d.delta_selling))){
        const dv=Number(d.delta_selling);
+       if(state.hotelDeltaCurrency!==cur){state.hotelDeltas={};state.hotelDeltaCurrency=cur;}
        state.hotelDeltas[key]=dv;
        if(hint){
          const sign=dv>0?'+':'';
          hint.textContent=dv===0
            ?(language==='ar'?'ضمن السعر الحالي · يخضع لتأكيد التوفر':'Included in selected rate · subject to availability')
            :(language==='ar'
-             ?sign+amount(dv,d.currency||cur)+' تقديري مقابل الفندق الأساسي · يخضع للتأكيد'
-             :sign+amount(dv,d.currency||cur)+' est. vs included hotel · subject to confirmation');
+             ?sign+amount(dv,d.currency||cur)+' تقديري مقابل مكان الإقامة الأساسي · يخضع للتأكيد'
+             :sign+amount(dv,d.currency||cur)+' est. vs included accommodation · subject to confirmation');
        }
        applyHotelDeltaTotal(state);
        return;
@@ -969,22 +1024,22 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       row.className='shared-stay-source-selection';
       row.dataset.staySourceStage=token;
       const title=document.createElement('span');
-      const hotelLabels={
-        en:'Preferred hotel',ar:'الفندق المفضل',es:'Hotel preferido',
-        fr:'Hôtel préféré',de:'Bevorzugtes Hotel',it:'Hotel preferito'
-      };
-      title.textContent=stage.key==='simple'?
-        (hotelLabels[language]||hotelLabels.en):String(stage.label||stage.key);
+      const list=document.querySelector('[data-post-id="'+rate+'"] .booking-choice-list[data-stay-copy]');
+      const copy=list?JSON.parse(list.dataset.stayCopy):null;
+      const kinds=new Set(values.map(v=>copy?.kinds?.[v.id]||'stay'));
+      const kind=kinds.size===1?[...kinds][0]:'stay';
+      const headings={en:'Preferred accommodation',ar:'مكان الإقامة المفضل',es:'Alojamiento preferido',fr:'Hébergement préféré',de:'Bevorzugte Unterkunft',it:'Alloggio preferito'};
+      title.textContent=stage.key==='simple'?(copy?.words?.[kind]?.summary||headings[language]||headings.en):String(stage.label||stage.key);
       title.className='shared-stay-source-title';
       const select=document.createElement('select');
       select.className='shared-stay-source-hotel';
       select.setAttribute('aria-label',title.textContent);
       const prompt=document.createElement('option');
       const defaultOptions={
-        en:'Let our team arrange the hotel',ar:'اترك اختيار الفندق لفريق الحجز',
-        es:'Que nuestro equipo organice el hotel',
-        fr:'Laisser notre équipe organiser l’hôtel',
-        de:'Unser Team wählt das Hotel',it:'Lascia scegliere l’hotel al team'
+        en:'Let our team choose',ar:'اترك الاختيار لفريق الحجز',
+        es:'Dejar la elección a nuestro equipo',
+        fr:'Laisser notre équipe choisir',
+        de:'Unser Team entscheidet',it:'Lascia scegliere al nostro team'
       };
       prompt.value='';prompt.textContent=defaultOptions[language]||defaultOptions.en;
       select.append(prompt);
@@ -996,24 +1051,24 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       const hint=document.createElement('small');
       hint.className='shared-stay-source-policy';
       const stayHints={
-        en:{included:'Included by Rate · hotel subject to confirmation',
+        en:{included:'Included by Rate · accommodation subject to confirmation',
           additional:'Additional stay · approved quote required',
-          inquiry:'Hotel preference for review · no extra charge confirmed'},
-        ar:{included:'ضمن سعر الـRate · الفندق يحتاج تأكيدًا',
+          inquiry:'Accommodation preference for review · no extra charge confirmed'},
+        ar:{included:'ضمن سعر الـRate · الإقامة تحتاج تأكيدًا',
           additional:'إقامة إضافية · التكلفة تحتاج اعتمادًا',
-          inquiry:'تفضيل فندق للمراجعة · لا توجد رسوم إضافية معتمدة'},
-        es:{included:'Incluido en la tarifa · hotel por confirmar',
+          inquiry:'تفضيل إقامة للمراجعة · لا توجد رسوم إضافية معتمدة'},
+        es:{included:'Incluido en la tarifa · alojamiento por confirmar',
           additional:'Alojamiento adicional · precio por aprobar',
-          inquiry:'Preferencia de hotel · precio por confirmar'},
-        fr:{included:'Inclus dans le tarif · hôtel à confirmer',
+          inquiry:'Preferencia de alojamiento · precio por confirmar'},
+        fr:{included:'Inclus dans le tarif · hébergement à confirmer',
           additional:'Hébergement supplémentaire · prix à valider',
-          inquiry:'Préférence d’hôtel · prix à confirmer'},
-        de:{included:'Im Tarif enthalten · Hotel zu bestätigen',
+          inquiry:'Préférence d’hébergement · prix à confirmer'},
+        de:{included:'Im Tarif enthalten · Unterkunft zu bestätigen',
           additional:'Zusatzunterkunft · Preisfreigabe erforderlich',
-          inquiry:'Hotelwunsch · Preis noch offen'},
-        it:{included:'Incluso nella tariffa · hotel da confermare',
+          inquiry:'Unterkunftswunsch · Preis noch offen'},
+        it:{included:'Incluso nella tariffa · alloggio da confermare',
           additional:'Soggiorno aggiuntivo · prezzo da approvare',
-          inquiry:'Preferenza hotel · prezzo da confermare'}
+          inquiry:'Preferenza alloggio · prezzo da confermare'}
       };
       const labelPolicy=['included','additional'].includes(stage.price_policy)?
         stage.price_policy:'inquiry';
@@ -1054,8 +1109,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       const stageHint=row.querySelector('.shared-stay-source-policy');
       const lp=['included','additional'].includes(stage.price_policy)?stage.price_policy:'inquiry';
       const sh={
-        en:{included:'Included by Rate · hotel subject to confirmation',additional:'Additional stay · approved quote required',inquiry:'Hotel preference for review · no extra charge confirmed'},
-        ar:{included:'ضمن سعر الـRate · الفندق يحتاج تأكيدًا',additional:'إقامة إضافية · التكلفة تحتاج اعتمادًا',inquiry:'تفضيل فندق للمراجعة · لا توجد رسوم إضافية معتمدة'}
+        en:{included:'Included by Rate · accommodation subject to confirmation',additional:'Additional stay · approved quote required',inquiry:'Accommodation preference for review · no extra charge confirmed'},
+        ar:{included:'ضمن سعر الـRate · الإقامة تحتاج تأكيدًا',additional:'إقامة إضافية · التكلفة تحتاج اعتمادًا',inquiry:'تفضيل إقامة للمراجعة · لا توجد رسوم إضافية معتمدة'}
       };
       refreshStageHotelDelta(state,stage,values,nextPropId,stageHint,lp,sh,adults);
     }
@@ -1063,15 +1118,15 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   const enrichHotelAccordions=async(stateObj,rateId,adultsNum)=>{
     if(!rateId)return;
     stateObj.hotelAccLoaded=stateObj.hotelAccLoaded||{};
-    const dispCur=String(stateObj?.output?.dataset?.currency||cfg.currency||'USD').toUpperCase();
-    const cacheKey=rateId+':'+adultsNum+':'+dispCur;
+    const dispCur=stayCurrency();
+    adultsNum=stayAdults();
+    const cacheKey=stayKey(rateId,adultsNum,dispCur);
     if(stateObj.hotelAccLoaded[cacheKey])return;
     stateObj.hotelAccLoaded[cacheKey]=true;
     try{
       /* Accordion CSS moved natively to JetEngine Listing #46402 custom_css */
-      const res=await fetch('/wp-json/mad4b-pricing/v1/ops/hotel-alternatives?tour_id='+encodeURIComponent(cfg.tourId||0)+'&rate_id='+encodeURIComponent(rateId)+'&adults='+encodeURIComponent(adultsNum||2)+'&currency='+encodeURIComponent(dispCur));
-      if(!res.ok){delete stateObj.hotelAccLoaded[cacheKey];return;}
-      const data=await res.json();
+      const data=await stayData(rateId,adultsNum,dispCur);
+      if(stayCurrency()!==dispCur||stayAdults()!==adultsNum){delete stateObj.hotelAccLoaded[cacheKey];return;}
       if(!data||!Array.isArray(data.items)||!data.items.length){delete stateObj.hotelAccLoaded[cacheKey];return;}
       stateObj.fxByCur=stateObj.fxByCur||{};
       if(Number(data.fx_usd_to_target)>0)stateObj.fxByCur[dispCur]=Number(data.fx_usd_to_target);
@@ -1108,7 +1163,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
         c.classList.toggle('is-selected',Boolean(r&&r.checked));
       });
       for(const card of cards){
-        const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccCur===dispCur)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
+        const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccKey===cacheKey)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
         const inp=card.querySelector('input[type="radio"]');
         const labelTxt=(card.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
         const postId=card.dataset?card.dataset.postId:'';
@@ -1189,7 +1244,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
           });
           bar.append(toggle);
         }
-        bar.dataset.mad4bAccCur=dispCur;
+        bar.dataset.mad4bAccCur = dispCur;bar.dataset.mad4bAccKey=cacheKey;
         card.append(bar);
         if(panel)card.append(panel);
       }
@@ -2273,19 +2328,18 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    if(!grids.length)return;
    const firstForm=[...forms][0]||null;
    const anyState=firstForm?states.get(firstForm):null;
-   const cookieCur=(document.cookie.match(/(?:^|;\s*)wcml_client_currency=([A-Z]{3})(?:;|$)/)||[])[1]||'';const selCur=(document.querySelector('.pricing-currency-select')?.value||'').toUpperCase();const dispCur=String(activeUrlContext().wcmlc||selCur||cookieCur||anyState?.output?.dataset?.currency||cfg.displayCurrency||cfg.currency||'USD').toUpperCase();
-   const adultsInput=document.querySelector('input[name="adults"], input[name*="adults" i]');
-   const adultsNum=Math.max(1,Number(adultsInput?.value||2)||2);
+   const dispCur=stayCurrency();
+   const adultsNum=stayAdults();
    for(const grid of grids){
     const raw=String(grid.getAttribute('data-queried-id')||'');
     const rId=Number(raw.split('|')[0]||0);
     if(!rId)continue;
-    const key='w:'+rId+':'+adultsNum+':'+dispCur;
-    if(grid.dataset.mad4bAccKey===key&&grid.querySelector('.mad4b-hotel-acc-bar'))continue;
+    const key=stayKey(rId,adultsNum,dispCur);
+    if(grid.dataset.mad4bAccKey===key&&grid.querySelector('.mad4b-hotel-acc-bar')&&!grid.querySelector('.mad4b-hotel-acc-bar:not([data-mad4b-acc-key="'+key+'"])'))continue;
     grid.dataset.mad4bAccKey=key;
-    fetch('/wp-json/mad4b-pricing/v1/ops/hotel-alternatives?tour_id='+encodeURIComponent(cfg.tourId||0)+'&rate_id='+encodeURIComponent(rId)+'&adults='+encodeURIComponent(adultsNum)+'&currency='+encodeURIComponent(dispCur))
-     .then(r=>r.ok?r.json():null)
+    stayData(rId,adultsNum,dispCur)
      .then(data=>{
+      if(!grid.isConnected||grid.dataset.mad4bAccKey!==key||stayCurrency()!==dispCur||stayAdults()!==adultsNum)return;
       if(!data||!Array.isArray(data.items)){delete grid.dataset.mad4bAccKey;return;}
       /* Accommodation Stages box now renders natively via SSR shortcode inside Template #25183 (Important Links -> Accomodation) */
       const byId=new Map(data.items.map(it=>[String(it.property_id),it]));
@@ -2293,7 +2347,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       const fmtAmt=(val,cur)=>{try{return new Intl.NumberFormat(language==='ar'?'ar-EG':'en-US',{style:'currency',currency:cur||dispCur}).format(Number(val));}catch(_){return String(val)+' '+(cur||dispCur);}};
       const cards=[...grid.querySelectorAll('.jet-listing-grid__item')];
       for(const card of cards){
-       const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccCur===dispCur)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
+       const prevBar=card.querySelector('.mad4b-hotel-acc-bar');const prevPanel=card.querySelector('.mad4b-hotel-acc-panel');if(prevBar){if(prevBar.dataset.mad4bAccKey===key)continue;prevBar.remove();if(prevPanel)prevPanel.remove();}
        const postId=card.dataset?card.dataset.postId:'';
        const txt=(card.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
        let item=(postId&&byId.get(String(postId)))||byName.get(txt);
@@ -2361,17 +2415,26 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
         });
         bar.append(toggle);
        }
-       bar.dataset.mad4bAccCur=dispCur;
+       bar.dataset.mad4bAccCur = dispCur;bar.dataset.mad4bAccKey=key;
        card.append(bar);
        if(panel)card.append(panel);
       }
      })
-     .catch(()=>{delete grid.dataset.mad4bAccKey;});
+     .catch(()=>{if(grid.dataset.mad4bAccKey===key)delete grid.dataset.mad4bAccKey;});
    }
   }catch(e){if(window.console&&console.warn)console.warn('MAD4B autoEnrichVisibleRateWidgets:',e);}
  };
+ let stayTimer;
+ const scheduleStayRefresh=e=>{
+  if(!e.target.matches?.('.pricing-currency-select,[name="no_of_adults"]'))return;
+  clearTimeout(stayTimer);
+  stayTimer=setTimeout(autoEnrichVisibleRateWidgets,180);
+ };
+ document.addEventListener('input',scheduleStayRefresh,true);
+ document.addEventListener('change',scheduleStayRefresh,true);
+ window.addEventListener('pageshow',e=>{if(e.persisted)autoEnrichVisibleRateWidgets()});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',autoEnrichVisibleRateWidgets);
  else autoEnrichVisibleRateWidgets();
  document.addEventListener('mad4b-rate-query-results-updated',()=>setTimeout(autoEnrichVisibleRateWidgets,120));
- window.SharedPresentationFluentQuoteV1=Object.freeze({version:'1.0.0',readOnly:true,getPayload:selected,enrichWidgets:autoEnrichVisibleRateWidgets});
+ window.SharedPresentationFluentQuoteV1=Object.freeze({version:'1.0.0',readOnly:true,getPayload:selected,enrichWidgets:autoEnrichVisibleRateWidgets,shipPrices});
 })();

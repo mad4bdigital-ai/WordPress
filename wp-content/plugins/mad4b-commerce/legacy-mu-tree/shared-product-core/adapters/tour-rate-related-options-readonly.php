@@ -23,6 +23,7 @@ function shared_product_rate_related_options($rate_id){
  $tour=(int)$context['tour_id'];
  $properties=(string)get_post_meta($rate_id,'has_properties',true)==='1'?shared_product_related_post_ids(get_post_meta($rate_id,'related_properties_id',true),'properties'):[];
  if(function_exists('service_channel_allowed')&&!service_channel_allowed('properties','tour_component'))$properties=[];
+ if(function_exists('MAD4B\\CruisePreferences\\candidates'))$properties=\MAD4B\CruisePreferences\candidates($tour,$rate_id,$properties);
  $extras=shared_product_allowed_optional_tour_ids($rate_id);if(is_wp_error($extras))return $extras;
  $trans=[];
  foreach(['vehicle'=>['tour_vehicles_transport_status','vehicles_transport_services'], 'train'=>['tour_train_transport_status','train_transport_services'],'air'=>['tour_air_transport_status','air_transport_services']] as $mode=>$keys){

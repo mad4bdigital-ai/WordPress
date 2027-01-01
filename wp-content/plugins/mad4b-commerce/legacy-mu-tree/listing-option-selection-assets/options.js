@@ -33,6 +33,18 @@
   item.setAttribute('role','radio');item.removeAttribute('aria-pressed');
   // A sole server-authorized stay follows Select Rate; no second toggle.
   const fixed=enabled&&soleProperty(id);
+  if(!id.list.hasAttribute('data-vessel-config')&&id.list.dataset.stayCopy){
+   const copy=JSON.parse(id.list.dataset.stayCopy);
+   const words=copy.words[copy.kinds[id.optionId]]||copy.words.stay;
+   const title=item.querySelector('.mad4b-choice-title');
+   if(title){
+    let label=item.querySelector('[data-stay-action]');
+    if(!label){label=document.createElement('span');label.dataset.stayAction='';label.style.cssText='font:inherit;font-size:14px;text-decoration:underline;cursor:pointer';title.after(label)}
+    const text=active?words.remove:words.choose;
+    if(label.textContent!==text)label.textContent=text;
+    label.hidden=!enabled||fixed;
+   }
+  }
   item.setAttribute('aria-disabled',String(!enabled||fixed));
   item.classList.toggle('is-fixed-choice',fixed);
   item.setAttribute('aria-checked',String(active));item.classList.toggle('is-selected',active);
@@ -81,7 +93,7 @@
     if(!allowed.has(id))continue;
     const native=used.has(id)?row.cloneNode(true):row;used.add(id);group.append(native);count++;
    }
-   if(!count){complete=false;const message=document.createElement('p');message.textContent='No eligible hotel options';group.append(message);}
+   if(!count){complete=false;const message=document.createElement('p');message.textContent='No eligible accommodation options';group.append(message);}
    fragment.append(group);
   }
   if(!used.size){

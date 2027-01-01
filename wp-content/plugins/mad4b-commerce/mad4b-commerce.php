@@ -7,6 +7,7 @@
  */
 defined('ABSPATH')||exit;
 
+require_once __DIR__.'/modules/presentation/vessel-preferences.php';
 /* MAD4B_EARLY_NATIVE_OWNERSHIP_BOOT */
 if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) {
     require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php';

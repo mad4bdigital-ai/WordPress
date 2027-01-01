@@ -29,12 +29,9 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
     $props=array_map('intval',$source['properties']);
     $tour_id=(int)($source['tour_id']??get_post_meta($rate,'related_tour_id',true));
     $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
-    $is_cruise=$tour_mode==='cruise_tour'||($tour_id>0&&has_term(['nile-cruises','luxury-nile-cruises','deluxe-nile-cruises','ultra-luxury-nile-cruises','ultra-deluxe-nile-cruises','standard-nile-cruises','dahabiya-nile-cruise','felucca-nile-cruise','lake-nasser-cruises'],'tour-types',$tour_id)&&!has_term(['package','packages','tour-packages','egypt-tour-packages','egypt-packages'],'tour-types',$tour_id));
-    if($is_cruise){
-     $stage_label=count($props)===1?__('Selected vessel','woocommerce'):__('Vessel options','woocommerce');
-    }else{
-     $stage_label=count($props)===1?__('Selected hotel','woocommerce'):__('Hotel alternatives','woocommerce');
-    }
+
+    $stage_label=function_exists('MAD4B\\CruisePreferences\\stay_label')
+        ?\MAD4B\CruisePreferences\stay_label($props):'Accommodation options';
     $plan['stages'][]=['key'=>'simple','label'=>$stage_label,'properties'=>$props];
    }
    else foreach($source['stages']as$stage)$plan['stages'][]=['key'=>$stage['key'],'label'=>$stage['label'],'properties'=>array_map('intval',$stage['properties'])];
@@ -51,6 +48,11 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
  }
  if(!$eligible)$plan=['mode'=>'unavailable','stages'=>[],'reason'=>'no_eligible_rate_properties'];
  $widget->add_render_attribute('_wrapper','data-booking-choice-eligible',$eligible?'1':'0');
+ if($eligible&&function_exists('MAD4B\\CruisePreferences\\stay_copy')){
+  $ids=[];
+  foreach($plan['stages'] as $stage)$ids=array_merge($ids,(array)$stage['properties']);
+  $widget->add_render_attribute('_wrapper','data-stay-copy',wp_json_encode(\MAD4B\CruisePreferences\stay_copy(array_unique($ids))));
+ }
  $widget->add_render_attribute('_wrapper','data-booking-choice-plan',wp_json_encode($plan));
 });
 

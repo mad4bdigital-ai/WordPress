@@ -2281,9 +2281,24 @@ final class MAD4B_Package_Ops_Control_V1 {
   $raw = get_post_meta($rate_id, 'related_properties_id', true);
   $arr = is_array($raw) ? $raw : (is_string($raw) && $raw !== '' ? (array)(maybe_unserialize($raw) ?: explode(',', $raw)) : []);
   $ids = array_values(array_unique(array_filter(array_map('intval', $arr), static fn($i):bool => $i > 0)));
+  $owner = (int)get_post_meta($rate_id,'related_tour_id',true);
+  $dynamic = function_exists('MAD4B\\CruisePreferences\\dynamic_source') && \MAD4B\CruisePreferences\dynamic_source($owner)
+      && (string)get_post_meta($rate_id,'has_multiple_accommodation_stages',true)!=='1';
+  if ($dynamic) {
+   if ($owner !== $tour_id) return ['status'=>'invalid_rate','items'=>[]];
+   $eligible = \MAD4B\CruisePreferences\candidates($owner,$rate_id,$ids);
+   // Keep the existing comparison baseline only while it is eligible.
+   $ids = array_values(array_unique(array_merge(array_intersect($ids,$eligible),$eligible)));
+  }
   if (!$ids) return ['status'=>'ok','currency'=>$cur,'fx_usd_to_target'=>1.0,'items'=>[]];
-  $fx = function_exists('pricing_public_fx_rate') ? (float)(pricing_public_fx_rate('USD', $cur) ?: 1.0) : 1.0;
+  $convert = static function($from) use ($cur) {
+   if ($from === $cur) return 1.0;
+   $value = function_exists('pricing_public_fx_rate') ? (float)pricing_public_fx_rate($from,$cur) : 0.0;
+   return is_finite($value) && $value > 0 ? $value : 0.0;
+  };
+  $fx = $convert('USD');
   $base_id = $ids[0];
+  $base_fx = $convert(strtoupper((string)get_post_meta($base_id,'property_cost_currency',true)) ?: 'USD');
   $base_dbl = (float)get_post_meta($base_id, 'property_double_cost', true);
   $markup = 1.2; // fallback matches 20% dynamic dimension baseline when engine unavailable
   $nights = 1;
@@ -2302,12 +2317,12 @@ final class MAD4B_Package_Ops_Control_V1 {
    $t_cost = (float)get_post_meta($pid, 'property_triple_cost', true);
    $has_cost = ($s_cost > 0 || $d_cost > 0 || $t_cost > 0);
    $pcur = strtoupper((string)get_post_meta($pid, 'property_cost_currency', true)) ?: 'USD';
-   $pfx = function_exists('pricing_public_fx_rate') ? (float)(pricing_public_fx_rate($pcur, $cur) ?: 1.0) : 1.0;
+   $pfx = $convert($pcur);
    $pm_info = self::resolve_property_and_unit_markup($pid, $is_cruise ? 'cabin' : 'room', 0, $markup);
    $p_markup = (float)$pm_info['factor'];
    $units = [];
    foreach (['single'=>[$s_cost,'Single'],'double'=>[$d_cost,'Double'],'triple'=>[$t_cost,'Triple']] as $uk => [$uc, $ul]) {
-    if ($uc <= 0) continue;
+    if ($uc <= 0 || !$pfx) continue;
     $amt = round($uc * $p_markup * $pfx, 2);
     $units[] = ['occupancy'=>$uk,'label'=>$ul.' '.($is_cruise?'Cabin':'Room'),'unit_kind'=>($is_cruise?'cabin':'room'),'markup_pct'=>$pm_info['increase_percent'],'markup_source'=>$pm_info['source'],'amount'=>$amt,'currency'=>$cur];
    }
@@ -2322,8 +2337,8 @@ final class MAD4B_Package_Ops_Control_V1 {
    $delta = null;
    if ($pid === $base_id && $base_dbl > 0) {
     $delta = 0.0;
-   } elseif ($has_cost && $base_dbl > 0 && $d_cost > 0) {
-    $delta = round(($d_cost - $base_dbl) * $markup * $nights * $adults * $pfx, 2);
+   } elseif ($has_cost && $base_dbl > 0 && $d_cost > 0 && $pfx && $base_fx) {
+    $delta = round(($d_cost * $pfx - $base_dbl * $base_fx) * $markup * $nights * $adults, 2);
    }
    $items[] = [
     'property_id'=>$pid,
@@ -2344,6 +2359,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   $cruise_raw = get_post_meta($rate_id, '_mad4b_cruise_stage_property_ids_v1', true);
   $cruise_arr = is_array($cruise_raw) ? $cruise_raw : (is_string($cruise_raw) && $cruise_raw !== '' ? (array)(maybe_unserialize($cruise_raw) ?: explode(',', $cruise_raw)) : []);
   $cruise_ids = array_values(array_unique(array_filter(array_map('intval', $cruise_arr), static fn($i):bool => $i > 0)));
+  if ($dynamic) $cruise_ids = $ids;
   $pkg_tid = (string)get_post_meta($rate_id, 'related_package_term_id', true);
   if (is_array($plan) && !empty($plan['stages'])) {
    foreach ($plan['stages'] as $st) {

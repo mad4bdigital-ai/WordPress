@@ -12,23 +12,23 @@
  const asId=v=>/^[1-9][0-9]*$/.test(String(v??''))?Number(v):0;
  const strings={
   en:{view:'Quick View',select:'Select Room',selected:'Selected',qaSelected:'Selected for preview',qaNote:'Example only · not added to your booking',
-   selectRate:'Select a Tour Rate first',selectHotel:'Select this hotel in the active Rate first',
+   selectRate:'Select a Tour Rate first',selectHotel:'Choose this accommodation in the selected package first',
    notCertified:'This room is not available in the validated accommodation catalog. Request a quote.'},
   ar:{view:'معاينة سريعة',select:'اختر الغرفة',selected:'تم الاختيار',qaSelected:'تم الاختيار للمعاينة',
     qaNote:'مثال توضيحي فقط، لم يُضَف إلى الحجز',
-    selectRate:'اختر سعر الرحلة أولاً',selectHotel:'اختر الفندق من سعر الرحلة أولاً',
+    selectRate:'اختر سعر الرحلة أولاً',selectHotel:'اختر مكان الإقامة من الباقة المحددة أولًا',
     notCertified:'هذه الوحدة ليست ضمن كتالوج الإقامة المعتمد؛ اطلب عرض سعر.'},
   es:{view:'Vista rápida',select:'Elegir habitación',selected:'Seleccionado',qaSelected:'Seleccionado para vista',qaNote:'Ejemplo; no forma parte de la reserva',
-    selectRate:'Elige primero una tarifa',selectHotel:'Selecciona primero el hotel',
+    selectRate:'Elige primero una tarifa',selectHotel:'Elige primero el alojamiento',
     notCertified:'Habitación pendiente de confirmación; solicita presupuesto.'},
   fr:{view:'Aperçu rapide',select:'Choisir la chambre',selected:'Sélectionnée',qaSelected:'Sélectionné pour aperçu',qaNote:'Exemple uniquement · non ajouté à la réservation',
-    selectRate:'Choisissez d’abord un tarif',selectHotel:'Choisissez d’abord l’hôtel',
+    selectRate:'Choisissez d’abord un tarif',selectHotel:'Choisissez d’abord l’hébergement',
     notCertified:'Chambre non validée ; demandez un devis.'},
   de:{view:'Schnellansicht',select:'Zimmer auswählen',selected:'Ausgewählt',qaSelected:'Für Vorschau gewählt',qaNote:'Nur Beispiel · nicht zur Buchung hinzugefügt',
-    selectRate:'Zuerst Rate wählen',selectHotel:'Zuerst Hotel wählen',
+    selectRate:'Zuerst Rate wählen',selectHotel:'Zuerst Unterkunft wählen',
     notCertified:'Zimmer ist nicht bestätigt; bitte Angebot anfordern.'},
   it:{view:'Anteprima',select:'Seleziona camera',selected:'Selezionata',qaSelected:'Selezionato per anteprima',qaNote:'Solo esempio · non aggiunto alla prenotazione',
-    selectRate:'Seleziona prima la tariffa',selectHotel:'Seleziona prima l’hotel',
+    selectRate:'Seleziona prima la tariffa',selectHotel:'Seleziona prima la struttura',
     notCertified:'Camera non confermata; richiedi un preventivo.'}
  };
  const lang=String(document.documentElement.lang||'en').split(/[-_]/)[0].toLowerCase();

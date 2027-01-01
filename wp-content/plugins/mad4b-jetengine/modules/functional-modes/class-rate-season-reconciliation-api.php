@@ -114,7 +114,7 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                 'local_surface' => 'REST:mad4b/v1/tour-rate-seasons/' . ($w ? 'reconcile' : 'audit') . '; WP-CLI:mad4b tour-rate-seasons ' . ($w ? 'reconcile' : 'audit'),
                 'remote_ability' => $ab, 'authority_surface' => $w ? 'mad4b-write' : 'mad4b-read', 'executor' => 'wordpress_native',
                 'remote_mode' => $w ? 'reviewed_native_season_binding' : 'native_read_only', 'remote_caller_role' => $w ? 'owner' : 'operator',
-                'production_policy' => $w ? 'deny' : 'allow', 'human_decision_required' => $w, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine',
+                'production_policy' => $w ? 'deny' : 'allow', 'human_decision_required' => $w, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine', 'trust_class' => 'informational',
             ];
         }
         if (wp_has_ability(self::ABILITY_SYNC_TRANSLATIONS) && !isset($rows['tour-rate-translations-sync'])) {
@@ -124,7 +124,7 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                 'local_surface' => 'REST:mad4b/v1/tour-rate-seasons/sync-translations; WP-CLI:mad4b tour-rate-seasons sync-translations',
                 'remote_ability' => self::ABILITY_SYNC_TRANSLATIONS, 'authority_surface' => 'mad4b-write', 'executor' => 'wordpress_native',
                 'remote_mode' => 'reviewed_native_rate_translation_sync', 'remote_caller_role' => 'owner',
-                'production_policy' => 'deny', 'human_decision_required' => true, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine',
+                'production_policy' => 'deny', 'human_decision_required' => true, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine', 'trust_class' => 'informational',
             ];
         }
         return $rows;
