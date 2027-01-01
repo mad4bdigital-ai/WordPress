@@ -42,12 +42,14 @@ final class MAD4B_Visitor_State_Batch {
     public static function state(): void {
         nocache_headers();
         header('Cache-Control: private, no-store, max-age=0', true);
-        if (!class_exists('MAD4B_Country_Switcher') || !class_exists('Travel_Booking_Traveller_Nationality_Switcher')) {
+        $has_country = class_exists('MAD4B_Country_Switcher');
+        $has_nat = class_exists('Travel_Booking_Traveller_Nationality_Switcher');
+        if (!$has_country && !$has_nat) {
             wp_send_json_error(['code'=>'preference_provider_unavailable'],503);
         }
-        $market = MAD4B_Country_Switcher::context();
+        $market = $has_country ? MAD4B_Country_Switcher::context() : [];
         $country = (string)($market['country'] ?? '');
-        $passport = Travel_Booking_Traveller_Nationality_Switcher::selected();
+        $passport = $has_nat ? Travel_Booking_Traveller_Nationality_Switcher::selected() : '';
         foreach (self::cookie_updates($market) as $key=>$value) {
             setcookie($key,$value,[
                 'expires'=>time()+90*DAY_IN_SECONDS,'path'=>COOKIEPATH?:'/',
@@ -96,8 +98,9 @@ final class MAD4B_Visitor_State_Batch {
             'nationality'=>[
                 'contract'=>'travel_booking.traveller-nationality.v1',
                 'country'=>(string)$passport,
-                'preference_mode'=>Travel_Booking_Traveller_Nationality_Switcher::preference_mode(),
-                'flag_url'=>$passport?Travel_Booking_Traveller_Nationality_Switcher::flag_url($passport):'',
+                'preference_mode'=>$has_nat?Travel_Booking_Traveller_Nationality_Switcher::preference_mode():'unavailable',
+                'flag_url'=>($has_nat&&$passport)?Travel_Booking_Traveller_Nationality_Switcher::flag_url($passport):'',
+                'available'=>$has_nat,
             ],
         ]);
     }
