@@ -27,13 +27,59 @@
 			} );
 			JetEngineLayoutSwitcher.bindJsfEvents();
 		},
+		getFilterQueryId: function( widgetId ) {
+			if ( ! widgetId ) { return 'default'; }
+			const $items = $( '.elementor-element-' + widgetId ).find( '.jet-listing-grid__items' ).first();
+			if ( ! $items.length ) { return 'default'; }
+			let nav = $items.data( 'nav' ) || {};
+			if ( window.JetEngine && typeof window.JetEngine.ensureJSON === 'function' ) {
+				nav = window.JetEngine.ensureJSON( nav );
+			}
+			const elId = nav?.widget_settings?._element_id;
+			return elId ? String( elId ) : 'default';
+		},
+		syncGridColClasses: function( $items, settings, isDefaultLayout ) {
+			if ( ! $items || ! $items.length ) { return; }
+			if ( ! $items.data( 'mad4b-orig-col-classes' ) ) {
+				const orig = String( $items.attr( 'class' ) || '' ).match( /\bgrid-col-(?:desk|tablet|mobile)-(?:\d+|auto)\b/g ) || [];
+				if ( orig.length ) { $items.data( 'mad4b-orig-col-classes', orig.join( ' ' ) ); }
+			}
+			if ( isDefaultLayout ) {
+				const saved = $items.data( 'mad4b-orig-col-classes' );
+				if ( saved ) {
+					$items.removeClass( function( i, cls ) {
+						return ( String( cls || '' ).match( /\bgrid-col-(?:desk|tablet|mobile)-(?:\d+|auto)\b/g ) || [] ).join( ' ' );
+					} ).addClass( saved );
+				}
+				return;
+			}
+			const map = [
+				[ 'desk', settings.columns ],
+				[ 'tablet', settings.columns_tablet ],
+				[ 'mobile', settings.columns_mobile ],
+			];
+			map.forEach( function( pair ) {
+				const bp = pair[0], val = pair[1];
+				if ( val === undefined || val === null || val === '' || val === 'auto' ) { return; }
+				const num = parseInt( val, 10 );
+				if ( ! num || num < 1 || num > 12 ) { return; }
+				const re = new RegExp( '\\bgrid-col-' + bp + '-\\d+\\b', 'g' );
+				$items.removeClass( function( i, cls ) {
+					return ( String( cls || '' ).match( re ) || [] ).join( ' ' );
+				} ).addClass( 'grid-col-' + bp + '-' + num );
+			} );
+		},
 		bindJsfEvents: function() {
 			if ( JetEngineLayoutSwitcher.jsfBound ) { return; }
 			const jsf = window.JetSmartFilters;
 			if ( !jsf?.events || typeof jsf.events.subscribe !== 'function' ) { return; }
 			JetEngineLayoutSwitcher.jsfBound = true;
 			jsf.events.subscribe( 'ajaxFilters/updated', function( provider, queryId ) {
-				if ( provider !== 'jet-engine' || queryId !== 'tours_query_archive' ) { return; }
+				if ( provider !== 'jet-engine' ) { return; }
+				const matchesAny = ! queryId || $( '.je-layout-switcher' ).toArray().some( function( el ) {
+					return JetEngineLayoutSwitcher.getFilterQueryId( String( $( el ).data( 'widget-id' ) || '' ) ) === String( queryId );
+				} );
+				if ( ! matchesAny ) { return; }
 				setTimeout( JetEngineLayoutSwitcher.refreshSwitchers, 150 );
 				setTimeout( JetEngineLayoutSwitcher.refreshSwitchers, 900 );
 				setTimeout( JetEngineLayoutSwitcher.refreshSwitchers, 2100 );
@@ -135,14 +181,19 @@
                     .match( /(?:^|\s)jet-listing-grid--(\d+)(?:\s|$)/ );
                 const actual = match ? parseInt( match[1], 10 ) : 0;
                 if ( ! expected || ! actual ) { return; }
-                const group = window.JetSmartFilters?.filterGroups?.['jet-engine/tours_query_archive'];
+                const filterKey = JetEngineLayoutSwitcher.getFilterQueryId( widgetId );
+                const group = window.JetSmartFilters?.filterGroups?.['jet-engine/' + filterKey];
                 if ( $wrapper.hasClass( JetEngineLayoutSwitcher.loadingClass ) ||
                     group?.isAjaxLoading ) { schedule( 550 ); return; }
                 if ( actual === expected ) {
                     tries = 0;
-                    // Reconcile the visual control without changing the
-                    // server-signed filter settings or triggering a new request.
-                    if ( !$desired.hasClass( activeClass ) ) {
+                    const expectedDesk = ( settings.columns && settings.columns !== 'auto' ) ? parseInt( settings.columns, 10 ) : 0;
+                    const colMatch = String( $items.attr( 'class' ) || '' ).match( /(?:^|\s)grid-col-desk-(\d+)(?:\s|$)/ );
+                    const actualDesk = colMatch ? parseInt( colMatch[1], 10 ) : 0;
+                    const needsColSync = expectedDesk > 0 && actualDesk > 0 && actualDesk !== expectedDesk;
+                    // Reconcile visual state and column layout without changing
+                    // server-signed filter settings or triggering an AJAX request.
+                    if ( ! $desired.hasClass( activeClass ) || needsColSync ) {
                         $buttons.removeClass( activeClass ).attr( 'aria-pressed', 'false' );
                         $desired.addClass( activeClass ).attr( 'aria-pressed', 'true' );
                         if ( $wrapper.data( 'view' ) === 'elementor' ) {
@@ -255,8 +306,8 @@
 					JetEngineLayoutSwitcher.updateElementSettings( widgetId, settings );
 				}
 				$btn.closest( '.je-layout-switcher__group' )
-					.find( '.' + activeClass ).removeClass( activeClass );
-				$btn.addClass( activeClass );
+					.find( '.' + activeClass ).removeClass( activeClass ).attr( 'aria-pressed', 'false' );
+				$btn.addClass( activeClass ).attr( 'aria-pressed', 'true' );
 				document.dispatchEvent( new CustomEvent( 'dfsb/layout-view-committed', {
 					detail: { widget: widgetId, layout: slug }
 				} ) );
@@ -292,8 +343,7 @@
 				// the selected authored layout from this widget's published document.
 				widgetSettings = Object.assign( {}, widgetSettings );
 				if ( ! navSettings.query || ! navSettings.query.signature ||
-					String( widgetSettings._id || '' ) !== String( widgetId ) ||
-					String( widgetSettings._element_id || '' ) === '' ) {
+					String( widgetSettings._id || '' ) !== String( widgetId ) ) {
 					// Unsigned or wrong-widget nav data cannot authorize a layout
 					// request; leave the current results and active button alone.
 					return;
@@ -453,13 +503,20 @@
 
 			const view = $wrapper.data( 'view' );
 
+			const wrapSel = JetEngineLayoutSwitcher.getUniqWrapSelector( view, widgetId );
+			const $targetItems = $( '.elementor-element-' + widgetId ).find( '.jet-listing-grid__items' ).first();
+			JetEngineLayoutSwitcher.syncGridColClasses( $targetItems, settings, isDefaultLayout );
+
 			if ( isDefaultLayout && 'elementor' === view ) {
 				$styleTag.html( inlineCss );
 				return;
 			}
 
-			const selector = JetEngineLayoutSwitcher.getUniqWrapSelector( view, widgetId ) + ' > .jet-listing-grid > .jet-listing-grid__items';
-			const slideSelector = JetEngineLayoutSwitcher.getUniqWrapSelector( view, widgetId ) + ' > .jet-listing-grid > .jet-listing-grid__slider > .jet-listing-grid__items.slick-slider .slick-slide';
+			const directWrap = ( 'elementor' === view ) ? '.elementor-element-' + widgetId : '';
+			const selector = directWrap
+				? ( wrapSel + ' > .jet-listing-grid > .jet-listing-grid__items, ' + directWrap + ' > .jet-listing-grid > .jet-listing-grid__items' )
+				: ( wrapSel + ' > .jet-listing-grid > .jet-listing-grid__items' );
+			const slideSelector = wrapSel + ' > .jet-listing-grid > .jet-listing-grid__slider > .jet-listing-grid__items.slick-slider .slick-slide';
 			const breakpoints = JetEngineLayoutSwitcher.getActiveBreakpoints( view );
 
 			if ( settings.columns ) {

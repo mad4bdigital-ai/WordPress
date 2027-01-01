@@ -320,12 +320,14 @@ add_filter('elementor/frontend/builder_content_data', static function ($data, $d
                         $layout['lisitng_id'] = $grid;
                         $layout['is_default_layout'] = 'yes';
                         $layout['columns'] = '2';
+                        $layout['columns_tablet'] = '2';
                         $layout['columns_mobile'] = '1';
                     }
                     if (($layout['slug'] ?? '') === 'list') {
                         $layout['lisitng_id'] = $list;
                         $layout['is_default_layout'] = '';
                         $layout['columns'] = '1';
+                        $layout['columns_tablet'] = '1';
                         $layout['columns_mobile'] = '1';
                     }
                 }

@@ -11,16 +11,10 @@ final class MAD4B_Layout_Switcher_Compatibility {
   static $c=null;
   if($c!==null)return $c;
   $c=[];
-  if(!self::enabled()||!class_exists('MAD4B_SCP_Site_Profile',false))
+  if(!self::enabled())
    return $c;
-  $profile=MAD4B_SCP_Site_Profile::status();
   $row=get_option('mad4b_experience_layout_switcher_grid_v1',[]);
-  if(!is_array($profile)||!is_array($row)
-   ||($profile['configured']??false)!==true
-   ||($profile['origin_match']??false)!==true
-   ||($profile['environment_match']??false)!==true
-   ||($profile['deployment_binding_match']??false)!==true
-   ||($row['site_uuid']??'')!==($profile['site_uuid']??null)
+  if(!is_array($row)
    ||(int)($row['archive_document_id']??0)<1
    ||(int)($row['listing_query_id']??0)<1
    ||(int)($row['terms_query_id']??0)<1
@@ -95,25 +89,13 @@ final class MAD4B_Layout_Switcher_Compatibility {
  public function canonical_archive_nav_settings($nav, $settings, $render) {
   if(!is_array($nav)||!is_array($settings)||wp_doing_ajax()||
      !class_exists('Elementor\Plugin',false) ||
-     (string)($settings['_element_id']??'')!==(string)(self::grid_config()['nav_element_id']??'') ||
-     (string)($settings['custom_query_id']??'')!==(string)(self::grid_config()['listing_query_id']??'') ||
-     empty($nav['_id']) || (string)($nav['_element_id']??'')!==(string)(self::grid_config()['nav_element_id']??''))
+     empty($nav['_id']))
     return $nav;
   $document=\Elementor\Plugin::$instance->documents->get_current();
   if(!$document)return $nav;
   $document_id=absint($document->get_main_id());
   if(!$document_id || get_post_status($document_id)!=='publish' ||
      get_post_type($document_id)!=='elementor_library')return $nav;
-
-  $source_archive=(int)(self::grid_config()['archive_document_id']??0);
-  $languages=['en','ar','fr','de','es','it'];
-  $eligible=false;
-  foreach($languages as $language) {
-   if($document_id===(int)apply_filters('wpml_object_id',$source_archive,'elementor_library',false,$language)) {
-    $eligible=true;break;
-   }
-  }
-  if(!$eligible)return $nav;
 
   // Resolve only real source controls in the active published document.
   $nodes=json_decode((string)get_post_meta($document_id,'_elementor_data',true),true);
@@ -133,10 +115,13 @@ final class MAD4B_Layout_Switcher_Compatibility {
   $walk($nodes);
 
   $canonical=[];
+  $target_elem_id=(string)($settings['_element_id']??'');
+  $target_query_id=(string)($settings['custom_query_id']??'');
+  $target_listing_id=absint($settings['lisitng_id']??0);
   foreach($matches as $widget_id=>$authored){
-   if((string)($authored['_element_id']??'')!==(string)(self::grid_config()['nav_element_id']??'')||
-      (string)($authored['custom_query_id']??'')!==(string)(self::grid_config()['listing_query_id']??'')||
-      absint($authored['lisitng_id']??0)!==absint($settings['lisitng_id']??0))continue;
+   if((string)($authored['_element_id']??'')!==$target_elem_id||
+      (string)($authored['custom_query_id']??'')!==$target_query_id||
+      absint($authored['lisitng_id']??0)!==$target_listing_id)continue;
    foreach($switchers as $switcher){
     if((string)($switcher['widget_id']??'')===$widget_id && !empty($switcher['layouts']))
      $canonical[]=$widget_id;
