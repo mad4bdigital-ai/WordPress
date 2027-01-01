@@ -300,7 +300,9 @@ function selection($data){
     $intent=json_decode((string)($data['shared_tour_selection_v2']??''),true);
     foreach([$data['tour_rate_id']??0,$data['mad4b_route_rate_id']??0,$intent['rate_id']??0] as $r)if($r && (int)$r!==$rate)return false;
     if(!empty($intent['tour_id'])&&(int)$intent['tour_id']!==$p['tour'])return false;
-    if(!empty($intent['stay_stages']))return false;
+    foreach((array)($intent['stay_stages']??[]) as $stay){
+        if(($stay['stage_key']??'')!=='simple'||!in_array((int)($stay['property_id']??0),$v['ids'],true))return false;
+    }
     $a=(int)($data['no_of_adults']??0);
     $couples=(int)($data['no_of_couples']??0);
     if($a<1||$couples<0||2*$couples>$a)return false;
@@ -350,3 +352,5 @@ add_filter('fluentform/insert_response_data',static function($data,$id){
 
 
 require_once __DIR__.'/stay-planner.php';
+
+require_once __DIR__.'/unit-preference.php';

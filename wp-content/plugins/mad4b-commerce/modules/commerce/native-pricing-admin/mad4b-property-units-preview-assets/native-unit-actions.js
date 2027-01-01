@@ -156,6 +156,40 @@
     bookingAuthorized:false,priceAuthority:false,kind}
   }));
  }
+ let pendingRoom=null;
+ function matchesRoom(info){
+  const snapshot=window.SharedPresentationSelectionV1?.getSnapshot?.();
+  return Number(snapshot?.selectedRateId)===info.rateId&&Number(snapshot.rates?.find(r=>Number(r.rateId)===info.rateId)?.stages?.[info.stageKey])===info.propertyId;
+ }
+ function clearRoom(){
+  if(!pendingRoom)return;
+  const old=pendingRoom;pendingRoom=null;
+  old.controller.abort();selections.delete(old.info.key);
+  if(old.field)old.field.remove();old.label?.remove();status(old.info,'');render();
+ }
+ document.addEventListener('shared-presentation-selection-changed',()=>{
+  if(pendingRoom&&!matchesRoom(pendingRoom.info))clearRoom();
+ });
+ document.addEventListener('reset',clearRoom,true);
+ function requestRoom(info){
+  const f=document.querySelector('#fluentform_6');
+  if(!f||!matchesRoom(info))return;
+  const value={tour:tourId,rate:info.rateId,property:info.propertyId,unit:info.unitId,stage:info.stageKey};
+  const current={info,controller:new AbortController()};pendingRoom=current;
+  status(info,'Checking room preference…');
+  fetch('/wp-json/mad4b-pricing/v1/unit-preference?'+new URLSearchParams(value),{signal:current.controller.signal})
+   .then(r=>r.ok?r.json():null).then(data=>{
+    if(current!==pendingRoom||!matchesRoom(info))return;
+    if(!data||data.status!=='request_only'||Object.keys(value).some(k=>value[k]!==data[k]))throw Error();
+    const field=document.createElement('input');field.type='hidden';field.name='mad4b_unit_preference';field.value=JSON.stringify(value);
+    current.field=field;f.append(field);
+    const label=document.createElement('div');label.setAttribute('role','status');label.dataset.roomRequest='';
+    label.textContent=data.name+' · Room request subject to confirmation';current.label=label;
+    (f.querySelector('[data-vessel-summary]')||f.elements.no_of_adults?.closest('.ff-el-group'))?.after(label);
+    selections.set(info.key,info.unitId);render();status(info,'Room requested · Subject to confirmation');
+    field.dispatchEvent(new Event('change',{bubbles:true}));notify(info,'inquiry-room-preference');
+   }).catch(()=>{if(current===pendingRoom){clearRoom();status(info,i18n.notCertified)}});
+ }
  function choose(input){
   const info=contextOfUnit(input);
   if(!info)return{ok:false,message:'Unit does not belong to the displayed hotel option'};
@@ -166,6 +200,8 @@
    render();status(info,i18n.qaNote);notify(info,'qa-only');
    return {ok:true,qaOnly:true};
   }
+  const same=pendingRoom?.info.key===info.key&&pendingRoom.info.unitId===info.unitId;
+  clearRoom();if(same)return{ok:true,removed:true};
   const broker=window.SharedPresentationSelectionV1;
   let snapshot=broker?.getSnapshot?.();
   let autoPromoted=false;
@@ -198,7 +234,10 @@
     return{ok:false,message:i18n.selectHotel};
    }
   }
-  // The only actual Unit preference owner is the existing Fluent Form 6
+  const list=info.host.closest('.booking-choice-list');
+  if(list?.hasAttribute('data-vessel-config'))document.dispatchEvent(new CustomEvent('mad4b-parent-unit',{detail:{list,tourId,propertyId:info.propertyId}}));
+  // Prefer the verified price catalog. An independent request never grants price authority.
+
   // stay picker, populated by the server tour-form-stay-options catalog.
   const token=[info.rateId,info.stageKey,info.propertyId].join('|');
   const applyUnit=()=>{
@@ -222,14 +261,14 @@
     tries++;
     if(applyUnit())return;
     if(tries<6)window.setTimeout(retry,120);
-    else status(info,i18n.notCertified);
+    else requestRoom(info);
    };
    status(info,'Updating selected rate & hotel…');
    window.setTimeout(retry,80);
    return{ok:true,pending:true,autoPromoted:true};
   }
-  status(info,i18n.notCertified);
-  return{ok:false,message:i18n.notCertified};
+  requestRoom(info);
+  return{ok:true,pending:true,autoPromoted};
  }
  function ensureUnifiedQvStyles(){
   if(document.getElementById('mad4b-unified-unit-qv-css'))return;

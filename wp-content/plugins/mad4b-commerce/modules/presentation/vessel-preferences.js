@@ -78,6 +78,11 @@ function sync(){
    if(button.getAttribute('aria-label')!==accessible)button.setAttribute('aria-label',accessible);
    const disabled=!active&&rate===c.rate&&n>1&&picked.length>=n;
    if(button.disabled!==disabled)button.disabled=disabled;
+   const item=card.matches('.booking-choice-item')?card:card.querySelector('.booking-choice-item')||title.closest('.booking-choice-item');
+   if(item){
+    item.setAttribute('aria-checked',String(active));item.classList.toggle('is-selected',active);
+    item.setAttribute('aria-disabled',String(disabled));item.classList.remove('is-rate-inactive');
+   }
    if(active)names.push(title.textContent.trim());
   }
  }
@@ -109,15 +114,35 @@ document.addEventListener('click',e=>{
  if(!b||!f)return;
  e.preventDefault();e.stopPropagation();
  const c=config(b.closest('[data-vessel-config]')),id=Number(b.dataset.vessel);
+ if(!c.ids.includes(id))return;
+ const snap=window.SharedPresentationSelectionV1?.getSnapshot?.();
+ if(!snap||Number(snap.tourId)!==Number(c.tour))return;
+ if(Number(snap.selectedRateId)!==c.rate){
+  const header=document.querySelector('.mad4b-rate-header-select[data-rate-id="'+c.rate+'"]');
+  if(header&&(header.disabled||header.getAttribute('aria-disabled')==='true'))return;
+  document.dispatchEvent(new CustomEvent('rate-selection-request',{detail:{tourId:Number(c.tour),rateId:String(c.rate),remove:false}}));
+  if(Number(window.SharedPresentationSelectionV1.getSnapshot().selectedRateId)!==c.rate)return;
+ }
  manual=true;
  if(rate!==c.rate){picked=[];rate=c.rate}
  if(picked.includes(id))picked=picked.filter(i=>i!==id);
  else if(capacity(f,c)===1)picked=[id];
  else if(picked.length<capacity(f,c))picked.push(id);
  choices.set(rate,[...picked]);
- if(picked.length&&current()!==rate)document.dispatchEvent(new CustomEvent('rate-selection-request',{detail:{tourId:c.tour,rateId:rate,remove:false}}));
+ const existing=Number(window.SharedPresentationSelectionV1.getSnapshot().rates?.find(x=>Number(x.rateId)===rate)?.stages?.simple||0);
+ const next=picked.includes(id)?id:picked[0]||0;
+ if(existing!==next)document.dispatchEvent(new CustomEvent('booking-option-selection-change',{detail:{tourId:c.tour,contextId:String(rate),stageKey:'simple',optionId:String(next||existing),selected:!!next}}));
  sync();
 },true);
+document.addEventListener('mad4b-parent-unit',e=>{
+ const d=e.detail,c=config(d.list);
+ if(c.rate!==current()||c.tour!==d.tourId||!c.ids.includes(d.propertyId))return;
+ manual=true;
+ if(rate!==c.rate||capacity(form(),c)===1)picked=[];
+ rate=c.rate;
+ picked=[d.propertyId,...picked.filter(i=>i!==d.propertyId)].slice(0,capacity(form(),c));
+ choices.set(rate,[...picked]);sync();
+});
 for(const event of ['input','change','mad4b-stay-prices-ready','shared-presentation-selection-changed','jet-filter-content-rendered','reset'])document.addEventListener(event,schedule,true);
 document.addEventListener('submit',e=>{if(e.target===form())sync()},true);
 new MutationObserver(rs=>{if(rs.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1 && (n.matches('[data-vessel-config],#fluentform_6,.mad4b-choice-title')||n.querySelector('[data-vessel-config],#fluentform_6,.mad4b-choice-title')))))schedule()}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['value','data-vessel-config']});

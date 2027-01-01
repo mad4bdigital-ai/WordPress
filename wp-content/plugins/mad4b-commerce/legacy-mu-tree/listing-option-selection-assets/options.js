@@ -3,7 +3,7 @@
  'use strict';
  const selected=new Map(),initialized=new WeakSet();
  const listSelector='.booking-choice-list',itemSelector='.booking-choice-item';
- // A hotel is selectable only from the Rate currently chosen by the guest.
+ // Promote the owner before applying a property. Never send a choice to the previous rate.
  let activeRateId=null;
  function syncRate(){
   const next=window.SharedPresentationSelectionV1?.getSnapshot?.()?.selectedRateId;
@@ -20,6 +20,16 @@
   if(!list||!group||!option||!list.contains(option))return null;
   return {list,group,optionId:option.dataset.postId,stageKey:group.dataset.bookingChoiceStage,contextId:context?.dataset.postId||'',key:[context?.dataset.postId||'page',list.dataset.id||'list',group.dataset.bookingChoiceStage].join(':')};
  }
+ function owner(id){
+  if(!id||id.list.dataset.bookingChoiceStatus!=='ready')return null;
+  const rate=Number(id.contextId),snapshot=window.SharedPresentationSelectionV1?.getSnapshot?.();
+  if(!Number.isSafeInteger(rate)||rate<1||!snapshot?.tourId)return null;
+  let plan;try{plan=JSON.parse(id.list.dataset.bookingChoicePlan)}catch{return null}
+  if(!plan.stages?.some(s=>s.key===id.stageKey&&s.properties?.some(p=>String(p)===id.optionId)))return null;
+  const button=document.querySelector('.mad4b-rate-header-select[data-rate-id="'+rate+'"]');
+  if(button&&(button.disabled||button.getAttribute('aria-disabled')==='true'))return null;
+  return {tourId:Number(snapshot.tourId),rateId:rate,remove:false};
+ }
  function soleProperty(id){
   let plan;try{plan=JSON.parse(id?.list?.dataset.bookingChoicePlan||'null');}catch{return false;}
   const stage=plan?.stages?.find(s=>s.key===id?.stageKey);
@@ -28,7 +38,7 @@
  }
  function render(item){
   const id=identity(item);if(!id)return;
-  const enabled=activeContext(id);
+  const enabled=activeContext(id),available=enabled||!!owner(id);
   const value=selected.get(id.key),active=enabled&&value===id.optionId;
   item.setAttribute('role','radio');item.removeAttribute('aria-pressed');
   // A sole server-authorized stay follows Select Rate; no second toggle.
@@ -42,15 +52,15 @@
     if(!label){label=document.createElement('span');label.dataset.stayAction='';label.style.cssText='font:inherit;font-size:14px;text-decoration:underline;cursor:pointer';title.after(label)}
     const text=active?words.remove:words.choose;
     if(label.textContent!==text)label.textContent=text;
-    label.hidden=!enabled||fixed;
+    label.hidden=!available||fixed;
    }
   }
-  item.setAttribute('aria-disabled',String(!enabled||fixed));
+  item.setAttribute('aria-disabled',String(!available||fixed));
   item.classList.toggle('is-fixed-choice',fixed);
   item.setAttribute('aria-checked',String(active));item.classList.toggle('is-selected',active);
-  item.classList.toggle('is-rate-inactive',!enabled);
+  item.classList.toggle('is-rate-inactive',!available);
   const first=id.group.querySelector(itemSelector)===item;
-  item.setAttribute('tabindex',enabled&&(active||(!value&&first))?'0':'-1');
+  item.setAttribute('tabindex',available&&(active||((!enabled||!value)&&first))?'0':'-1');
  }
  function renderGroup(group){group.querySelectorAll(itemSelector).forEach(render);}
  function unavailable(list,code){
@@ -116,7 +126,13 @@
  function choose(item,toggle=true){
   const id=identity(item);
   syncRate();
-  if(!activeContext(id))return;
+  if(!activeContext(id)){
+   const detail=owner(id);if(!detail)return;
+   document.dispatchEvent(new CustomEvent('rate-selection-request',{detail}));
+   syncRate();
+   if(!activeContext(id)||soleProperty(id))return;
+   toggle=false;
+  }
   const clear=toggle&&selected.get(id.key)===id.optionId;
   clear?selected.delete(id.key):selected.set(id.key,id.optionId);
   renderGroup(id.group);
@@ -127,7 +143,14 @@
  }
  function target(event){
   const item=event.target.closest?.(`${listSelector} ${itemSelector}`);
-  if(!item||item.getAttribute('aria-disabled')==='true'||!activeContext(identity(item))||event.target.closest('a,button,input,select,textarea,summary,[contenteditable="true"]'))return null;
+  if(!item||item.getAttribute('aria-disabled')==='true'||event.target.closest('a,button,input,select,textarea,summary,[contenteditable="true"]'))return null;
+  if(item.closest('[data-vessel-config]')){
+   if(event.type==='click'||(event.type==='keydown'&&!event.repeat&&['Enter',' '].includes(event.key))){
+    const button=item.querySelector('button[data-vessel]');
+    if(button&&!button.disabled){event.preventDefault();button.click()}
+   }
+   return null;
+  }
   return item;
  }
  document.addEventListener('click',event=>{const item=target(event);if(item)choose(item);});
