@@ -582,6 +582,80 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "Exact-source CI-only successor replaces 4 legacy Elementor element IDs with semantic mad4b-* class names in tour-highlights-v1.css (commit b178890746). No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "23135d13d35a05eb4d0ce097e38d70b082043c54",
+      "prior_source_blob_sha": "a7b988cfcbea9176063713a740d6f84be7bec002",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION to 0.4.250 with synced release metadata. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "3f065b8a1d78be673254a93262f6e233b53d0d7c",
+      "prior_source_blob_sha": "084b24288394a2773235b67e5b5d230e6c4a67ff",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor syncs release=0.4.250 to match mad4b-site-control-plane.php header and MAD4B_SCP_VERSION. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "53615550dd5a79db42f651d496e5f9d557be68a6",
+      "prior_source_blob_sha": "b6cf656eb237c789f2df968d9d5208b4009e6389",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor syncs Current plugin version 0.4.250 in README.md to match mad4b-site-control-plane.php. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "0258fcef944922d26356cbb0edaa237880448416",
+      "prior_source_blob_sha": "0ae929fec9aafe41474743a02235d9b65dc6ecc6",
+      "regression_tests": [
+        "tests/presentation-integrity-jetengine-source-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "review_rationale": "Exact-source CI-only successor adds read-only scan_card_and_template_surface_gaps() (0 writes, 6 reads verified by presentation-integrity-jetengine-source-hermetic.php). No permissions, deployments, owner approval, or production authority changed."
     }
   ]
 }
