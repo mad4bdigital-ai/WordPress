@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: MAD4B Single Tour Government Itinerary Ordering
- * Description: Orders JetEngine Query 182 (single_tour_government) terms chronologically by tour itinerary using native WP_Term_Query orderby=include.
- * Version: 1.4.0
+ * Description: Orders JetEngine Query 182 (single_tour_government) terms chronologically by tour itinerary in both WP_Term_Query and post-item filters while preserving direct country-child cities.
+ * Version: 1.6.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'mad4b_resolve_governorate_term_id' ) ) {
 	/**
-	 * Resolve a destination term ID or slug/key to an assigned state_governorate term ID.
+	 * Resolve a destination term ID or slug/key to an assigned destination term ID.
 	 */
 	function mad4b_resolve_governorate_term_id( $value, array $gov_map, array $gov_by_slug ) {
 		if ( is_numeric( $value ) ) {
@@ -51,7 +51,7 @@ if ( ! function_exists( 'mad4b_resolve_governorate_term_id' ) ) {
 
 if ( ! function_exists( 'mad4b_get_tour_governorate_itinerary_order' ) ) {
 	/**
-	 * Compute chronological state_governorate term IDs for a tour post.
+	 * Compute chronological destination term IDs (state_governorate + direct country-child cities) for a tour post.
 	 */
 	function mad4b_get_tour_governorate_itinerary_order( $tour_id ) {
 		$tour_id = (int) $tour_id;
@@ -65,9 +65,13 @@ if ( ! function_exists( 'mad4b_get_tour_governorate_itinerary_order' ) ) {
 		$gov_map     = array();
 		$gov_by_slug = array();
 		foreach ( $terms as $term ) {
-			$dtype = get_term_meta( $term->term_id, 'destination_type', true );
-			if ( 'state_governorate' === $dtype ) {
-				$gov_map[ (int) $term->term_id ] = $term;
+			$dtype = (string) get_term_meta( $term->term_id, 'destination_type', true );
+			$is_ok = ( 'state_governorate' === $dtype );
+			if ( ! $is_ok && 'city' === $dtype && (int) $term->parent > 0 ) {
+				$is_ok = ( 'country' === (string) get_term_meta( (int) $term->parent, 'destination_type', true ) );
+			}
+			if ( $is_ok ) {
+				$gov_map[ (int) $term->term_id ]            = $term;
 				$gov_by_slug[ sanitize_title( $term->slug ) ] = (int) $term->term_id;
 				$gov_by_slug[ sanitize_title( $term->name ) ] = (int) $term->term_id;
 			}
@@ -122,7 +126,7 @@ if ( ! function_exists( 'mad4b_get_tour_governorate_itinerary_order' ) ) {
 			}
 		}
 
-		// 3. Preserve any remaining assigned state_governorate terms so none are ever dropped.
+		// 3. Preserve any remaining assigned terms so none are ever dropped.
 		foreach ( array_keys( $gov_map ) as $tid ) {
 			$push( $tid );
 		}
@@ -130,6 +134,18 @@ if ( ! function_exists( 'mad4b_get_tour_governorate_itinerary_order' ) ) {
 		return $ordered;
 	}
 }
+
+add_filter(
+	'mad4b/destination_demand_rank/enable',
+	static function ( $enabled, $query_id, $context ) {
+		if ( 182 === (int) $query_id && 'jet-query-builder' === (string) $context ) {
+			return false;
+		}
+		return $enabled;
+	},
+	10,
+	3
+);
 
 add_action(
 	'jet-engine/query-builder/query/after-query-setup',
@@ -162,4 +178,67 @@ add_action(
 	},
 	PHP_INT_MAX - 1,
 	1
+);
+
+// Re-apply chronological itinerary order AFTER MAD4B_QUERY182_DIRECT_CITY_V1 (@20)
+// and any other query/items filters so country-child cities are preserved AND ordered.
+add_filter(
+	'jet-engine/query-builder/query/items',
+	static function ( $items, $query ) {
+		if ( ! is_array( $items ) || count( $items ) < 2 || ! is_object( $query ) ) {
+			return $items;
+		}
+		$qtype = method_exists( $query, 'get_query_type' ) ? (string) $query->get_query_type() : (string) ( $query->query_type ?? '' );
+		if ( 'terms' !== $qtype ) {
+			return $items;
+		}
+		$qid  = isset( $query->query_id ) ? (string) $query->query_id : '';
+		$dbid = isset( $query->id ) ? (int) $query->id : 0;
+		if ( 'single_tour_government' !== $qid && 182 !== $dbid ) {
+			return $items;
+		}
+		$tour_id = 0;
+		if ( ! empty( $query->final_query['queried_object_id'] ) ) {
+			$tour_id = (int) $query->final_query['queried_object_id'];
+		} elseif ( ! empty( $query->final_query['object_ids'] ) ) {
+			$obj_ids = $query->final_query['object_ids'];
+			$tour_id = is_array( $obj_ids ) ? ( count( $obj_ids ) === 1 ? (int) reset( $obj_ids ) : 0 ) : (int) $obj_ids;
+		}
+		if ( $tour_id <= 0 ) {
+			$tour_id = (int) get_the_ID();
+		}
+		if ( $tour_id <= 0 ) {
+			return $items;
+		}
+		$ordered = mad4b_get_tour_governorate_itinerary_order( $tour_id );
+		if ( count( $ordered ) < 2 ) {
+			return $items;
+		}
+		$rank = array_flip( $ordered );
+		$orig = array();
+		foreach ( $items as $idx => $it ) {
+			$orig[ $idx ] = $it;
+		}
+		$keys = array_keys( $orig );
+		usort(
+			$keys,
+			static function ( $ka, $kb ) use ( $orig, $rank ) {
+				$ta = ( $orig[ $ka ] instanceof WP_Term ) ? (int) $orig[ $ka ]->term_id : 0;
+				$tb = ( $orig[ $kb ] instanceof WP_Term ) ? (int) $orig[ $kb ]->term_id : 0;
+				$ra = $rank[ $ta ] ?? PHP_INT_MAX;
+				$rb = $rank[ $tb ] ?? PHP_INT_MAX;
+				if ( $ra !== $rb ) {
+					return $ra <=> $rb;
+				}
+				return $ka <=> $kb;
+			}
+		);
+		$sorted = array();
+		foreach ( $keys as $k ) {
+			$sorted[] = $orig[ $k ];
+		}
+		return $sorted;
+	},
+	PHP_INT_MAX - 1,
+	2
 );
