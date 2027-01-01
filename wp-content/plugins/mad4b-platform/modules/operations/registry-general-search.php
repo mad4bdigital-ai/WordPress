@@ -133,97 +133,355 @@ add_action('pre_get_posts',static function(WP_Query $query):void{
  }
 },1001);
 
-/** Native Elementor Grid/List views bound to the Search Presentation Context. */
-add_filter('elementor/frontend/builder_content_data',static function($data,$document_id){
- if((int)$document_id!==30861||!is_array($data)||
-    !class_exists('Shared_Product_Discovery_Search_Presentation_v1')||
-    !Shared_Product_Discovery_Search_Presentation_v1::active())return $data;
- $ctx=Shared_Product_Discovery_Search_Presentation_v1::resolve();
- $terms=$ctx['source_kind']==='taxonomy_terms';
- $empty=$ctx['source_kind']==='none';
- $grid=(string)($ctx['listing_id']?:45927);
- $list=(string)($ctx['list_listing_id']??$grid);
- $found=['grid'=>0,'switcher'=>0];
- $walk=function($nodes)use(&$walk,$ctx,$terms,$empty,$grid,$list,&$found){
-   foreach($nodes as &$node){
-     $s=&$node['settings'];
-     if(($node['widgetType']??'')==='jet-listing-grid'&&($node['id']??'')==='6771764c'){
-       $s['lisitng_id']=$grid;
-       $s['posts_num']=$ctx['limit'];
-       $s['columns']='2';$s['columns_mobile']='1';
-       $s['inject_alternative_items']='';
-       $s['injection_items']=[];
-       // The native authoring post Listing stays connected for Posts.
-       if($terms||$empty){
-         $s['_element_id']='registry_search_destination_grid';
-         $s['is_archive_template']='';
-         $s['terms_hide_empty']='false';
-         $s['terms_orderby']='name';$s['terms_order']='ASC';
-         $s['terms_parent']='';
-         $s['terms_include']=$terms?implode(',',$ctx['term_ids']):'0';
-         $s['custom_query_id']='';
-         $s['not_found_message']=$terms?'No matching destinations were found.':'Unsupported search scope.';
-       }
-       unset($s['jedv_conditions'],$s['display_condition_list']);
-       $found['grid']++;
-     }
-     if(($node['widgetType']??'')==='jet-engine-layout-switcher'&&($node['id']??'')==='25e78eaf'){
-       foreach($s['layouts'] as &$layout){
-         if(($layout['slug']??'')==='grid'){
-           $layout['lisitng_id']=$grid;
-           $layout['is_default_layout']='yes';
-           $layout['columns']='2';$layout['columns_mobile']='1';
-         }
-         if(($layout['slug']??'')==='list'){
-           $layout['lisitng_id']=$list;
-           $layout['is_default_layout']='';
-           $layout['columns']='1';$layout['columns_mobile']='1';
-         }
-       }
-       unset($layout);
-       $s['widget_id']='6771764c';
-       unset($s['jedv_conditions'],$s['display_condition_list']);
-       $found['switcher']++;
-     }
-     if(($node['widgetType']??'')==='jet-smart-filters-pagination'&&($node['id']??'')==='28712b6a' &&($terms||$empty)){
-       $s['query_id']='registry_search_destination_grid';
-       $s['content_provider']='jet-engine';
-     }
-     if(!empty($node['elements']))$node['elements']=$walk($node['elements']);
-     unset($s);
-   }
-   unset($node);
-   return $nodes;
- };
- $out=$walk($data);
- return $found===['grid'=>1,'switcher'=>1]?$out:$data;
-},170,2);
+/** Helper: extract original search query params (`s`, `from`) during AJAX or popup renders. */
+function registry_search_request_source(): array {
+    $src = $_GET;
+    if ((!isset($src['from']) || !isset($src['s'])) && !empty($_SERVER['HTTP_REFERER']) && is_string($_SERVER['HTTP_REFERER'])) {
+        $ref_q = wp_parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY);
+        if (is_string($ref_q) && $ref_q !== '') {
+            $parsed = [];
+            parse_str($ref_q, $parsed);
+            foreach (['s', 'from'] as $k) {
+                if (!isset($src[$k]) && isset($parsed[$k])) {
+                    $src[$k] = $parsed[$k];
+                }
+            }
+        }
+    }
+    if (!isset($src['from']) && isset($_REQUEST['defaults']['from'])) {
+        $src['from'] = $_REQUEST['defaults']['from'];
+    }
+    if (!isset($src['s']) && isset($_REQUEST['defaults']['s'])) {
+        $src['s'] = $_REQUEST['defaults']['s'];
+    }
+    return $src;
+}
 
-/** Only the discovered Terms grid receives scoped native term constraints. */
-add_filter('jet-engine/listing/grid/terms-query-args',static function($args,$render,$settings){
- if(($settings['_element_id']??'')!=='registry_search_destination_grid'||
-    !class_exists('Shared_Product_Discovery_Search_Presentation_v1'))return $args;
- $context=Shared_Product_Discovery_Search_Presentation_v1::resolve();
- $ids=$context['source_kind']==='taxonomy_terms'?$context['term_ids']:[];
- $limit=$context['limit']??6;
- $page=max(1,min(100,absint(get_query_var('paged')?:($_GET['paged']??1))));
- $args['taxonomy']='destinations';
- $args['include']=$ids?:[PHP_INT_MAX];
- $args['number']=$limit;
- $args['offset']=($page-1)*$limit;
- $args['orderby']='name';$args['order']='ASC';
- $args['hide_empty']=false;
- unset($args['parent'],$args['child_of'],$args['object_ids'],$args['exclude']);
- return $args;
-},110,3);
+/** Helper: extract selected destination term IDs from JetSmartFilters request/query payload. */
+function registry_search_selected_destination_ids(array $args = []): array {
+    $raw_vals = [];
+    $collect = static function ($val) use (&$raw_vals, &$collect): void {
+        if (is_array($val)) {
+            foreach ($val as $v) {
+                $collect($v);
+            }
+        } elseif (is_scalar($val) && (string) $val !== '') {
+            $s = trim((string) $val);
+            if (strpos($s, ',') !== false) {
+                foreach (explode(',', $s) as $p) {
+                    $p = trim($p);
+                    if ($p !== '') {
+                        $raw_vals[] = $p;
+                    }
+                }
+            } else {
+                $raw_vals[] = $s;
+            }
+        }
+    };
+
+    // 1. Direct tax_query on $args (if already populated by JetSmartFilters).
+    if (!empty($args['tax_query']) && is_array($args['tax_query'])) {
+        foreach ($args['tax_query'] as $clause) {
+            if (is_array($clause) && ($clause['taxonomy'] ?? '') === 'destinations' && !empty($clause['terms'])) {
+                $collect($clause['terms']);
+            }
+        }
+    }
+    // 2. JetSmartFilters AJAX payload ($_REQUEST['query']).
+    if (!empty($_REQUEST['query']) && is_array($_REQUEST['query'])) {
+        foreach ($_REQUEST['query'] as $k => $v) {
+            if (stripos((string) $k, 'destinations') !== false) {
+                $collect($v);
+            }
+        }
+    }
+    // 3. Direct GET query params (URL-persisted JetSmartFilters state).
+    foreach ($_GET as $k => $v) {
+        if (stripos((string) $k, 'destinations') !== false && (string) $k !== 'from') {
+            $collect($v);
+        }
+    }
+    // 4. Referer query params when JSF triggers via admin-ajax.php.
+    if (empty($raw_vals) && !empty($_SERVER['HTTP_REFERER']) && is_string($_SERVER['HTTP_REFERER'])) {
+        $ref_q = wp_parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY);
+        if (is_string($ref_q) && $ref_q !== '') {
+            $parsed = [];
+            parse_str($ref_q, $parsed);
+            foreach ($parsed as $k => $v) {
+                if (stripos((string) $k, 'destinations') !== false && (string) $k !== 'from') {
+                    $collect($v);
+                }
+            }
+        }
+    }
+
+    $expanded = [];
+    foreach (array_unique($raw_vals) as $item) {
+        $tid = 0;
+        if (ctype_digit($item)) {
+            $tid = (int) $item;
+        } else {
+            $t = get_term_by('slug', sanitize_title($item), 'destinations');
+            if ($t instanceof WP_Term) {
+                $tid = (int) $t->term_id;
+            }
+        }
+        if ($tid > 0) {
+            $expanded[] = $tid;
+            $children = get_term_children($tid, 'destinations');
+            if (is_array($children)) {
+                foreach ($children as $cid) {
+                    $expanded[] = (int) $cid;
+                }
+            }
+        }
+    }
+    return array_values(array_unique($expanded));
+}
+
+/** Native Elementor Grid/List views bound to the Search Presentation Context. */
+add_filter('elementor/frontend/builder_content_data', static function ($data, $document_id) {
+    $doc_id = (int) $document_id;
+    if (!in_array($doc_id, [30861, 26072], true) || !is_array($data) ||
+        !class_exists('Shared_Product_Discovery_Search_Presentation_v1')) {
+        return $data;
+    }
+    $is_active = Shared_Product_Discovery_Search_Presentation_v1::active();
+    if (!$is_active && $doc_id === 26072) {
+        $req_src = registry_search_request_source();
+        if (isset($req_src['from']) && sanitize_key((string) $req_src['from']) === 'destinations') {
+            $is_active = true;
+        }
+    }
+    if (!$is_active) {
+        return $data;
+    }
+    $ctx = Shared_Product_Discovery_Search_Presentation_v1::resolve(registry_search_request_source());
+    $terms = $ctx['source_kind'] === 'taxonomy_terms';
+    $empty = $ctx['source_kind'] === 'none';
+
+    // Popup #26072 (Archive Filters): align Destinations filter query_id with the terms grid.
+    if ($doc_id === 26072) {
+        if (!$terms && !$empty) {
+            return $data;
+        }
+        $walk_popup = static function ($nodes) use (&$walk_popup) {
+            foreach ($nodes as &$node) {
+                $wt = $node['widgetType'] ?? '';
+                if (strpos($wt, 'jet-smart-filters-') === 0 && isset($node['settings'])) {
+                    $node['settings']['query_id'] = 'registry_search_destination_grid';
+                    $node['settings']['content_provider'] = 'jet-engine';
+                }
+                if (!empty($node['elements']) && is_array($node['elements'])) {
+                    $node['elements'] = $walk_popup($node['elements']);
+                }
+            }
+            unset($node);
+            return $nodes;
+        };
+        return $walk_popup($data);
+    }
+
+    $grid = (string) ($ctx['listing_id'] ?: 45927);
+    $list = (string) ($ctx['list_listing_id'] ?? $grid);
+    $found = ['grid' => 0, 'switcher' => 0];
+    $walk = static function ($nodes) use (&$walk, $ctx, $terms, $empty, $grid, $list, &$found) {
+        foreach ($nodes as &$node) {
+            $s = &$node['settings'];
+            $wt = $node['widgetType'] ?? '';
+            $nid = $node['id'] ?? '';
+            if ($wt === 'jet-listing-grid' && $nid === '6771764c') {
+                $s['lisitng_id'] = $grid;
+                $s['posts_num'] = $ctx['limit'];
+                $s['columns'] = '2';
+                $s['columns_mobile'] = '1';
+                $s['inject_alternative_items'] = '';
+                $s['injection_items'] = [];
+                // The native authoring post Listing stays connected for Posts.
+                if ($terms || $empty) {
+                    $s['_element_id'] = 'registry_search_destination_grid';
+                    $s['is_archive_template'] = '';
+                    $s['terms_taxonomy'] = 'destinations';
+                    $s['terms_hide_empty'] = 'false';
+                    $s['terms_orderby'] = 'name';
+                    $s['terms_order'] = 'ASC';
+                    $s['terms_parent'] = '';
+                    $s['terms_include'] = $terms ? implode(',', $ctx['term_ids']) : '0';
+                    $s['custom_query_id'] = '';
+                    $s['not_found_message'] = $terms ? 'No matching destinations were found.' : 'Unsupported search scope.';
+                }
+                unset($s['jedv_conditions'], $s['display_condition_list']);
+                $found['grid']++;
+            }
+            if ($wt === 'jet-engine-layout-switcher' && $nid === '25e78eaf') {
+                foreach ($s['layouts'] as &$layout) {
+                    if (($layout['slug'] ?? '') === 'grid') {
+                        $layout['lisitng_id'] = $grid;
+                        $layout['is_default_layout'] = 'yes';
+                        $layout['columns'] = '2';
+                        $layout['columns_mobile'] = '1';
+                    }
+                    if (($layout['slug'] ?? '') === 'list') {
+                        $layout['lisitng_id'] = $list;
+                        $layout['is_default_layout'] = '';
+                        $layout['columns'] = '1';
+                        $layout['columns_mobile'] = '1';
+                    }
+                }
+                unset($layout);
+                $s['widget_id'] = '6771764c';
+                unset($s['jedv_conditions'], $s['display_condition_list']);
+                $found['switcher']++;
+            }
+            // Unify query_id across Pagination, Active Filters, and Clear Filters widgets.
+            if (($terms || $empty) && in_array($wt, [
+                'jet-smart-filters-pagination',
+                'jet-smart-filters-remove-filters',
+                'jet-smart-filters-active',
+            ], true) && in_array($nid, ['28712b6a', '384e6fd0', '4ec97099', '704f2365'], true)) {
+                $s['query_id'] = 'registry_search_destination_grid';
+                $s['content_provider'] = 'jet-engine';
+            }
+            if (!empty($node['elements'])) {
+                $node['elements'] = $walk($node['elements']);
+            }
+            unset($s);
+        }
+        unset($node);
+        return $nodes;
+    };
+    $out = $walk($data);
+    return $found === ['grid' => 1, 'switcher' => 1] ? $out : $data;
+}, 170, 2);
+
+/** Only the discovered Terms grid receives scoped native term constraints + accurate pagination props. */
+add_filter('jet-engine/listing/grid/terms-query-args', static function ($args, $render, $settings) {
+    if (($settings['_element_id'] ?? '') !== 'registry_search_destination_grid' ||
+        !class_exists('Shared_Product_Discovery_Search_Presentation_v1')) {
+        return $args;
+    }
+    $req_src = registry_search_request_source();
+    if (!isset($req_src['from'])) {
+        $req_src['from'] = 'destinations';
+    }
+    $context = Shared_Product_Discovery_Search_Presentation_v1::resolve($req_src);
+    $ids = $context['source_kind'] === 'taxonomy_terms' ? array_map('intval', (array) $context['term_ids']) : [];
+
+    // Respect selected Destinations filter (include selected term(s) + all descendants).
+    $selected_dest_ids = registry_search_selected_destination_ids($args);
+    if (!empty($selected_dest_ids) && !empty($ids)) {
+        $ids = array_values(array_intersect($ids, $selected_dest_ids));
+    }
+
+    $limit = max(1, (int) ($context['limit'] ?? 6));
+    $page = 1;
+    if (!empty($_REQUEST['paged'])) {
+        $page = max(1, min(100, absint($_REQUEST['paged'])));
+    } elseif (!empty($_GET['jet_paged'])) {
+        $page = max(1, min(100, absint($_GET['jet_paged'])));
+    } elseif (get_query_var('paged')) {
+        $page = max(1, min(100, absint(get_query_var('paged'))));
+    }
+
+    $total = count($ids);
+    $max_pages = max(1, (int) ceil($total / $limit));
+    if ($page > $max_pages) {
+        $page = $max_pages;
+    }
+
+    $args['taxonomy'] = 'destinations';
+    $args['include'] = $ids ?: [PHP_INT_MAX];
+    $args['number'] = $limit;
+    $args['offset'] = ($page - 1) * $limit;
+    $args['orderby'] = 'name';
+    $args['order'] = 'ASC';
+    $args['hide_empty'] = false;
+    $args['found_posts'] = $total;
+    $args['max_num_pages'] = $max_pages;
+    $args['paged'] = $page;
+    unset($args['parent'], $args['child_of'], $args['object_ids'], $args['exclude'], $args['tax_query']);
+
+    if (function_exists('jet_smart_filters') && isset(jet_smart_filters()->query)) {
+        jet_smart_filters()->query->set_props(
+            'jet-engine',
+            [
+                'found_posts'   => $total,
+                'max_num_pages' => $max_pages,
+                'page'          => $page,
+            ],
+            'registry_search_destination_grid'
+        );
+        if (!jet_smart_filters()->query->is_ajax_filter()) {
+            $store_args = $args;
+            unset($store_args['tax_query']);
+            jet_smart_filters()->query->store_provider_default_query('jet-engine', $store_args, 'registry_search_destination_grid');
+        }
+    }
+
+    return $args;
+}, 110, 3);
+
+/** Keep AJAX filter & pagination responses returning the exact filtered destination terms props. */
+add_filter('jet-smart-filters/query/final-query', static function ($query) {
+    if (!is_array($query)) {
+        return $query;
+    }
+    $provider_raw = $_REQUEST['provider'] ?? '';
+    if (!is_string($provider_raw) || strpos($provider_raw, 'registry_search_destination_grid') === false) {
+        return $query;
+    }
+    if (!class_exists('Shared_Product_Discovery_Search_Presentation_v1')) {
+        return $query;
+    }
+    $req_src = registry_search_request_source();
+    if (!isset($req_src['from'])) {
+        $req_src['from'] = 'destinations';
+    }
+    $context = Shared_Product_Discovery_Search_Presentation_v1::resolve($req_src);
+    $ids = $context['source_kind'] === 'taxonomy_terms' ? array_map('intval', (array) $context['term_ids']) : [];
+    $selected_dest_ids = registry_search_selected_destination_ids($query);
+    if (!empty($selected_dest_ids) && !empty($ids)) {
+        $ids = array_values(array_intersect($ids, $selected_dest_ids));
+    }
+    $limit = max(1, (int) ($context['limit'] ?? 6));
+    $page = max(1, min(100, absint($_REQUEST['paged'] ?? ($query['paged'] ?? 1))));
+    $total = count($ids);
+    $max_pages = max(1, (int) ceil($total / $limit));
+    $query['taxonomy'] = 'destinations';
+    $query['include'] = $ids ?: [PHP_INT_MAX];
+    $query['number'] = $limit;
+    $query['offset'] = ($page - 1) * $limit;
+    $query['found_posts'] = $total;
+    $query['max_num_pages'] = $max_pages;
+    $query['paged'] = $page;
+    unset($query['tax_query']);
+    if (function_exists('jet_smart_filters') && isset(jet_smart_filters()->query)) {
+        jet_smart_filters()->query->set_props(
+            'jet-engine',
+            [
+                'found_posts'   => $total,
+                'max_num_pages' => $max_pages,
+                'page'          => $page,
+            ],
+            'registry_search_destination_grid'
+        );
+    }
+    return $query;
+}, 99);
 
 /** The source kind must change at JetEngine render time too, not only in Elementor settings. */
-add_filter('jet-engine/listing/grid/source',static function($source,$settings,$renderer){
- if(($settings['_element_id']??'')==='registry_search_destination_grid' &&
-    class_exists('Shared_Product_Discovery_Search_Presentation_v1') &&
-    Shared_Product_Discovery_Search_Presentation_v1::active())return 'terms';
- return $source;
-},125,3);
+add_filter('jet-engine/listing/grid/source', static function ($source, $settings, $renderer) {
+    if (($settings['_element_id'] ?? '') === 'registry_search_destination_grid' &&
+        class_exists('Shared_Product_Discovery_Search_Presentation_v1')) {
+        $req_src = registry_search_request_source();
+        if (Shared_Product_Discovery_Search_Presentation_v1::active() ||
+            (wp_doing_ajax() && sanitize_key((string) ($req_src['from'] ?? '')) === 'destinations')) {
+            return 'terms';
+        }
+    }
+    return $source;
+}, 125, 3);
 
 /**
  * JetEngine Layout Switcher reads the SAVED Elementor document, whereas our
