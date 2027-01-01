@@ -25,3 +25,6 @@ jobs:
 
       - name: Run generic slider CSS & async defer guard
         run: python3 scripts/ci/check-slider-css-overflow-guard.py
+
+      - name: Run generalized widget dynamic hierarchy guard
+        run: python3 scripts/ci/check-widget-dynamic-hierarchy-guard.py

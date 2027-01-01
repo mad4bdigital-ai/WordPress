@@ -796,7 +796,7 @@
       };
       const makeRow=(it,depth,showParent)=>{
         const row=document.createElement('div');row.className='mad4b-ud-dest__row';row.dataset.id=String(it.id);
-        row.style.paddingInlineStart=(8+depth*16)+'px';
+        const safeDepth=Math.max(0,Number(depth)||0);row.dataset.depth=String(safeDepth);row.style.setProperty('--ud-depth',String(safeDepth));row.style.paddingInlineStart='';
         const kids=byParent[String(it.id)]||[];
         if(kids.length&&!showParent){
           const exp=document.createElement('button');exp.type='button';exp.className='mad4b-ud-dest__exp';exp.textContent='+';
@@ -938,7 +938,7 @@
             if(isSel)row.classList.add('is-active');
             const lvlMatch=(opt.className||'').match(/level-(\d+)/);
             const lvl=lvlMatch?Math.min(4,Number(lvlMatch[1])):0;
-            row.style.paddingInlineStart=(12+lvl*14)+'px';
+            const safeLvl=Math.max(0,Number(lvl)||0);row.dataset.depth=String(safeLvl);row.style.setProperty('--ud-depth',String(safeLvl));row.style.paddingInlineStart='';
             row.textContent=opt.textContent.trim();
             row.addEventListener('click',e=>{
               e.stopPropagation();
