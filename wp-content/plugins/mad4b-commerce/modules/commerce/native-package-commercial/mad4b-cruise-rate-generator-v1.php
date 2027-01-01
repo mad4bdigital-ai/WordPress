@@ -485,6 +485,9 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
 
         public static function vessels_for_package_term(int $package_term_id, int $tour_id = 0): array
         {
+            if (function_exists('MAD4B\\CruisePreferences\\dynamic_source') && \MAD4B\CruisePreferences\dynamic_source($tour_id)) {
+                return array_map('strval', \MAD4B\CruisePreferences\by_tier($tour_id,$package_term_id));
+            }
             if ($package_term_id <= 0) {
                 return [];
             }
@@ -521,6 +524,9 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
 
         public static function sync_cruise_classified_tour_rates(int $tour_id, array $only_rate_ids = []): array
         {
+            if (function_exists('MAD4B\\CruisePreferences\\dynamic_source') && \MAD4B\CruisePreferences\dynamic_source($tour_id)) {
+                return ['ok'=>true,'tour_id'=>$tour_id,'source'=>'dynamic','updated'=>[]];
+            }
             if (!self::is_cruise_classified_tour($tour_id)) {
                 return ['ok' => false, 'tour_id' => $tour_id, 'reason' => 'not_cruise_classified_tour', 'updated' => []];
             }

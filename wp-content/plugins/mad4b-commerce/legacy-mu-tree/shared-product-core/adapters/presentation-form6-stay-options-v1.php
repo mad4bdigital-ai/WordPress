@@ -27,12 +27,9 @@ function shared_form6_stay_stage($tour,$rate,$key,$property){
    return new WP_Error('stay_not_related_to_rate');
   $tour_id=absint($tour)?:(int)($plan['tour_id']??get_post_meta(absint($rate),'related_tour_id',true));
   $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
-  $is_cruise=$tour_mode==='cruise_tour'||($tour_id>0&&has_term(['nile-cruises','luxury-nile-cruises','deluxe-nile-cruises','ultra-luxury-nile-cruises','ultra-deluxe-nile-cruises','standard-nile-cruises','dahabiya-nile-cruise','felucca-nile-cruise','lake-nasser-cruises'],'tour-types',$tour_id)&&!has_term(['package','packages','tour-packages','egypt-tour-packages','egypt-packages'],'tour-types',$tour_id));
-  if($is_cruise){
-   $stage_label=count($ids)===1?'Selected vessel':'Vessel options';
-  }else{
-   $stage_label=count($ids)===1?'Selected hotel':'Hotel alternatives';
-  }
+
+  $stage_label=function_exists('MAD4B\\CruisePreferences\\stay_label')
+        ?\MAD4B\CruisePreferences\stay_label($ids):'Accommodation options';
   return ['key'=>'simple','label'=>$stage_label,
    'properties'=>$ids,'price_policy'=>($plan['price_policy']??'inquiry'),
    'day_offset'=>0,'nights'=>0];

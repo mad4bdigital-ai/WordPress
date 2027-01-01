@@ -5995,5 +5995,47 @@
     "tests": [
       "tests/presentation-integrity-jetengine-source-hermetic.php"
     ]
+  },
+  "afb59c55fe04aaf333dad696545fde34e4c1f7e80807ddfee9efbc7cbeccdf4e": {
+    "scope": "shared_runtime",
+    "reason": "Dynamic tour generator avoids saving direct relationships and preserves the non-dynamic path.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "1b208dbbd4a6cdafa2e4168b1385b5119fb6da3d12f88493e4ce4d5d1037e1ea": {
+    "scope": "shared_runtime",
+    "reason": "Dynamic tour generator avoids saving direct relationships and preserves the non-dynamic path.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "805d27e28328a1a494cec6d38fddc95d70fd934b9edd626d34beca515bd01222": {
+    "scope": "shared_runtime",
+    "reason": "Form 6 labels use only the property kind of the authorized options and retain an accommodation fallback.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "9eb440fd23bb418b13ae337ad672f1e788c8a08ef1b3222dbba81206d52fc104": {
+    "scope": "shared_runtime",
+    "reason": "The public price comparison verifies the parent tour, restricts options to the qualified set and converts the selling estimate.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "e254e40fe166b4a4a7d0a858743975ba3b0a41c51b62baca4f55b588db1a4470": {
+    "scope": "shared_runtime",
+    "reason": "Stage catalog and linked order inquiry check the party, tier, eligibility and date without changing payment amounts.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "8e425a023f13802a34b9763bc43ad35ffe308dd0ef24a5a717e2feefc13627f7": {
+    "scope": "shared_runtime",
+    "reason": "The cruise selector uses the existing component channel and rejects unrelated levels before resolving posted IDs.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
   }
 }
