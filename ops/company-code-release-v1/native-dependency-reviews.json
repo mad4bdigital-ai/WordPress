@@ -5988,5 +5988,12 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
     ]
+  },
+  "114b7ec7de4aa371cbb338014547a373efa7c1c2bd16564d08fcca5f3589023e": {
+    "scope": "shared_runtime",
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::discover) with dependency classes [configuration]. Read-only surface gap scanner (0 writes, 6 reads) without granting runtime or Production authorization. Verified by tests/presentation-integrity-jetengine-source-hermetic.php.",
+    "tests": [
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
+    ]
   }
 }
