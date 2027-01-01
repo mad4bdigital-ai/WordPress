@@ -5,11 +5,14 @@ Reuse the exact-head collector's fresh run inventory, not a second polling
 loop. A missing, active or failed latest run is not reusable evidence.
 """
 from pathlib import Path
+import os
 from types import SimpleNamespace
 if __package__:
+    from .ci_gate_groups import execution_summary
     from .ci_runtime_evidence import WORKFLOW, collect
     from .capture_exact_head_action_jobs import CONTRACT
 else:
+    from ci_gate_groups import execution_summary
     from ci_runtime_evidence import WORKFLOW, collect
     from capture_exact_head_action_jobs import CONTRACT
 
@@ -24,6 +27,14 @@ def observe(report, *, repository, head, branch, event, pr_number, repo=Path("."
     if any(report.get(k) != v for k, v in scope.items()):
         result["state"] = "EXACT_HEAD_OBSERVATION_REQUIRED"
         return result
+    # The collector groups only the latest runs within this verified scope.
+    # Keep individual failures, active checks and gaps visible even if the
+    # runtime pilot is absent. No aggregate supplies authorization.
+    if "gate_groups" in report:
+        result["gate_groups"] = report["gate_groups"]
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+                stream.write(execution_summary(result["gate_groups"]))
     canonical_event = "push" if event == "workflow_dispatch" and pr_number == 0 else event
     rows = report.get("run_admission_diagnostics", {}).get("rows", [])
     matches = [r for r in rows if r.get("workflow_path") == WORKFLOW and r.get("event") == canonical_event]

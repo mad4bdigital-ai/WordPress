@@ -17,6 +17,10 @@ RULES = {
     'ELEMENTOR_LOCAL_KIT_SELECTOR': re.compile(r'\.elementor-kit-[1-9]\d*\b', re.I),
     'ELEMENTOR_LOCAL_DOCUMENT_SELECTOR': re.compile(r'\.elementor-(?:post-)?[1-9]\d{2,}\b', re.I),
     'ELEMENTOR_LOCAL_WIDGET_SELECTOR': re.compile(r'\.elementor-element-[0-9a-f]{6,12}\b', re.I),
+    'ELEMENTOR_LOCAL_DATA_ID_SELECTOR': re.compile(r'\[data-id\s*=\s*[\'"]?[0-9a-f]{6,12}[\'"]?\]', re.I),
+    'JETENGINE_LOCAL_LISTING_ID': re.compile(r'(?:\bdata-(?:listing|query)-id\s*=\s*[\'"]?[1-9]\d*\b|\bjet_engine_render_listing\(\s*[1-9]\d*\b)', re.I),
+    'HARDCODED_FORM_SHORTCODE_ID': re.compile(r'(?:\[fluentform\s+id\s*=\s*[\'"]?[1-9]\d*[\'"]?|\bdata-form[_-]id\s*=\s*[\'"]?[1-9]\d*\b|\bfluentform_render\(\s*[1-9]\d*\b)', re.I),
+    'ENVIRONMENT_DOMAIN_COMPARISON': re.compile(r'(?:\b(?:home_url|site_url|network_home_url|network_site_url)\([^)]*\)\s*(?:===|==|!==|!=)\s*[\'"]https?://[a-z0-9.-]+|\$_SERVER\[\s*[\'"]HTTP_HOST[\'"]\s*\]\s*(?:===|==|!==|!=)\s*[\'"][a-z0-9.-]+|\b(?:strpos|stripos|str_contains)\(\s*(?:home_url|site_url)\([^)]*\)\s*,\s*[\'"][a-z0-9.-]+\.[a-z]{2,}[\'"])', re.I),
     'LOCAL_BRAND_OR_TEMPLATE_ID': re.compile(r"""(?:\b(?:brand[\s_-]*kit|elementor[\s_-]*(?:kit|template|document)|active[\s_-]*kit|(?:header|footer)[\s_-]*template)(?:[\s_-]*id)?\s*['"]?\s*(?:=>|[:=]|\s)\s*['"]?[1-9]\d{2,}\b|\b(?:get_builder_content_for_display|get_builder_content)\(\s*[1-9]\d{2,}\b|\[elementor-template\s+id\s*=\s*['"]?[1-9]\d{2,}\b)""", re.I),
     'LOCAL_OBJECT_ID_ARGUMENT': re.compile(r"\b(?:get_post|get_permalink|get_term|get_term_link|wp_get_attachment_url|wp_get_attachment_image|wp_get_nav_menu_object|wp_get_nav_menu_items|elementor_theme_do_location)\(\s*[1-9]\d*\b", re.I),
     'LOCAL_ENTITY_ID_SETTING': re.compile(r"""(?:\b(?:post|page|term|attachment|menu|listing|query|template|document|kit|category|product|destination|filter|form|gallery|image|logo)[_-]id\s*['"]?\s*(?:=>|[:=])\s*['"]?[1-9]\d*\b)""", re.I),
@@ -24,6 +28,24 @@ RULES = {
     'TENANT_DOMAIN': re.compile(r'\b(?:[a-z0-9-]+\.)*(?:wayfatours\.com|allroyalegypt\.com|egypttourgates\.com|wovacation\.com|tours\.dev\.mad4b\.com)\b', re.I),
     'TENANT_DISPLAY_NAME': re.compile(r'\b(?:Wayfa\s*Tours|All\s+Royal\s+Egypt|Egypt\s+Tour\s+Gates|Wo\s+Vacation)\b', re.I),
     'TENANT_ORIGIN_LITERAL': re.compile(r"""(?:\b(?:tenant|company|brand|site)[_-](?:url|origin|domain|homepage)\s*['"]?\s*(?:=>|[:=])\s*['"]https?://[a-z0-9.-]+)""", re.I),
+}
+
+REMEDIATION_HINTS = {
+    'ELEMENTOR_CUSTOM_GLOBAL_TOKEN': 'Use semantic Elementor global CSS variables (e.g. --e-global-color-primary) instead of random hex token hashes.',
+    'ELEMENTOR_LOCAL_KIT_SELECTOR': 'Bind styles to semantic classes or CSS variables rather than .elementor-kit-<id>.',
+    'ELEMENTOR_LOCAL_DOCUMENT_SELECTOR': 'Add a stable semantic CSS class in Elementor (Advanced -> CSS Classes, e.g. mad4b-unit-host) instead of .elementor-<id>.',
+    'ELEMENTOR_LOCAL_WIDGET_SELECTOR': 'Add a stable semantic CSS class in Elementor (Advanced -> CSS Classes, e.g. mad4b-unit-grid) instead of .elementor-element-<hash>.',
+    'ELEMENTOR_LOCAL_DATA_ID_SELECTOR': 'Use a semantic CSS class or data-mad4b-role attribute instead of [data-id="<hash>"].',
+    'JETENGINE_LOCAL_LISTING_ID': 'Use native dynamic data-post-id on .jet-listing-grid__item and a semantic data-mad4b-role attribute inside the Listing Item.',
+    'HARDCODED_FORM_SHORTCODE_ID': 'Store the form role -> id mapping in wp_options and inject it from PHP as data-mad4b-form-id on the wrapper.',
+    'ENVIRONMENT_DOMAIN_COMPARISON': 'Use wp_get_environment_type() combined with a wp_options feature flag instead of comparing home_url()/HTTP_HOST to a hardcoded domain.',
+    'LOCAL_BRAND_OR_TEMPLATE_ID': 'Resolve template/kit IDs dynamically via semantic role options or registry lookup instead of hardcoded numeric IDs.',
+    'LOCAL_OBJECT_ID_ARGUMENT': 'Pass a dynamically resolved object ID variable rather than a hardcoded integer literal.',
+    'LOCAL_ENTITY_ID_SETTING': 'Map semantic entity roles in wp_options and resolve numeric IDs at runtime (never hardcode entity *_id literals).',
+    'LOCAL_ELEMENTOR_SHORTCODE_ID': 'Resolve the Elementor template ID dynamically by semantic role instead of hardcoding [elementor-template id="..."].',
+    'TENANT_DOMAIN': 'Use home_url(), wp_get_environment_type(), or tenant configuration instead of hardcoded tenant/staging domains.',
+    'TENANT_DISPLAY_NAME': 'Read brand display names from site/tenant configuration rather than hardcoding tenant names.',
+    'TENANT_ORIGIN_LITERAL': 'Resolve tenant origin dynamically from configuration or WordPress site URL functions.',
 }
 
 def runtime_path(path):
@@ -50,7 +72,12 @@ def regression(before, after):
         if old[key]:
             old[key] -= 1
         else:
-            out.append({'rule': rule, 'literal': value, 'line': line})
+            out.append({
+                'rule': rule,
+                'literal': value,
+                'line': line,
+                'remediation': REMEDIATION_HINTS.get(rule, 'Bind behavior to a semantic role rather than a site-specific literal.'),
+            })
     return out
 
 def git(*args):
@@ -94,7 +121,7 @@ def main():
     a=p.parse_args(); r=evaluate(a.base,a.head)
     with open(a.report,'w',encoding='utf-8') as f:json.dump(r,f,indent=2)
     for x in r['violations']:
-        print(f"{x['path']}:{x['line']}: {x['rule']}: {x['literal']}")
+        print(f"{x['path']}:{x['line']}: {x['rule']}: {x['literal']} | FIX: {x['remediation']}")
     print(f"BRAND_PORTABILITY: {len(r['violations'])} new findings; {r['scanned_changed_runtime_files']} changed runtime files")
     return int(bool(r['violations']))
 if __name__=='__main__':sys.exit(main())

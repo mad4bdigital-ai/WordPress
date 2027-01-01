@@ -9,6 +9,27 @@ class Tests(unittest.TestCase):
         self.assertFalse(scan('var(--e-global-color-primary); var(--e-global-typography-text-font-family);'))
     def test_css_selectors(self):
         self.assertEqual(self.rules('.elementor-kit-60050 .elementor-12345 .elementor-element-0ce0fb4{}'),{'ELEMENTOR_LOCAL_KIT_SELECTOR','ELEMENTOR_LOCAL_DOCUMENT_SELECTOR','ELEMENTOR_LOCAL_WIDGET_SELECTOR'})
+    def test_semantic_elementor_and_jetengine_roles_allowed(self):
+        self.assertFalse(scan('.mad4b-unit-host .mad4b-unit-grid .jet-listing-grid__item[data-mad4b-role="unit-card"][data-post-id] {}'))
+    def test_elementor_data_id_selector(self):
+        self.assertEqual(self.rules('[data-id="a6f421b"] .title {}'),{'ELEMENTOR_LOCAL_DATA_ID_SELECTOR'})
+    def test_jetengine_local_listing_id(self):
+        self.assertIn('JETENGINE_LOCAL_LISTING_ID', self.rules('<div data-listing-id="4120"></div>'))
+        self.assertIn('JETENGINE_LOCAL_LISTING_ID', self.rules('jet_engine_render_listing(4120);'))
+        self.assertFalse(scan('<div data-mad4b-role="unit-grid" data-post-id="<?php echo (int) $id; ?>"></div>'))
+    def test_hardcoded_form_shortcode_and_semantic_attr(self):
+        self.assertIn('HARDCODED_FORM_SHORTCODE_ID', self.rules("[fluentform id='6']"))
+        self.assertIn('HARDCODED_FORM_SHORTCODE_ID', self.rules('<div data-form-id="6"></div>'))
+        self.assertFalse(scan('<div data-mad4b-form-id="<?php echo esc_attr($role_form_id); ?>"></div>'))
+    def test_environment_domain_comparison_and_semantic_flag(self):
+        self.assertIn('ENVIRONMENT_DOMAIN_COMPARISON', self.rules("if (home_url() === 'https://example.org') {}"))
+        self.assertIn('ENVIRONMENT_DOMAIN_COMPARISON', self.rules("if ($_SERVER['HTTP_HOST'] === 'staging.example.org') {}"))
+        self.assertIn('ENVIRONMENT_DOMAIN_COMPARISON', self.rules("if (str_contains(home_url(), 'staging.example.org')) {}"))
+        self.assertFalse(scan("if (wp_get_environment_type() === 'staging' && get_option('mad4b_unit_qv_bridge_enabled')) {}"))
+    def test_remediation_hint_present(self):
+        out = regression('', "[fluentform id='6']")
+        self.assertTrue(out and out[0]['remediation'])
+        self.assertIn('data-mad4b-form-id', out[0]['remediation'])
     def test_template(self):
         self.assertTrue(scan('get_builder_content_for_display(45149);'))
         self.assertTrue(scan('{"elementor_template_id": 45149}'))

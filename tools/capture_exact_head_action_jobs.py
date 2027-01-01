@@ -561,6 +561,11 @@ def main() -> int:
         "run_admission_diagnostics": summarize_run_admission(scoped_runs, jobs),
         "source": "github_actions_runs_jobs_api",
     }
+    if __package__:
+        from .ci_gate_groups import group_rows
+    else:
+        from ci_gate_groups import group_rows
+    result["gate_groups"] = group_rows(result["run_admission_diagnostics"]["rows"], "workflow_path")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
