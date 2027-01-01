@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Single Tour Government Itinerary Ordering
  * Description: Orders JetEngine Query 182 (single_tour_government) terms chronologically by tour itinerary using native WP_Term_Query orderby=include.
- * Version: 1.1.0
+ * Version: 1.4.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -142,11 +142,13 @@ add_action(
 		if ( 'single_tour_government' !== $qid && 182 !== $dbid ) {
 			return;
 		}
-		if ( empty( $query->final_query['object_ids'] ) ) {
-			return;
+		$tour_id = 0;
+		if ( ! empty( $query->final_query['queried_object_id'] ) ) {
+			$tour_id = (int) $query->final_query['queried_object_id'];
+		} elseif ( ! empty( $query->final_query['object_ids'] ) ) {
+			$obj_ids = $query->final_query['object_ids'];
+			$tour_id = is_array( $obj_ids ) ? ( count( $obj_ids ) === 1 ? (int) reset( $obj_ids ) : 0 ) : (int) $obj_ids;
 		}
-		$obj_ids = $query->final_query['object_ids'];
-		$tour_id = is_array( $obj_ids ) ? ( count( $obj_ids ) === 1 ? (int) reset( $obj_ids ) : 0 ) : (int) $obj_ids;
 		if ( $tour_id <= 0 ) {
 			return;
 		}
@@ -155,27 +157,9 @@ add_action(
 			$query->final_query['include'] = $ordered;
 			$query->final_query['orderby'] = 'include';
 			$query->final_query['order']   = 'ASC';
+			unset( $query->final_query['object_ids'] );
 		}
 	},
-	20,
+	PHP_INT_MAX - 1,
 	1
-);
-
-add_action(
-	'wp_head',
-	static function () {
-		echo '<style id="mad4b-dest-flex-css">'
-			. '.jet-listing-grid__items.jet-listing-grid--48562,'
-			. '.jet-listing-grid__items.jet-listing-grid--48648,'
-			. '.jet-listing-grid__items.jet-listing-grid--56174,'
-			. '.jet-listing-grid__items.jet-listing-grid--56177{'
-			. 'display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:3px!important;margin:0!important;padding:0!important}'
-			. '.jet-listing-grid__items.jet-listing-grid--48562>.jet-listing-grid__item,'
-			. '.jet-listing-grid__items.jet-listing-grid--48648>.jet-listing-grid__item,'
-			. '.jet-listing-grid__items.jet-listing-grid--56174>.jet-listing-grid__item,'
-			. '.jet-listing-grid__items.jet-listing-grid--56177>.jet-listing-grid__item{'
-			. 'flex:0 0 auto!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}'
-			. '</style>' . "\n";
-	},
-	99
 );
