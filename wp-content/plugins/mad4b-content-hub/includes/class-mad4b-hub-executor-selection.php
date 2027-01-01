@@ -313,6 +313,7 @@ final class MAD4B_Hub_Executor_Selection {
             $notice=is_wp_error($r)?$r->get_error_code():'Assignment saved';
         }
         echo '<div class="wrap"><h1>MAD4B — Executor Preferences</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-executor-preference' ); }
         echo '<p>Client-directed preference for one task. No running task can be reassigned. The same queue lease protects all executors.</p>';
         if($notice)echo '<div class="notice notice-info"><p>'.esc_html($notice).'</p></div>';
         echo '<p>Action Scheduler is pumped through staging WP-CLI, not traffic-triggered WP-Cron.</p>';

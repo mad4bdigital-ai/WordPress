@@ -461,6 +461,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 ['remediation_job' => 'fx_rates_refresh_audit']);
         }
         self::scan_theme_tree_and_taxonomy_drift($counts, $issues);
+        self::scan_card_and_template_surface_gaps($counts, $issues);
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
@@ -944,6 +945,332 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     $je_data->set_current_object($orig_je_obj);
                 } elseif (is_callable([$je_data, 'reset_current_object'])) {
                     $je_data->reset_current_object();
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Generalized, site-neutral read-only scanner for UI/card/template surface gaps:
+     *  1) Unregistered prefixed shortcodes inside Elementor templates.
+     *  2) Custom CSS `selector.<class>` descendant-space typo candidates.
+     *  3) Absolute full-area `::before`/`::after` overlays lacking `pointer-events: none`.
+     *  4) JetEngine listing card headings with dynamic title but no clickable link.
+     *  5) Broken/missing `migrated-mu/` paths in mad4b-platform native module loader.
+     */
+    private static function scan_card_and_template_surface_gaps(array &$counts, array &$issues): void {
+        global $wpdb;
+        $counts['unregistered_shortcodes'] = 0;
+        $counts['selector_class_typo_candidates'] = 0;
+        $counts['overlay_pointer_events_risk'] = 0;
+        $counts['card_heading_missing_link'] = 0;
+        $counts['native_loader_only_in_migrated_mu'] = 0;
+        $counts['native_loader_completely_missing'] = 0;
+
+        $rows = $wpdb->get_results(
+            "SELECT p.ID, p.post_title, p.post_type, pm.meta_value
+             FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+             WHERE pm.meta_key = '_elementor_data'
+               AND p.post_status = 'publish'
+               AND p.post_type IN ('elementor_library', 'jet-engine', 'page')
+             ORDER BY p.ID ASC
+             LIMIT 600",
+            ARRAY_A
+        );
+
+        $unreg = [];
+        $sel_typos = [];
+        $overlays = [];
+        $missing_links = [];
+        $builtin_prefix = '/^(?:elementor-|e-|jet-|swiper-|active$|open$|hover$|focus$|is-|has-|current|wp-|screen-reader)/i';
+
+        $extract_shortcodes = static function ($val) use (&$extract_shortcodes, &$unreg) {
+            if (is_array($val)) {
+                foreach ($val as $k => $v) {
+                    if ($k === '__dynamic__') {
+                        continue;
+                    }
+                    $extract_shortcodes($v);
+                }
+                return;
+            }
+            if (!is_string($val) || strpos($val, '[') === false) {
+                return;
+            }
+            if (!preg_match_all('/\[([a-z][a-z0-9_-]{2,60})(?:\s|\])/i', $val, $m)) {
+                return;
+            }
+            foreach (array_unique($m[1]) as $tag) {
+                if (strcasecmp($tag, 'elementor-tag') === 0) {
+                    continue;
+                }
+                if (!preg_match('/^(?:etg|mad4b|jet|elementor|wpml|wcml)[_-]/i', $tag)) {
+                    continue;
+                }
+                if (!shortcode_exists($tag)) {
+                    $unreg[$tag] = $unreg[$tag] ?? [];
+                }
+            }
+        };
+
+        $has_wrapper_link = static function (array $nodes) use (&$has_wrapper_link): bool {
+            foreach ($nodes as $n) {
+                if (!is_array($n)) {
+                    continue;
+                }
+                $s = is_array($n['settings'] ?? null) ? $n['settings'] : [];
+                if (!empty($s['__dynamic__']['link']) || (!empty($s['link']['url']) && is_string($s['link']['url']))) {
+                    if (($n['elType'] ?? '') !== 'widget') {
+                        return true;
+                    }
+                }
+                $css = is_string($s['custom_css'] ?? null) ? $s['custom_css'] : '';
+                if ($css !== '' && preg_match('/::after\s*\{[^}]*position\s*:\s*absolute[^}]*inset\s*:\s*0/is', $css)) {
+                    return true;
+                }
+                if (!empty($s['jet_engine_listing_custom_url']) || !empty($s['__dynamic__']['wrapper_link'])) {
+                    return true;
+                }
+                if (!empty($n['elements']) && is_array($n['elements']) && $has_wrapper_link($n['elements'])) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $walk = static function (
+            array $nodes,
+            int $post_id,
+            string $post_type,
+            string $post_title,
+            bool $is_listing,
+            bool $listing_has_wrapper_link
+        ) use (
+            &$walk, &$sel_typos, &$overlays, &$missing_links, &$unreg, $extract_shortcodes, $builtin_prefix
+        ) {
+            foreach ($nodes as $n) {
+                if (!is_array($n)) {
+                    continue;
+                }
+                $el_id = (string)($n['id'] ?? '');
+                $el_type = (string)($n['elType'] ?? '');
+                $widget_type = (string)($n['widgetType'] ?? '');
+                $s = is_array($n['settings'] ?? null) ? $n['settings'] : [];
+
+                // 1) Unregistered prefixed shortcodes (excluding __dynamic__ tags)
+                $extract_shortcodes($s);
+                foreach (array_keys($unreg) as $t) {
+                    if (!isset($unreg[$t][$post_id])) {
+                        $tag_present = false;
+                        foreach ($s as $sk => $sv) {
+                            if ($sk === '__dynamic__') continue;
+                            $raw_s = is_string($sv) ? $sv : wp_json_encode($sv);
+                            if (is_string($raw_s) && stripos($raw_s, '[' . $t) !== false) {
+                                $tag_present = true;
+                                break;
+                            }
+                        }
+                        if ($tag_present) {
+                            $unreg[$t][$post_id] = $post_title;
+                        }
+                    }
+                }
+
+                // 2) Elementor custom_css selector.<class> typo & 3) overlay pointer-events risk
+                $css = is_string($s['custom_css'] ?? null) ? $s['custom_css'] : '';
+                if ($css !== '') {
+                    $own_classes = [];
+                    foreach (['_css_classes', 'css_classes'] as $ck) {
+                        if (!empty($s[$ck]) && is_string($s[$ck])) {
+                            foreach (preg_split('/\s+/', trim($s[$ck])) as $cls) {
+                                if ($cls !== '') $own_classes[$cls] = true;
+                            }
+                        }
+                    }
+                    if (preg_match_all('/\bselector\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $css, $sm)) {
+                        foreach (array_unique($sm[1]) as $ref_cls) {
+                            if (isset($own_classes[$ref_cls]) || preg_match($builtin_prefix, $ref_cls)) {
+                                continue;
+                            }
+                            $k = $post_id . '|' . $el_id . '|' . $ref_cls;
+                            if (!isset($sel_typos[$k])) {
+                                $sel_typos[$k] = [
+                                    'post_id' => $post_id,
+                                    'post_type' => $post_type,
+                                    'post_title' => $post_title,
+                                    'element_id' => $el_id,
+                                    'selector_class' => $ref_cls,
+                                ];
+                            }
+                        }
+                    }
+                    if (preg_match_all('/[^{}]*::(?:before|after)[^{]*\{([^}]+)\}/is', $css, $om)) {
+                        foreach ($om[1] as $body) {
+                            $is_abs = (bool)preg_match('/position\s*:\s*absolute/i', $body);
+                            $is_full = (bool)preg_match('/inset\s*:\s*0\b/i', $body)
+                                || (preg_match('/width\s*:\s*100%/i', $body) && preg_match('/height\s*:\s*100%/i', $body))
+                                || (preg_match('/top\s*:\s*0\b/i', $body) && preg_match('/bottom\s*:\s*0\b/i', $body) && preg_match('/left\s*:\s*0\b/i', $body) && preg_match('/right\s*:\s*0\b/i', $body));
+                            $has_pe_none = (bool)preg_match('/pointer-events\s*:\s*none/i', $body);
+                            if ($is_abs && $is_full && !$has_pe_none) {
+                                $k = $post_id . '|' . $el_id;
+                                if (!isset($overlays[$k])) {
+                                    $overlays[$k] = [
+                                        'post_id' => $post_id,
+                                        'post_type' => $post_type,
+                                        'post_title' => $post_title,
+                                        'element_id' => $el_id,
+                                    ];
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4) Listing card heading with dynamic title but no link (and no wrapper link)
+                if ($is_listing && !$listing_has_wrapper_link && $el_type === 'widget' && $widget_type === 'heading') {
+                    $dyn = is_array($s['__dynamic__'] ?? null) ? $s['__dynamic__'] : [];
+                    $dyn_title = is_string($dyn['title'] ?? null) ? $dyn['title'] : '';
+                    $is_entity_title = $dyn_title !== '' && (
+                        (bool)preg_match('/name="post-title"/i', $dyn_title)
+                        || ((bool)preg_match('/name="jet-term-field"/i', $dyn_title)
+                            && strpos($dyn_title, 'term_field%22%3A%22name') !== false
+                            && strpos($dyn_title, 'schudle-days-of-weak') === false)
+                    );
+                    $has_link = !empty($dyn['link']) || (!empty($s['link']['url']) && is_string($s['link']['url']));
+                    if ($is_entity_title && !$has_link) {
+                        $k = $post_id . '|' . $el_id;
+                        $missing_links[$k] = [
+                            'post_id' => $post_id,
+                            'post_type' => $post_type,
+                            'post_title' => $post_title,
+                            'element_id' => $el_id,
+                        ];
+                    }
+                }
+
+                if (!empty($n['elements']) && is_array($n['elements'])) {
+                    $walk($n['elements'], $post_id, $post_type, $post_title, $is_listing, $listing_has_wrapper_link);
+                }
+            }
+        };
+
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                $pid = (int)$row['ID'];
+                $ptype = (string)$row['post_type'];
+                $ptitle = (string)$row['post_title'];
+                $raw = (string)$row['meta_value'];
+                if ($raw === '') {
+                    continue;
+                }
+                $nodes = json_decode($raw, true);
+                if (!is_array($nodes)) {
+                    continue;
+                }
+                $is_listing = ($ptype === 'jet-engine');
+                $wrapper_link = $is_listing ? $has_wrapper_link($nodes) : false;
+                $walk($nodes, $pid, $ptype, $ptitle, $is_listing, $wrapper_link);
+            }
+        }
+
+        // Emit bounded issues for unregistered shortcodes
+        $counts['unregistered_shortcodes'] = count($unreg);
+        $emitted = 0;
+        foreach ($unreg as $tag => $docs) {
+            if (++$emitted > 20) break;
+            $doc_ids = array_keys($docs);
+            $doc_labels = [];
+            foreach (array_slice($docs, 0, 8, true) as $did => $dt) {
+                $doc_labels[] = $did . ' (' . $dt . ')';
+            }
+            $issues[] = self::issue(
+                'site',
+                (int)($doc_ids[0] ?? 0),
+                'pres_unregistered_shortcode_' . substr(hash('sha256', $tag), 0, 12),
+                'high',
+                'Unregistered shortcode [' . $tag . '] referenced in ' . count($docs) . ' published Elementor document(s).',
+                ['shortcode' => $tag, 'documents' => $doc_labels, 'remediation_job' => 'shortcode_surface_gap_audit']
+            );
+        }
+
+        // Emit bounded issues for selector.<class> typos
+        $counts['selector_class_typo_candidates'] = count($sel_typos);
+        foreach (array_slice($sel_typos, 0, 20) as $row) {
+            $issues[] = self::issue(
+                $row['post_type'],
+                $row['post_id'],
+                'pres_selector_typo_' . substr(hash('sha256', $row['post_id'] . '|' . $row['element_id'] . '|' . $row['selector_class']), 0, 12),
+                'medium',
+                'Elementor custom_css uses selector.' . $row['selector_class'] . ' without that class on element ' . $row['element_id'] . ' in "' . $row['post_title'] . '" (possible missing space).',
+                $row + ['remediation_job' => 'card_css_selector_audit']
+            );
+        }
+
+        // Emit bounded issues for overlay pointer-events click-blocking risk
+        $counts['overlay_pointer_events_risk'] = count($overlays);
+        foreach (array_slice($overlays, 0, 15) as $row) {
+            $issues[] = self::issue(
+                $row['post_type'],
+                $row['post_id'],
+                'pres_overlay_block_' . substr(hash('sha256', $row['post_id'] . '|' . $row['element_id']), 0, 12),
+                'medium',
+                'Full-area ::before/::after overlay in element ' . $row['element_id'] . ' ("' . $row['post_title'] . '") lacks pointer-events: none.',
+                $row + ['remediation_job' => 'card_overlay_click_audit']
+            );
+        }
+
+        // Emit bounded issues for listing card headings missing links
+        $counts['card_heading_missing_link'] = count($missing_links);
+        foreach (array_slice($missing_links, 0, 20) as $row) {
+            $issues[] = self::issue(
+                $row['post_type'],
+                $row['post_id'],
+                'pres_card_heading_no_link_' . substr(hash('sha256', $row['post_id'] . '|' . $row['element_id']), 0, 12),
+                'medium',
+                'Listing card heading ' . $row['element_id'] . ' in "' . $row['post_title'] . '" has dynamic title without link or wrapper link.',
+                $row + ['remediation_job' => 'card_link_integrity_audit']
+            );
+        }
+
+        // 5) Native migrated-mu loader drift check (read-only)
+        $platform_base = WP_CONTENT_DIR . '/plugins/mad4b-platform';
+        $loader_path = $platform_base . '/includes/class-mad4b-native-migrated-mu-loader.php';
+        if (is_readable($loader_path)) {
+            $loader_src = self::read_bounded_source($loader_path, 262144);
+            if ($loader_src !== null && preg_match_all("/'(modules\/[^']+\.php)'/", $loader_src, $lm)) {
+                $only_mig = [];
+                $gone = [];
+                foreach (array_unique($lm[1]) as $rel) {
+                    $p = $platform_base . '/' . $rel;
+                    $alt = $platform_base . '/' . dirname($rel) . '/migrated-mu/' . basename($rel);
+                    if (is_file($p)) {
+                        continue;
+                    }
+                    if (is_file($alt)) {
+                        $only_mig[] = $rel;
+                    } else {
+                        $gone[] = $rel;
+                    }
+                }
+                $counts['native_loader_only_in_migrated_mu'] = count($only_mig);
+                $counts['native_loader_completely_missing'] = count($gone);
+                if ($only_mig || $gone) {
+                    $issues[] = self::issue(
+                        'site',
+                        0,
+                        'pres_native_loader_drift',
+                        'medium',
+                        'mad4b-platform native module loader has ' . count($only_mig) . ' path(s) only under migrated-mu/ and ' . count($gone) . ' missing file(s).',
+                        [
+                            'only_in_migrated_mu_count' => count($only_mig),
+                            'completely_missing_count' => count($gone),
+                            'sample_only_in_migrated_mu' => array_slice($only_mig, 0, 8),
+                            'sample_missing' => array_slice($gone, 0, 8),
+                            'remediation_job' => 'native_loader_path_audit',
+                        ]
+                    );
                 }
             }
         }

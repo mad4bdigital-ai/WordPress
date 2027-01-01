@@ -167,4 +167,55 @@ final class MAD4B_SCP_Admin_Experience {
 		if ( false === $value ) return __( 'Needs attention', 'mad4b-site-control-plane' );
 		return __( 'Not checked', 'mad4b-site-control-plane' );
 	}
+
+	public static function infra_nav_groups() {
+		return array(
+			'site_runtime' => array(
+				'label' => __( 'Site & Runtime', 'mad4b-site-control-plane' ),
+				'items' => array(
+					'mad4b-control-plane-site-profile' => array( 'label' => __( 'Site Profile', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-control-plane-site-profile' ) ),
+					'mad4b-runtime-components'         => array( 'label' => __( 'Runtime Components', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-runtime-components' ) ),
+					'mad4b-site-promotion'             => array( 'label' => __( 'Site Promotion', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-site-promotion' ) ),
+					'mad4b-operational-remediation'    => array( 'label' => __( 'Operational Remediation', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-operational-remediation' ) ),
+					'mad4b-adaptive-assets'            => array( 'label' => __( 'Adaptive Assets', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-adaptive-assets' ) ),
+				),
+			),
+			'access' => array(
+				'label' => __( 'Access & Connections', 'mad4b-site-control-plane' ),
+				'items' => array(
+					'mad4b-control-plane-connection' => array( 'label' => __( 'Connection', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-control-plane-connection' ) ),
+					'mad4b-provider-connections'     => array( 'label' => __( 'Provider Connections', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-provider-connections' ) ),
+					'mad4b-direct-access-profile'    => array( 'label' => __( 'MCP Access Profile', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-direct-access-profile' ) ),
+					'mad4b-mcp-principal-mode'       => array( 'label' => __( 'MCP Principal Mode', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-mcp-principal-mode' ) ),
+				),
+			),
+			'security' => array(
+				'label' => __( 'Security & Oversight', 'mad4b-site-control-plane' ),
+				'items' => array(
+					'mad4b-control-plane-security' => array( 'label' => __( 'Security & Forensics', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-control-plane-security' ) ),
+					'mad4b-assistant-workspace'    => array( 'label' => __( 'Assistant Review', 'mad4b-site-control-plane' ), 'url' => admin_url( 'admin.php?page=mad4b-assistant-workspace' ) ),
+				),
+			),
+		);
+	}
+
+	public static function render_infra_nav( $active = '' ) {
+		$groups = self::infra_nav_groups();
+		echo '<div class="mad4b-infra-nav" role="navigation" aria-label="' . esc_attr__( 'Infrastructure and Governance sections', 'mad4b-site-control-plane' ) . '" style="margin:12px 0 16px;padding:8px 10px;background:#f0f6fc;border:1px solid #9ec5e6;border-radius:4px;display:flex;flex-direction:column;gap:6px;">';
+		foreach ( $groups as $group_key => $group ) {
+			$group_active = isset( $group['items'][ $active ] );
+			echo '<div class="mad4b-infra-nav-group" data-group="' . esc_attr( $group_key ) . '" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">';
+			echo '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' . ( $group_active ? '#0a4b78' : '#50575e' ) . ';min-width:154px;">' . esc_html( $group['label'] ) . '</span>';
+			foreach ( $group['items'] as $key => $item ) {
+				$is_active = ( $active === $key );
+				$style     = $is_active
+					? 'padding:3px 8px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;background:#0a4b78;color:#fff;'
+					: 'padding:3px 8px;border-radius:3px;font-size:12px;text-decoration:none;background:#fff;color:#1d2327;border:1px solid #c3c4c7;';
+				$current   = $is_active ? ' aria-current="page"' : '';
+				echo '<a class="mad4b-infra-link' . ( $is_active ? ' nav-tab-active' : '' ) . '"' . $current . ' style="' . esc_attr( $style ) . '" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a>';
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
 }

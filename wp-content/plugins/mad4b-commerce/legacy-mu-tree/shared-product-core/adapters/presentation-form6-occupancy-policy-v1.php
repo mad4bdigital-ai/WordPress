@@ -84,7 +84,11 @@ if(!function_exists('shared_form6_accommodation_policy_v1')){
       if(!$properties||count($properties)>80)continue;
       $policy=(string)($plan['price_policy']??'inquiry');
       if(!in_array($policy,['included','additional','inquiry'],true))$policy='inquiry';
-      $stages[]=['key'=>'simple','label'=>'Hotel alternatives','properties'=>$properties,
+      $tour_mode=(string)get_post_meta($tour,'tour_mode',true);
+
+      $stage_label=function_exists('MAD4B\\CruisePreferences\\stay_label')
+        ?\MAD4B\CruisePreferences\stay_label($properties):'Accommodation options';
+      $stages[]=['key'=>'simple','label'=>$stage_label,'properties'=>$properties,
         'price_policy'=>$policy,'nights'=>0,'day_offset'=>0];
    }elseif($mode==='multi_stage'){
       foreach((array)($plan['stages']??[]) as $stage){

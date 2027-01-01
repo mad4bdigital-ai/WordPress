@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_SCP_Content_Completeness {
     const OPTION = 'mad4b_content_completeness_rules_v1';
+    const SEO_MAP_OPTION = 'mad4b_content_completeness_seo_map_v1';
     const PAGE = 'mad4b-content-completeness';
     const NS = 'mad4b-content-readiness/v1';
     const MAX_RULES = 60;
@@ -158,13 +159,41 @@ final class MAD4B_SCP_Content_Completeness {
         if($value!=='')return array('state'=>'present','value'=>$value,'source'=>'elementor_widget_source');
         return array('state'=>$dynamic?'unknown':'absent','source'=>$dynamic?'elementor_dynamic_unrendered':'elementor_empty');
     }
+    public static function default_seo_map() {
+        return array(
+            'provider' => 'rank_math',
+            'options_key' => 'rank-math-options-titles',
+            'meta_keys' => array(
+                'seo_title' => 'rank_math_title',
+                'seo_description' => 'rank_math_description',
+                'seo_og_title' => 'rank_math_facebook_title',
+                'seo_og_description' => 'rank_math_facebook_description',
+                'seo_canonical' => 'rank_math_canonical_url',
+            ),
+            'template_fields' => array(
+                'seo_title' => 'title',
+                'seo_description' => 'description',
+            ),
+        );
+    }
+    public static function get_seo_map() {
+        $raw = get_option(self::SEO_MAP_OPTION, null);
+        if (!is_array($raw) || empty($raw['meta_keys']) || !is_array($raw['meta_keys'])) {
+            $raw = self::default_seo_map();
+            update_option(self::SEO_MAP_OPTION, $raw, false);
+        }
+        $defaults = self::default_seo_map();
+        return array(
+            'provider' => sanitize_key((string)($raw['provider'] ?? $defaults['provider'])),
+            'options_key' => sanitize_key((string)($raw['options_key'] ?? $defaults['options_key'])),
+            'meta_keys' => $raw['meta_keys'],
+            'template_fields' => isset($raw['template_fields']) && is_array($raw['template_fields']) ? $raw['template_fields'] : $defaults['template_fields'],
+        );
+    }
     private static function seo_source($id,$rule,$isTerm=false) {
         $type=$rule['field'];
-        $keys=array(
-            'seo_title'=>'rank_math_title','seo_description'=>'rank_math_description',
-            'seo_og_title'=>'rank_math_facebook_title','seo_og_description'=>'rank_math_facebook_description',
-            'seo_canonical'=>'rank_math_canonical_url',
-        );
+        $seoMap=self::get_seo_map();
+        $keys=$seoMap['meta_keys'];
         $key=$keys[$type]??'';
         $value=$isTerm?get_term_meta($id,$key,true):get_post_meta($id,$key,true);
         if(self::text_length($value)>0) {
@@ -173,10 +202,11 @@ final class MAD4B_SCP_Content_Completeness {
             return array('state'=>self::text_length($value)>=$rule['min_chars']?'present':'absent',
                 'value'=>$value,'source'=>'rank_math_explicit');
         }
-        if(!$isTerm && in_array($type,array('seo_title','seo_description'),true)){
-            $templates=(array)get_option('rank-math-options-titles',array());
+        $tplFields=$seoMap['template_fields'];
+        if(!$isTerm && isset($tplFields[$type]) && $seoMap['options_key']!==''){
+            $templates=(array)get_option($seoMap['options_key'],array());
             $postType=get_post_type($id);
-            $template=(string)($templates['pt_'.$postType.'_'.($type==='seo_title'?'title':'description')]??'');
+            $template=(string)($templates['pt_'.$postType.'_'.$tplFields[$type]]??'');
             if($template!==''){
                 if(preg_match('/%excerpt%|%content%/i',$template)){
                     $excerpt=self::text(get_post_field('post_excerpt',$id));
@@ -204,7 +234,7 @@ final class MAD4B_SCP_Content_Completeness {
     }
     private static function source($id,$rule) {
         $field=$rule['field'];$term=$rule['target']==='term';
-        if(in_array($field,array('seo_title','seo_description','seo_og_title','seo_og_description','seo_canonical'),true))
+        $seoMap=self::get_seo_map(); if(array_key_exists($field,$seoMap['meta_keys']))
             return self::seo_source($id,$rule,$term);
         if($term) {
             $t=get_term($id,$rule['taxonomy']);
@@ -369,6 +399,7 @@ final class MAD4B_SCP_Content_Completeness {
         if(!current_user_can('manage_options'))wp_die('Forbidden',403);
         $settings=self::settings();
         echo '<div class="wrap"><h1>Content Completeness &amp; SEO Rules</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) && method_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules', 'render_suite_nav' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Rules are company-local. The scanner never fills content, changes pricing or generates SEO metadata. Dynamic sources without verified evidence are not reported as empty.</p>';
         if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Rules saved and validated.</p></div>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
@@ -381,6 +412,12 @@ final class MAD4B_SCP_Content_Completeness {
             esc_textarea(wp_json_encode($settings['rules'],JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).
             '</textarea>';
         echo '<p class="description">Rule: id, target=post|term, post_type or taxonomy, field, optional meta_key, language=*, min_chars, severity. Optional explicit inherit_from_meta/inherit_post_type and conditional_meta/conditional_value. No HTML execution.</p>';
+        $seoMap = self::get_seo_map();
+        echo '<p><label for="mad4b_ccr_seo_map"><strong>SEO Provider Meta Map (JSON)</strong></label></p>';
+        echo '<textarea id="mad4b_ccr_seo_map" name="seo_map_json" rows="10" style="width:100%;max-width:1100px;font-family:monospace;">'.
+            esc_textarea(wp_json_encode($seoMap,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).
+            '</textarea>';
+        echo '<p class="description">Keys: provider, options_key, meta_keys (map field=&gt;meta_key), template_fields (map field=&gt;option_suffix).</p>';
         submit_button('Save completeness rules');
         echo '</form><p><a href="'.esc_url(admin_url('admin.php?page=mad4b-content-readiness-alerts')).'">View issue registry</a></p></div>';
     }
@@ -395,6 +432,15 @@ final class MAD4B_SCP_Content_Completeness {
         update_option(self::OPTION,$proposed,false);
         if(self::revision(self::settings())!==self::revision($proposed))
             wp_die('Rules readback mismatch.',500);
+        if(isset($_POST['seo_map_json'])){
+            $mapRaw=trim((string)wp_unslash($_POST['seo_map_json']));
+            if($mapRaw!==''){
+                $decodedMap=json_decode($mapRaw,true);
+                if(!is_array($decodedMap)||empty($decodedMap['meta_keys'])||!is_array($decodedMap['meta_keys']))
+                    wp_die('SEO map rejected: invalid JSON or empty meta_keys.',400);
+                update_option(self::SEO_MAP_OPTION,$decodedMap,false);
+            }
+        }
         wp_safe_redirect(add_query_arg(array('page'=>self::PAGE,'saved'=>1),admin_url('admin.php')));exit;
     }
     public static function routes() {

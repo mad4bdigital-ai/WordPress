@@ -25,7 +25,15 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
   $source=BookingExperience\tour_stay_rate_plan($rate);
   if(!is_wp_error($source)){
    $plan=['mode'=>$source['mode'],'stages'=>[]];
-   if($source['mode']==='simple_or')$plan['stages'][]=['key'=>'simple','label'=>__('Hotel alternatives','woocommerce'),'properties'=>array_map('intval',$source['properties'])];
+   if($source['mode']==='simple_or'){
+    $props=array_map('intval',$source['properties']);
+    $tour_id=(int)($source['tour_id']??get_post_meta($rate,'related_tour_id',true));
+    $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
+
+    $stage_label=function_exists('MAD4B\\CruisePreferences\\stay_label')
+        ?\MAD4B\CruisePreferences\stay_label($props):'Accommodation options';
+    $plan['stages'][]=['key'=>'simple','label'=>$stage_label,'properties'=>$props];
+   }
    else foreach($source['stages']as$stage)$plan['stages'][]=['key'=>$stage['key'],'label'=>$stage['label'],'properties'=>array_map('intval',$stage['properties'])];
   }else $plan['error']=$source->get_error_code();
  }
@@ -40,6 +48,11 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
  }
  if(!$eligible)$plan=['mode'=>'unavailable','stages'=>[],'reason'=>'no_eligible_rate_properties'];
  $widget->add_render_attribute('_wrapper','data-booking-choice-eligible',$eligible?'1':'0');
+ if($eligible&&function_exists('MAD4B\\CruisePreferences\\stay_copy')){
+  $ids=[];
+  foreach($plan['stages'] as $stage)$ids=array_merge($ids,(array)$stage['properties']);
+  $widget->add_render_attribute('_wrapper','data-stay-copy',wp_json_encode(\MAD4B\CruisePreferences\stay_copy(array_unique($ids))));
+ }
  $widget->add_render_attribute('_wrapper','data-booking-choice-plan',wp_json_encode($plan));
 });
 

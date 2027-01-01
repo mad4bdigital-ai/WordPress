@@ -121,6 +121,10 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 			$sheet_id      = trim( (string) ( $cfg['sheet_id'] ?? '' ) );
 			$tab_name      = trim( (string) ( $cfg['tab_name'] ?? '' ) );
 			$gid           = trim( (string) ( $cfg['gid'] ?? '' ) );
+			$key_col       = strtoupper( trim( (string) ( $cfg['key_col'] ?? 'A' ) ) );
+			$key_meta      = sanitize_key( (string) ( $cfg['key_meta'] ?? '' ) );
+			$id_col        = strtoupper( trim( (string) ( $cfg['id_col'] ?? '' ) ) );
+			$allow_title   = array_key_exists( 'allow_title_fallback', $cfg ) ? (bool) $cfg['allow_title_fallback'] : ( '' === $key_meta );
 			$price_col     = strtoupper( trim( (string) ( $cfg['price_col'] ?? self::DEFAULT_PRICE_COL ) ) );
 			$currency_col  = strtoupper( trim( (string) ( $cfg['currency_col'] ?? '' ) ) );
 			$basis_col     = strtoupper( trim( (string) ( $cfg['basis_col'] ?? '' ) ) );
@@ -154,6 +158,9 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 			$p_idx   = self::col_to_index( $price_col );
 			$c_idx   = '' !== $currency_col ? self::col_to_index( $currency_col ) : null;
 			$b_idx   = '' !== $basis_col ? self::col_to_index( $basis_col ) : null;
+			$k_idx   = '' !== $key_col ? self::col_to_index( $key_col ) : 0;
+			$id_idx  = '' !== $id_col ? self::col_to_index( $id_col ) : 0;
+			$key_map = array();
 			$id_map  = array();
 			$ttl_map = array();
 
@@ -162,13 +169,28 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 					continue;
 				}
 				$row_num = $i + 1;
-				$col_a   = trim( (string) ( $row[0] ?? '' ) );
-				$col_b   = trim( (string) ( $row[1] ?? '' ) );
-				if ( ctype_digit( $col_a ) ) {
-					$id_map[ (int) $col_a ] = $row_num;
+				if ( 0 === $i ) {
+					// Skip header row if it does not hold a numeric ID.
+					$hdr_id = trim( (string) ( $row[ $id_idx ] ?? '' ) );
+					if ( ! ctype_digit( $hdr_id ) ) {
+						continue;
+					}
 				}
-				if ( '' !== $col_b ) {
-					$ttl_map[ strtolower( $col_b ) ] = $row_num;
+				if ( '' !== $key_meta && null !== $k_idx ) {
+					$col_k = strtolower( trim( (string) ( $row[ $k_idx ] ?? '' ) ) );
+					if ( '' !== $col_k ) {
+						$key_map[ $col_k ] = $row_num;
+					}
+				}
+				$col_id = ( null !== $id_idx ) ? trim( (string) ( $row[ $id_idx ] ?? '' ) ) : '';
+				if ( ctype_digit( $col_id ) ) {
+					$id_map[ (int) $col_id ] = $row_num;
+				}
+				if ( $allow_title ) {
+					$col_b = trim( (string) ( $row[1] ?? '' ) );
+					if ( '' !== $col_b ) {
+						$ttl_map[ strtolower( $col_b ) ] = $row_num;
+					}
 				}
 			}
 
@@ -181,20 +203,38 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 				)
 			);
 
-			$counts = array( 'total' => 0, 'updated' => 0, 'skipped' => 0, 'error' => 0 );
-			$now    = gmdate( 'Y-m-d H:i:s' ) . ' UTC';
+			$counts      = array( 'total' => 0, 'updated' => 0, 'skipped' => 0, 'error' => 0 );
+			$match_stats = array( 'by_key' => 0, 'by_explicit_row' => 0, 'by_id' => 0, 'by_title' => 0 );
+			$now         = gmdate( 'Y-m-d H:i:s' ) . ' UTC';
 
 			foreach ( $posts as $post_id ) {
 				$post_id = (int) $post_id;
-				if ( class_exists( 'MAD4B_Pricing_Source_Mode_V1' ) && MAD4B_Pricing_Source_Mode_V1::is_internal( $post_id, $cpt ) ) { $skipped++; continue; }
+				if ( class_exists( 'MAD4B_Pricing_Source_Mode_V1' ) && MAD4B_Pricing_Source_Mode_V1::is_internal( $post_id, $cpt ) ) { $counts['skipped']++; continue; }
 				if ( 'disabled' === (string) get_post_meta( $post_id, $status_meta, true ) ) {
 					$counts['skipped']++;
 					continue;
 				}
-				$explicit_row = (int) get_post_meta( $post_id, $row_meta, true );
-				$row_num      = $explicit_row > 0
-					? $explicit_row
-					: ( $id_map[ $post_id ] ?? ( $ttl_map[ strtolower( trim( (string) get_the_title( $post_id ) ) ) ] ?? 0 ) );
+				$row_num = 0;
+				$post_key = ( '' !== $key_meta ) ? strtolower( trim( (string) get_post_meta( $post_id, $key_meta, true ) ) ) : '';
+				if ( '' !== $post_key && isset( $key_map[ $post_key ] ) ) {
+					$row_num = $key_map[ $post_key ];
+					$match_stats['by_key']++;
+				} else {
+					$explicit_row = (int) get_post_meta( $post_id, $row_meta, true );
+					if ( $explicit_row > 0 && isset( $rows[ $explicit_row - 1 ] ) ) {
+						$row_num = $explicit_row;
+						$match_stats['by_explicit_row']++;
+					} elseif ( isset( $id_map[ $post_id ] ) ) {
+						$row_num = $id_map[ $post_id ];
+						$match_stats['by_id']++;
+					} elseif ( $allow_title ) {
+						$ttl_key = strtolower( trim( (string) get_the_title( $post_id ) ) );
+						if ( '' !== $ttl_key && isset( $ttl_map[ $ttl_key ] ) ) {
+							$row_num = $ttl_map[ $ttl_key ];
+							$match_stats['by_title']++;
+						}
+					}
+				}
 				if ( $row_num <= 0 || ! isset( $rows[ $row_num - 1 ] ) ) {
 					$counts['skipped']++;
 					continue;
@@ -234,8 +274,10 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 				'at'       => $now,
 				'status'   => 'completed',
 				'sheet_id' => $sheet_id,
-				'tab'      => $resolved_tab,
-				'counts'   => $counts,
+				'tab'         => $resolved_tab,
+				'match_mode'  => '' !== $key_meta ? 'canonical_key' : ( $allow_title ? 'id_or_title' : 'id_only' ),
+				'match_stats' => $match_stats,
+				'counts'      => $counts,
 			);
 			$all_reports         = get_option( self::REPORT_OPTION, array() );
 			$all_reports         = is_array( $all_reports ) ? $all_reports : array();

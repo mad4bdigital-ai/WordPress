@@ -539,6 +539,31 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
                 $chain_lbl = ! empty( $gov_bar['effective_chain'] ) ? implode( ' → ', $gov_bar['effective_chain'] ) : 'none';
                 $bar->add_node( array( 'id' => 'mad4b-pricing-ops-source-gov', 'parent' => 'mad4b-pricing-ops', 'title' => 'Sources: ' . $chain_lbl, 'href' => $comp_url ) );
             }
+            $ps_snap = get_option( 'mad4b_pricing_source_audit_snapshot_v1', array() );
+            $ps_m = is_array( $ps_snap ) && ! empty( $ps_snap['matrix'] ) ? $ps_snap['matrix'] : array();
+            $pm = isset( $ps_m['properties'] ) && is_array( $ps_m['properties'] ) ? $ps_m['properties'] : array();
+            $tm = isset( $ps_m['transportations'] ) && is_array( $ps_m['transportations'] ) ? $ps_m['transportations'] : array();
+            $prop_lbl = ! empty( $pm )
+                ? sprintf(
+                    'Property Sources: property-rates → cost+markup → direct (%d/%d/%d · %d miss · %d rev)',
+                    (int) ( $pm['approved_selling_rate'] ?? 0 ),
+                    (int) ( $pm['cost_plus_markup'] ?? 0 ),
+                    (int) ( $pm['direct_selling_price'] ?? 0 ),
+                    (int) ( $pm['missing_price_on_request'] ?? 0 ),
+                    (int) ( $pm['with_review_only_cost_rates'] ?? 0 )
+                )
+                : 'Property Sources: property-rates → cost+markup → direct (not audited)';
+            $trans_lbl = ! empty( $tm )
+                ? sprintf(
+                    'Transport Sources: transport-rates → cost+markup → direct (%d/%d/%d · %d miss)',
+                    (int) ( $tm['approved_selling_rate'] ?? 0 ),
+                    (int) ( $tm['cost_plus_markup'] ?? 0 ),
+                    (int) ( $tm['direct_selling_price'] ?? 0 ),
+                    (int) ( $tm['missing_price_on_request'] ?? 0 )
+                )
+                : 'Transport Sources: transport-rates → cost+markup → direct (not audited)';
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-prop-sources', 'parent' => 'mad4b-pricing-ops', 'title' => esc_html( $prop_lbl ), 'href' => $prop_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-trans-sources', 'parent' => 'mad4b-pricing-ops', 'title' => esc_html( $trans_lbl ), 'href' => admin_url( 'edit.php?post_type=transportations' ) ) );
         }
         private static function render_automation_panel() {
             $cron_on = (bool) get_option( self::CRON_ENABLED_OPTION, false );

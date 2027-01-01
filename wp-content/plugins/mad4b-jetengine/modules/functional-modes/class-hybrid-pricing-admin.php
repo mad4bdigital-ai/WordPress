@@ -43,6 +43,7 @@ final class MAD4B_Hybrid_Pricing_Admin_V1 {
     public static function page():void {
         if(!MAD4B_Hybrid_Pricing_Policies_V1::permitted())wp_die('Forbidden');
         echo '<div class="wrap"><h1>Pricing Policy Bindings</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( self::PAGE ); }
         echo '<p>Central versioned Pricing Lab policies, referenced by native Taxonomy Term Meta and Tour/Rate Meta. Higher-priority references override inherited entries for preview only. Nothing here activates checkout prices, booking policies or campaigns.</p>';
         echo '<p><a href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-lab')).'">Create a Pricing Lab Draft first</a></p>';
         do_action('mad4b/policy-bindings/before-root');

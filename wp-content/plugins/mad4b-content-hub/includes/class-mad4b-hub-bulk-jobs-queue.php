@@ -946,6 +946,7 @@ KEY content_job_stage (content_job_id,stage)
     public static function page() {
         if(!self::readable())wp_die('Forbidden');
         echo '<div class="wrap"><h1>Content Hub — Bulk Jobs Queue</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-bulk-queue' ); }
         echo '<p>All workflow stages; persistent batches, priority, dependencies, bounded concurrency, leased client execution, retries and reconciliation. Claim does not execute work.</p>';
         if($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['mad4b_bulk_submit'])) {
             if(!self::writable() || !check_admin_referer('mad4b_hub_bulk_enqueue'))wp_die('Forbidden');

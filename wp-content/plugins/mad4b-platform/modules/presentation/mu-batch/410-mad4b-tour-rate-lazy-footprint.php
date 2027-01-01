@@ -41,6 +41,14 @@ add_action('wp_head', static function (): void {
  function update(widget){
    const grid=widget.querySelector('.jet-listing-grid--lazy-load[data-lazy-load]');
    if(!grid||grid.classList.contains('jet-listing-grid--lazy-load-completed')) return;
+   // A structured loader reserves its own responsive height.
+   if(grid.querySelector(':scope > .m4-parts')){
+     if(grid.classList.contains('mad4b-rate-lazy-reserved')){
+       grid.classList.remove('mad4b-rate-lazy-reserved');
+       grid.style.removeProperty('--mad4b-rate-lazy-reserve');
+     }
+     return;
+   }
    let config;
    try{config=JSON.parse(grid.getAttribute('data-lazy-load')||'{}');}catch(_){return;}
    const queryId=String(config?.query?.query_id||'');

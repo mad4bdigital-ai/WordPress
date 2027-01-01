@@ -57,6 +57,24 @@ final class MAD4B_SCP_Site_Policy_Operations
         'pricing-source-mode' => 'mad4b_pricing_source_mode_v1',
         'dynamic-dimension-markup' => 'mad4b_dynamic_dimension_markup_v1',
         'tour-cost-composition' => 'mad4b_tour_cost_composition_v1',
+        'completeness-gate-rules' => 'mad4b_completeness_gate_rules_v1',
+        'completeness-gate-snapshot' => 'mad4b_completeness_gate_snapshot_v1',
+        'cruise-runs-resolver-config' => 'mad4b_cruise_runs_resolver_config_v1',
+        'fleet-sizing-policy' => 'mad4b_fleet_sizing_policy_v1',
+        'package-tier-parity-policy' => 'mad4b_package_tier_parity_policy_v1',
+        'pricing-source-audit-snapshot' => 'mad4b_pricing_source_audit_snapshot_v1',
+        'property-fallback-review-queue' => 'mad4b_property_fallback_review_queue_v1',
+        'rate-bitflows-bridge' => 'mad4b_rate_bitflows_bridge_v1',
+        'rate-mode-policy' => 'mad4b_rate_mode_policy_v1',
+        'reactive-rate-cascade-queue' => 'mad4b_reactive_rate_cascade_queue_v1',
+        'scp-priority-backlog' => 'mad4b_scp_priority_backlog_v1',
+        'scp-sheet-outbox' => 'mad4b_scp_sheet_outbox_v1',
+        'tl-property-card-listing-id' => 'mad4b_tl_property_card_listing_id',
+        'tl-query-registry' => 'mad4b_tl_query_registry_v1',
+        'tour-architecture-policy' => 'mad4b_tour_architecture_policy_v1',
+        'tour-rate-field-scoping-map' => 'mad4b_tour_rate_field_scoping_map_v1',
+        'tour-rate-pricing-mode-config' => 'mad4b_tour_rate_pricing_mode_config_v1',
+        'revised-cruise-aswan-hotel-id' => 'mad4b_revised_cruise_aswan_hotel_id',
         'guide-daily-base-cost' => 'mad4b_guide_daily_base_cost_v1',
         'ground-provider-profiles' => 'mad4b_ground_provider_profiles_v1',
         'stay-supplier-precedence' => 'mad4b_stay_supplier_precedence_v1',
@@ -111,6 +129,22 @@ final class MAD4B_SCP_Site_Policy_Operations
         'tour-css-delivery-policy' => 'mad4b_tour_css_delivery_policy_v1',
         'tour-css-segments-policy' => 'mad4b_tour_css_segments_policy_v2',
         'cwv-settings' => 'mad4b_scp_cwv_settings_v1',
+        'unit-qv-bridge-enabled' => 'mad4b_unit_qv_bridge_enabled',
+        'unit-qv-frame-extra-css' => 'mad4b_unit_qv_frame_extra_css_v1',
+    ];
+
+    public const GOVERNED_POSTMETA_KEYS = [
+        '_mad4b_manual_rate_reason_v1' => 'mad4b-component-rollup-mode-v1',
+        '_mad4b_merged_into_property_id' => 'mad4b-tour-architecture-policy-v1',
+        '_mad4b_package_stage_reconciled_structure_v1' => 'mad4b-accommodation-transport-integrity-alerts-v1',
+        '_mad4b_pricing_mode_v1' => 'mad4b-component-rollup-mode-v1',
+        '_mad4b_rate_matrix_key' => 'mad4b-ff6-rate-context-bridge-v1',
+        '_mad4b_stage_service_modes_v1' => 'mad4b-cruise-rate-generator-v1',
+        '_mad4b_vehicle_tier_prices_egp_v1' => 'mad4b-web-enrichment-fetcher-v1',
+    ];
+
+    public const GOVERNED_TERMMETA_KEYS = [
+        '_mad4b_guide_locale_code' => 'mad4b-cruise-rate-generator-v1',
     ];
 
     public static function boot(): void

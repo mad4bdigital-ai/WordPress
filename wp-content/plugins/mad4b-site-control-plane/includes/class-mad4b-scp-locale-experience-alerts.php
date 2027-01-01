@@ -413,4 +413,101 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         return array('complete'=>true,'fresh'=>true,'issues'=>$issues,
                      'evidence_sha256'=>$snapshot['sha256']);
     }
+
+    /**
+     * Audit WPML translation mode for structural destination term fields.
+     * Expected mode is '1' (Copy) so structural flags never diverge across languages.
+     */
+    public static function audit_wpml_structural_term_fields(array $required_fields = array('is_featured', 'destination_type', 'destination_public_status')): array {
+        $settings = function_exists('get_option') ? get_option('icl_sitepress_settings', array()) : array();
+        if (!is_array($settings)) {
+            $settings = array();
+        }
+        $tm = (isset($settings['translation-management']) && is_array($settings['translation-management']))
+            ? $settings['translation-management']
+            : array();
+        $map = (isset($tm['custom_term_fields_translation']) && is_array($tm['custom_term_fields_translation']))
+            ? $tm['custom_term_fields_translation']
+            : array();
+
+        $fields = array();
+        $drifted = array();
+        foreach ($required_fields as $field) {
+            $key = (string) $field;
+            if ($key === '') {
+                continue;
+            }
+            $val = array_key_exists($key, $map) ? (string) $map[$key] : null;
+            $fields[$key] = $val;
+            if ($val !== '1') {
+                $drifted[] = $key;
+            }
+        }
+
+        $issues = array();
+        if (!empty($drifted)) {
+            $issues[] = self::issue(
+                'global',
+                'wpml_structural_term_field_drift',
+                'high',
+                92,
+                'WPML structural term fields are not set to Copy (1): ' . implode(', ', $drifted),
+                array(
+                    'fields' => $fields,
+                    'drifted_fields' => $drifted,
+                    'expected_mode' => '1',
+                    'remediation_auto_authorized' => true,
+                    'remediation_method' => 'reconcile_wpml_structural_term_fields',
+                )
+            );
+        }
+
+        return array(
+            'ok' => empty($drifted),
+            'expected_mode' => '1',
+            'fields' => $fields,
+            'drifted_fields' => $drifted,
+            'issues' => $issues,
+        );
+    }
+
+    /**
+     * Safe idempotent dry-run/apply reconciler ensuring structural destination term fields
+     * are set to WPML Copy mode ('1') in icl_sitepress_settings.
+     */
+    public static function reconcile_wpml_structural_term_fields(bool $apply = false, array $required_fields = array('is_featured', 'destination_type', 'destination_public_status')): array {
+        $before_audit = self::audit_wpml_structural_term_fields($required_fields);
+        $before = $before_audit['fields'];
+        $drifted = $before_audit['drifted_fields'];
+        $changed = array();
+
+        if ($apply && !empty($drifted) && function_exists('get_option') && function_exists('update_option')) {
+            $settings = get_option('icl_sitepress_settings', array());
+            if (!is_array($settings)) {
+                $settings = array();
+            }
+            if (!isset($settings['translation-management']) || !is_array($settings['translation-management'])) {
+                $settings['translation-management'] = array();
+            }
+            if (!isset($settings['translation-management']['custom_term_fields_translation']) || !is_array($settings['translation-management']['custom_term_fields_translation'])) {
+                $settings['translation-management']['custom_term_fields_translation'] = array();
+            }
+            foreach ($drifted as $field) {
+                $settings['translation-management']['custom_term_fields_translation'][$field] = 1;
+                $changed[] = $field;
+            }
+            update_option('icl_sitepress_settings', $settings);
+        }
+
+        $after_audit = self::audit_wpml_structural_term_fields($required_fields);
+        return array(
+            'ok' => $apply ? $after_audit['ok'] : true,
+            'apply' => $apply,
+            'before' => $before,
+            'after' => $after_audit['fields'],
+            'drifted_before' => $drifted,
+            'drifted_after' => $after_audit['drifted_fields'],
+            'changed' => $changed,
+        );
+    }
 }

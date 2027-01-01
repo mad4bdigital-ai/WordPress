@@ -63,13 +63,13 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-acceptance.php",
-      "sha256": "b487272d21ad0e3353ea7f9ee1618776853dbe777aafe800f0d1a8d73a5b78e0",
-      "bytes": 17219
+      "sha256": "c49de164746cbda91a9a34689e8b573a61921ecbe420335056e00dc477057995",
+      "bytes": 17358
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "f20470101cb87e0f983020330fef6c69d1a26b1b9bea0dc395b2c1e4e2a34276",
-      "bytes": 72774
+      "sha256": "31eb18bf7bfa15ff89306f47ba90e2f541225d4bfedddb594c1da105acf203c1",
+      "bytes": 74286
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-conversation-vault.php",
@@ -105,8 +105,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
-      "sha256": "dac745b1e9617b76a755f690d918ab46be6924b495058cc62bcc542bde4aeab2",
-      "bytes": 18047
+      "sha256": "3aa83509f5fa8eb04b4a133e6db6108c03a43edda266def11ac44a30b72b67e2",
+      "bytes": 21295
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g6-delivery-integrity.py",

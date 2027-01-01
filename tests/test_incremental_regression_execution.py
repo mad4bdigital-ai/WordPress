@@ -30,6 +30,17 @@ class IncrementalExecution(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.candidate_execution_selection(plan, maximum)
 
+    def test_unchanged_mapped_tests_use_spare_budget_only(self):
+        historical = {**candidate(A, False), "reasons": ["HISTORICAL_REVIEW_REGRESSION"]}
+        plan = {"items": [{"test_candidates": [historical]}, {"test_candidates": [candidate(B)]}]}
+        self.assertEqual(runner.candidate_execution_selection(plan, 1), [B])
+        self.assertEqual(runner.candidate_execution_selection(plan, 2), sorted([A, B]))
+        historical["reasons"] = ["BASE_REVIEW_REGRESSION"]
+        self.assertEqual(runner.admitted_candidate_paths(plan), {A, B})
+        historical["reasons"] = ["CHANGED_TEST_SOURCE_REFERENCE"]
+        self.assertEqual(runner.admitted_candidate_paths(plan), {B})
+        self.assertFalse(registry.same_pr_regression_coverage([A], {B}))
+
     def test_rejects_forged_or_mutable_plan_before_executor(self):
         head = "a"*40
         plan = {"contract": "mad4b.incremental-source-review-plan.v1", "exact_head_sha": head,

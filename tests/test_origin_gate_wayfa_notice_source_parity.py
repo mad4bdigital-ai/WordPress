@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php'
 WAYFA = ROOT / 'ops/site-company-overlays/wayfatours/configuration-runtime/wp-content/mu-plugins/mad4b-configuration-notice-revalidation.php'
 MANIFEST = ROOT / 'ops/site-company-overlays/wayfatours/configuration-runtime/manifest.json'
-SHA_ORIGIN = '3fa6cffb25dfb315133caef1716f285427c2a2749c3e6c57d2a9c665e7bb73d7'
+SHA_ORIGIN_HISTORICAL = '3fa6cffb25dfb315133caef1716f285427c2a2749c3e6c57d2a9c665e7bb73d7'
+SHA_ORIGIN = '26c9368c221140c9b024dbb22e21df09dd4ffacacd25b7c842a0c4593c50ef4b'
+ORIGIN_CERT = ROOT / 'docs/release-coverage/pr1353-origin-cache-gate-hardening-successor-20261231.json'
 SHA_WAYFA = '184d0415fe8141ae7d669a5b3f1f85be5766183a743c82e577054653355193ef'
 
 class SourceLiveParityNoAuthority(unittest.TestCase):
@@ -26,6 +28,12 @@ class SourceLiveParityNoAuthority(unittest.TestCase):
             "if ($mode!=='on')return;"):
             self.assertIn(witness,s)
         self.assertNotIn('tours.dev.mad4b.com',s)
+        cert = json.loads(ORIGIN_CERT.read_text())
+        self.assertEqual(cert['candidate_sha256'], SHA_ORIGIN)
+        self.assertEqual(cert['previous_sha256'], SHA_ORIGIN_HISTORICAL)
+        self.assertIs(cert['authorizing'], False)
+        self.assertIs(cert['production_authorized'], False)
+        self.assertIs(cert['live_evidence_required'], True)
 
     def test_wayfa_tenant_owner_notice_is_byte_pinned_and_non_authorizing(self):
         raw = WAYFA.read_bytes()

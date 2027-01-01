@@ -2,10 +2,21 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.78
+ * Version: 0.1.96
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
+
+require_once __DIR__.'/modules/presentation/vessel-preferences.php';
+/* MAD4B_EARLY_NATIVE_OWNERSHIP_BOOT */
+if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php';
+}
+if (is_readable(__DIR__ . '/includes/class-mad4b-explicit-shim-registry.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-explicit-shim-registry.php';
+}
+
+
 // Read-only company capability inventory; never a booking/payment grant.
 if (is_readable(__DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php')) { require_once __DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php'; }
 // Commercial qualification and decisions are owned by MAD4B Commerce.
@@ -61,6 +72,7 @@ if (is_readable(__DIR__ . '/modules/presentation/shared-tour-card-price-recovery
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
 if (is_readable(__DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/mad4b-unit-quickview-elementor-v1.php')) { require_once __DIR__ . '/modules/presentation/mad4b-unit-quickview-elementor-v1.php'; }
 if (is_readable(__DIR__ . '/modules/presentation/native-package-context-v1.php')) { require_once __DIR__ . '/modules/presentation/native-package-context-v1.php'; }
 // Rate locale policy is independent of the optional Ordered MU Router.
 if (is_readable(__DIR__ . '/modules/presentation/native-rate-language-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-language-loader-v1.php'; }
@@ -166,7 +178,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.78';
+ public const VERSION='0.1.96';
  public static function installed():bool {return true;}
 }
 
@@ -205,7 +217,9 @@ if (class_exists('MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1', false)
 
 // Full commercial providers retain their original actor, receipt and source checks.
 if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php'; if (class_exists('MAD4B_Itinerary_Order_Orchestrator_V1', false)) { MAD4B_Itinerary_Order_Orchestrator_V1::boot(); } }
 if (class_exists('MAD4B_Native_Package_Commercial_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Package_Commercial_Loader_V1::class, 'bootPolicy'],8); }
+// Loads native-pricing-admin modules including mad4b-package-ops-control-v1.php.
 if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) {
     if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php'; }
     if (class_exists('MAD4B_Native_Pricing_Admin_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Pricing_Admin_Loader_V1::class, 'boot'],11); }
@@ -229,7 +243,8 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
 
-$mad4b_pkg_ops_ctl = __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php';
-if ( is_readable( $mad4b_pkg_ops_ctl ) ) {
-	require_once $mad4b_pkg_ops_ctl;
-}
+/* MAD4B_NATIVE_MIGRATED_MU_LOADER */
+if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) { require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php'; }
+
+/* MAD4B_EXPLICIT_SHIM_REGISTRY */
+if (is_readable(__DIR__ . '/includes/class-mad4b-explicit-shim-registry.php')) { require_once __DIR__ . '/includes/class-mad4b-explicit-shim-registry.php'; }

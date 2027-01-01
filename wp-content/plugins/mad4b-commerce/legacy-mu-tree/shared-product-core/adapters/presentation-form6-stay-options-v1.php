@@ -25,7 +25,12 @@ function shared_form6_stay_stage($tour,$rate,$key,$property){
   $ids=array_map('absint',(array)($plan['properties']??[]));
   if(count($ids)>80||!$ids||$key!=='simple'||!in_array((int)$property,$ids,true))
    return new WP_Error('stay_not_related_to_rate');
-  return ['key'=>'simple','label'=>'Hotel alternatives',
+  $tour_id=absint($tour)?:(int)($plan['tour_id']??get_post_meta(absint($rate),'related_tour_id',true));
+  $tour_mode=$tour_id>0?(string)get_post_meta($tour_id,'tour_mode',true):'';
+
+  $stage_label=function_exists('MAD4B\\CruisePreferences\\stay_label')
+        ?\MAD4B\CruisePreferences\stay_label($ids):'Accommodation options';
+  return ['key'=>'simple','label'=>$stage_label,
    'properties'=>$ids,'price_policy'=>($plan['price_policy']??'inquiry'),
    'day_offset'=>0,'nights'=>0];
  }

@@ -1,12 +1,7 @@
 name: Perf, LCP & Device Parity CI Guards
 
 on:
-  pull_request:
-    paths:
-      - "wp-content/plugins/mad4b-platform/**"
-      - "wp-content/plugins/mad4b-site-control-plane/**"
-      - "tools/audit_perf_parity_guards.py"
-      - ".github/workflows/mad4b-perf-parity-guards.yml"
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches:
       - master

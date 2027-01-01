@@ -47,6 +47,7 @@ final class MAD4B_Firecrawl_Provider_Connection {
         $configured = ! is_wp_error( $ready ) && ! empty( $ready['configured'] );
         $healthy = ! is_wp_error( $ready ) && ! empty( $ready['healthy'] );
         echo '<div class="wrap"><h1>Research Providers</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Shared Firecrawl for governed page research; SerpAPI remains the source for certified Google SERP observations.</p>';
         echo '<h2>Firecrawl (private Docker gateway)</h2><dl>';
         echo '<dt>Credential state</dt><dd>' . esc_html( $configured ? 'Stored in private site vault' : 'Not configured' ) . '</dd>';

@@ -285,6 +285,377 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "Exact-source CI-only successor updates one verifier pin to the final reviewed rebind blob; the prior base-source check remains unchanged. Existing exact-source and tamper regressions exercise the gate. No permissions, deployments, owner approval or production authority changed."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "d12a385c5ea88efd69e348114add6cb82814683a",
+      "prior_source_blob_sha": "7fdacb5aa0649aadddfbbad849085ab86201ea93",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor adds admin-suite-nav-contract.py verification in the contract step. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "1a4ffd15448c785465104b57aa59cbadc73edd05",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: version-marker bump (0.4.221 -> 0.4.245) verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "ae8fbdb3672b9f925ec11b8624b76459a9314954",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: version documentation bump (0.4.221 -> 0.4.245) verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "97101c8175dfe225aa898bfa15101fa0f7b72327",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: plugin version bump and bootstrap loader wiring verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php",
+      "source_blob_sha": "1cfc1e281cdf17dff40a74748c909ceeabc29a6e",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: escaped UI navigation helpers (infra_nav_groups / render_infra_nav) verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-external-providers.php",
+      "source_blob_sha": "bbf44f321bb4372116f9e27d2bb7cd4a64af754f",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: single-line render_suite_nav UI navigation wiring verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-experience.php",
+      "source_blob_sha": "27b461477a5e0eadb87cadd67f83d47a20accc62",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: single-line render_suite_nav UI navigation wiring verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "source_blob_sha": "046e1721820d13f20ff24cdd8114080923a13213",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: added mad4b-scp-dynamic-enrichment admin page smoke assertion verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py",
+      "source_blob_sha": "1242aaa4c1dee5b978ab5d179ac0796caebc30e2",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review: advisory_line_budget simplification verified against immutable Git ancestor; no runtime authority inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "090cf3288ba9d02c71c09ff4503fae9eaaa3f086",
+      "prior_source_blob_sha": "97101c8175dfe225aa898bfa15101fa0f7b72327",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "0697a0e6ad894f181ecf791865e32aa929e1e6e5",
+      "prior_source_blob_sha": "1a4ffd15448c785465104b57aa59cbadc73edd05",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates release=0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "887b601928980b0abd48c6f5edd799b8aa6140a9",
+      "prior_source_blob_sha": "ae8fbdb3672b9f925ec11b8624b76459a9314954",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates current plugin version text to 0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12",
+      "prior_source_blob_sha": "97101c8175dfe225aa898bfa15101fa0f7b72327",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION to 0.4.246 and registers MAD4B_SCP_Unit_Media_Parity_Audit and MAD4B_SCP_Admin_Bar_Page_Context. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "084b24288394a2773235b67e5b5d230e6c4a67ff",
+      "prior_source_blob_sha": "1a4ffd15448c785465104b57aa59cbadc73edd05",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates release=0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "b6cf656eb237c789f2df968d9d5208b4009e6389",
+      "prior_source_blob_sha": "ae8fbdb3672b9f925ec11b8624b76459a9314954",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor updates current plugin version text to 0.4.246 to match mad4b-site-control-plane.php header. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "a7b988cfcbea9176063713a740d6f84be7bec002",
+      "prior_source_blob_sha": "b688e13f4a706134113e16419f0b65d744ff8e12",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION from 0.4.247 to 0.4.248 (accompanying SCP DOMAIN_POLICIES registration of unit-qv semantic options in 0085d1ac4d). No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "94978f6cedf72d0656500943b6f5800c656d6f99",
+      "prior_source_blob_sha": "72c256a4f24083f61df6cf49f86461561cd63632",
+      "regression_tests": [
+        "tests/test_tour_highlights_css_semantic_slots.py",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor replaces 4 legacy Elementor element IDs with semantic mad4b-* class names in tour-highlights-v1.css (commit b178890746). No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "23135d13d35a05eb4d0ce097e38d70b082043c54",
+      "prior_source_blob_sha": "a7b988cfcbea9176063713a740d6f84be7bec002",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor bumps version header and MAD4B_SCP_VERSION to 0.4.250 with synced release metadata. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "3f065b8a1d78be673254a93262f6e233b53d0d7c",
+      "prior_source_blob_sha": "084b24288394a2773235b67e5b5d230e6c4a67ff",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor syncs release=0.4.250 to match mad4b-site-control-plane.php header and MAD4B_SCP_VERSION. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "53615550dd5a79db42f651d496e5f9d557be68a6",
+      "prior_source_blob_sha": "b6cf656eb237c789f2df968d9d5208b4009e6389",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor syncs Current plugin version 0.4.250 in README.md to match mad4b-site-control-plane.php. No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "0258fcef944922d26356cbb0edaa237880448416",
+      "prior_source_blob_sha": "0ae929fec9aafe41474743a02235d9b65dc6ecc6",
+      "regression_tests": [
+        "tests/presentation-integrity-jetengine-source-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "review_rationale": "Exact-source CI-only successor adds read-only scan_card_and_template_surface_gaps() (0 writes, 6 reads verified by presentation-integrity-jetengine-source-hermetic.php). No permissions, deployments, owner approval, or production authority changed."
     }
   ]
 }

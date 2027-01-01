@@ -75,9 +75,9 @@ final class MAD4B_Company_Browser_HTML_Policy {
     }
     private static function route_kind(): string {
         if (is_front_page())return 'home';
-        if (is_post_type_archive('tours-and-activities'))return 'archive';
+        if (is_home() || is_post_type_archive() || is_category() || is_tag())return 'archive';
         if (is_tax('destinations'))return 'destination';
-        if (is_tax(['tour-types','tour-styles']))return 'archive';
+        if (is_tax())return 'archive';
         if (is_singular('tours-and-activities'))return 'tour';
         return 'page';
     }
@@ -125,15 +125,49 @@ final class MAD4B_Company_Browser_HTML_Policy {
         if ($host==='')return false;
         $link='';
         if (is_front_page()) $link=(string)get_permalink((int)get_queried_object_id());
-        elseif (is_post_type_archive('tours-and-activities')) $link=(string)get_post_type_archive_link('tours-and-activities');
-        elseif (is_singular(['page','post','tours-and-activities'])) {
+        elseif (is_home()) {
+            $pfp=(int)get_option('page_for_posts',0);
+            if ($pfp>0) {
+                $p=get_queried_object();
+                if (!$p instanceof WP_Post) $p=get_post($pfp);
+                if (!$p instanceof WP_Post || $p->post_status!=='publish'
+                    || post_password_required($p) || !is_post_publicly_viewable($p)) return false;
+                $link=(string)get_permalink($p);
+            } else {
+                $link=(string)home_url('/');
+            }
+        } elseif (is_post_type_archive()) {
+            $pt_obj=get_queried_object();
+            $excluded_pts=(array)apply_filters('mad4b_public_cache_excluded_post_types',[
+                'product','product_variation','shop_order','shop_coupon','attachment',
+                'elementor_library','jet-form-builder','wpcf7_contact_form','wpforms','fluentform',
+            ]);
+            if (!$pt_obj instanceof WP_Post_Type || !$pt_obj->public || empty($pt_obj->has_archive)
+                || in_array($pt_obj->name,$excluded_pts,true)
+                || preg_match('~(?:order|booking|reservation|inquiry|enquiry|quote|account|member|payment|cart|checkout)~i',$pt_obj->name)) return false;
+            $link=(string)get_post_type_archive_link($pt_obj->name);
+        } elseif (is_singular()) {
             $p=get_queried_object();
+            $excluded_pts=(array)apply_filters('mad4b_public_cache_excluded_post_types',[
+                'product','product_variation','shop_order','shop_coupon','attachment',
+                'elementor_library','jet-form-builder','wpcf7_contact_form','wpforms','fluentform',
+            ]);
             if (!$p instanceof WP_Post || $p->post_status!=='publish'
-                || post_password_required($p) || !is_post_publicly_viewable($p)) return false;
+                || post_password_required($p) || !is_post_publicly_viewable($p)
+                || in_array($p->post_type,$excluded_pts,true)
+                || preg_match('~(?:order|booking|reservation|inquiry|enquiry|quote|account|member|payment|cart|checkout)~i',$p->post_type)) return false;
+            $slug=strtolower((string)$p->post_name);
+            if ($slug!=='' && preg_match('~^(?:cart|checkout|account|my-account|login|register|payment|order|booking|reservation|reserve|enquiry|inquiry|contact|plan-a-trip|planifica|cuenta|pago|registro|customer|privacy-request|thank-you|confirmation)$~i',$slug)) return false;
             $link=(string)get_permalink($p);
-        } elseif (is_tax(['destinations','tour-types','tour-styles'])) {
+        } elseif (is_category() || is_tag() || is_tax()) {
             $term=get_queried_object();
             if (!$term instanceof WP_Term) return false;
+            $excluded_tax=(array)apply_filters('mad4b_public_cache_excluded_taxonomies',[]);
+            $tax_obj=get_taxonomy($term->taxonomy);
+            if (!$tax_obj || !$tax_obj->public || !$tax_obj->publicly_queryable
+                || in_array($term->taxonomy,$excluded_tax,true)
+                || str_starts_with($term->taxonomy,'product_')
+                || str_starts_with($term->taxonomy,'pa_')) return false;
             $url=get_term_link($term);
             $link=is_wp_error($url)?'':(string)$url;
         } else return false;
@@ -232,9 +266,17 @@ final class MAD4B_Company_Browser_HTML_Policy {
         if (!$declaredPublic)return;
         // Cache lifecycle purges server URLs on content edits, while browser
         // copies remain TTL bounded; no live client purge is claimed.
-        if (!isset($vary['cookie']))header('Vary: Cookie',false);
-        if (!isset($vary['user-agent']))header('Vary: User-Agent',false);
-        header('Cache-Control: public, max-age='.$cfg['ttl_seconds'].', must-revalidate',true);
+        $is_litespeed=defined('LSCWP_V')
+            || str_contains(strtolower((string)($_SERVER['SERVER_SOFTWARE']??'')),'litespeed');
+        if ($is_litespeed) {
+            // LiteSpeed manages device/guest/currency varies natively via _lscache_vary.
+            // Never emit raw Vary: User-Agent on LSCache origins or touch cache-mobile.
+            header('X-LiteSpeed-Cache-Control: public,max-age='.$cfg['ttl_seconds'],true);
+        } else {
+            if (!isset($vary['cookie']))header('Vary: Cookie',false);
+            if (!isset($vary['user-agent']))header('Vary: User-Agent',false);
+        }
+        header('Cache-Control: public, max-age='.$cfg['ttl_seconds'].', stale-while-revalidate=300, stale-if-error=86400',true);
         header('X-MAD4B-Browser-HTML: public-default-v1',true);
         header('X-MAD4B-Browser-HTML-TTL: '.$cfg['ttl_seconds'],true);
     }

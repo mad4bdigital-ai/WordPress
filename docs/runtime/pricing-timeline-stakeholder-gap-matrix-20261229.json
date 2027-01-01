@@ -1,0 +1,293 @@
+{
+  "schema": "mad4b.stakeholder-gap-matrix.v1",
+  "generated_at": "2026-12-29T02:38:00Z",
+  "environment": "tours.dev.mad4b.com",
+  "scope": "central",
+  "branch": "feat/scp-runtime-invariants-parity-20261229",
+  "invariants": {
+    "default_tour_rate_mode": "component_rollup",
+    "manual_rate_policy": "explicit_documented_exception",
+    "hybrid_policy": "transitional_diagnostic_state_only",
+    "component_precedence": [
+      "approved_selling_rate",
+      "cost_plus_markup",
+      "direct_selling_price",
+      "missing_price_on_request"
+    ],
+    "missing_cost_behavior": "non_blocking_notice_with_self_heal",
+    "fabricate_prices_allowed": false
+  },
+  "baseline": {
+    "tours_en_publish": 47,
+    "tours_missing_thumb": 0,
+    "tour_rates_total": 492,
+    "tour_rates_missing_double": 0,
+    "tour_rates_hybrid_transitional": 44,
+    "tour_rates_complete_rollup": 2,
+    "properties_en": {
+      "total": 609,
+      "approved_selling_rate": 21,
+      "cost_plus_markup": 46,
+      "direct_selling_price": 7,
+      "missing_price_on_request": 535,
+      "with_review_only_cost_rates": 0
+    },
+    "active_catalog_en_properties": {
+      "total": 26,
+      "missing_cost": 18,
+      "missing_amenities": 26,
+      "missing_cruise_runs": 3,
+      "missing_cost_ids": [
+        35964,
+        35969,
+        36005,
+        36474,
+        36117,
+        36211,
+        36235,
+        36239,
+        36236,
+        36237,
+        36238,
+        36240,
+        36241,
+        36242,
+        36243,
+        36118,
+        36120,
+        36121
+      ],
+      "missing_cruise_runs_ids": [
+        35964,
+        36479,
+        36238
+      ]
+    },
+    "transportations_en": {
+      "total": 61,
+      "approved_selling_rate": 50,
+      "cost_plus_markup": 0,
+      "direct_selling_price": 0,
+      "missing_price_on_request": 11,
+      "with_review_only_cost_rates": 2,
+      "wpml_gap_posts": 0,
+      "wpml_missing_clones_total": 0
+    },
+    "property_rates_cpt": {
+      "total": 60,
+      "unapproved": 0,
+      "avail_0": 0
+    },
+    "transport_rates_cpt": {
+      "total": 52,
+      "linked": 52,
+      "approved_with_cost": 50,
+      "linked_pending_missing_cost": 2
+    },
+    "completeness_gates_pct": {
+      "cruise": 0.3,
+      "hotel": 0.0
+    },
+    "wpml_properties": {
+      "en": 609,
+      "es": 1
+    },
+    "wpml_transportations": {
+      "en": 61,
+      "ar": 61,
+      "de": 61,
+      "es": 61,
+      "fr": 61,
+      "it": 61
+    },
+    "funnel": {
+      "ff6_submissions": 22,
+      "wc_orders_total": 1
+    },
+    "elementor_using_mad4b_stage_timeline": 1,
+    "preview_page_id": 82493,
+    "preview_page_url": "https://tours.dev.mad4b.com/stage-timeline-v7-preview-60623/",
+    "wpml_transportations_total_publish": 366,
+    "wpml_transportations_incomplete_trids": 0,
+    "undocumented_manual_rates_count": 0,
+    "cp3_audit_http": 200,
+    "cp3_alerts_count": 3,
+    "cp3_preview_http": 200,
+    "cp3_non_en_leaks": 0,
+    "wpml_transportations_orphan_unlinked_publish": 0,
+    "enrichment_jobs": {
+      "option": "mad4b_scp_enrichment_jobs_v1",
+      "total_jobs": 57,
+      "by_gap": {
+        "GAP-PRC-001": 5,
+        "GAP-DATA-001": 26,
+        "GAP-WPML-002": 26
+      },
+      "alert_code": "ENRICHMENT_JOBS_QUEUED",
+      "alerts_count": 4,
+      "source_role": "retail_web_offer_reference_only",
+      "auto_approve_allowed": false
+    }
+  },
+  "gaps": [
+    {
+      "id": "GAP-UX-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "owner",
+        "traveler"
+      ],
+      "status": "resolved_staging_preview",
+      "metric": "Private Elementor preview page #82493 live using mad4b_stage_timeline (legacy #60623 intact); REST preview=200, NON_EN_LEAKS=0"
+    },
+    {
+      "id": "GAP-SUP-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "suppliers",
+        "ops",
+        "owner"
+      ],
+      "status": "closed",
+      "metric": "60/60 property-rates approved live with _mad4b_rate_approval_backup_v1; properties approved_selling_rate 4->21, with_review_only_cost_rates 17->0, missing_price_on_request 536->535"
+    },
+    {
+      "id": "GAP-SUP-002",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "suppliers",
+        "ops"
+      ],
+      "status": "closed",
+      "metric": "52/52 transport-rates linked 1-to-1 (trans_related_transport_id + component_id); 50/52 approved with real EGP supplier costs; #81744->#81742 and #81745->#81743 linked ONLY (pending_review, missing cost, zero fabrication)"
+    },
+    {
+      "id": "GAP-PRC-001",
+      "phase": 1,
+      "priority": "P0",
+      "stakeholders": [
+        "ops",
+        "investor"
+      ],
+      "status": "queued_web_offer_research",
+      "metric": "5 trusted_web_offer_research jobs queued (#36005, #45202, #54470, #54554, #54555) with retail_web_offer_reference_only (auto_approve_allowed=false)"
+    },
+    {
+      "id": "GAP-DATA-001",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "owner",
+        "traveler"
+      ],
+      "status": "queued_enrichment_jobs",
+      "metric": "26 property_catalog_enrichment jobs queued for active EN properties (cost_or_web_offer, amenities, mad4b_property_cruise_runs_v1)"
+    },
+    {
+      "id": "GAP-WPML-001",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "traveler",
+        "ops"
+      ],
+      "status": "closed",
+      "metric": "61x6=366 published transportations across ar/de/en/es/fr/it (INCOMPLETE_TRIDS=0, PUBLISH_ORPHANS=0 after trashing 13 duplicate unlinked rows)"
+    },
+    {
+      "id": "GAP-WPML-002",
+      "phase": 2,
+      "priority": "P1",
+      "stakeholders": [
+        "traveler",
+        "ops"
+      ],
+      "status": "queued_translation_jobs",
+      "metric": "26 wpml_translation_queue jobs queued for active EN properties missing ar/es/fr/de/it"
+    },
+    {
+      "id": "GAP-REV-001",
+      "phase": 3,
+      "priority": "P1",
+      "stakeholders": [
+        "investor",
+        "owner"
+      ],
+      "status": "open",
+      "metric": "22 FF6 leads vs 1 WC order"
+    },
+    {
+      "id": "GAP-GOV-001",
+      "phase": 3,
+      "priority": "P2",
+      "stakeholders": [
+        "ops",
+        "owner"
+      ],
+      "status": "closed",
+      "metric": "undocumented_manual_rates_count=0 exposed live in unified_governance.pricing_rollup_governance"
+    }
+  ],
+  "completed_foundations": [
+    "mad4b-stage-timeline-widget-v1.php (V7 + Elementor preview page #82493)",
+    "mad4b-component-rollup-mode-v1.php (V9 + POST /pricing-mode/approve-rate)",
+    "mad4b-entity-policy-registry-v1.php (pricing_rollup_governance)",
+    "mad4b-tour-cost-sheet-sync-v1.php (Property & Transport Sources Admin Bar nodes)"
+  ],
+  "checkpoints": {
+    "CP1_GAP_WPML_001": {
+      "status": "closed",
+      "verified": "FINAL_TOTAL=366, INCOMPLETE_TRIDS=0 (61 per lang: ar/de/en/es/fr/it)"
+    },
+    "CP2_GAP_GOV_001": {
+      "status": "closed",
+      "verified": "undocumented_manual_rates_count=0"
+    },
+    "CP2_GAP_SUP_001_DRY_RUN": {
+      "status": "ready_for_owner_signoff",
+      "verified": "#71451-#71454 dry_run=200, will_trigger_self_heal=true"
+    },
+    "CP3_AUDIT_AND_ZERO_LEAK": {
+      "status": "closed",
+      "verified": "AUDIT_HTTP=200, ALERTS_CNT=3, PREVIEW_HTTP=200, NON_EN_LEAKS=0"
+    },
+    "CP4_MATRIX_SYNC_AND_PUSH": {
+      "status": "closed",
+      "verified": "updated and pushed on feat/scp-runtime-invariants-parity-20261229"
+    }
+  },
+  "stage_timeline_v8_v16_rollout": {
+    "status": "live_verified",
+    "environment": "tours.dev.mad4b.com",
+    "widget_found": "MAD4B_Stage_Timeline_Widget_V1",
+    "wpml_listing_templates_swapped": [
+      46193,
+      46557,
+      69043,
+      69044,
+      69045,
+      69046
+    ],
+    "ctx_injection_blocks": 6,
+    "addon_cards": 16,
+    "addon_real_images": 11,
+    "primary_qv_btns": 23,
+    "secondary_unit_qv_btns": 38,
+    "unit_mini_cards": 40,
+    "unit_mini_pills": 38,
+    "train_sched_blocks": 56,
+    "swiper_drag_js": true,
+    "net_cost_leak_prevented": true,
+    "alerts_count": 6,
+    "enrichment_jobs_total": 87,
+    "enrichment_jobs_by_gap": {
+      "GAP-WPML-002:resolved": 26,
+      "GAP-PRC-001:candidate_ready": 5,
+      "GAP-DATA-001:queued": 56
+    },
+    "sheet_outbox_mode": "written_via_existing_oauth_token"
+  }
+}

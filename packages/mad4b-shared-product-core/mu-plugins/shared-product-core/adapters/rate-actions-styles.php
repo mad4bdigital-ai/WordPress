@@ -1,7 +1,8 @@
 <?php
 /** Lab only: Elementor global typography and rem-based actions for card and accordion layouts. */
-if (!defined('ABSPATH') || !defined('SHARED_PRODUCT_LAB_ONLY') || !SHARED_PRODUCT_LAB_ONLY) return;
+if (!defined('ABSPATH') || (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
 add_action('wp_head',static function(){
+ if(is_admin()||!is_singular(['tours-and-activities','properties','transportations']))return;
  if(!class_exists('Elementor\Plugin'))return;
  $manager=\Elementor\Plugin::instance()->kits_manager??null;
  if(!$manager||!is_callable([$manager,'get_active_kit']))return;
@@ -15,6 +16,7 @@ add_action('wp_head',static function(){
  $size=is_string($size)&&preg_match('/^clamp\([a-z0-9., +%\-]+\)$/i',$size)?$size:'1rem';
  ?>
 <style id="rate-lab-elementor-button-font-bridge">:root{--rate-lab-button-font-family:"<?php echo esc_html($family); ?>";--rate-lab-button-font-weight:<?php echo esc_html($weight); ?>;--rate-lab-button-font-size:<?php echo esc_html($size); ?>}</style>
+<?php if(!function_exists('mad4b_elementor_visual_css_owner_active_v1') || !mad4b_elementor_visual_css_owner_active_v1()): ?>
 <style id="rate-lab-rate-actions-style">
 :where(#tour_rates,#tour_rates_accordion) .rate-select-actions{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;min-height:2.75rem;margin-block:.625rem .25rem;position:relative;font-family:var(--rate-lab-button-font-family,inherit);font-size:clamp(.875rem,calc(var(--rate-lab-button-font-size,1rem) * .55),1.125rem);font-weight:var(--rate-lab-button-font-weight,inherit);line-height:var(--e-global-typography-text-line-height,1.4);letter-spacing:var(--e-global-typography-text-letter-spacing,normal)}
 :where(#tour_rates,#tour_rates_accordion) .rate-select-actions [hidden]{display:none!important}
@@ -27,7 +29,7 @@ add_action('wp_head',static function(){
 :where(#tour_rates,#tour_rates_accordion) .rate-select-actions{padding-inline:.375rem}
 :where(#tour_rates_accordion) .rate-select-actions{padding-inline:0;margin-block:.75rem .375rem;justify-content:flex-start}
 @media (hover:hover) and (pointer:fine){
-:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:0;visibility:hidden;transform:translateY(.25rem);pointer-events:none}
+:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:1;visibility:visible;transform:none;pointer-events:auto}
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:focus-within .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates_accordion) .jet-toggle:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
@@ -151,8 +153,56 @@ add_action('wp_head',static function(){
   width:18px;height:18px;flex-basis:18px;
  }
 }
+/* A real button after the JetAccordion header avoids overlapping its content.
+   Original card action is hidden only if the replacement was actually mounted. */
+:where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled .rate-select-actions{display:none!important}
+:where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select{
+ display:flex;justify-content:center;align-items:center;gap:10px;
+ width:calc(100% - 24px);min-height:44px;margin:8px 12px 12px;
+ padding:9px 14px;box-sizing:border-box;
+ border:2px solid var(--e-global-color-primary,#326993);border-radius:10px;background:Canvas;color:var(--e-global-color-primary,CanvasText);
+ font-family:var(--rate-lab-button-font-family,inherit);font-weight:650;
+ font-size:clamp(14px,1.15vw,16px);line-height:1.25;
+ position:relative;z-index:4;cursor:pointer;
+}
+:where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select[data-rate-tier="gold"]{
+ border-color:var(--e-global-color-accent,#b5850c);background:Canvas;color:var(--e-global-color-primary,CanvasText)
+}
+:where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select[aria-pressed="true"]{
+ background:var(--m4-tour-active,var(--e-global-color-accent,Highlight));
+ color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText));
+ box-shadow:inset 0 0 0 2px currentColor
+}
+:where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select:focus-visible{
+ outline:3px solid var(--e-global-color-accent,#91cb18);outline-offset:2px
+}
+@media(max-width:600px){
+ :where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select{
+  min-height:44px;margin:6px 8px 10px;width:calc(100% - 16px);font-size:13px
+ }
+}
 </style>
+<?php endif; ?>
 <?php });
+
+
+// Native widget lifecycle: one shared, versioned script on source and company.
+add_action('wp_enqueue_scripts', static function(): void {
+    if (!is_singular('tours-and-activities')) return;
+    $filename = 'mad4b-rate-widget-lifecycle-2.5.0-20261214.js';
+    // Resolve the original asset and its URL together. Platform owns the
+    // relocated file; do not copy it into Commerce or alter widget behavior.
+    $path = WPMU_PLUGIN_DIR . '/assets/' . $filename;
+    $url = content_url('mu-plugins/assets/' . $filename);
+    if (!is_file($path) || !is_readable($path)) {
+        $relative = 'mad4b-platform/legacy-mu-tree/assets/' . $filename;
+        $path = WP_PLUGIN_DIR . '/' . $relative;
+        $url = plugins_url($relative);
+    }
+    if (!is_file($path) || !is_readable($path)) return;
+    wp_enqueue_script('mad4b-source-rate-actions', $url, [],
+        (string) filemtime($path), true);
+}, 99);
 
 
 // Preserve Elementor's authored card, moving only the existing select widget

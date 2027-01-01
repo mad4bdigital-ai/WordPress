@@ -21,6 +21,10 @@
  let processed=0;
  let accordionRepairs=0;
  let nativeRetry=null;
+ let configRetries=0;
+ let configRetryTimer=null;
+ let jqBound=false;
+ const observedRegions=new WeakSet();
 
  // JetAccordion registers click.jetAccordion on first Elementor widget-ready.
  // JetEngine can inject Rate listing widgets AFTER Elementor's initial ready
@@ -72,7 +76,7 @@
  );
  function positionRateActions(root) {
   root.querySelectorAll('.tour-native-package-tier').forEach(card=>{
-   const dates=card.querySelector('.elementor-element-f4afb2e');
+   const dates=card.querySelector('.mad4b-rate-card-dates');
    const actions=card.querySelector('.tour-rate-native-actions');
    if(!dates||!actions||!dates.parentElement)return;
    // Preserve the same source-authored node; never clone a booking action.
@@ -82,7 +86,14 @@
  }
  function mountHeaderActions(root) {
   const eligible=eligibleRateIds();
-  if(!eligible.size)return;
+  if(!eligible.size){
+   if(root.querySelector(actionSelector)&&configRetries<20&&configRetryTimer===null){
+    configRetries++;
+    configRetryTimer=setTimeout(()=>{configRetryTimer=null;schedule();},200);
+   }
+   return;
+  }
+  configRetries=0;
   root.querySelectorAll(actionSelector).forEach(group=>{
    const id=String(group.querySelector('[data-rate-booking-rate-id]')?.dataset.rateBookingRateId||'');
    if(!eligible.has(id))return;
@@ -125,7 +136,27 @@
    button.textContent=active?captions[1]:captions[0];
   });
  }
+ function observeRateRegions() {
+  if(typeof MutationObserver!=='function')return;
+  document.querySelectorAll(rateRegionSelector).forEach(region=>{
+   if(observedRegions.has(region))return;
+   observedRegions.add(region);
+   let timer=null;
+   new MutationObserver(recs=>{
+    if(timer)return;
+    for(const r of recs){
+     for(const n of r.addedNodes){
+      if(n.nodeType===1&&(n.matches?.(actionSelector)||n.querySelector?.(actionSelector))){
+       timer=setTimeout(()=>{timer=null;schedule();retryNativeAccordions();},80);
+       return;
+      }
+     }
+    }
+   }).observe(region,{childList:true,subtree:true});
+  });
+ }
  function hydrate() {
+  observeRateRegions();
   const root=scope();
   if(!root)return;
   restoreNativeAccordions(root);
@@ -161,17 +192,60 @@
   'jet-engine/listing-grid/after-lazy-load',
   'jet-engine/listing/ajax-get-listing/done'
  ].forEach(event=>document.addEventListener(event,schedule));
+ // Bridge jQuery-only JetSmartFilters/JetEngine listing events to native DOM events once.
+ let _bridgingNative=false;
+ const dispatchNativeListingEvent=(evName)=>{
+  if(_bridgingNative)return;
+  _bridgingNative=true;
+  try{document.dispatchEvent(new CustomEvent(evName,{detail:{source:'mad4b-jquery-bridge'}}));}
+  catch(_){}
+  finally{_bridgingNative=false;}
+ };
  // JetEngine and JetSmartFilters dispatch listing events through jQuery.
  if(window.jQuery)window.jQuery(document).on(
   'jet-filter-content-rendered.mad4bRateUI jet-engine/listing-grid/after-lazy-load.mad4bRateUI jet-engine/listing/ajax-get-listing/done.mad4bRateUI',
-  ()=>{
+  (ev)=>{
+   if(ev&&ev.type)dispatchNativeListingEvent(ev.type);
    schedule();
    retryNativeAccordions();
   }
  );
  document.addEventListener('DOMContentLoaded',schedule,{once:true});
  window.addEventListener('load',schedule,{once:true});
- window.MAD4BRateActionLifecycleV2={version:'2.1.0',refresh:schedule,
+ // Auto-hydrate Select Rate buttons on initial lazy-load / cache render without requiring filter click
+ let _jqBound=false;
+ const bindJq=()=>{
+  if(_jqBound||!window.jQuery)return;
+  _jqBound=true;
+  window.jQuery(document).on(
+   'jet-filter-content-rendered.mad4bRateUI2 jet-engine/listing-grid/after-lazy-load.mad4bRateUI2 jet-engine/listing/ajax-get-listing/done.mad4bRateUI2',
+   (ev)=>{if(ev&&ev.type)dispatchNativeListingEvent(ev.type);schedule();retryNativeAccordions();}
+  );
+ };
+ let _obs=null;
+ const attachObserver=()=>{
+  if(_obs||typeof MutationObserver==='undefined')return;
+  const target=scope()||document.body;
+  if(!target)return;
+  let _t=null;
+  _obs=new MutationObserver(muts=>{
+   const root=scope();
+   if(!root)return;
+   let hit=false;
+   for(const m of muts){
+    if(m.addedNodes&&m.addedNodes.length){
+     if(target===root||root.contains(m.target)){hit=true;break;}
+    }
+   }
+   if(!hit)return;
+   if(_t)clearTimeout(_t);
+   _t=setTimeout(()=>{bindJq();schedule();},60);
+  });
+  _obs.observe(target,{childList:true,subtree:true});
+ };
+ [400,1200,2500,4000].forEach(ms=>setTimeout(()=>{bindJq();attachObserver();schedule();},ms));
+ attachObserver();
+ window.MAD4BRateActionLifecycleV2={version:'2.1.1',refresh:schedule,
   inspect:()=>({hydrations:processed,accordionRepairs,rateActions:scope()?.querySelectorAll(actionSelector).length||0})};
  schedule();
 })();

@@ -18,7 +18,7 @@ add_action( 'wp_head', static function () {
 	// Reuse their exact registered handles/asset versions, without changing
 	// shortcode behavior, saved choices or frontend JavaScript.
 	$switcher_styles = array(
-		array( 'mad4b-country-switcher', 'mad4b-country-switcher/mad4b-country-switcher.php', 'assets/switcher.css', '0.1.0', 'MAD4B_Country_Switcher' ),
+		array( 'mad4b-country-switcher', 'mad4b-country-switcher/mad4b-country-switcher.php', 'assets/switcher.css', '0.2.1', 'MAD4B_Country_Switcher' ),
 		array( 'travel-booking-nationality-switcher', 'etg-traveller-nationality-switcher/etg-traveller-nationality-switcher.php', 'assets/nationality.css', '0.3.0', 'Travel_Booking_Traveller_Nationality_Switcher' ),
 	);
 	foreach ( $switcher_styles as $style ) {

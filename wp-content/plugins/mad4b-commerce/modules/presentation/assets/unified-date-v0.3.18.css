@@ -768,29 +768,33 @@ body.single-tours-and-activities .mad4b-ud-rate-select button.mad4b-ud__trigger 
 .mad4b-ud-dest__panel .mad4b-ud-dest__row[hidden]{display:none!important}
 
 
-/* Visual nested-section hierarchy for Destination popover levels (LTR & RTL safe) */
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="8px"]{
-  background:#fff!important;margin-top:3px!important;border-radius:7px!important;
+/* Dynamic infinite-depth hierarchy for Destination popover (LTR & RTL safe) */
+.mad4b-ud-dest__panel .mad4b-ud-dest__row{
+  --ud-depth:0;
+  display:flex!important;align-items:center!important;gap:6px!important;
+  margin-inline-start:calc(min(var(--ud-depth),8) * 10px)!important;
+  padding:3px 6px!important;padding-inline-start:10px!important;
+  border-inline-start:2px solid rgba(100,116,139,.45)!important;
+  border-radius:0!important;
+  background:#eef2f6!important;
+  background:color-mix(in srgb,#cbd5e1 calc(min(var(--ud-depth),5) * 14%),#ffffff)!important;
 }
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="8px"] button.mad4b-ud-dest__opt span{font-weight:600!important;color:#1f2937!important}
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="24px"],
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="22px"]{
-  background:#f5f7fa!important;margin-inline-start:10px!important;padding-inline-start:10px!important;
-  border-inline-start:2px solid rgba(240,130,31,.45)!important;border-radius:0!important;
+.mad4b-ud-dest__panel .mad4b-ud-dest__row .mad4b-ud-dest__opt{min-width:0!important;flex:1 1 auto!important}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[data-depth="0"]{
+  margin-top:3px!important;margin-inline-start:0!important;padding-inline-start:8px!important;
+  border-inline-start:0!important;border-radius:7px!important;background:#fff!important;
 }
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="24px"] button.mad4b-ud-dest__opt span,
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="22px"] button.mad4b-ud-dest__opt span{font-weight:500!important;color:#27303f!important}
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="40px"],
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="36px"]{
-  background:#edf1f6!important;margin-inline-start:20px!important;padding-inline-start:10px!important;
-  border-inline-start:2px solid #cbd5e1!important;border-radius:0!important;
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[data-depth="0"] button.mad4b-ud-dest__opt span{
+  font-weight:600!important;color:#1f2937!important;
 }
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="56px"],
-.mad4b-ud-dest__panel .mad4b-ud-dest__row[style*="50px"]{
-  background:#e5eaf2!important;margin-inline-start:30px!important;padding-inline-start:10px!important;
-  border-inline-start:2px solid #94a3b8!important;border-radius:0!important;
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[data-depth="1"]{
+  border-inline-start-color:rgba(240,130,31,.45)!important;
+}
+.mad4b-ud-dest__panel .mad4b-ud-dest__row[data-depth="1"] button.mad4b-ud-dest__opt span{
+  font-weight:500!important;color:#27303f!important;
 }
 .mad4b-ud-dest__panel .mad4b-ud-dest__row:hover{background:#fff3e6!important}
+
 
 
 /* Mobile/Tablet horizontal pill slider for Destinations Mega Menu (parity with Tours & Activities) */

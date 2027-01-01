@@ -55,8 +55,18 @@ final class MAD4B_Nile_Program_Itinerary_Bridge_V1 {
   if(isset(self::$linkedMemo[$key]))return self::$linkedMemo[$key];
   if(!$tour||get_post_type($tour)!=='tours-and-activities'
     ||(string)get_post_meta($tour,'tour_mode',true)!=='cruise_tour')return [];
-  if(!class_exists('MAD4B_Nile_Board_Property_Inheritance_V1',false)
-    ||!MAD4B_Nile_Board_Property_Inheritance_V1::property($tour))return [];
+  $has_prop=class_exists('MAD4B_Nile_Board_Property_Inheritance_V1',false)
+    &&(bool)MAD4B_Nile_Board_Property_Inheritance_V1::property($tour);
+  if(!$has_prop){
+    $tt_terms=wp_get_post_terms($tour,'tour-types',['fields'=>'slugs']);
+    $is_nile_cat=false;
+    if(!is_wp_error($tt_terms)){
+      foreach($tt_terms as $slug){
+        if(preg_match('/nile.*cruise|dahabiya/i',(string)$slug)){$is_nile_cat=true;break;}
+      }
+    }
+    if(!$is_nile_cat)return [];
+  }
   if(!function_exists('shared_product_cruise_assigned_programs_v1'))return [];
   $linked=shared_product_cruise_assigned_programs_v1($tour);
   $valid=[];

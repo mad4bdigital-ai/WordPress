@@ -1,0 +1,22 @@
+/* Selector covers both Slider (carousel) and Grid (standard listing) Optional Excursions layouts.
+ * Inherits clean font sizing from the corrected Elementor Global Kit typography scale. */
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions {display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;align-items:center}
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions button,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions button {display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid #1f6163;border-radius:9px;background:#1f6163;color:#fff;padding:8px 14px;font-size:clamp(0.82rem, 0.12vi + 0.78rem, 0.9rem);font-weight:600;cursor:pointer;line-height:1.25;white-space:nowrap}
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions button span,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions button span {font-size:inherit;line-height:inherit}
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions button[hidden],
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions button[hidden] {display:none!important}
+body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions button:focus-visible,
+body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions button:focus-visible {outline:3px solid #d79c40;outline-offset:2px}
+body.single-tours-and-activities .shared-extra-feature-carousel .booking-component-item[aria-checked="true"],
+body.single-tours-and-activities .shared-extra-standard-listing .booking-component-item[aria-checked="true"] {outline:3px solid #1f7474;outline-offset:-3px}
+body.single-tours-and-activities .shared-extra-feature-carousel .booking-component-item[role="checkbox"],
+body.single-tours-and-activities .shared-extra-standard-listing .booking-component-item[role="checkbox"] {cursor:pointer}
+/* Ensure Elementor button spans never inflate past their button typography token. */
+.elementor-button .elementor-button-text,
+.elementor-button span {font-size:inherit;line-height:inherit}
+/* Draft editor preview must hide the old quote panel even when its original
+ * selector requests display:flex. Extras quantities remain unchanged. */
+body.single-tours-and-activities .fluent_form_6 .shared-price-first-preview[hidden] {display:none!important}

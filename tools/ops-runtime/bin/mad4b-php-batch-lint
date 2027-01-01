@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$#" -ne 3 ]; then echo 'Usage: mad4b-php-batch-lint SOURCE_DIRECTORY RELATIVE_FILE_LIST OUTPUT_DIRECTORY' >&2; exit 64; fi
+SOURCE=$(realpath "$1"); FILES=$(realpath "$2"); OUT=$(realpath -m "$3"); mkdir -p "$OUT"
+exec 9>"$OUT/.batch-lint.lock"
+if ! flock -n 9; then echo 'A batch lint is already running for this output directory' >&2; exit 75; fi
+if [ ! -d "$SOURCE" ] || [ ! -f "$FILES" ]; then echo 'Source or file list missing' >&2; exit 66; fi
+# One isolated PHP container for the whole batch; no per-file Docker startup.
+docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v "$SOURCE:/source:ro" -v "$FILES:/filelist:ro" -w /source php:8.5-cli sh -c 'while IFS= read -r f; do case "$f" in /*|*../*|../*|*"//"*) echo "FAIL unsafe-path $f"; continue;; esac; if [ -f "$f" ]; then if php -l "$f" >/tmp/mad4b-lint-output 2>&1; then printf "PASS %s\n" "$f"; else printf "FAIL %s\n" "$f"; cat /tmp/mad4b-lint-output; fi; else printf "FAIL missing-file %s\n" "$f"; fi; done < /filelist' > "$OUT/PHP-LINT-RAW.txt.tmp"
+mv "$OUT/PHP-LINT-RAW.txt.tmp" "$OUT/PHP-LINT-RAW.txt"
+python3 - "$OUT" "$FILES" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1]); lines=(p/'PHP-LINT-RAW.txt').read_text().splitlines(); expected=len(Path(sys.argv[2]).read_text().splitlines());passed=sum(x.startswith('PASS ') for x in lines);failed=[x for x in lines if x.startswith('FAIL ')];report={'expected':expected,'passed':passed,'failed':len(failed),'complete':passed+len(failed)==expected,'failure_lines':failed};(p/'PHP-LINT-REPORT.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='failure_lines'}));raise SystemExit(0 if report['complete'] and not failed else 1)
+PY

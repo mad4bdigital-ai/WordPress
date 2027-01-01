@@ -31,9 +31,9 @@ require("rawurldecode( $path )" in PERF and "realpath( $candidate )" in PERF, "l
 require("strpos( $resolved, $prefix ) === 0" in PERF, "local hero paths must remain under wp-content")
 require("wp_safe_remote_head(" in PERF, "ARD probe must use the safe HTTP API")
 require("$ard_http === 200" in PERF and "$ard_http === -1" not in PERF, "ARD HTTP errors must fail closed")
-require("'daily', 'mad4b_scp_perf_parity_audit_cron'" in PERF, "scheduled audit must use its declared daily cron")
+require("'hourly', 'mad4b_scp_perf_parity_audit_cron'" in PERF, "scheduled audit must use its declared hourly cron")
 require("update_option( 'mad4b_scp_last_perf_parity_audit'" in PERF, "scheduled report persistence must be explicit")
-evaluate = method_body(PERF, "public static function evaluate(): array", "public static function run_scheduled_audit(): array")
+evaluate = method_body(PERF, "public static function evaluate(): array", "public static function run_live_home_probe( bool $force = false ): array")
 require("update_option" not in evaluate, "interactive evaluate must not persist state")
 require(len(re.findall(r"file_get_contents\s*\(", PERF)) == 1, "all perf source reads must pass through the bounded reader")
 

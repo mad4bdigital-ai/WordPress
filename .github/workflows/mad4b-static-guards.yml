@@ -1,0 +1,74 @@
+name: MAD4B PR static guards
+on:
+  pull_request:
+    paths:
+      - '**/*.css'
+      - '.github/workflows/brand-prefix-guard.yml'
+      - '.github/workflows/mad4b-hidden-runtime-gates-audit.yml'
+      - '.github/workflows/mad4b-mcp-skills-coverage.yml'
+      - '.github/workflows/mad4b-perf-parity-guards.yml'
+      - '.github/workflows/mad4b-static-guards.yml'
+      - '.github/workflows/pricing-capability-audit.yml'
+      - '.github/workflows/pricing-surface-parity-audit.yml'
+      - '.github/workflows/remote-surface-gap-guard.yml'
+      - '.github/workflows/slider-css-overflow-guard.yml'
+      - 'governance/hidden-runtime-gates-baseline.json'
+      - 'plugins/**'
+      - 'scripts/ci/check-slider-css-overflow-guard.py'
+      - 'tests/test_admin_pricing_capability_contract.py'
+      - 'tests/test_pricing_surface_parity_contract.py'
+      - 'tools/audit_admin_pricing_capabilities.py'
+      - 'tools/audit_brand_prefix_guard.py'
+      - 'tools/audit_hidden_runtime_gates.py'
+      - 'tools/audit_mcp_skills_coverage.py'
+      - 'tools/audit_mu_plugin_drift.py'
+      - 'tools/audit_perf_parity_guards.py'
+      - 'tools/audit_pricing_surface_parity.py'
+      - 'tools/audit_remote_surface_gaps.py'
+      - 'tools/brand_prefix_baseline.json'
+      - 'tools/ci_gate_groups.py'
+      - 'tools/ci_static_guards.py'
+      - 'tools/mu_plugin_drift_baseline.json'
+      - 'tools/remote_surface_gaps_baseline.json'
+      - 'tools/test_ci_gate_groups.py'
+      - 'wp-content/mu-plugins/**'
+      - 'wp-content/plugins/**'
+      - 'wp-content/plugins/mad4b-commerce/**'
+      - 'wp-content/plugins/mad4b-platform/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - 'wp-content/themes/**'
+permissions:
+  contents: read
+concurrency:
+  group: mad4b-static-guards-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  guards:
+    name: Combined source, behavior, authority and package checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify routing and guard coverage
+        run: python3 -B tools/test_ci_gate_groups.py
+      - name: Run affected checks once
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B tools/ci_static_guards.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Upload inventory artifact when generated
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-runtime-gates-report
+          path: /tmp/hidden-gates-report.json
+          if-no-files-found: ignore
+          retention-days: 14

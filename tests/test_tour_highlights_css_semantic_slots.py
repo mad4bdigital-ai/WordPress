@@ -57,13 +57,25 @@ class TourHighlightsSemanticSlotSelectors(unittest.TestCase):
             with self.subTest(selector=selector):
                 self.assertIn(selector, self.semantic_css)
 
-    def test_legacy_id_fallback_is_retained_until_saved_template_migration_is_verified(self):
-        # The source-only branch has no readback of persisted Elementor settings;
-        # removing these fallbacks now could silently drop existing presentation.
-        for element_id in ('d90c3d1', '9ff747a', '975121c', '6190bab'):
-            with self.subTest(element_id=element_id):
-                self.assertIn(f'.elementor-element-{element_id}', self.css)
+    def test_legacy_element_ids_are_replaced_by_semantic_classes(self):
+        # Saved Elementor/JetEngine templates carry semantic mad4b-* classes;
+        # CSS no longer depends on local Elementor element IDs.
+        replacements = {
+            'd90c3d1': '.mad4b-tour-highlights',
+            '9ff747a': '.mad4b-journey-story',
+            '975121c': '.mad4b-journey-summary',
+            '6190bab': '.mad4b-journey-places',
+        }
+        for element_id, semantic_class in replacements.items():
+            with self.subTest(element_id=element_id, semantic_class=semantic_class):
+                self.assertNotIn(f'.elementor-element-{element_id}', self.css)
+                self.assertIn(semantic_class, self.css)
 
+
+    def test_split_related_editor_uses_static_position_without_sticky_overlap(self):
+        self.assertIn('.jd-v2.tour-journey--split .tour-journey-related-editor', self.css)
+        self.assertIn('position:static;align-self:start;', self.css)
+        self.assertNotIn('position:sticky;top:96px;align-self:start;', self.css)
 
 if __name__ == '__main__':
     unittest.main()

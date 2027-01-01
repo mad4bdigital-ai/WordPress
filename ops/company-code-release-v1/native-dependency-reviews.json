@@ -5008,5 +5008,1055 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "ec98bf70c5df16db3dd91cfb960ad4bd1cc9279ea6c11c03f854af7d8920b0d0": {
+    "reason": "PR #1354 MAD4B_SCP_Admin_Bar_Page_Context::find_reverse_links performs a bounded (LIMIT 25) read-only SELECT DISTINCT prepared lookup on published tour-rates postmeta for admin-bar context behind can_view() (is_user_logged_in and manage_options or edit_others_posts)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php"
+    ]
+  },
+  "4bb63c417d18251034819d58a5083373c2a600875b9172586139aecebe50b2f9": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (@file-or-unattributed: actor_context, configuration, entrypoint, field_storage, hook, scheduler)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "22986b9803c844de3f4fe3753d933057aefd81fde171393698b36d3029420dde": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::apply_to_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "a4c1301596d0d3a47104e707b129d82d8032de5cb3ebb60f1440470755105aed": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::get_config: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "fd02cbeeb8ffde5e7660c45eac38ab9b6e964dbf9c2fb6d8c3af7daad85c4875": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::maybe_run_backfill: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "5163e0b54aa04e6979a421450e3803f40eb40ed2ad91ec1a1943e1abda55f477": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::detect_vessel_property_for_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "c9a7e40020491244d6718efbf9d253f129e6f3b340f9813daab32664f050dd75": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::enforce_rates_for_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "29a22b17659500bfffca222c92cb790c64f5344f1f7a56039bca966e145ef5ba": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::maybe_upgrade: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "9669ba0ecfc35faa4013890666e313e7433da635d3b13cb36ca145d410eee6e2": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::on_save_rate: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "3bbb40f0aec9e28699a6e02bbe51f4e3fdfe41b9ee4f97d49c10c642bc3deb30": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::on_save_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "764242a04b2f0f24c7edf46a58d82994acf6d95b055870fd089f2c531f5e4939": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::run_upgrade: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "7d052cbd0692a4358ea166446033b4887c7281853d8e43653518c7c006d66856": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::sync_cruise_classified_tour_rates: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "1b4e70640986c982d316fdfe5683ff06f4ccffd27598231e4145bdc18522a4fb": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::sync_vessel_property_binding: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "eca2f7bb9b91ace1f402074dd28b858777fa56b87a7d87eb98b57dd0f3bfd702": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_rate_generator_v1::get_en_cruise_tour_ids: field_storage, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "8fedf795324478a9d5ba712753c6fd4abeba32e4e01bf7949150692debbfbbda": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_rate_generator_v1::resolve_unit_pricing_by_package: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "067ef9a21d836a1681e34b61cbf63d1a3e721cd6db705c1eb23b5b9ae709962e": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_itinerary_guide_integrity_gate_v1::audit_all_programs: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "876d9fd276ad3b25ee5a6bfde3f906259130ddbf7f0ab74d3b62dba3c6032715": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_itinerary_guide_integrity_gate_v1::on_term_meta_change: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "d742b85361933fd8d43038468c140f5adf2ed95d110ccc9758850bebeeee8a81": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_package_default_optional_extras_v1::apply_to_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "74039ab752f050aae0146b688f32ed7e6d033c3ce171e4556f9d0bd30b7978c2": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_package_default_optional_extras_v1::find_matching_candidates: dynamic_dispatch, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "13b2b19373fff6a8e2912a740801e4e952314812bb5dbc526800f9a23d234445": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::get_policy: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "af33105b5735bb24c9d174adaffee2f19ad65b8c0e05b70884620966f3eb4379": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::maybe_seed_policy: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "3e181c7e6b1c065a368efc9d28590092099a35def09c7e64dac3543b770f9a2d": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::record_review_notice: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "d244ace108c5b27380efee9769cd05d539b7eb92833120915cb23ee869448b46": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_tour_component_rate_engine_v1::resolve_tour_package_terms: taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "9c2b98ee75dcc0176226f9630fe08ecee6f7c894ebac6ea879425a568f050b1e": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_tour_component_rate_engine_v1::scan_and_notify_gaps: configuration, dynamic_dispatch, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "6ce85a6f2ecfc36e2f0d08f96ca4e2dbeda7cdf1886657ae4bf2e970c06f0a72": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::apply_all_candidate_ready_direct_prices: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "d1a25202f3978efa82699df01a02c5ee86836caa376c0a5ebe0c31f264fc1ed0": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::apply_direct_price_dynamic_mapping: configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "e81cdb47135fe6469566e961af855118c4e7232c52782d0a44e3c69bf035a17d": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::build_maps_disambiguation: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "22412b4206ee60808717e0770f5f152ebd6ce44de452ed6066f35efb2207337a": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::enrich_all_pending_vehicle_jobs: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "4000a3aafeeb58dd006004c21534ed6610497a8257da7321f72876a1fe4d813e": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::enrich_vehicle_capacities_for_post: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "90862fd748001544fb836a035f9264441ff5c6c78a07152d42f792eb4576a866": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::recheck_direct_price_for_post: configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "4c9397207365811942893f152a97ca7773d055e138df095d1c39fed2b14cb618": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::reconcile_queue_against_live_state: configuration, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "0803633d6582b8fb887a83d0582d47fd4d1e8e51227657880a39b9bae4312691": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::run_auto_research_trigger: configuration, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "a255d70dc3786981e3d0587a2eb402870c30711783e2cc2db388c309113c509f": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::set_direct_price_source_override: actor_context, configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "c49931182424b54add10ca375431d481cdd3920e8b005b820c9fd8e6c5b40ce4": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::sideload_images: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "af41efd0df079ff018ca9f9947f27e804245b374a11ff981a00121e5a3691e70": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::stage_for_post: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "b6bb6db5219f4603005cca414b9cbdc7146b6beb4ee7409f766e182f40882a3c": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_field_alias: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "8ee3dbc3b54d807400d845a32c15ed2c166a2153342136e74b526ce51a8e989b": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_policy: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "3b66e0c8397c5ee569f305731190d5af23758c094cfe25a724d45a269712fce8": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::delete_quality_track: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "92cc3f5692b0ca8492f45519f7a1af701d6515e4975d64b65d3e76dcd6ec16e0": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_field_aliases: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "e6e93aaab385ec22de32f6c7c153da3db6f78edea61dc98e755ea9189f369606": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_policies: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "293d0619dfd422a6ec92169250db300419aeb7022001cb3023217e9b0335129b": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::get_quality_tracks: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "96eea58d216c0652a808a1a2cb977d36896040f27e3e230b0755ebaecf96fe96": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::reset_policies: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "69a11b5ed3836e341564104bc1a69958a4d528e28fe6b2ffebd1477c99f088ee": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_field_alias: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0c1f2dc3382478e0d5fc39cfc279969bba6b0b4895be6353b20e717b8382fbee": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_policy: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "5c11c1a91c5143d3a484342bdda968eeed22d89be73673b9ee08fc3ad832e681": {
+    "reason": "PR #1353 dynamic enrichment gate policies default-blocked commercial fields and option CRUD reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_gate_policies::upsert_quality_track: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "9a1181694973551066b1e400d214c9fbd347a784844f7d36a6e002e52a75aee8": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::auto_reconcile_component_variant: field_storage, hook, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "3c0f46fa5e16efa9992e9e146be1adb84656266c3a5b9402434e67bf36e6138c": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::auto_reconcile_tour_rate: field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "f09c7a736895598677e2476bccc79b65824fb1cb1b2c4784f80dee5826a64cb8": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::bitflows_bridge_status: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "8bec4072e0abaeab592f996612badf24412e4b28a51be2db2e8e5213f4a501c5": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::find_affected_tour_rates: dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "95f984bac87b52c3c1af008a8983a5b675b2df482332dc448c466e2ad8e2e356": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::handle_component_change: configuration, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "136e95f2b6f233f68181e3d38445d9ee7c87a2fa53af43827c88e74c10639dd4": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::record_bitflows_event: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "6687635dfb808772ba486a5d0c0c89a9cc8f3aa0cccb64da98045d975dbebcc4": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::render_policy_admin_page: actor_context, configuration, native_schema)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "faffddd2d78a2a4b740c6a063af433944813815ba73aeac2271bc9b69f1dae00": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::sync_control_plane_awareness: configuration, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "627a23c8fd9a81273d5f5387f9f6d76e914d74448c738ed6ed2501b58cdd67dd": {
+    "reason": "PR #1353 reactive rate cascade queue bounds and bitflows bridge reviewed with hermetic PHP fixture (mad4b_reactive_rate_cascade_v1::verification_gate: configuration, dynamic_dispatch, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b213a26c3c8bc1be1377f4b2b02273f80827418ab2b7da56d1075770f8015c86": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::inspect_component_rate_cpts: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "ce632fc2cc10554c4638eb013dfb13a030251dc1d9400b3982b4f91b1be6388b": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::maybe_override_rate_meta: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "2896bd0b545426425a5840ba1e7a871b6aedaaeb6a981e25654f3f9962a8a2f7": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::reconcile_rates_for_component: field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "60929e307e6262b62c207880e0223b6509c5c5d1e1446cfcc196d3552e30a189": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_approve_component_rate: actor_context, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "a7c5f4af512ba84de375dfe4baebac2446b13ae8f7a1ab9f0265ffe90c55e0e2": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_trigger_enrichment_jobs: configuration, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "a78583d1bdab1eae59e91b15f57297e63600aa98f1b7fa74bac579694e0df39b": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::rest_update_config: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "d518623d7f992d31977f239bf6b3be976b7d1fd4096fc1447d0a7183e6ce31a0": {
+    "reason": "PR #1353 component rollup mode defaults and REST/audit hooks reviewed with hermetic PHP fixture (mad4b_component_rollup_mode_v1::run_audit_and_persist_alerts: configuration, dynamic_dispatch, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "032a0bbf75b7b270b3de4fb6f9eb8db0a529ae8c033f3cb6b145eb373d66cf3e": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::apply: field_storage, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "fbce4ac7e45eaae8bf81d278c44bf57b319c4f091ae57d77b93e32b7d6ff6951": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::prune_stale_rates: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b4cb9edae66e16b829a4016453962583fab3b153ef7c24cdd5025a0347e98cd7": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::record_job: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "e2488de52c932bd35f1bd3318dee9f5f866b4a3d7bf31d9be7bf4aa8c8fd3a41": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::restore_pruned_batch: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "4e45e16d6861fa7fdf5ac9c5e00c44892d14bca0ecbcff6501d24471b3a32ace": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::sync_package_levels: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "b6d05c26460c0170aa780ca10778f58f2e44bd2bcc2945e4eba9f8eb89e37708": {
+    "reason": "PR #1353 cruise rate generator ops row builder and namespace reviewed with hermetic PHP fixture (mad4b_cruise_rate_generator_ops_v1::sync_seasons: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php"
+    ]
+  },
+  "7d382db890cb982dd6a401c4877a9c1fefc2c43820a939b0701fb063d39dfde3": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::delete_rule: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0db527d82083e7983b36cf470b9b4ab5f8dd2fa42ea7f183b932947a9d6310ef": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::get_rules: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "0bc49f7e419aba165a692ee9e4a147df003f5a3e3c44abc443c859a91802b89a": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::handle_set_ai_route: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "d5449e67f2a11af655ce17df72cbe60917fda07297423c4a64a36fe64f23c4d0": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::site_uuid: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "47038ace0eb93b4b7cc2afd51f8eede74c49d71cb21e620027390681a1aa04a0": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::stage_rule_gaps: actor_context, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "f9781dd2108e0385edfc32670e341a96b6e210606d5947436ea126d77456f61f": {
+    "reason": "PR #1353 dynamic enrichment rules option/UUID persistence reviewed with hermetic PHP fixture (mad4b_scp_dynamic_enrichment_rules::upsert_rule: configuration, dynamic_dispatch, native_schema, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php"
+    ]
+  },
+  "f229887713820b0595eaff82d5f95f4f783ffbc10f7cfdb07d5a4fd605c77874": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php :: @file-or-unattributed: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "48f9d341f604f7569bd5fd3a575096ef4a78d2081b936795d5ad625e164b14bb": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php :: mad4b_completeness_gates_v1::audit_all: configuration, hook, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "6705340bd07714e0f8133b22e80ed50222831db0526a5337cfe716ce34c73319": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php :: mad4b_completeness_gates_v1::get_rules: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "53beb84de14f1ac4c7502b8854598317939e0a4b6de5078b0eb41691b7ae9067": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php :: mad4b_completeness_gates_v1::rest_discover: dynamic_dispatch, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "11faec1a381f7248002cd8a1c6bd266e78d73ed559238a4b93682401e0290c6d": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php :: mad4b_completeness_gates_v1::save_rule: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "183a3d9e2ae627fa47608cda7621aa52ce9a5a39b502cdc2f485b42e9804c7e4": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php :: mad4b_itinerary_order_orchestrator_v1::handle_admin_order_sync: actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "1fee4c579ce1b8e0777160961bf2e5bee0455d02cdaae30dbe35bbea473a92aa": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php :: mad4b_itinerary_order_orchestrator_v1::on_ff_submission_inserted: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "f72b25173df24f9f32eefb8c21edff26703d6fb6707ac87cb0c6989133e2d2b7": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php :: mad4b_itinerary_order_orchestrator_v1::on_tour_order_saved: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "dff11b840dff66f17ef01e14980835b1d6edaaf0ed913d15d5a69e665dcf1d55": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php :: mad4b_itinerary_order_orchestrator_v1::on_wc_order_status_changed: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "9ef5fa382fbffa4cd6e216eaf2d0c507b85f894e7ae74b3800bf1dbd522ce2af": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php :: mad4b_itinerary_order_orchestrator_v1::resolve_linked_tour_order_for_wc: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "6fdc0b425e2ec28b2f481e9f620e4022d5a997df3a942850850dc0fdff1f909c": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php :: mad4b_accommodation_transport_integrity_alerts_v1::full_issue_ids: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "577e96e6e4054723ffdf856f1fdf10be5351ec9efcde6a3625efb043babcd053": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php :: mad4b_accommodation_transport_integrity_alerts_v1::render_ops_policy_page: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "2ea80e11dd1346a32143dd00d2dacfd60c2f90816bdd446de4450a697d29a7f4": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php :: mad4b_accommodation_transport_integrity_alerts_v1::run_hourly_alert_check: configuration, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "7b19262f6c67b3929b1fb3cbcd758680a2b676a4629b120f0c23271c083b0a52": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php :: mad4b_accommodation_transport_integrity_alerts_v1::scan: configuration, dynamic_dispatch, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "250a8a9efee189af57c7664c7a6b5da970412657e2e939705d849b3cf7c4e96a": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-runs-resolver-v1.php :: @file-or-unattributed: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "c9702c44009112f78470bee41e6073851fb47011bdabb142b2e78127e14233c0": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-runs-resolver-v1.php :: mad4b_cruise_runs_resolver_v1::get_config: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "a6f2eb0eb7bfb42f2e132672e46ef0b85e6a2c5ce22d2e052051e7e2beca4109": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-runs-resolver-v1.php :: mad4b_cruise_runs_resolver_v1::resolve_property_ids: hook, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "45f05439299adc600caea9fdb7012b2dd1414f83116a25c6c21f01a4435f4e39": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-architecture-policy-v1.php :: @file-or-unattributed: actor_context, configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "692ab167df80146ca38e200bfedb876d313dcd6389975a453e53e07268c61fdd": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-architecture-policy-v1.php :: mad4b_tour_architecture_policy_v1::handle_tour_orchestrate: dynamic_dispatch, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "c441bd2ba5b7d9fd01dddbef49e6a8187784dca660f6db93b43e88751396a6a4": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-architecture-policy-v1.php :: mad4b_tour_architecture_policy_v1::on_save_post: actor_context, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "4869a0eac40f458ce2fc11a3b56c940d7547d7d497a8a927ad0201eda76fd779": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-component-dependency-matrix-v1.php :: @file-or-unattributed: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "12b9485994022601c0d7055c028b95299fd02770107a4c6e24997ebe56459930": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-component-dependency-matrix-v1.php :: mad4b_component_dependency_matrix_v1::discover_matrix: configuration, native_schema)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "01f0257d116d65968c7055397e7ebe2494c30965fee30c7ced4919f8fe0e2018": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-component-dependency-matrix-v1.php :: mad4b_component_dependency_matrix_v1::reconcile_alerts: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "d1038d02c7a91cfedc422e4a6bfdb7eb9e2d95ebd33e1d05349cb175e8be8bcc": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php :: mad4b_scp_perf_parity_audit::enforce_remediation_registry_fallbacks: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "7484dfdb80ecd0fd925bac8b05550edb529a63b6e926ff32b0d17b6b85668f67": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php :: mad4b_scp_perf_parity_audit::evaluate: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "99009f15f14096912481fa41dd76d3e419e30abe0c582026d14bca5c63f68060": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php :: mad4b_scp_perf_parity_audit::run_scheduled_audit: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "f9697195f3819f2daa1f9282b44a9376d4a672059f52da735f3ff10e145526a6": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-automation-policy-v1.php :: mad4b_automation_policy_v1::sync_dimensions: dynamic_dispatch, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "7ebe21ef8d54d5ac52937d90ff16ea494bee6aced1b24441b3fb1ff604394db3": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-automation-policy-v1.php :: mad4b_automation_policy_v1::update_policy: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "ef750a5ef8e80898fa3fb8f9443d5029f536e9dc556bbd604a2c2f2397e2e21d": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-intelligence-v1.php :: mad4b_gates_intelligence_v1::on_transition_status: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "a2bfc02452111a453bc4c8529599e87ff4ced8b006a2fd32c7d69773b45601b8": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-intelligence-v1.php :: mad4b_gates_intelligence_v1::record_snapshot: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "564474eb9b4c9309d731cc1559d2efb015e3bec026550b6a1687f04681e9e382": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-workspace-v1.php :: @file-or-unattributed: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "44e6bf4240b26f3740c7d57d79ae0bede9bc13381b81a7f48a662da71c0a8b21": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-workspace-v1.php :: mad4b_gates_workspace_v1::handle_post_actions: actor_context, configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "ff84c7c7390eda18939d64890bcf76a0cf94b1d1f0f880af8d60ee46cff41728": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-season-policy-v1.php :: @file-or-unattributed: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "2bdd4a25fd34d621b42d9b4d8269ec2beefffbcccea9a33a926024a30acec82e": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-season-policy-v1.php :: mad4b_season_policy_v1::save_term_fields: actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "c681eb8ca059daf6d35b5150644b75f6b024118df8890a7a37450c1cb3b02182": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-self-discovery-enrichment-queue-v1.php :: mad4b_self_discovery_enrichment_queue_v1::discover: field_storage, hook, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "8605fa8d6885d6d8d734ee903c392e57a8b80622bf3122a4302353d012e55287": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-self-discovery-enrichment-queue-v1.php :: mad4b_self_discovery_enrichment_queue_v1::sync_to_control_plane: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "49957bfb606334f8d3bbf892f6b1e474a2f61972470a46557fec0011acf6ef20": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-rate-field-scoping-v1.php :: @file-or-unattributed: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "ecaf649c519ff85795c567a703753748859d383274e69a2c4296cbc58c4b8be0": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-rate-field-scoping-v1.php :: mad4b_tour_rate_field_scoping_v1::get_scoped_query_map: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "cb3b759974b83aac6f6633eba95d0ee6405a2cd64bfc502724de92465488d8db": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php :: @file-or-unattributed: actor_context, field_storage, hook, provider_configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "f80b2e3e169161291e7db1cc5ef63467af925affd3f5d072bb4d552e308dc16f": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php :: mad4b_package_ops_control_v1::wpml_parity_audit: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "48f823512c4ad68029846ad76dd346e8a405d9ab36e828fb68b720430de07a3d": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php :: mad4b_composite_product_configurator_engine_v1::build_timeline_stages: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "461622fbbf5b487c5f9a4a2b505c3566ce096af7383dd39aa2a4d6e599c9c4e3": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php :: mad4b_composite_product_configurator_engine_v1::get_property_extra_meals: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "672cc1c6fe9c00574a36295a50109c4004accad5fdfe59af2c16b0d69effccfe": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/425-mad4b-original305-remote-handoff.php :: mad4b_host_v3_remote_handoff::create_request: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "e9566e64aae9cf739525feefeb9fc4d5615c9d5edb77b72f8a3965fdadedfe73": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/425-mad4b-original305-remote-handoff.php :: mad4b_host_v3_remote_handoff::receive_signed_proof: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "9b93fcc3d00bc10aa77217d1b3bb4ebe9652884219ed23de4cfd202237c89310": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php :: mad4b_scp_content_completeness::get_seo_map: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "1dadec9aed639204dd4d6460e62c997455189de2fe5d6ef9968540e7e18531fe": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php :: mad4b_scp_content_completeness::save: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "45059446f9346c731cc59515aea355dc8cf7cf529568d6cc59a9a1b2bc1f695c": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-grid-policy.php :: mad4b_scp_grid_policy::audit: configuration, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "94c22ae1c7550d28e93e4c2691b802a51c6ee46f6101180895311dddf59630ac": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-grid-policy.php :: mad4b_scp_grid_policy::save: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "5ae3d74fbf03b032703a6a1dae932a14b182aa1df8289a7242b08fc51cee75a8": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php :: shared_form6_accommodation_policy_v1: dynamic_dispatch, field_storage, hook, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "9a49edadac70386c05366e206426357c5f853752518d0f6eb56f9aea555df8a2": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php :: mad4b_dynamic_cpt_sheet_sync_v1::sync_cpt: configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "15bbfba658b329dac544e2c34a69b44cc74805ea0f6c161745ff4d588e39f317": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-entity-policy-registry-v1.php :: mad4b_entity_policy_registry_v1::scan: configuration, dynamic_dispatch, hook, native_schema, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "ef8ba2d5c808057205c4dfa875242f9f703d0e0b8324bd9aa782139effdca4d0": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-notes-dynamic-sync-v1.php :: mad4b_package_notes_dynamic_sync_v1::sync_all_package_notes: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "69ab24762becd4060af77949c86631e38cc00fd3955e3c09083757692021557e": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-role-gated-staff-notes-v1.php :: mad4b_role_gated_staff_notes_v1::save_all_notes: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "1f60558cc36f17de45203f7bc106c33bd0d3159b55ef55f5529988c87ef977ce": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unit-tier-pricing-bridge-v1.php :: mad4b_unit_tier_pricing_bridge_v1::parent_property_id: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "bd5807486728f8802d3b1736204fafb46664c8329baf506cc0cc5641ea380dcf": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/277-mad4b-pricing-booking-date-policy.php :: @file-or-unattributed: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "4776686692b88e4205a8e8ac8791eb818a24c492beb689038e739aafbd05cfcc": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php :: @file-or-unattributed: actor_context, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "44f3d171d650f2b890e1e389f982f34ab8a3fe83bc5be16cf231223d2fd97fa2": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-jetengine/core/class-mad4b-jetengine-core.php :: mad4b_jetengine_core_v1::admin_page: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "47089585201f591cedc002dd1702844e3261dbe10743b9257a6e16abcef9d501": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-field-modes.php :: mad4b_jetengine_field_modes_v1::admin_page: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "6feb1a8c73d024610d224cd7cca0d0e0b46144ccbc76ed2861643a1c4a922649": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-platform/modules/content/mad4b-email-destination-discovery-v1.php :: @file-or-unattributed: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "5f8426bde24c67ed279a59708f6c76aba9f421abdc2e30d5392fcbbc7d629118": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-grid-shapes.php :: mad4b_grid_shapes::compile: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "481871ab5fd63a7179656a6723cc59f9918a9c57d1a207d7d1f4f449f14f541d": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/422-mad4b-destination-card-integrity.php :: @file-or-unattributed: configuration, field_storage, hook, native_schema, provider_configuration, taxonomy, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "49d47eb71c38cebf3707da65dd327c4258d0f3929960ee50c71753ec4280ce94": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-seo-opportunities/mad4b-seo-opportunities.php :: @file-or-unattributed: actor_context, entrypoint, hook, scheduler)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "ac5a7d72535bff0720f838a5a19a74f0fd0ccaf7d217e170ac5ff1ae9b368ae6": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/430-mad4b-host-authority-human-ui.php :: mad4b_host_v3_human_ui::latest_owner_review: actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "d7354ac0d5ba1d8e8dce724940b9f6146ee79e3cc0e32a37516a55d893ff7ee5": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php :: mad4b_scp_content_readiness_alerts::render: actor_context, configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "0a7832b573b5bbde48f907f639f2cd23441e8d7b5366cdf0e5d8ec85e00a005f": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php :: @file-or-unattributed: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "9ac25cab4f3325160bb40dda69b405ed798268ec05bec39ee51625d9f10247c9": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php :: mad4b_scp_locale_experience_alerts::reconcile_wpml_structural_term_fields: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "0251614d2f7bc4c1f6fc103a110ca99e9fbfbae123295e76293beef979c1f8a0": {
+    "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-search-console.php :: mad4b_scp_native_search_console::render: actor_context)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "114b7ec7de4aa371cbb338014547a373efa7c1c2bd16564d08fcca5f3589023e": {
+    "scope": "shared_runtime",
+    "reason": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php (mad4b_scp_presentation_integrity_v1::discover) with dependency classes [configuration]. Read-only surface gap scanner (0 writes, 6 reads) without granting runtime or Production authorization. Verified by tests/presentation-integrity-jetengine-source-hermetic.php.",
+    "tests": [
+      "tests/presentation-integrity-jetengine-source-hermetic.php"
+    ]
+  },
+  "afb59c55fe04aaf333dad696545fde34e4c1f7e80807ddfee9efbc7cbeccdf4e": {
+    "scope": "shared_runtime",
+    "reason": "Dynamic tour generator avoids saving direct relationships and preserves the non-dynamic path.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "1b208dbbd4a6cdafa2e4168b1385b5119fb6da3d12f88493e4ce4d5d1037e1ea": {
+    "scope": "shared_runtime",
+    "reason": "Dynamic tour generator avoids saving direct relationships and preserves the non-dynamic path.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "805d27e28328a1a494cec6d38fddc95d70fd934b9edd626d34beca515bd01222": {
+    "scope": "shared_runtime",
+    "reason": "Form 6 labels use only the property kind of the authorized options and retain an accommodation fallback.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "9eb440fd23bb418b13ae337ad672f1e788c8a08ef1b3222dbba81206d52fc104": {
+    "scope": "shared_runtime",
+    "reason": "The public price comparison verifies the parent tour, restricts options to the qualified set and converts the selling estimate.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "e254e40fe166b4a4a7d0a858743975ba3b0a41c51b62baca4f55b588db1a4470": {
+    "scope": "shared_runtime",
+    "reason": "Stage catalog and linked order inquiry check the party, tier, eligibility and date without changing payment amounts.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "8e425a023f13802a34b9763bc43ad35ffe308dd0ef24a5a717e2feefc13627f7": {
+    "scope": "shared_runtime",
+    "reason": "The cruise selector uses the existing component channel and rejects unrelated levels before resolving posted IDs.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "292978fd69f1f3894317e2a0041bd7eeb1a155d16f66fe5c86a61b2da06990a0": {
+    "scope": "shared_runtime",
+    "reason": "The public price comparison verifies the parent tour, restricts options to the qualified set, anchors delta to lowest eligible double estimate, and gates public read route to GET.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "36747eafe2dd0be15e11e702a7b34d724d3a970e04130cdbfebaefcbea563b11": {
+    "scope": "shared_runtime",
+    "reason": "Stage catalog and linked order inquiry check the party, tier, eligibility and date without changing payment amounts.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "e96afeea00429234dccd469045b1bf4ae4c8fd562ceb7542b575e7c6e193beea": {
+    "scope": "shared_runtime",
+    "reason": "The cruise selector uses the existing component channel, rejects unrelated levels before resolving posted IDs, and guards WP_Error responses.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
   }
 }

@@ -1,0 +1,17 @@
+{
+  "contract": "mad4b.ci-supplemental-source-review.v1",
+  "pr": 1353,
+  "path": "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php",
+  "previous_version": "1.1.1",
+  "previous_blob_sha1": "a25d17686c16f1ceb7f5fc9d8c3b89dd4f681310",
+  "previous_sha256": "3fa6cffb25dfb315133caef1716f285427c2a2749c3e6c57d2a9c665e7bb73d7",
+  "candidate_version": "1.1.2",
+  "candidate_blob_sha1": "518a9f6e1d3d50b5e39c85deda2d5fbd534d1478",
+  "candidate_sha256": "26c9368c221140c9b024dbb22e21df09dd4ffacacd25b7c842a0c4593c50ef4b",
+  "candidate_bytes": 4751,
+  "authorizing": false,
+  "production_authorized": false,
+  "live_evidence_required": true,
+  "review_scope": "ci_source_only",
+  "summary": "Strictly fail-closed cache eligibility hardening: restricts origin cache opt-in to anonymous 200 GET/HEAD responses with no query/auth/nonce/AJAX/cron/preview/admin/range/untrusted-market-header/bypass/no-cache headers."
+}

@@ -104,6 +104,19 @@ function shared_product_rate_selection_actions_markup(){
 }
 add_shortcode('rate_select_actions','shared_product_rate_selection_actions_markup');
 
+// Ensure frontend & JSF tour-rates queries only return published rates (even for logged-in admins),
+// matching shared_product_eligible_tour_rate_ids() and preventing unselectable draft cards.
+add_action('pre_get_posts', static function($query): void {
+ if (!($query instanceof WP_Query)) return;
+ if (is_admin() && !wp_doing_ajax()) return;
+ if (wp_doing_ajax() && !in_array((string)($_REQUEST['action'] ?? ''), ['jet_smart_filters', 'jet_engine_ajax', 'jet_engine_elementor'], true)) return;
+ $pt = $query->get('post_type');
+ $is_rate_query = ($pt === 'tour-rates') || (is_array($pt) && count($pt) === 1 && reset($pt) === 'tour-rates');
+ if (!$is_rate_query) return;
+ $query->set('post_status', ['publish']);
+}, 20);
+
+
 add_action('wp_footer',static function(){if(!is_singular('tours-and-activities'))return; ?>
 <script id="rate-selection-actions-handler">(function(){if(window.rateSelectionActionsReady)return;window.rateSelectionActionsReady=true;document.addEventListener('click',function(e){const button=e.target.closest('[data-rate-booking-rate-id],[data-rate-remove-rate-id]');if(!button)return;const group=button.closest('[data-rate-actions]');if(!group)return;const remove=button.hasAttribute('data-rate-remove-rate-id');const rateId=remove?button.dataset.rateRemoveRateId:button.dataset.rateBookingRateId;document.dispatchEvent(new CustomEvent('rate-selection-request',{detail:{rateId,remove}}));});})();</script>
 <?php },40);

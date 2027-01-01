@@ -419,6 +419,7 @@ final class MAD4B_SCP_Frontend_Impact_Priority {
         if(!self::authorized())wp_die('Unauthorized');
         $r=self::report(30);
         echo '<div class="wrap"><h1>Frontend Impact Priority</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
         echo '<p>Verified public HTML sampled in active WPML languages. This page ranks linked Content Alerts; it does not publish, change job states or email anyone.</p>';
         echo '<p><strong>Status:</strong> '.esc_html($r['status']).' | <strong>Last scan:</strong> '.esc_html((string)$r['last_scan']).
             ' | <strong>Pages:</strong> '.(int)$r['sampled_pages'].

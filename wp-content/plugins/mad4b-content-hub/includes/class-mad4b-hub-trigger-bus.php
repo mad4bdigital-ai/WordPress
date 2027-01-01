@@ -457,6 +457,7 @@ final class MAD4B_Hub_Trigger_Bus {
         }
         $p=self::policy();
         echo '<div class="wrap"><h1>Content Hub — Workflow Triggers</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-workflow-triggers' ); }
         echo '<p>Auto event-based and manual-based triggers share the same bounded queue, executor routing and verified receipts.</p>';
         if($notice)echo '<div class="notice notice-info"><p>'.esc_html($notice).'</p></div>';
         echo '<h2>Trigger policy</h2><form method="post">';

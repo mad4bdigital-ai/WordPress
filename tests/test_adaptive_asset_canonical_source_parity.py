@@ -120,6 +120,11 @@ class AdaptiveSourceOwnership(unittest.TestCase):
     for old,new in queue_deltas:
      self.assertEqual(normalized.count(old),1)
      normalized=normalized.replace(old,new,1)
+    nav_delta=(
+      b"  echo '<p>Company-scoped Staging/Production.",
+      b"  if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE ); }\n  echo '<p>Company-scoped Staging/Production.")
+    self.assertEqual(normalized.count(nav_delta[0]),1)
+    normalized=normalized.replace(*nav_delta,1)
     self.assertEqual(normalized,(ROOT/p).read_bytes())
    elif p==discovery:
     pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())

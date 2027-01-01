@@ -71,8 +71,12 @@ jobs:
           if ! python3 "$test_root/admin-route-registry-contract.py"; then
             status=1
           fi
+          if ! python3 "$test_root/admin-suite-nav-contract.py"; then
+            status=1
+          fi
           for regression in \
             admin-route-registry-runtime \
+            admin-suite-nav-runtime \
             admin-parity-diagnostics-runtime \
             enrollment-dispatch-runtime \
             staging-write-owner-intent-runtime \

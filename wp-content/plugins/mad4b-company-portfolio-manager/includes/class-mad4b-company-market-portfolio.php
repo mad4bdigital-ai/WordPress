@@ -332,6 +332,7 @@ final class MAD4B_Company_Market_Portfolio_V1 {
   $variants=self::candidates($lang,$country,80);$tpl=self::template();$plans=(array)get_option(self::PLANS,[]);
   $coverage=self::service_coverage();
   echo '<div class="wrap"><h1>MAD4B · Company Market Portfolio</h1>';
+  if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
   echo '<p>Source-aware multilingual variants for every company: native WPML visibility + CLDR geographic language candidates + WooCommerce state/region options. Country/language presence is NOT proof of commercial eligibility.</p>';
   if(isset($_GET['market_msg']))echo '<p><strong>Operation status:</strong> '.esc_html(sanitize_key((string)$_GET['market_msg'])).'</p>';
   echo '<p><strong>Central template:</strong> '.($tpl?'READY':'NOT INITIALIZED').' · <strong>Current site draft profiles:</strong> '.

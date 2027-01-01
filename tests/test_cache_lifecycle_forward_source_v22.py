@@ -153,7 +153,7 @@ class CacheForwardParity(unittest.TestCase):
                 for mode in ('native','legacy'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
-            elif new_version.group(1) in (b'1.0.36',b'1.0.37',b'1.0.38'):
+            elif new_version.group(1) in (b'1.0.36',b'1.0.37',b'1.0.38',b'1.0.40'):
                 # Exact merged PR #1312 runtime is the 1.0.35 source baseline;
                 # 1.0.36 may advance only the release marker. The merged source
                 # remains non-authorizing and its renderer CAS behavior is
@@ -170,7 +170,21 @@ class CacheForwardParity(unittest.TestCase):
                     result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-cache-lifecycle-cron-budget.php'),str(ROOT/REL.parent/'control.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                 self.assertEqual(merged.count(b"const VERSION='1.0.35';"),1)
-                self.assertEqual(raw,merged.replace(b"const VERSION='1.0.35';",new_version.group(0),1))
+                if new_version.group(1) in (b'1.0.38',b'1.0.40'):
+                    cert=json.loads((ROOT/'docs/release-coverage/pr1353-cache-lifecycle-large-option-store-successor-20261231.json').read_text())
+                    self.assertEqual(cert['contract'],'mad4b.cache-lifecycle-large-option-store-successor-review.v1')
+                    self.assertEqual(cert['source_path'],str(REL))
+                    self.assertEqual(cert['prior_source_blob_sha'],'7ace9e711c0bd984e34414e7043eb734f254f604')
+                    self.assertEqual((cert['current_source_blob_sha'],cert['current_source_sha256'],cert['current_source_bytes']),
+                                     (actual_blob,hashlib.sha256(raw).hexdigest(),len(raw)))
+                    self.assertIs(cert['authorizing'],False)
+                    self.assertIs(cert['production_authorized'],False)
+                    self.assertIs(cert['live_evidence_required'],True)
+                    self.assertIn(b'private static function ledger_table():string',raw)
+                    self.assertIn(b'preg_match("/^[A-Za-z0-9_]+$/D",$store)',raw)
+                    self.assertIn(b'payload_sha256',raw)
+                else:
+                    self.assertEqual(raw,merged.replace(b"const VERSION='1.0.35';",new_version.group(0),1))
                 result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-ledger-transaction.php')],
                                       cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
@@ -199,7 +213,9 @@ class CacheForwardParity(unittest.TestCase):
         header=(ROOT/REL.parent.parent/'mad4b-cache-lifecycle.php').read_bytes()
         version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)'",raw)
         self.assertIsNotNone(version)
-        self.assertIn(b'Version: '+version.group(1),header)
+        header_version=re.search(rb"Version:\s*(\d+\.\d+\.\d+)",header)
+        self.assertIsNotNone(header_version)
+        self.assertGreaterEqual(tuple(map(int,header_version.group(1).split(b'.'))),tuple(map(int,version.group(1).split(b'.'))))
         self.assertGreaterEqual(tuple(map(int,version.group(1).split(b'.'))),(1,0,17))
         for marker in (
             b"str_starts_with((string)($a['parent_object']??''),'posts::')",

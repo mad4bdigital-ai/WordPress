@@ -69,10 +69,10 @@ body.single-tours-and-activities .fluent_form_6 .shared-price-first-preview .sha
  margin:0;
 }
 @media(max-width:600px){
- .elementor-46193 .tour-native-package-tier .elementor-element-e64796e .jet-listing-dynamic-field__content{
+ .tour-native-package-tier .mad4b-package-tier-price .jet-listing-dynamic-field__content{
   font-size:16px!important;padding:3px 8px!important;
  }
- .booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title{
+ .booking-choice-list .booking-choice-item .mad4b-choice-title .elementor-heading-title{
   font-size:11.5px!important;
  }
 }
@@ -282,3 +282,53 @@ body.single-tours-and-activities
 body.single-tours-and-activities
  .elementor-widget-jet-smart-filters-remove-filters
  .jet-remove-all-filters.hide{display:none!important}
+
+/* EXTRA_REMOVE_RESTORE_V1 — Responsive native Remove/Restore toggle for Extra activities */
+body.single-tours-and-activities .fluent_form_6 .shared-extra-actions{
+ display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;min-width:0;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:24px;padding:3px 9px;margin:0;
+ border:1px solid #d5dce4;border-radius:999px;
+ background:#fff;color:#5a6978;
+ font-size:10.5px;line-height:1.2;font-weight:600;
+ cursor:pointer;white-space:nowrap;
+ transition:background-color .15s ease,border-color .15s ease,color .15s ease;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle:hover,
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle:focus-visible{
+ border-color:#c95050;background:#fff4f4;color:#a62b2b;outline:none;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle:focus-visible{
+ box-shadow:0 0 0 2px rgba(201,80,80,.2);
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle.is-restore{
+ border-color:#17474d;background:#17474d;color:#fff;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle.is-restore:hover,
+body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle.is-restore:focus-visible{
+ border-color:#bc9256;background:#bc9256;color:#fff;
+ box-shadow:0 0 0 2px rgba(188,146,86,.22);
+}
+body.single-tours-and-activities .fluent_form_6 .shared-fluent-extras-quantities .shared-extra-item.is-removed{
+ background:#f8f9fb;border-radius:8px;padding-inline:8px;margin-block:3px;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-item.is-removed .shared-extra-media{
+ opacity:.48;filter:grayscale(65%);
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-item.is-removed .shared-extra-name{
+ color:#7e8996;text-decoration:line-through;text-decoration-color:#b2bcc7;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-item.is-removed .shared-extra-unit-price{
+ color:#a62b2b;font-weight:600;font-size:10px;
+}
+body.single-tours-and-activities .fluent_form_6 .shared-extra-counter[hidden]{
+ display:none!important;
+}
+@media(max-width:600px){
+ body.single-tours-and-activities .fluent_form_6 .shared-extra-actions{gap:4px}
+ body.single-tours-and-activities .fluent_form_6 .shared-extra-toggle{
+  min-height:26px;padding:3px 8px;font-size:10px;
+ }
+}

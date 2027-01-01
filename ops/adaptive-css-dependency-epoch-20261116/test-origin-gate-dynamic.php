@@ -20,6 +20,13 @@ function is_woocommerce(){return false;}function is_search(){return false;}
 function is_404(){return false;}function is_feed(){return false;}
 function is_trackback(){return false;}function is_wc_endpoint_url(){return false;}
 function is_page(){return false;}
+function is_user_logged_in(){return false;}function wp_doing_ajax(){return false;}
+function wp_doing_cron(){return false;}function is_preview(){return false;}
+function is_customize_preview(){return false;}function is_admin(){return false;}
+$_SERVER['REQUEST_METHOD']='GET';
+$_SERVER['QUERY_STRING']='';
+$_GET=array();
+http_response_code(200);
 require $argv[1];
 function assert_gate($expected,$label){
  $value=MAD4B_General_Public_Page_Origin_Cache::ready();

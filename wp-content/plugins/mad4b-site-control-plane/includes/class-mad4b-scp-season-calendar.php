@@ -230,7 +230,7 @@ final class MAD4B_SCP_Season_Calendar {
  public static function admin_page(){
   if(!current_user_can('manage_options'))wp_die('Denied');
   $status=self::status();
-  echo '<div class="wrap"><h1>MAD4B — Country Season Calendar</h1><p>Existing Brand Context Google authorization is the only Google connection. Events are proposals until reviewed; no offer or campaign is created.</p>';
+  echo '<div class="wrap"><h1>MAD4B — Country Season Calendar</h1>'; if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( 'mad4b-season-calendar' ); } echo '<p>Existing Brand Context Google authorization is the only Google connection. Events are proposals until reviewed; no offer or campaign is created.</p>';
   echo '<p>Google connection: <code>'.esc_html($status['google_connection_state']).'</code> | Approved market profiles: '.(int)$status['approved_market_profiles'].' | Proposals: '.(int)$status['pending_proposals'].'</p>';
   if($status['google_connection_state']!=='healthy')echo '<p><strong>Connection action required:</strong> <a href="'.esc_url(admin_url('admin.php?page=mad4b-control-plane-context')).'">Open MAD4B Context Authority</a> and reconnect the existing Google authorization with calendar read scope. No extra OAuth app is created.</p>';
   $calendars=[];

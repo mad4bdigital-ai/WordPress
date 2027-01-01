@@ -44,17 +44,34 @@ final class Shared_Tour_Rate_Presentation_Binding_v1 {
   $locale=is_array($language)?($language['language_code']??''):'';
   return self::for_language((string)$locale,$mode);
  }
+ // Only public GET rendering after WordPress has resolved the request may reuse
+ // discovery. No persistent cache, admin/AJAX/REST/write-context reuse, or
+ // price/eligibility caching. Keep site and both language contexts isolated.
+ private static function render_memo_key(string $locale):?string {
+  if(($_SERVER['REQUEST_METHOD']??'')!=='GET'||is_admin()||wp_doing_ajax()
+     ||(defined('REST_REQUEST')&&REST_REQUEST)||!did_action('wp')||is_user_logged_in()
+     ||is_preview()||is_customize_preview())return null;
+  return serialize([get_current_blog_id(),$locale,(string)apply_filters('wpml_current_language',null)]);
+ }
  public static function for_language(string $locale,string $mode):?array {
   if(!in_array($mode,['grid','accordion'],true))return null;
+  static $memo=[];
+  $key=self::render_memo_key($locale);
+  if($key!==null&&array_key_exists($key,$memo))return $memo[$key][$mode];
   $ids=get_posts(['post_type'=>'elementor_library','post_status'=>'publish','fields'=>'ids','posts_per_page'=>-1,'suppress_filters'=>true,'meta_query'=>[['key'=>'_elementor_data','value'=>'tour_rates_accordion','compare'=>'LIKE']]]);
-  $matches=[];
+  $matches=['grid'=>[],'accordion'=>[]];
   foreach(array_unique(array_map('intval',$ids)) as $id){
    $lang=apply_filters('wpml_post_language_details',null,$id);
    if($locale!==''&&(!is_array($lang)||($lang['language_code']??'')!==$locale))continue;
    $binding=self::template($id);
-   if($binding!==null&&isset($binding['bindings'][$mode]))$matches[]=$binding['bindings'][$mode];
+   foreach(['grid','accordion'] as $view){
+    if($binding!==null&&isset($binding['bindings'][$view]))$matches[$view][]=$binding['bindings'][$view];
+   }
   }
-  return count($matches)===1?$matches[0]:null;
+  $resolved=[];
+  foreach($matches as $view=>$rows)$resolved[$view]=count($rows)===1?$rows[0]:null;
+  if($key!==null)$memo[$key]=$resolved;
+  return $resolved[$mode];
  }
  public static function matches_listing_query($query,string $locale):bool {
   if(!is_object($query)||($query->query_id??'')!=='tour_rates'||($query->query_type??'')!=='posts')return false;
@@ -69,15 +86,18 @@ final class Shared_Tour_Rate_Presentation_Binding_v1 {
 }
 }
 
-if (function_exists('wp_get_environment_type') && wp_get_environment_type()==='local'
- && defined('SHARED_PRODUCT_LAB_ONLY') && SHARED_PRODUCT_LAB_ONLY) {
+if (function_exists('wp_get_environment_type') && (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+ && defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED) {
 final class Shared_Product_Presentation_Context_v1 {
  public static function inspect(int $id): array {
   if (!class_exists('Shared_Product_Presentation_Compatibility_v1'))
    return ['ok'=>false,'code'=>'UNAVAILABLE'];
   $context=Shared_Product_Presentation_Compatibility_v1::context_for_tour($id);
   if (empty($context['ok'])) return $context;
-  $mode=get_post_meta($id,'tour_rates_display_style',true)==='Accordion'?'accordion':'grid';
+  $rate_view=class_exists('MAD4B_Tour_Rate_View_Inheritance_V1')
+   ? MAD4B_Tour_Rate_View_Inheritance_V1::resolve($id) : [];
+  $mode=in_array(($rate_view['style']??''),['accordion','grid'],true)
+   ? $rate_view['style'] : (get_post_meta($id,'tour_rates_display_style',true)==='Accordion'?'accordion':'grid');
   $binding=Shared_Tour_Rate_Presentation_Binding_v1::for_tour($id,$mode);
   if(empty($binding['ok']))return ['ok'=>false,'code'=>'BINDING_UNAVAILABLE'];
   return $context+['mode'=>$mode,'binding'=>$binding,
@@ -142,7 +162,7 @@ function shared_tour_presentation_scenario_v2(int $tour):array {
   ((class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::resolve($tour):
   new WP_Error('retail_source_unavailable'));
  $source=is_wp_error($quote)?'unavailable':(($quote['status']??'available')==='unavailable'?'unavailable':($quote['source']??'unavailable'));
- $scenario=$source==='simple'?'direct':($source==='tour-rates'?'rates':'inquiry');
+ $scenario=in_array($source,['simple','dynamic_cost_mapping'],true)?'direct':($source==='tour-rates'?'rates':'inquiry');
  $entry=class_exists('Shared_Tour_Pricing_Entry_v1')
   ?Shared_Tour_Pricing_Entry_v1::chosen($tour):[];
  if(($entry['resolved']??'')==='inquiry')$scenario='inquiry';
@@ -215,7 +235,7 @@ add_filter('do_shortcode_tag',static function($output,$tag){
  $tour=(int)$tour_post->ID;
  if(!$tour)return $output;
  $context=shared_tour_presentation_scenario_v2($tour);
- if(($context['scenario']??'')==='inquiry')
+ if(($context['scenario']??'')==='inquiry' || (trim((string)$output)==='' && get_post_status($tour)==='publish'))
   return '<p class="tour-price-inquiry">'.esc_html__('Price on request','woocommerce').'</p>';
  return $output;
 },25,2);

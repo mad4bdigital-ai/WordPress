@@ -667,6 +667,7 @@ final class MAD4B_SCP_Delegation_Mode {
         if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Not authorized.' );
         $current = self::selected_mode();
         echo '<div class="wrap"><h1>MCP Principal Mode</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
         echo '<p>Default: verified WordPress-user delegation. Independent NHI remains available for autonomous agents. Both modes preserve the existing exact-grant, approval, scope, tenant and write policy gates.</p>';
         $diagnostic = self::diagnostic_status();
         if ( is_array( $diagnostic ) ) {

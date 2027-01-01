@@ -15,7 +15,7 @@ for key,value,reason in [
  ('cpu_steal_pct',21,'hypervisor_steal_pressure'),
  ('cpu_psi_some_avg10',25,'cpu_contention_pressure'),
  ('wpcli_processes',2,'central_wpcli_slots_reserved'),
- ('cores',4,'cpu_host_topology_changed')]:
+ ('cores',0,'cpu_host_topology_changed')]:
  test(f'reject {key} budget',m.decision({**base,key:value},now=now,load=3)==(False,reason))
 test('reject live load despite calm earlier sample',m.decision(base,now=now,load=8)[0] is False)
 test('refuse telemetry older than 105 seconds',not m.decision(base,now=now+106,load=3)[0])

@@ -222,22 +222,6 @@
  * the visitor market/passport popover is closed. Preserve the admin bar layer. */
 
 
-/* Market Country v2.0: match the native Passport Country search list.
- * Keep MAD4B ISO country select/nonce form and WPML labels unchanged.
- * The results float over subsequent fields instead of pushing Passport down. */
-.elementor-location-header .header-context-controls.is-open .header-context-panel:has(.mad4b-country-search__results:not([hidden])) {
-  overflow: visible !important;
-}
-.elementor-location-header .header-context-panel .mad4b-country-search__results:not([hidden]) {
-  position: absolute !important;
-  top: calc(100% + 4px) !important;
-  inset-inline: 0 !important;
-  z-index: 2147483200 !important;
-  max-height: min(220px, 40vh) !important;
-  overflow-y: auto !important;
-  margin: 0 !important;
-  box-shadow: 0 8px 22px rgba(20,39,57,.18) !important;
-}
 /* Keep the popover within the viewport at RTL desktop/tablet breakpoints.
  * The separate fixed mobile popover owns its responsive inline position. */
 @media (min-width: 768px) {
@@ -421,4 +405,92 @@
   .elementor-location-header :is([data-mad4b-header-slot="primary_nav"]) nav.elementor-nav-menu--main {display:flex!important;width:auto!important;max-width:100%;}
 
   .elementor-location-header :is([data-mad4b-header-slot="primary_nav"]) .elementor-menu-toggle {display:none!important;}
+}
+
+/* MAD4B Brand Kit & Single-Layer Country Switcher (Central #60050 gate)
+ * Prevents dropdown/search results from overlapping Apply or adjacent fields. */
+.elementor-location-header .header-context-toggle{
+  border-color:var(--mad4b-border,#D9D1CA);
+  background:var(--mad4b-surface,#FFFFFF);
+  color:var(--e-global-color-primary,#102D40);
+}
+.elementor-location-header .header-context-toggle:hover{
+  border-color:var(--e-global-color-accent,#B48A46);
+}
+.elementor-location-header .header-context-toggle:focus-visible{
+  outline:2px solid var(--e-global-color-accent,#B48A46);
+  outline-offset:2px;
+}
+.elementor-location-header .header-context-controls .header-context-panel,
+.elementor-location-header .header-context-controls.is-open .header-context-panel:has(.mad4b-country-search__results:not([hidden])){
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
+  background:var(--mad4b-surface,#FFFFFF) !important;
+  color:var(--e-global-color-text,#102D40) !important;
+  box-shadow:0 12px 28px rgba(16,45,64,.12) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input{
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
+  background:var(--mad4b-surface,#FFFFFF) !important;
+  color:var(--e-global-color-text,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input:hover{
+  border-color:var(--e-global-color-accent,#B48A46) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input:focus-visible{
+  outline:2px solid var(--e-global-color-accent,#B48A46) !important;
+  outline-offset:1px !important;
+  border-color:var(--e-global-color-primary,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__results:not([hidden]){
+  position:relative !important;
+  top:auto !important;
+  inset-inline:auto !important;
+  z-index:auto !important;
+  max-height:min(200px,34vh) !important;
+  overflow-y:auto !important;
+  margin:6px 0 0 !important;
+  padding:4px !important;
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
+  border-radius:8px !important;
+  background:var(--mad4b-surface-muted,#F9F7F5) !important;
+  box-shadow:none !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__option{
+  color:var(--e-global-color-text,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__option:hover,
+.elementor-location-header .header-context-panel .mad4b-country-search__option[aria-selected="true"]{
+  background:var(--e-global-color-secondary,#204C50) !important;
+  color:var(--mad4b-surface,#FFFFFF) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__empty{
+  color:var(--e-global-color-text,#474035) !important;
+}
+
+.elementor-location-header .header-context-panel .mad4b-country-field{
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-width:0;
+}
+.elementor-location-header .header-context-panel .mad4b-country-field > .mad4b-country-search{
+  grid-column:1 / -1;
+}
+.elementor-location-header .header-context-panel select.mad4b-country-search__native{
+  position:absolute !important;
+  width:1px !important;
+  height:1px !important;
+  padding:0 !important;
+  margin:-1px !important;
+  overflow:hidden !important;
+  clip:rect(0 0 0 0) !important;
+  clip-path:inset(50%) !important;
+  white-space:nowrap !important;
+  border:0 !important;
+  pointer-events:none !important;
+  opacity:0 !important;
 }

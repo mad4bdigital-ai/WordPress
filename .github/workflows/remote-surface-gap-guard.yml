@@ -1,11 +1,6 @@
 name: Remote surface gap guard
 on:
-  pull_request:
-    paths:
-      - 'wp-content/plugins/**'
-      - 'tools/audit_remote_surface_gaps.py'
-      - 'tools/remote_surface_gaps_baseline.json'
-      - '.github/workflows/remote-surface-gap-guard.yml'
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches: [master]
 permissions:

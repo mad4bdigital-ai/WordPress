@@ -1,12 +1,6 @@
 name: Pricing capability audit
 on:
-  pull_request:
-    paths:
-      - 'wp-content/plugins/**'
-      - 'wp-content/mu-plugins/**'
-      - 'tools/audit_admin_pricing_capabilities.py'
-      - 'tests/test_admin_pricing_capability_contract.py'
-      - '.github/workflows/pricing-capability-audit.yml'
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches: [master]
 permissions:

@@ -43,6 +43,19 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
       ],
       "review_rationale": "Exact successor review extending the disposable WordPress admin-page smoke to mad4b-site-promotion (MAD4B_SCP_Site_Promotion_Admin::render); preserves all existing capability, nonce, malformed-input, and zero-outbound checks. Non-authorizing CI-only evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "prior_source_blob_sha": "d6a5a64827b9098e9e2343a6f241de87ad1979f1",
+      "source_blob_sha": "046e1721820d13f20ff24cdd8114080923a13213",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "review_rationale": "Exact successor review extending the disposable WordPress admin-page smoke to mad4b-scp-dynamic-enrichment (MAD4B_SCP_Dynamic_Enrichment_Rules::render_page); preserves all existing capability, nonce, malformed-input, and zero-outbound checks. Non-authorizing CI-only evidence."
     }
   ]
 }

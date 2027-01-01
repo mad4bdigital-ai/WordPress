@@ -429,6 +429,7 @@ final class MAD4B_SCP_Security_Forensics {
         $sections = array( 'Overview', 'File Integrity', 'Activity Audit', 'Plugin Guardian',
             'Threat Scanner', 'Incidents', 'Evidence Vault', 'Policies' );
         echo '<div class="wrap"><h1>MAD4B Security &amp; Forensics</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); }
         echo '<p><strong>Security posture: Not certified.</strong> Collection, independent witness and baseline approval are not configured.</p>';
         echo '<p>Read-only Foundation v1. Quarantine/apply and Production mutation are not available.</p>';
         echo '<nav class="nav-tab-wrapper" aria-label="Security Center sections">';

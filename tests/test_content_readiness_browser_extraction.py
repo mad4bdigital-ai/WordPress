@@ -99,6 +99,10 @@ APPROVED_CHANGES = [
 """, """                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
                 if($terms)$last_term_id=(int)end($terms)->term_id;
 """),
+    ("""        echo '<div class="wrap"><h1>Content Readiness &amp; Alerts</h1>';
+        if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) && method_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules', 'render_suite_nav' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE ); }
+        echo '<p>Source-backed issue ledger.""", """        echo '<div class="wrap"><h1>Content Readiness &amp; Alerts</h1>';
+        echo '<p>Source-backed issue ledger."""),
 ]
 def remove_approved_integrations(reconstructed):
     for current, baseline in APPROVED_CHANGES:
@@ -125,7 +129,7 @@ class Extraction(unittest.TestCase):
         self.assertNotEqual(reconstruct(facade,modified),original)
     def test_approved_integrations_are_exact_and_required(self):
         # The historical baseline is never silently advanced.
-        self.assertEqual(len(APPROVED_CHANGES), 18)
+        self.assertEqual(len(APPROVED_CHANGES), 19)
         for current, baseline in APPROVED_CHANGES:
             self.assertNotEqual(current, baseline)
             with self.assertRaises(AssertionError):

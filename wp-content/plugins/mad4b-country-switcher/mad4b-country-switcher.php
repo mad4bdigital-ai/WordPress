@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Country Switcher
  * Description: Site-approved country selector over MAD4B Market Profiles, WPML, WooCommerce and MaxMind. No pricing or language duplication.
- * Version: 0.1.4
+ * Version: 0.2.1
  * Requires Plugins: woocommerce, mad4b-site-control-plane
  * License: GPL-2.0-or-later
  * Text Domain: mad4b-country-switcher
@@ -12,12 +12,11 @@ final class MAD4B_Country_Switcher {
  const CONTRACT='mad4b.country-switcher.v1';
  const SESSION='mad4b_country_selected_v1';
  const COOKIE='mad4b_country_selected_v1';
- private static function available(){return class_exists('MAD4B_SCP_Switcher_Sources')&&MAD4B_SCP_Switcher_Sources::CONTRACT==='mad4b.switcher-sources.v1'&&class_exists('MAD4B_SCP_Market_Profiles');}
- private static function uuid(){return self::available()?MAD4B_SCP_Market_Profiles::site_uuid():'';}
+ private static function available(){return class_exists('MAD4B_SCP_Switcher_Sources')&&MAD4B_SCP_Switcher_Sources::CONTRACT==='mad4b.switcher-sources.v1';}
  private static function validated_record($a){
-  if(!is_array($a)||($a['contract']??'')!==self::CONTRACT||($a['site_uuid']??'')!==self::uuid())return '';
+  if(!is_array($a)||($a['contract']??'')!==self::CONTRACT)return '';
   $iso=MAD4B_SCP_Switcher_Sources::valid_country($a['country']??'');
-  return $iso&&isset(MAD4B_SCP_Switcher_Sources::market_countries()[$iso])?$iso:'';
+  return $iso&&isset(MAD4B_SCP_Switcher_Sources::countries()[$iso])?$iso:'';
  }
  public static function saved_country(){
   if(!self::available())return '';
@@ -29,7 +28,7 @@ final class MAD4B_Country_Switcher {
   return is_string($decoded)?self::validated_record(json_decode($decoded,true)):'';
  }
  public static function resolve($country,$language=''){
-  if(!self::available())return [];
+  if(!self::available()||!class_exists('MAD4B_SCP_Market_Profiles'))return [];
   return MAD4B_SCP_Switcher_Sources::approved_market($country,$language?:MAD4B_SCP_Switcher_Sources::current_language());
  }
  public static function context(){
@@ -45,8 +44,8 @@ final class MAD4B_Country_Switcher {
  public static function set_country($country){
   if(!self::available())return new WP_Error('mad4b_country_dependency','Missing MAD4B source');
   $iso=MAD4B_SCP_Switcher_Sources::valid_country($country);
-  if(!$iso||!isset(MAD4B_SCP_Switcher_Sources::market_countries()[$iso]))return new WP_Error('mad4b_country_unapproved','Country not targeted');
-  $record=['contract'=>self::CONTRACT,'site_uuid'=>self::uuid(),'country'=>$iso,'time'=>time()];
+  if(!$iso||!isset(MAD4B_SCP_Switcher_Sources::countries()[$iso]))return new WP_Error('mad4b_country_invalid','Invalid country');
+  $record=['contract'=>self::CONTRACT,'country'=>$iso,'time'=>time()];
   if(function_exists('WC')&&WC()->session){
    WC()->session->set(self::SESSION,$record);
    if(method_exists(WC()->session,'set_customer_session_cookie'))WC()->session->set_customer_session_cookie(true);
@@ -74,7 +73,7 @@ final class MAD4B_Country_Switcher {
  }
  public static function shortcode($atts=[]){
   if(!self::available())return '';
-  $countries=MAD4B_SCP_Switcher_Sources::market_countries();if(!$countries)return '';
+  $countries=MAD4B_SCP_Switcher_Sources::countries();if(!$countries)return '';
   $a=shortcode_atts(['label'=>'Country','class'=>''],$atts,'mad4b_country_switcher');
   $context=self::context();$current=$context['country'];$class=sanitize_html_class($a['class']);
   $out='<form class="mad4b-country-switcher '.esc_attr($class).'" method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
@@ -82,17 +81,15 @@ final class MAD4B_Country_Switcher {
   $out.='<label><span class="mad4b-switcher-label">'.esc_html($a['label']).'</span> '.MAD4B_SCP_Switcher_Sources::flag_html($current);
   $out.='<select name="market_country" required><option value="">'.esc_html__('Select country','mad4b-country-switcher').'</option>';
   foreach($countries as $iso=>$label){
-   $availability=self::resolve($iso);
-   $suffix=$availability?'':' (choose supported language)';
-   $out.='<option value="'.esc_attr($iso).'" '.selected($current,$iso,false).'>'.esc_html($label.$suffix).'</option>';
+   $out.='<option value="'.esc_attr($iso).'" '.selected($current,$iso,false).'>'.esc_html($label).'</option>';
   }
   $out.='</select></label><button type="submit">'.esc_html__('Apply','mad4b-country-switcher').'</button>';
   $out.='<span class="mad4b-country-market-status" role="status" aria-live="polite">';
   if($context['explicit']&&!$context['eligible_market'])$out.=esc_html__('Choose a supported language for this country.','mad4b-country-switcher');
   elseif($context['source']==='woo_maxmind_advisory')$out.=esc_html__('Suggested by location; please confirm.','mad4b-country-switcher');
   $out.='</span></form>';
-  wp_enqueue_style('mad4b-country-switcher',plugins_url('assets/switcher.css',__FILE__),[], '0.1.0');
-  wp_enqueue_script('mad4b-country-switcher',plugins_url('assets/switcher.js',__FILE__),[], '0.1.0',true);
+  wp_enqueue_style('mad4b-country-switcher',plugins_url('assets/switcher.css',__FILE__),[], '0.2.1');
+  wp_enqueue_script('mad4b-country-switcher',plugins_url('assets/switcher.js',__FILE__),[], '0.2.1',true);
   wp_add_inline_script('mad4b-country-switcher','window.mad4bCountryAjax='.wp_json_encode(admin_url('admin-ajax.php?action=mad4b_country_state')).';','before');
   return $out;
  }

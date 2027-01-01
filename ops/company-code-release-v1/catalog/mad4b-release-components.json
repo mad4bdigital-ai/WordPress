@@ -181,7 +181,8 @@
         "wp-content/plugins/mad4b-platform/modules/services/flight-scope-helper.php",
         "wp-content/plugins/mad4b-platform/modules/services/je-fix-missing-deps.php",
         "wp-content/plugins/mad4b-platform/modules/services/tripklik-mu-meta-admin-toolkit.php",
-        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-presentation-ui.php"
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-presentation-ui.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-general-search.php"
       ],
       "capabilities": [
         "native-presentation-module-owner"

@@ -114,7 +114,7 @@ final class MAD4B_Unified_Date_Intent_V1 {
             }
         }
         if (!$input) return ['status' => 'absent'];
-        $tourId=is_singular('tours-and-activities')?(int)get_queried_object_id():0;
+        $tourId=function_exists('mad4b_unified_date_current_tour_id_v1')?mad4b_unified_date_current_tour_id_v1():(is_singular('tours-and-activities')?(int)get_queried_object_id():0);
         $result = self::normalize($input,true,$tourId);
         return is_wp_error($result)
             ? ['status' => 'invalid', 'reason' => $result->get_error_code()]

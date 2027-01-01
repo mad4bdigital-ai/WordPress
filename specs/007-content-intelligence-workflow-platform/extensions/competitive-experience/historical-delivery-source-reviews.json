@@ -2437,6 +2437,40 @@
         "PLATFORM-01"
       ],
       "review_rationale": "Exact-source CI review of current feature-007-spec-ci.yml workflow blob in PR #1352."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py",
+      "source_blob_sha": "453c8849166ebc6dd83211571e2a991cdf9f356e",
+      "prior_source_blob_sha": "019b3b4fd58aa06095398ab7d50f50d6a7f59cc7",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "CI source review for numeric build and README markers only. Require the last reviewed blob reconstructed byte-for-byte, a forward release and both Git HEAD bootstrap versions. Preserve archive and verifier checks."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py",
+      "source_blob_sha": "1242aaa4c1dee5b978ab5d179ac0796caebc30e2",
+      "prior_source_blob_sha": "c5e6cd448add81c344e947e3b74cce640b89fc7d",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_competitive_evidence.py"
+      ],
+      "review_rationale": "G1 CI-only source review. Four raw line budgets now report advisory size warnings through tools/source_quality_guard.py. The graph, classifier, collector, conformance, prohibited call and PHP direct resource assertions remain intact. Verified in GitHub Actions job 164255060003."
     }
   ]
 }

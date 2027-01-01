@@ -44,6 +44,7 @@ final class MAD4B_Native_WP_UI_Inventory_V1 {
         if(!current_user_can('manage_options'))wp_die('Not authorized');
         $styles=wp_styles();
         echo '<div class="wrap" id="mad4b-wp-native-inventory"><h1>WordPress Native UI Inventory</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( 'mad4b-wp-native-ui-inventory' ); }
         echo '<p>Read-only catalogue from installed WordPress core. This is discovery, <strong>not a global admin skin</strong>. ';
         echo 'All original WordPress controls, save handlers, editor interactions and accessibility remain vendor-owned.</p>';
         echo '<p><strong>Core:</strong> '.esc_html(get_bloginfo('version')).

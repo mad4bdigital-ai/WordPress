@@ -73,6 +73,10 @@ final class MAD4B_Pricing_Booking_Date_Policy_V1 {
      * Cache is short-lived and invalidated by ordinary post/meta/term writes.
      */
     public static function coverage_html():string {
+        // JetEngine also assembles option schemas during front-end and REST bootstrap.
+        if (!is_admin() || wp_doing_ajax() || wp_doing_cron()
+            || (defined('REST_REQUEST') && REST_REQUEST)
+            || ($_GET['page'] ?? '') !== self::PAGE) return '';
         if(!current_user_can('edit_posts'))return '';
         $cacheKey='workspace_operating_coverage_v2';
         $cached=wp_cache_get($cacheKey,'mad4b_pricing_readiness');

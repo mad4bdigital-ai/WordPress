@@ -32,6 +32,16 @@ if ($mad4b_commerce_runtime) {
  require_once __DIR__.'/tour-rate-language-policy.php';
 }
 if (!$mad4b_commerce_runtime && !$mad4b_presentation_runtime) return;
+if (!function_exists('mad4b_shared_extra_effective_mode_v1')) {
+ function mad4b_shared_extra_effective_mode_v1(int $id):string {
+  $override=strtolower(trim(mad4b_shared_extra_locale_value_v1($id,'extra_options_display_mode')));
+  if($override==='carousel'||$override==='listing')return $override;
+  $lf=get_option('look-and-feel',[]);
+  $global=is_array($lf)?strtolower(trim((string)($lf['extra_options_display_mode_default']??''))):'';
+  if($global==='carousel'||$global==='listing')return $global;
+  return 'listing';
+ }
+}
 if(!function_exists('mad4b_shared_extra_tour_v1')){
  function mad4b_shared_extra_tour_v1():?WP_Post {
   $tour=function_exists('shared_presentation_primary_tour_post_v1')?shared_presentation_primary_tour_post_v1():null;
@@ -51,7 +61,7 @@ add_action('init',static function(){
 add_filter('body_class',static function($classes){
  $tour_post=mad4b_shared_extra_tour_v1();
  if(!($tour_post instanceof WP_Post))return $classes;
- $tour=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($tour,'extra_options_display_mode');
+ $tour=(int)$tour_post->ID;$mode=mad4b_shared_extra_effective_mode_v1($tour);
  $classes[]=$mode==='carousel'?'shared-extras-mode-carousel':'shared-extras-mode-listing';
  return $classes;
 });
@@ -93,7 +103,7 @@ add_filter('elementor/frontend/container/should_render',static function($render,
  if(!$listing&&!$carousel)return $render;
  $tour_post=mad4b_shared_extra_tour_v1();
  if(!($tour_post instanceof WP_Post))return $render;
- $id=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($id,'extra_options_display_mode');
+ $id=(int)$tour_post->ID;$mode=mad4b_shared_extra_effective_mode_v1($id);
  $selected=$mode==='carousel'?'carousel':'listing';
  if(($carousel&&$selected!=='carousel')||($listing&&$selected!=='listing'))return false;
  // Same availability principle as Tour Rates: the section is disabled without eligible extras.

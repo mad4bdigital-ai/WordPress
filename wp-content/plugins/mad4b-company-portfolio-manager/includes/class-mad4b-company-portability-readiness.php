@@ -189,6 +189,7 @@ final class MAD4B_Company_Portability_Readiness_V1 {
         $permission=self::permission();
         if(is_wp_error($permission))wp_die(esc_html($permission->get_error_message()),403);
         echo '<div class="wrap"><h1>Company Portability Readiness</h1>';
+        if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-portability-readiness' ); }
         echo '<p><strong>Read-only evidence.</strong> Hub commercial content ownership, typed export coverage, local runtime proof and grant revocation must all be verified before Detach or Rejoin.</p>';
         echo '<table class="widefat striped"><thead><tr><th>Company</th><th>Membership</th><th>Hub targets</th><th>Company content records</th><th>Market plan</th><th>Blocking gates</th></tr></thead><tbody>';
         foreach(MAD4B_Company_Service_Catalog_V1::companies() as $code){

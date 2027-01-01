@@ -277,6 +277,7 @@ final class MAD4B_SCP_Direct_Profile {
         if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Administrator required.' );
         $state = self::state();
         echo '<div class="wrap"><h1>MCP Access Profile</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE ); }
         echo '<p>Direct allows ordinary authenticated WordPress post reads/writes without MAD4B approval tickets. OAuth and WordPress user permissions remain required.</p>';
         echo '<p><strong>Current mode:</strong> ' . esc_html( $state['mode'] )
             . ' | <strong>Source:</strong> ' . esc_html( $state['source'] )

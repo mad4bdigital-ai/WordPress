@@ -476,7 +476,10 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         self::policy_option_saved($name,null,null);
     }
     public static function pricing_meta_changed($meta_id,$post_id,$key): void {
-        $type=get_post_type((int)$post_id);
+        $pid=(int)$post_id;
+        if (get_post_status($pid)!=='publish')
+            return;
+        $type=get_post_type($pid);
         if (!in_array($type,['tours-and-activities','tour-rates','properties','property-rates','transport-rates','units'],true))
             return;
         if (!preg_match('/(?:price|rate|amount|date|season|occupancy|available|availab|stop_sale|discount|market|currency|program|package|group|adult|child|infant|tax|tour_mode|stay|accommodation|property|hotel|ship|unit|room|cabin|board|meal|supplier|stage|nights)/i',(string)$key))
@@ -484,8 +487,19 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         self::$pending_change_events['priced_product_meta']=true;
     }
     public static function priced_post_changed($post_id,$post=null,$update=false): void {
-        if (wp_is_post_revision((int)$post_id)||wp_is_post_autosave((int)$post_id))return;
-        if (!in_array(get_post_type((int)$post_id),[
+        $pid=(int)$post_id;
+        if (wp_is_post_revision($pid)||wp_is_post_autosave($pid))return;
+        if (get_post_status($pid)!=='publish')return;
+        if (!in_array(get_post_type($pid),[
+            'tours-and-activities','tour-rates','properties','property-rates','transport-rates','units'
+        ],true))return;
+        self::$pending_change_events['priced_product_save']=true;
+    }
+    public static function priced_post_transitioned($new_status,$old_status,$post): void {
+        if (!$post || !isset($post->ID, $post->post_type))return;
+        if ($new_status==='publish' && $old_status==='publish')return;
+        if ($new_status!=='publish' && $old_status!=='publish')return;
+        if (!in_array((string)$post->post_type,[
             'tours-and-activities','tour-rates','properties','property-rates','transport-rates','units'
         ],true))return;
         self::$pending_change_events['priced_product_save']=true;
@@ -526,6 +540,7 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         foreach (['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
             add_action($hook,[self::class,'pricing_meta_changed'],35,3);
         add_action('save_post',[self::class,'priced_post_changed'],35,3);
+        add_action('transition_post_status',[self::class,'priced_post_transitioned'],35,3);
         foreach (['created_term','edited_term','delete_term'] as $hook)
             add_action($hook,[self::class,'pricing_term_changed'],35,3);
         add_action('shutdown',[self::class,'flush_invalidation_signal'],PHP_INT_MAX);

@@ -57,7 +57,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
             'url'=>admin_url('admin.php?page=mad4b-pricing-workspace')];
     }
     private static function library_route(): ?array {
-        // Wayfatours redirects the Native Preset Library to a missing-provider
+        // Some tenant sites redirect the Native Preset Library to a missing-provider
         // notice when financial inheritance is absent. Never publish a
         // misleading shortcut to that URL.
         if(function_exists('shared_product_financial_override')
@@ -169,6 +169,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
     public static function page(): void {
         if(!self::permitted())wp_die('Forbidden');
         echo '<div class="wrap mad4b-pricing-lab-page"><h1>MAD4B Pricing Lab</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( 'mad4b-pricing-lab' ); }
         echo '<p>Design a group, compare published prices, save a versioned Draft and stage disabled Booking Experience assignments for review. Nothing here directly alters Tour Rate prices or activates checkout rules.</p>';
         if(current_user_can('manage_options')){
             echo '<p><a class="button button-secondary" href="#mad4b-pricing-lab-quote-testing">Open Quote Testing · Tour / Accommodation</a></p>';

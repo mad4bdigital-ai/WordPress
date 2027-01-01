@@ -48,7 +48,7 @@ add_filter( 'jet-engine/dynamic-functions/functions-list', function( $functions 
 			'show_time' => array(
 				'label'   => __( 'Show Day Time', 'textdomain' ),
 				'type'    => 'switcher',
-				'default' => false,
+				'default' => true,
 			),
 			'show_dates' => array(
 				'label'   => __( 'Show Date Range', 'textdomain' ),
@@ -276,6 +276,9 @@ function tk_tour_rates_dynamic_function_cb( $func_data ) {
 
 	$separator    = isset( $settings['separator'] ) ? $settings['separator'] : ' | ';
 	$date_format  = isset( $settings['date_format'] ) ? $settings['date_format'] : 'd M Y';
+		if ( ! array_key_exists( 'show_time', $settings ) ) {
+			$settings['show_time'] = 'yes';
+		}
 	$price_prefix = isset( $settings['price_prefix'] ) ? (string)$settings['price_prefix'] : 'From ';
 	if(trim($price_prefix)==='From')$price_prefix=tk_trdf_rate_ui_label('from');
 
@@ -287,6 +290,9 @@ function tk_tour_rates_dynamic_function_cb( $func_data ) {
 	$trusted = class_exists('MAD4B_Rate_Departure_Details_V1')
 		&& MAD4B_Rate_Departure_Details_V1::is_enabled( $post_id );
 	$route = $trusted ? MAD4B_Rate_Departure_Details_V1::origin( $post_id ) : '';
+		if ( $trusted && '' === $route ) {
+			$route = tk_trdf_get_term_name( get_post_meta( $post_id, 'related_origin_destination_term_id', true ) );
+		}
 	$day   = $trusted ? MAD4B_Rate_Departure_Details_V1::actual_day_time( $post_id, 'day' ) : '';
 	$time  = $trusted ? MAD4B_Rate_Departure_Details_V1::actual_day_time( $post_id, 'time' ) : '';
 
@@ -311,7 +317,8 @@ function tk_tour_rates_dynamic_function_cb( $func_data ) {
 	}
 
 
-	if ( ! empty( $settings['show_program'] ) && $program ) {
+		$show_program_eff = ! empty( $settings['show_program'] ) || ( $trusted && ( $day || $time || $route ) );
+		if ( $show_program_eff && $program ) {
 		$parts[] = $program;
 	}
 
@@ -319,17 +326,28 @@ function tk_tour_rates_dynamic_function_cb( $func_data ) {
 		$parts[] = $package;
 	}
 
-	if ( ! empty( $settings['show_route'] ) && $route ) {
-		$parts[] = $route;
-	}
-
-	if ( ! empty( $settings['show_day'] ) && $day ) {
-		$parts[] = $day;
-	}
-
-	if ( ! empty( $settings['show_time'] ) && $time ) {
-		$parts[] = $time;
-	}
+		$schedule_parts = array();
+		if ( ! empty( $settings['show_day'] ) && $day ) {
+			$schedule_parts[] = $day;
+		}
+		if ( ! empty( $settings['show_time'] ) && $time ) {
+			$schedule_parts[] = $time;
+		}
+		if ( ! empty( $settings['show_route'] ) && $route ) {
+			$lang = strtolower( substr( (string) apply_filters( 'wpml_current_language', 'en' ), 0, 2 ) );
+			$origin_prefixes = array(
+				'ar' => 'من ',
+				'fr' => 'Depuis ',
+				'de' => 'Ab ',
+				'es' => 'Desde ',
+				'it' => 'Da ',
+			);
+			$origin_prefix = isset( $origin_prefixes[ $lang ] ) ? $origin_prefixes[ $lang ] : 'From ';
+			$schedule_parts[] = $origin_prefix . $route;
+		}
+		if ( ! empty( $schedule_parts ) ) {
+			$parts[] = implode( ' · ', $schedule_parts );
+		}
 
 	if ( ! empty( $settings['show_dates'] ) && $date_range ) {
 		$parts[] = $date_range;

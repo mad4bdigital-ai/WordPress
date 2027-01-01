@@ -61,7 +61,7 @@ final class MAD4B_SCP_Market_Context {
   }
   if(!is_array($s)||($s['contract']??'')!==self::CONTRACT)return '';
   $id=sanitize_key((string)($s['profile_id']??''));$r=$id?MAD4B_SCP_Market_Profiles::approved($id):[];
-  if(!$r||($s['site_uuid']??'')!==$r['site_uuid']||($s['revision']??null)!==$r['revision'])return '';
+  if(!$r||($s['revision']??null)!==$r['revision'])return '';
   return $id;
  }
  /** Pure decision, with explicit profile permission checked again for every request. */

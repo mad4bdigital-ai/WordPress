@@ -122,14 +122,21 @@ if over_limit and not grandfathered:
         pats=row.get("path_globs") or []
         if not isinstance(pats,list) or not pats:
             raise SystemExit("CHANGE_SLICE_PATHS_MISSING")
-        for p in changed:
-            if any(fnmatch.fnmatch(p,pat) for pat in pats):
-                matches[p].append(row.get("id"))
-        owned=[p for p in changed if row.get("id") in matches[p]]
+        # Most entries are literal paths. Intersect those once and only
+        # scan the delta for real patterns. One slice can match a path twice.
+        owned=matches.keys() & set(pats)
+        for pat in pats:
+            if any(token in pat for token in "*?["):
+                owned.update(fnmatch.filter(changed,pat))
+        for p in owned:
+            matches[p].append(row.get("id"))
         if len(owned)>int(slice_policy["max_files_per_slice"]):
             raise SystemExit(f"CHANGE_SLICE_TOO_LARGE:{row.get('id')}:{len(owned)}")
     bad=[p for p,v in matches.items() if len(v)!=1]
     if bad:
+        for path in sorted(bad):
+            print("CHANGE_SLICE_CONFLICT" if matches[path] else "CHANGE_SLICE_UNOWNED",
+                  json.dumps({"path":path,"owners":matches[path]}))
         raise SystemExit("CHANGE_SLICE_OWNERSHIP_INVALID:"+",".join(bad[:20]))
 
 graph={

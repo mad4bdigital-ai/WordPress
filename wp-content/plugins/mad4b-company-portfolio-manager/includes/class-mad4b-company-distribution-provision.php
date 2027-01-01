@@ -146,6 +146,7 @@ final class MAD4B_Company_Distribution_Provision_V1 {
     public static function screen(): void {
         if (!current_user_can('manage_options'))wp_die('Not authorized',403);
         echo '<div class="wrap"><h1>MAD4B · Company Distribution & Marketplaces</h1>';
+        if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-distribution' ); }
         echo '<p>Inherited channel definitions and company-specific onboarding. API credentials are encrypted locally using company WordPress site keys; no external Vault is needed. Central plans never copy provider secrets or accounts.</p>';
         echo '<table class="widefat striped"><thead><tr><th>Company</th><th>Site UUID</th><th>Provision</th><th>Channels</th><th>External delivery</th></tr></thead><tbody>';
         foreach((array)get_option(self::STORE,[]) as $company=>$row){

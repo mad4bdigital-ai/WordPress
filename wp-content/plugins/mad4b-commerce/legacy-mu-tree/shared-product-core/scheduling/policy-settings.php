@@ -57,9 +57,12 @@ final class Shared_Product_Schedule_Policy {
      $active=(string)apply_filters('wpml_current_language','');
      $default=(string)apply_filters('wpml_default_language','en');
      $switch=$active!==''&&$default!==''&&$active!==$default;
-     if($switch)do_action('wpml_switch_language',$default);
+     // Internal taxonomy lookup must never change the visitor's WPML cookie.
+     $wpml=$GLOBALS['sitepress']??null;
+     $localSwitch=$switch && is_callable([$wpml,'switch_lang']);
+     if($localSwitch)$wpml->switch_lang($default,false);
      try {$other=get_term((int)$ref,$tax);}
-     finally {if($switch)do_action('wpml_switch_language',$active);}
+     finally {if($localSwitch)$wpml->switch_lang($active,false);}
      if($other instanceof WP_Term)$mapped=$other;
     }
    }

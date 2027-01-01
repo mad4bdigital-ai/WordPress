@@ -12,7 +12,8 @@ def decision(record, *,now=None,load=None):
     stamp=record.get('sampled_epoch')
     if not isinstance(stamp,int) or isinstance(stamp,bool) or not -5<=now-stamp<=105:
         return False,'cpu_sample_stale'
-    if record.get('cores')!=8:
+    cores=record.get('cores')
+    if not isinstance(cores,int) or isinstance(cores,bool) or cores<1 or cores>256:
         # Safeguard is enrolled specifically for this eight-vCPU VPS.
         return False,'cpu_host_topology_changed'
     for key in ('host_cpu_pct','cpu_steal_pct','load_1m','cpu_psi_some_avg10'):

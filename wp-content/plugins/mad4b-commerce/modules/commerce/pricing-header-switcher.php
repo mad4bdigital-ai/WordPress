@@ -1,5 +1,8 @@
 <?php
-/** Plugin Name: Responsive Currency Header Switcher (Lab) */
+/**
+ * Plugin Name: Responsive Currency Header Switcher (Lab)
+ * Version: 1.1.0
+ */
 if (!defined('ABSPATH') || !((defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true) || (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true))) {
     return;
 }
@@ -39,15 +42,39 @@ add_action('wp_enqueue_scripts', static function () {
     wp_register_script('pricing-header-currency-js', false, [], null, true);
     wp_enqueue_script('pricing-header-currency-js');
     $js = <<<'JS'
-document.addEventListener('change', function (event) {
-    const select = event.target.closest('.pricing-currency-select');
-    if (!select || select.dataset.fxDegraded === '1') return;
-    const currency = select.value;
-    if (!/^(USD|EUR|EGP|GBP)$/.test(currency)) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set('wcmlc', currency);
-    window.location.assign(url.toString());
-});
+(function () {
+    function syncCurrencyFromCookie() {
+        var match = document.cookie.match(/(?:^|;\s*)wcml_client_currency=([A-Z]{3})(?:;|$)/);
+        if (!match) return;
+        var code = match[1];
+        document.querySelectorAll('.pricing-currency-select').forEach(function (select) {
+            if (select.dataset.fxDegraded === '1') return;
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === code && !select.options[i].disabled) {
+                    if (select.value !== code) {
+                        select.value = code;
+                        select.setAttribute('data-mad4b-hydrated', 'cookie');
+                    }
+                    break;
+                }
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncCurrencyFromCookie, { once: true });
+    } else {
+        syncCurrencyFromCookie();
+    }
+    document.addEventListener('change', function (event) {
+        var select = event.target.closest('.pricing-currency-select');
+        if (!select || select.dataset.fxDegraded === '1') return;
+        var currency = select.value;
+        if (!/^[A-Z]{3}$/.test(currency)) return;
+        var url = new URL(window.location.href);
+        url.searchParams.set('wcmlc', currency);
+        window.location.assign(url.toString());
+    });
+})();
 JS;
     wp_add_inline_script('pricing-header-currency-js', $js);
     wp_register_style('pricing-header-currency', false, [], null);

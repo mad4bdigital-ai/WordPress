@@ -107,7 +107,7 @@ $GLOBALS['presentation_test_error'] = 'WordPress database failed';
 $dbfail=$c::discover();
 p_check($dbfail['complete']===false && $dbfail['reason']==='template_inventory_unavailable',
  'Unavailable database inventory is not an empty, complete scan');
-p_check($GLOBALS['presentation_test_writes']===0 && $GLOBALS['presentation_test_reads']===5,
+p_check($GLOBALS['presentation_test_writes']===0 && $GLOBALS['presentation_test_reads']===6,
  'Native audit may read only; no template, plugin, cache or authorization mutation');
 $GLOBALS['presentation_test_error']='';
 $GLOBALS['presentation_test_rows']=[];

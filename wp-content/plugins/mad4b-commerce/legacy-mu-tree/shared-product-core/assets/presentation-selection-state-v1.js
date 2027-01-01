@@ -176,13 +176,23 @@
   const d=event.detail||{};if(!owns(d)||!d.choices||typeof d.choices!=='object'||Array.isArray(d.choices))return;
   let changed=false;for(const [key,value]of Object.entries(d.choices)){if(!fields.has(key)||!(value===''||id(value)))continue;const v=value===''?'':String(value);if((visual[key]??'')===v)continue;v?visual[key]=v:delete visual[key];changed=true;}if(changed)notify('visual','shared-booking-choice-state');
  });
- document.addEventListener('jet-filter-content-rendered',()=>document.dispatchEvent(new CustomEvent('shared-presentation-rehydration-requested',{detail:{tourId,schemaVersion:'1.0.0',snapshot:serialize(),readOnly:true}})));
+ let _rehydrating=false;
+ const emitRehydration=()=>{
+  if(_rehydrating)return;
+  _rehydrating=true;
+  requestAnimationFrame(()=>{
+   _rehydrating=false;
+   document.dispatchEvent(new CustomEvent('shared-presentation-rehydration-requested',{detail:{tourId,schemaVersion:'1.0.0',snapshot:serialize(),readOnly:true}}));
+  });
+ };
+ document.addEventListener('jet-filter-content-rendered',emitRehydration);
+ if(window.jQuery)window.jQuery(document).on('jet-filter-content-rendered.mad4bSelState',emitRehydration);
  window.SharedPresentationSelectionV1=Object.freeze({version:'1.0.0',getSnapshot:serialize});
  // Original Elementor Tour Hero stars view, projected from the existing Rate selection.
  // Only published Rate->Property classifications authorized by the server are shown.
  const starMatrix=window.SharedPresentationPropertyStarClassificationV1;
  if(starMatrix&&Number(starMatrix.tourId)===tourId&&starMatrix.rates&&typeof starMatrix.rates==='object'){
-  const heroSelector='.elementor-24780 .elementor-element-19c79e4, .elementor-33711 .elementor-element-19c79e4';
+  const heroSelector='.mad4b-booking-hero';
   const starAttr='data-mad4b-property-star';
   const number=v=>/^[1-7]$/.test(String(v??''))?Number(v):0;
   const rateClass=()=>{
@@ -252,10 +262,10 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleStars,{once:true});
   else scheduleStars();
   // JetEngine/Elementor may render a lazily loaded original stars widget.
-  const scope=document.querySelector('.elementor-24780,.elementor-33711');
+  const scope=document.querySelector('.mad4b-booking-hero');
   if(scope)new MutationObserver(records=>{
    if(records.some(x=>[...x.addedNodes].some(n=>n.nodeType===1&&
-     (n.matches?.('.elementor-element-19c79e4')||n.querySelector?.('.elementor-element-19c79e4')))))
+     (n.matches?.('.mad4b-booking-hero')||n.querySelector?.('.mad4b-booking-hero')))))
      scheduleStars();
   }).observe(scope,{childList:true,subtree:true});
  }

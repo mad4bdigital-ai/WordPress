@@ -29,7 +29,7 @@ add_action('wp_head',static function(){
 :where(#tour_rates,#tour_rates_accordion) .rate-select-actions{padding-inline:.375rem}
 :where(#tour_rates_accordion) .rate-select-actions{padding-inline:0;margin-block:.75rem .375rem;justify-content:flex-start}
 @media (hover:hover) and (pointer:fine){
-:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:0;visibility:hidden;transform:translateY(.25rem);pointer-events:none}
+:where(#tour_rates,#tour_rates_accordion) .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview{opacity:1;visibility:visible;transform:none;pointer-events:auto}
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates,#tour_rates_accordion) .jet-listing-grid__item:focus-within .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
 :where(#tour_rates_accordion) .jet-toggle:hover .rate-select-actions:not([data-selected="true"]) .rate-choose-rate-for-preview,
@@ -203,3 +203,57 @@ add_action('wp_enqueue_scripts', static function(): void {
     wp_enqueue_script('mad4b-source-rate-actions', $url, [],
         (string) filemtime($path), true);
 }, 99);
+
+
+// Preserve Elementor's authored card, moving only the existing select widget
+// after its dates at runtime (also after JetSmartFilters re-renders).
+add_action('wp_footer',static function(){
+ if(!is_singular('tours-and-activities'))return;
+ ?>
+<script id="rate-actions-position-by-dates-rev84">
+(()=>{'use strict';
+ // Visual selection state follows the shared Tour selection broker even on
+ // pages without the old Booking Preview module. No Rate is generated here.
+ const syncState=()=>{
+  const selected=String(window.SharedPresentationSelectionV1?.getSnapshot?.().selectedRateId||'');
+  document.querySelectorAll(':where(#tour_rates,#tour_rates_accordion) .tour-native-package-tier .rate-select-actions').forEach(group=>{
+   const isSelected=selected!==''&&selected===group.dataset.rateActions;
+   group.dataset.selected=String(isSelected);
+   const choose=group.querySelector('[data-rate-booking-rate-id]');
+   const remove=group.querySelector('[data-rate-remove-rate-id]');
+   if(choose){choose.hidden=isSelected;choose.setAttribute('aria-pressed',String(isSelected));}
+   if(remove)remove.hidden=!isSelected;
+  });
+ };
+ const arrange=()=>{
+  document.querySelectorAll(':where(#tour_rates,#tour_rates_accordion) .tour-native-package-tier').forEach(card=>{
+   const owned=selector=>Array.from(card.querySelectorAll(selector))
+    .filter(node=>node.closest('.tour-native-package-tier')===card);
+   const dates=owned('.tour-rate-period-row'),actions=owned('.tour-rate-native-actions');
+   if(dates.length!==1||actions.length!==1)return;
+   const dateRow=dates[0],widget=actions[0];
+   if(!dateRow.parentElement||dateRow.contains(widget)||widget.contains(dateRow))return;
+   if(widget.previousElementSibling!==dateRow){
+    dateRow.insertAdjacentElement('afterend',widget);
+   }
+   widget.classList.add('rate-positioned-by-date');
+  });
+  syncState();
+ };
+ let queued=false;
+ const schedule=()=>{
+  if(queued)return;
+  queued=true;
+  requestAnimationFrame(()=>{queued=false;arrange();});
+ };
+ arrange();
+ new MutationObserver(records=>{
+  if(records.some(r=>r.addedNodes.length))schedule();
+ }).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('jet-filter-content-rendered',schedule);
+ document.addEventListener('shared-presentation-selection-changed',syncState);
+ document.addEventListener('shared-presentation-rehydration-requested',schedule);
+ window.addEventListener('load',schedule,{once:true});
+})();
+</script>
+<?php },60);

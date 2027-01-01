@@ -1,0 +1,25 @@
+{
+  "contract": "mad4b.journey-css-semantic-classes-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+  "prior_source_blob_sha": "72c256a4f24083f61df6cf49f86461561cd63632",
+  "prior_source_review": "docs/release-coverage/pr1353-tour-highlights-css-static-related-editor-successor-20261231.json",
+  "prior_source_review_sha256": "647c2cd0b9af9e7cb7c75761e486ca88344ac96bff735cf9f3888c812af837f9",
+  "current_source_blob_sha": "94978f6cedf72d0656500943b6f5800c656d6f99",
+  "current_source_sha256": "9531d291e050d9dae62e838e250b7e878a122bf60541639d599f88a5a6fdfa54",
+  "current_source_bytes": 33923,
+  "successor_source_commit": "b178890746ebc43a7af3309b42d227cb8bbfaa8c",
+  "authorizing": false,
+  "production_authorized": false,
+  "live_evidence_required": true,
+  "regression_tests": [
+    "tests/test_tour_highlights_css_semantic_slots.py",
+    "tests/test_tour_highlights_source_delta.py"
+  ],
+  "semantic_class_replacements": {
+    ".elementor-element-d90c3d1": ".mad4b-tour-highlights",
+    ".elementor-element-975121c": ".mad4b-journey-summary",
+    ".elementor-element-6190bab": ".mad4b-journey-places",
+    ".elementor-element-9ff747a": ".mad4b-journey-story"
+  },
+  "review_summary": "Additive CI-only exact CSS successor from pr1353 static-related-editor review. Only change is replacing 4 legacy Elementor element IDs with semantic mad4b-* class names (commit b178890746); all layout rules remain unchanged. No Production authority granted."
+}

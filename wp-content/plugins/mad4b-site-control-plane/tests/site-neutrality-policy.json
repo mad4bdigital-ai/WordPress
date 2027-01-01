@@ -345,6 +345,12 @@
     "includes/integrations/class-mad4b-scp-elementor-bridge-compatibility.php"
   ],
   "reviewed_business_models": {
+    "includes/423-mad4b-translation-execution-governance.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
     "includes/adapters/class-mad4b-scp-chatbotx-governed-writes.php": {
       "models": [
         "tours-and-activities"
@@ -358,6 +364,12 @@
       "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     },
     "includes/adapters/class-mad4b-scp-chatbotx-write-preflight.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
+    },
+    "includes/class-mad4b-scp-admin-bar-page-context.php": {
       "models": [
         "tours-and-activities"
       ],
@@ -382,6 +394,19 @@
       ],
       "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     },
+    "includes/class-mad4b-scp-content-readiness-alerts.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "The original Content Readiness facade retains explicit reviewed tour-board UI/REST references after byte-preserved scan/reconciliation extraction. The existing tourism-domain integration is unchanged; Site Profile, original permissions and provider authority still govern execution. Not a global company model or tenant default."
+    },
+    "includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php": {
+      "models": [
+        "tour_type",
+        "tours-and-activities"
+      ],
+      "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
+    },
     "includes/class-mad4b-scp-firecrawl-provider.php": {
       "models": [
         "tours-and-activities"
@@ -393,6 +418,12 @@
         "tours-and-activities"
       ],
       "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
+    },
+    "includes/class-mad4b-scp-presentation-integrity.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "This exact file is the read-only first-party tourism presentation integrity diagnostic: its template resolver maps the normal tour template to the enrolled site's tours-and-activities CPT, with explicit unit/property alternatives. This is an intentionally bounded tourism component, not a global site-type default; no tenant URL, writes, permissions, or runtime authority are introduced. Other business-model literals remain unreviewed."
     },
     "includes/class-mad4b-scp-research-task-bridge.php": {
       "models": [
@@ -406,12 +437,6 @@
       ],
       "rationale": "This is the existing first-party Tour Highlights and Elementor/JetEngine Journey presentation only: it reads the enrolled site's native tours-and-activities CPT, company-scoped Destination eligibility and WPML terms. The literal identifies the intentionally bounded tourism component, not a generic plugin-wide business model or authority. No new write permission, tenant URL, host, or execution grant is introduced."
     },
-    "includes/class-mad4b-scp-presentation-integrity.php": {
-      "models": [
-        "tours-and-activities"
-      ],
-      "rationale": "This exact file is the read-only first-party tourism presentation integrity diagnostic: its template resolver maps the normal tour template to the enrolled site's tours-and-activities CPT, with explicit unit/property alternatives. This is an intentionally bounded tourism component, not a global site-type default; no tenant URL, writes, permissions, or runtime authority are introduced. Other business-model literals remain unreviewed."
-    },
     "includes/class-mad4b-scp-tour-highlights-v1.php": {
       "models": [
         "tours-and-activities"
@@ -424,29 +449,11 @@
       ],
       "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     },
-    "includes/trait-mad4b-scp-content-readiness-scanning.php": {
+    "includes/class-mad4b-scp-unit-media-parity-audit.php": {
       "models": [
         "tours-and-activities"
       ],
-      "rationale": "Reviewed byte-identical relocation from content-readiness-alerts.php (baseline source blob b06b328391319b18ace8e4118ee2e0e5b619eff6). Source parity test tests/test_content_readiness_trait_parity.py requires the unchanged original methods and bound facade. Explicit domain-specific tour alerts only; never a globally selected company CPT, tenant URL, permission or new authority."
-    },
-    "includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
-      "models": [
-        "tours-and-activities"
-      ],
-      "rationale": "Reviewed byte-identical relocation from content-readiness-alerts.php (baseline source blob b06b328391319b18ace8e4118ee2e0e5b619eff6). Source parity test tests/test_content_readiness_trait_parity.py requires the unchanged original methods and bound facade. Explicit domain-specific tour alerts only; never a globally selected company CPT, tenant URL, permission or new authority."
-    },
-    "includes/class-mad4b-scp-content-readiness-alerts.php": {
-      "models": [
-        "tours-and-activities"
-      ],
-      "rationale": "The original Content Readiness facade retains explicit reviewed tour-board UI/REST references after byte-preserved scan/reconciliation extraction. The existing tourism-domain integration is unchanged; Site Profile, original permissions and provider authority still govern execution. Not a global company model or tenant default."
-    },
-    "includes/423-mad4b-translation-execution-governance.php": {
-      "models": [
-        "tours-and-activities"
-      ],
-      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+      "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     },
     "includes/mad4b-company-adaptive-controls.php": {
       "models": [
@@ -471,6 +478,18 @@
         "tours-and-activities"
       ],
       "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "Reviewed byte-identical relocation from content-readiness-alerts.php (baseline source blob b06b328391319b18ace8e4118ee2e0e5b619eff6). Source parity test tests/test_content_readiness_trait_parity.py requires the unchanged original methods and bound facade. Explicit domain-specific tour alerts only; never a globally selected company CPT, tenant URL, permission or new authority."
+    },
+    "includes/trait-mad4b-scp-content-readiness-scanning.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "rationale": "Reviewed byte-identical relocation from content-readiness-alerts.php (baseline source blob b06b328391319b18ace8e4118ee2e0e5b619eff6). Source parity test tests/test_content_readiness_trait_parity.py requires the unchanged original methods and bound facade. Explicit domain-specific tour alerts only; never a globally selected company CPT, tenant URL, permission or new authority."
     }
   }
 }

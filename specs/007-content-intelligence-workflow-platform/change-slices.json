@@ -4,8 +4,8 @@
   "reviewed_base_sha": "e3e974a88c118b89d4da59f5bd4c3e0edf387948",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 633,
-  "changed_paths_sha256": "524a0beea67e39a93e55166c210caafe793311d6bf4a4a6c80e2201605987aa3",
+  "changed_file_count": 293,
+  "changed_paths_sha256": "2233058578b0f18ca3f1286fce237a5fa72a9081d16dac4ac2d0be1f548d9ef0",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -65,6 +65,7 @@
         "governance/production-readiness/capability-coverage.json",
         "specs/007-content-intelligence-workflow-platform/change-slices.json",
         "tools/readiness_test_execution.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py",
         "specs/007-content-intelligence-workflow-platform/implementation-closure.md",
         "specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json",
         "tests/test_feature007_capfab_parent_reconciliation.py",
@@ -115,6 +116,8 @@
       "revert_boundary": "Revert read-only market/season services with corresponding country fixtures; never change currency, nationality or live prices through a rollback.",
       "certification": "exact_head",
       "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-preferences.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/market-source-calendar-authority-hermetic.php"
       ]
@@ -8493,6 +8496,7 @@
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
       "certification": "exact_head",
       "path_globs": [
+        "wp-content/plugins/mad4b-country-switcher/assets/switcher.css",
         "wp-content/plugins/mad4b-country-switcher/mad4b-country-switcher.php",
         "wp-content/plugins/mad4b-country-switcher/readme.txt"
       ]
@@ -15687,8 +15691,8 @@
     },
     {
       "id": "feature007-g2-g7-delivery-evidence",
-      "semantic_unit": "Feature 007 G2–G7 delivery evidence manifests and exact CI ownership.",
-      "revert_boundary": "Revert only the G2–G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
+      "semantic_unit": "Feature 007 G2\u2013G7 delivery evidence manifests and exact CI ownership.",
+      "revert_boundary": "Revert only the G2\u2013G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
       "certification": "exact_head",
       "authorizing": false,
       "production_authorized": false,
@@ -15711,9 +15715,304 @@
       "path_globs": [
         "wp-content/plugins/mad4b-platform/tests/mobile-bottom-action-nav-visibility-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1353-booking-and-rate-presentation",
+      "semantic_unit": "Booking and rate presentation",
+      "revert_boundary": "Revert the listed booking and rate presentation changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/rate-actions-styles.php",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/rate-selection-actions.php",
+        "tests/wpml-booking-coverage.php",
+        "wp-content/mu-plugins/mad4b-extra-form6/style.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-grid-shapes.php"
+      ]
+    },
+    {
+      "id": "pr1353-cache-and-frontend-delivery-evidence",
+      "semantic_unit": "Cache and frontend delivery evidence",
+      "revert_boundary": "Revert the listed cache and frontend delivery evidence changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "docs/release-coverage/pr1353-cache-lifecycle-large-option-store-successor-20261231.json",
+        "docs/release-coverage/pr1353-origin-cache-gate-hardening-successor-20261231.json",
+        "docs/release-coverage/pr1353-tour-highlights-css-static-related-editor-successor-20261231.json",
+        "docs/release-coverage/pr1353-tour-highlights-related-group-helper-successor-20261231.json",
+        "ops/central-grid-cache-20261229/nginx.patch",
+        "ops/central-grid-cache-20261229/trusted-ingress.patch",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/company-browser-html-policy.php"
+      ]
+    },
+    {
+      "id": "pr1353-commerce-configurator-and-pricing-timeline",
+      "semantic_unit": "Commerce configurator and pricing timeline",
+      "revert_boundary": "Revert the listed commerce configurator and pricing timeline changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "docs/runtime/pricing-timeline-stakeholder-gap-matrix-20261229.json",
+        "docs/runtime/pricing-timeline-stakeholder-gap-matrix-20261229.md",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-component-dependency-matrix-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-widget-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php"
+      ]
+    },
+    {
+      "id": "pr1353-control-plane-presentation-and-administration",
+      "semantic_unit": "Control plane presentation and administration",
+      "revert_boundary": "Revert the listed control plane presentation and administration changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-frontend-admin-plugin-defer.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-assistant-operator-workspace.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-grid-policy.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-season-calendar.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-source-hub.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-jsf-css-guarantee.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-language-consistency-guard.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-experience.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php"
+      ]
+    },
+    {
+      "id": "pr1353-email-destination-discovery",
+      "semantic_unit": "Email destination discovery",
+      "revert_boundary": "Revert the listed email destination discovery changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/content/mad4b-email-destination-discovery-elementor.php",
+        "wp-content/plugins/mad4b-platform/modules/content/mad4b-email-destination-discovery-tags.php",
+        "wp-content/plugins/mad4b-platform/modules/content/mad4b-email-destination-discovery-v1.php"
+      ]
+    },
+    {
+      "id": "pr1353-enrichment-and-model-routing",
+      "semantic_unit": "Enrichment and model routing",
+      "revert_boundary": "Revert the listed enrichment and model routing changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-model-router.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-enrichment-rules.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-entity-label-enricher-v1.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-dynamic-enrichment-gate-policies-admin.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-dynamic-enrichment-rules-admin.php"
+      ]
+    },
+    {
+      "id": "pr1353-fleet-reconciliation-and-health",
+      "semantic_unit": "Fleet reconciliation and health",
+      "revert_boundary": "Revert the listed fleet reconciliation and health changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tools/fleet-runtime/README.md",
+        "tools/fleet-runtime/central_wpml_diagnostics.py",
+        "tools/fleet-runtime/clone_missing_wpml_refs_safe.py",
+        "tools/fleet-runtime/mad4b_cache_prewarm_v1.py",
+        "tools/fleet-runtime/mad4b_fleet_health_suite.py",
+        "tools/fleet-runtime/p1_live_audit.py",
+        "tools/fleet-runtime/reconcile_closed_loop_v1.py",
+        "tools/fleet-runtime/reconcile_locale_refs_safe.py",
+        "tools/fleet-runtime/reconcile_recursive_template_graph_v1.py",
+        "tools/fleet-runtime/reconciliation_post_apply_guards.py",
+        "tools/fleet-runtime/tenant_ux_compliance_reconcile_v1.py",
+        "tools/fleet-runtime/test_mad4b_fleet_health_suite.py",
+        "tools/fleet-runtime/test_reconcile_closed_loop_v1.py",
+        "tools/fleet-runtime/test_reconciliation_post_apply_guards.py",
+        "tools/fleet-runtime/test_tenant_ux_compliance_reconcile_v1.py"
+      ]
+    },
+    {
+      "id": "pr1353-host-and-provider-lifecycle",
+      "semantic_unit": "Host and provider lifecycle",
+      "revert_boundary": "Revert the listed host and provider lifecycle changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-host-v3-root-trust.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/000-mad4b-portable-tenant-loader.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/425-mad4b-original305-remote-handoff.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/430-mad4b-host-authority-human-ui.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-admin-ui.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-external-providers.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g6-acceptance.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-security-forensics.php"
+      ]
+    },
+    {
+      "id": "pr1353-native-package-pricing-and-cruise-schedules",
+      "semantic_unit": "Native package pricing and cruise schedules",
+      "revert_boundary": "Revert the listed native package pricing and cruise schedules changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/assets/ff6-extension-bridge-v1.js",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-automation-policy-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-completeness-gates-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-component-rollup-mode-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-rate-generator-ops-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-rate-generator-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-runs-resolver-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-entity-policy-registry-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-ff6-rate-context-bridge-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-intelligence-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-gates-workspace-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-guide-service-composition-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-notes-dynamic-sync-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-reactive-rate-cascade-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-role-gated-staff-notes-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-season-policy-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-self-discovery-enrichment-queue-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-architecture-policy-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-rate-field-scoping-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unit-tier-pricing-bridge-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-web-enrichment-fetcher-v1.php"
+      ]
+    },
+    {
+      "id": "pr1353-repository-checks-and-capability-inventory",
+      "semantic_unit": "Repository checks and capability inventory",
+      "revert_boundary": "Revert the listed repository checks and capability inventory changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-admin-performance.yml",
+        ".gitignore",
+        "tools/capabilities-manifest.json",
+        "tools/check_capability_blob_drift.py",
+        "tools/generate_capabilities_manifest.py",
+        "tools/pre_push_ci_guard.py",
+        "tools/source_quality_guard.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+      ]
+    },
+    {
+      "id": "pr1353-scheduled-infrastructure-operations",
+      "semantic_unit": "Scheduled infrastructure operations",
+      "revert_boundary": "Revert the listed scheduled infrastructure operations changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tools/ops-runtime/README.md",
+        "tools/ops-runtime/alerts/mad4b-alert-dispatcher-v2.py",
+        "tools/ops-runtime/backup/mad4b-backup-freshness.py",
+        "tools/ops-runtime/backup/mad4b-redis-backup-v1.2.sh",
+        "tools/ops-runtime/bin/mad4b-cleanup-preflight",
+        "tools/ops-runtime/bin/mad4b-php-batch-lint",
+        "tools/ops-runtime/cloud-cron/action_scheduler_backlog.py",
+        "tools/ops-runtime/cloud-cron/collect_health.py",
+        "tools/ops-runtime/cloud-cron/delivery_summary.py",
+        "tools/ops-runtime/cloud-cron/dispatch.py",
+        "tools/ops-runtime/cloud-cron/observation_report.py",
+        "tools/ops-runtime/cloud-cron/test_dispatch.py"
+      ]
+    },
+    {
+      "id": "pr1353-tour-orchestration-skill-and-seed",
+      "semantic_unit": "Tour orchestration skill and seed",
+      "revert_boundary": "Revert the listed tour orchestration skill and seed changes together and rerun their affected checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "plugins/mad4b-wordpress/skills/tour-orchestrate-lifecycle/SKILL.md",
+        "wp-content/plugins/mad4b-site-control-plane/skill-seeds/tour-orchestrate-lifecycle/SKILL.md"
+      ]
+    },
+    {
+      "id": "pr1353-ci-gate-groups",
+      "semantic_unit": "Exact-head CI qualification and grouped guard execution",
+      "revert_boundary": "Revert the PR trigger migration, routing tests and gate reports together. Preserve independent release and boundary checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-mcp-skills-coverage.yml",
+        ".github/workflows/mad4b-static-guards.yml",
+        ".github/workflows/site-uuid-federation-boundary-guard.yml",
+        ".github/workflows/slider-css-overflow-guard.yml",
+        "scripts/ci/check-widget-dynamic-hierarchy-guard.py",
+        "tools/capture_exact_head_action_jobs.py",
+        "tools/ci_gate_groups.py",
+        "tools/ci_qualification_plan.py",
+        "tools/ci_static_guards.py",
+        "tools/ci_verdict_observation.py",
+        "tools/test_ci_gate_groups.py"
+      ]
+    },
+    {
+      "id": "pr1354-unified-unit-qv-audit-adminbar-and-mu-portability",
+      "semantic_unit": "PR #1354 semantic-class portability across MU plugins, unit quickview, critical CSS, admin-bar page context, unit media parity audit, and successor proof",
+      "revert_boundary": "Revert the listed PR #1354 semantic-class portability, admin-bar context, unit media parity audit, CSS perf engine, and successor proof files together and rerun their affected static and hermetic checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json",
+        "wp-content/mu-plugins/001-mad4b-adaptive-perf-tuner.php",
+        "wp-content/mu-plugins/002-mad4b-context-hydration.php",
+        "wp-content/mu-plugins/003-mad4b-origin-url-sanitizer.php",
+        "wp-content/mu-plugins/004-mad4b-css-layout-perf.php",
+        "wp-content/mu-plugins/005-mad4b-a11y-guard.php",
+        "wp-content/mu-plugins/006-mad4b-media-payload-guard.php",
+        "wp-content/mu-plugins/007-mad4b-psi-hygiene-guard.php",
+        "wp-content/mu-plugins/008-mad4b-adaptive-js-dom-guard.php",
+        "wp-content/mu-plugins/009-mad4b-continent-slug-redirects.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-quickview-elementor-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/tags.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/widget.php",
+        "wp-content/plugins/mad4b-platform/modules/critical-css/421-mad4b-public-critical-css-coverage.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-bar-page-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
+      ]
+    },
+    {
+      "id": "pr1353-mu-compat-ownership-migration",
+      "semantic_unit": "PR #1353 canonical MU-plugin ownership migration into mad4b-adaptive-asset-intelligence/includes/mu-compat",
+      "revert_boundary": "Revert the listed mu-compat modules together with their wp-content/mu-plugins delegators and drift baseline update.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/001-mad4b-adaptive-perf-tuner.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/002-mad4b-context-hydration.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/003-mad4b-origin-url-sanitizer.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/004-mad4b-css-layout-perf.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/005-mad4b-a11y-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/006-mad4b-media-payload-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/007-mad4b-psi-hygiene-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/008-mad4b-adaptive-js-dom-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/009-mad4b-continent-slug-redirects.php"
+      ]
+    },
+    {
+      "id": "pr1353-ndc-hermetic-review-tests",
+      "semantic_unit": "PR #1353 hermetic NDC callable review tests",
+      "revert_boundary": "Revert the listed PR #1353 hermetic NDC review test files together and rerun Native dependency contract review.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1353-stay-selection-and-form-inquiry",
+      "semantic_unit": "Rate ownership, stay eligibility and Fluent Form room preferences",
+      "revert_boundary": "Revert the inquiry adapters, their loader references and the corresponding fixtures together.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/central-stay-preferences.php",
+        "tests/stay-preferences-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.js",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/stay-preview-ability.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/unit-preference.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.js",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2771,
-  "source_cohort_added_slice_count": 174
+  "source_cohort_added_path_count": 2889,
+  "source_cohort_added_slice_count": 187
 }

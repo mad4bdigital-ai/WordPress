@@ -17,6 +17,58 @@ final class Shared_Product_Rate_Generation {
   $result=shared_product_unit_glossary($a[0],$a[1]);
   return is_wp_error($result)?[]:$result['values'];
  }
+ /** Universal package-tier differentiation gate (read-only; preserves legacy fingerprints). */
+ public static function check_package_tier_parity(int $tour_id,int $package_term_id,float $double_price,int $program_term_id=0,int $season_term_id=0,int $exclude_rate_id=0):array {
+  $out=['contract'=>'mad4b.rate-gen-differentiation-gate.v1','applies'=>false,'warnings'=>[],'suppressed'=>false,'tie_rate_ids'=>[]];
+  if($tour_id<1||$package_term_id<1||$double_price<=0)return $out;
+  $term=get_term($package_term_id,'package_levels');
+  if(!$term||is_wp_error($term))return $out;
+  $policy=get_option('mad4b_package_tier_parity_policy_v1',[]);
+  if(!is_array($policy))$policy=[];
+  $rank_map=is_array($policy['rank_order']??null)?$policy['rank_order']:['silver'=>10,'gold'=>20,'platinum'=>30,'diamond'=>40];
+  $suppress_on_tie=!empty($policy['suppress_higher_on_tie']);
+  $tier_of=static function(int $tid)use($rank_map):array{
+   $t=get_term($tid,'package_levels');
+   $slug=($t&&!is_wp_error($t))?strtolower((string)$t->slug):'';
+   $key=$slug;$rank=999;
+   foreach($rank_map as $rk=>$rv){if(strpos($slug,(string)$rk)!==false){$key=(string)$rk;$rank=(int)$rv;break;}}
+   $rules=get_term_meta($tid,'mad4b_package_service_rules_v1',true);
+   $inc=[];if(is_array($rules)){foreach($rules as $sk=>$sv){if(strtolower((string)$sv)==='included')$inc[]=(string)$sk;}}
+   sort($inc);
+   return ['term_id'=>$tid,'tier'=>$key,'rank'=>$rank,'included'=>$inc,'sig'=>implode(',',$inc)];
+  };
+  $mine=$tier_of($package_term_id);
+  $out['applies']=true;
+  $peers=get_posts(['post_type'=>'tour-rates','post_status'=>['publish','draft'],'numberposts'=>100,'fields'=>'ids','suppress_filters'=>true,'meta_query'=>[['key'=>'related_tour_id','value'=>(string)$tour_id,'compare'=>'=']]]);
+  foreach((array)$peers as $pid){
+   $pid=(int)$pid;if($pid<1||$pid===$exclude_rate_id)continue;
+   $p_pkg=absint(get_post_meta($pid,'related_package_term_id',true));
+   if($p_pkg<1||$p_pkg===$package_term_id)continue;
+   if($program_term_id>0){
+    $p_prog=absint(get_post_meta($pid,'related_program_term_id',true));
+    if($p_prog>0&&$p_prog!==$program_term_id)continue;
+   }
+   if($season_term_id>0){
+    $p_seasons=wp_get_object_terms($pid,'season',['fields'=>'ids']);
+    if(!is_wp_error($p_seasons)&&!empty($p_seasons)&&!in_array($season_term_id,array_map('intval',$p_seasons),true))continue;
+   }
+   $p_dbl=(float)get_post_meta($pid,'double_price',true);
+   if($p_dbl<=0||abs($p_dbl-$double_price)>=0.01)continue;
+   $other=$tier_of($p_pkg);
+   $is_higher=($mine['rank']>$other['rank']);
+   if($mine['sig']===$other['sig']){
+    $out['tie_rate_ids'][]=$pid;
+    $out['warnings'][]=['code'=>'package_tier_price_tie_no_service_diff','severity'=>'high','peer_rate_id'=>$pid,'peer_tier'=>$other['tier'],'this_tier'=>$mine['tier'],'double_price'=>round($double_price,2),'suppressed'=>($suppress_on_tie&&$is_higher)];
+    if($suppress_on_tie&&$is_higher)$out['suppressed']=true;
+   }else{
+    $out['tie_rate_ids'][]=$pid;
+    $added=array_values(array_diff($is_higher?$mine['included']:$other['included'],$is_higher?$other['included']:$mine['included']));
+    $out['warnings'][]=['code'=>'package_tier_price_tie_with_service_diff','severity'=>'medium','peer_rate_id'=>$pid,'peer_tier'=>$other['tier'],'this_tier'=>$mine['tier'],'double_price'=>round($double_price,2),'added_services'=>$added];
+   }
+  }
+  $out['tie_rate_ids']=array_values(array_unique($out['tie_rate_ids']));
+  return $out;
+ }
  private static function money($value) {
   if(!is_scalar($value)||is_bool($value)||!preg_match('/^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,4})?$/D',(string)$value)||
      (float)$value<=0)return new WP_Error('rate_generator_amount_invalid');
@@ -363,6 +415,14 @@ final class Shared_Product_Rate_Generation {
     'company_policy_decision'=>$policyDecision,
     'post_status'=>'draft','commercial_ready'=>false,'checkout_ready'=>false,
     'requires_review'=>true,'warnings'=>['Rates are drafts with stop_sale enabled','Availability, inventory and supplier approval are not inferred']];
+  if($kind==='tour'&&!empty($params['package_term_id'])){
+   $tierParity=self::check_package_tier_parity((int)$id,(int)$params['package_term_id'],(float)($meta['double_price']??0),(int)($params['program_term_id']??0),(int)($params['season_term_id']??0),0);
+   $result['package_tier_parity']=$tierParity;
+   foreach($tierParity['warnings'] as $tw){
+    $result['warnings'][]=$tw['code'].' (tier '.$tw['this_tier'].' vs '.$tw['peer_tier'].' at '.$tw['double_price'].')';
+   }
+   $result['warnings']=array_values(array_unique($result['warnings']));
+  }
   $insight=apply_filters('mad4b/rate_generator/plan',[],$result,$input);
   if(is_array($insight)&&($insight['schema']??'')==='mad4b-rate-generator-hybrid-context.v1')$result['hybrid_policy_context']=$insight;
   return $result;
@@ -751,6 +811,14 @@ final class Shared_Product_Rate_Generation {
     $blockers[]='tour_rate_not_available';
    foreach(['single_price','double_price','triple_price'] as $field)
     if(!is_numeric(get_post_meta($id,$field,true)))$warnings[]=$field.'_missing';
+   $r_tour=absint(get_post_meta($id,'related_tour_id',true));
+   $r_pkg=absint(get_post_meta($id,'related_package_term_id',true));
+   $r_prog=absint(get_post_meta($id,'related_program_term_id',true));
+   $r_dbl=(float)get_post_meta($id,'double_price',true);
+   $r_seasons=wp_get_object_terms($id,'season',['fields'=>'ids']);
+   $r_season=(!is_wp_error($r_seasons)&&!empty($r_seasons))?(int)$r_seasons[0]:0;
+   $tier_parity=self::check_package_tier_parity($r_tour,$r_pkg,$r_dbl,$r_prog,$r_season,$id);
+   foreach($tier_parity['warnings'] as $tw){$warnings[]=$tw['code'];}
    if($post->post_status==='publish'&&function_exists('pricing_rate_presentation')){
     $pricing=pricing_rate_presentation($id);
     if(($pricing['status']??'')!=='available')$blockers[]='tour_price_projection_unavailable';
@@ -824,6 +892,7 @@ final class Shared_Product_Rate_Generation {
    'blocking_conditions'=>array_values(array_unique($blockers)),
    'review_notes'=>array_values(array_unique($warnings)),
    'overlap_review'=>$overlap,
+   'package_tier_parity'=>$tier_parity??null,
    'activation_gate'=>$activation_gate,
    'status'=>empty($blockers)?'source_requires_commercial_approval':'incomplete_draft_or_rate'];
  }

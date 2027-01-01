@@ -136,6 +136,7 @@ final class MAD4B_Pricing_Currency_Configuration_V1 {
         $base=$wcml['base_currency'];
         $defaultAllowed=$data['saved']?$data['allowed']:$wcml['currencies'];
         echo '<div class="wrap mad4b-currency-config"><h1>Currencies & Markets</h1>';
+        if ( class_exists( 'MAD4B_JetEngine_Core_V1' ) && method_exists( 'MAD4B_JetEngine_Core_V1', 'render_jetengine_nav' ) ) { MAD4B_JetEngine_Core_V1::render_jetengine_nav( self::SLUG ); }
         echo '<p class="description">Configure currency choices for new Pricing Lab and Rate Generator drafts. Existing saved Rates, WooCommerce base currency, WCML exchange rates, checkout and global market permissions are unchanged.</p>';
         if($status!==''){
             $alerts=[

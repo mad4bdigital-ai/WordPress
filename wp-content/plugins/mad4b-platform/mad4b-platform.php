@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.163
+ * Version: 0.2.168
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.163';
+ public const VERSION='0.2.168';
  public static function installed():bool {return true;}
 }
 
@@ -68,6 +68,7 @@ add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_presentation_ui'], 9);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_general_search'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_taxonomy_archive_tag'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_brand_tags'], 111);
 // The original Commerce selection view owner is not a checkout grant.
@@ -409,7 +410,7 @@ if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/429-mad4b-signed-ho
 if (is_readable(__DIR__ . '/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('431-mad4b-wayfa-private-signed-home-fastcgi.php') && !class_exists('MAD4B_Wayfa_Signed_Home_FastCGI_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php';
 if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/434-mad4b-jet-query-market-cache-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('434-mad4b-jet-query-market-cache-v1.php') && !class_exists('MAD4B_Wayfa_Jet_Query_Market_Cache_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/434-mad4b-jet-query-market-cache-v1.php';
 if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/435-mad4b-wayfa-public-jet-term-response-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('435-mad4b-wayfa-public-jet-term-response-cache.php') && !class_exists('MAD4B_Wayfa_Verified_Term_Response_Cache_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/435-mad4b-wayfa-public-jet-term-response-cache.php';
-if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('449-mad4b-native-nav-fragment-cache.php') && !class_exists('MAD4B_Navigation_Shell_Continuity_V2', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('449-mad4b-native-nav-fragment-cache.php') && !class_exists('MAD4B_Self_Classifying_Fragment_Cache_V3', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php';
 if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-general-public-page-origin-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-general-public-page-origin-cache.php') && !class_exists('MAD4B_General_Public_Page_Origin_Cache', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-general-public-page-origin-cache.php';
 if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-safe-public-html-purge-v1.php') && !class_exists('MAD4B_Safe_Public_HTML_Purge_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php';
 if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wayfa-public-cookie-vary.php') && !class_exists('MAD4B_Wayfa_Public_Cookie_Vary', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php';

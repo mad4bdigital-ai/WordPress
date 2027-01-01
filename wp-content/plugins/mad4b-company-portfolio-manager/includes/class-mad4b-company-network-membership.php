@@ -249,6 +249,7 @@ final class MAD4B_Company_Network_Membership_V1 {
         $permission=self::permission();
         if(is_wp_error($permission))wp_die(esc_html($permission->get_error_message()));
         echo '<div class="wrap"><h1>Company Management · Network Membership</h1>';
+        if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-network-membership' ); }
         echo '<p><strong>Plan only.</strong> Detach preparation does not disable the company, revoke any grants, switch Content Hub ownership, export data or authorize rejoin. Operational cutover requires site-owned proof and separate authorization.</p>';
         $notice=sanitize_key((string)($_GET['membership_status']??''));
         if($notice==='saved')echo '<div class="notice notice-success"><p>Company plan saved; no runtime cutover performed.</p></div>';

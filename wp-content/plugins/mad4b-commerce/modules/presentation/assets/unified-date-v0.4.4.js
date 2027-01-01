@@ -201,10 +201,20 @@
       if(payload.get('action')!=='jet_smart_filters')return;
       if(!['jet-engine/tour_rates_accordion','jet-engine/tours_query_archive'].includes(payload.get('provider')))return;
       for(const key of [...intentKeys,'mad4b_date_clear'])payload.delete('query['+key+']');
-      const intent=ajaxPending&&pendingAjaxIntent?pendingAjaxIntent:state;
+      const rawUrlParams=new URL(location.href).searchParams;
+      let intent=ajaxPending&&pendingAjaxIntent?pendingAjaxIntent:state;
+      if(!validIntent(intent)){
+        const fbFrom=rawUrlParams.get('mad4b_date_from')||rawUrlParams.get('travel_date')||'';
+        const fbMode=rawUrlParams.get('mad4b_date_mode')||'fixed';
+        const fbTo=rawUrlParams.get('mad4b_date_to')||fbFrom;
+        if(/^\d{4}-\d{2}-\d{2}$/.test(fbFrom)){
+          intent={mode:(fbMode==='flex'?'flex':'fixed'),from:fbFrom,to:fbTo};
+        }
+      }
       if(validIntent(intent)){
         payload.set('query[mad4b_date_mode]',intent.mode);
         payload.set('query[mad4b_date_from]',intent.from);
+        payload.set('query[travel_date]',intent.from);
         if(intent.mode==='flex')payload.set('query[mad4b_date_to]',intent.to);
       }else payload.set('query[mad4b_date_clear]','1');
       const select=document.querySelector('.elementor-location-header .pricing-currency-select')
@@ -275,7 +285,7 @@
       ajaxPending=false;
       location.assign(next.toString());
     };
-    timeout=setTimeout(fallback,40000);
+    timeout=setTimeout(fallback,12000);
     try{
       history.replaceState(history.state,'',next.toString());
       group.baseUrlParams=next.search;
@@ -605,7 +615,7 @@
 
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
-    const desktopForms=[...document.querySelectorAll('.elementor-element-7631225e .jet-ajax-search__form')];
+    const desktopForms=[...document.querySelectorAll('.mad4b-search-desktop .jet-ajax-search__form')];
     const popupForms=popupId>0
       ?[...document.querySelectorAll(
         '#elementor-popup-modal-'+Math.floor(popupId)+' .elementor-widget-jet-ajax-search .jet-ajax-search__form')]
@@ -790,7 +800,7 @@
     else if(noData) syncQueryCount(310,0);
     if(Number.isSafeInteger(serverFound) && serverFound!==ids.size && (ids.size>0||noData)){
       document.dispatchEvent(new CustomEvent('mad4b-date-rate-readback-mismatch',{
-        detail:{query_id:310,server_found:serverFound,rendered:ids.size}
+        detail:{query_role:'tour_rates',server_found:serverFound,rendered:ids.size}
       }));
     }
   }
@@ -845,8 +855,8 @@
   function rateDateFields() {
     if(cfg.context!=='single')return;
     const native=document.querySelector(
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates_accordion"],'+
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates"]'
+      '.jet-date-range[data-query-id="tour_rates_accordion"],'+
+      '.jet-date-range[data-query-id="tour_rates"]'
     );
     if(!native)return;
     const widget=native.closest('.elementor-widget-jet-smart-filters-date-range');
@@ -1176,6 +1186,51 @@
       clearInvalidRateSelection();
     },100);
   });
+  function watchStuckRateGrid(){
+    if(cfg.context!=='single')return;
+    const sp=new URL(location.href).searchParams;
+    const hasFilter=sp.has('mad4b_date_mode')||sp.has('mad4b_date_from')||sp.has('travel_date');
+    if(!hasFilter)return;
+    const key='mad4b_ud_wd_'+location.pathname+location.search;
+    let tried=false;
+    const check=(attempt)=>{
+      const region=document.querySelector('#tour_rates_accordion');
+      if(!region)return;
+      const hasCards=region.querySelectorAll('.tour-native-package-tier,.jet-listing-grid__item').length>0;
+      const isLoading=region.classList.contains('jet-filters-loading')
+        ||!!region.querySelector('.jet-listing-grid__loader,.jet-smart-filters-loading');
+      if(hasCards&&!isLoading)return;
+      if(attempt===1&&!tried){
+        tried=true;
+        const prov='jet-engine/tour_rates_accordion';
+        const grp=window.JetSmartFilters?.filterGroups?.[prov];
+        if(grp&&typeof grp.applyFiltersHandler==='function'){
+          try{grp.baseUrlParams=location.search;grp.applyFiltersHandler('ajax');}catch(_e){}
+          return;
+        }
+      }
+      if(attempt===2){
+        region.classList.remove('jet-filters-loading');
+        region.querySelectorAll('.jet-listing-grid__loader,.jet-smart-filters-loading').forEach(el=>{el.style.display='none';});
+        try{
+          if(!sessionStorage.getItem(key)&&!hasCards){
+            sessionStorage.setItem(key,'1');
+            document.dispatchEvent(new CustomEvent('mad4b:rate-grid-watchdog-recovered',{detail:{url:location.href,attempt:2}}));
+            const prov='jet-engine/tour_rates_accordion';
+            const grp=window.JetSmartFilters?.filterGroups?.[prov];
+            if(grp&&typeof grp.ajaxRequest==='function'){
+              grp.$provider=grp.getProvider();
+              grp.ajaxRequest(r=>{try{grp.ajaxRequestCompleted(r,{});}catch(_e){}});
+            }
+          }
+        }catch(_e){}
+      }
+    };
+    setTimeout(()=>check(1),3500);
+    setTimeout(()=>check(2),7500);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchStuckRateGrid,{once:true});
+  else watchStuckRateGrid();
   if(restoreCurrencyHandoff())return;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();

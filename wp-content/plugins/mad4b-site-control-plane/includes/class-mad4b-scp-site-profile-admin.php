@@ -425,6 +425,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		?>
 		<div class="wrap mad4b-site-profile-workspace" id="mad4b-site-profile-workspace">
 			<h1><?php echo esc_html__( 'MAD4B Site Profile', 'mad4b-site-control-plane' ); ?></h1>
+			<?php if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( self::PAGE_SLUG ); } ?>
 			<p class="description"><?php echo esc_html__( 'Site Identity binds this WordPress site to centrally managed capabilities. Configure it below; advanced diagnostics and host handoff details are grouped in collapsible sections.', 'mad4b-site-control-plane' ); ?></p>
 			<?php
 			$identity_display = self::identity_display_state( $status );

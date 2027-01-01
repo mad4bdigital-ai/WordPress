@@ -1,13 +1,7 @@
 name: Slider CSS & Async Defer Guard
 
 on:
-  pull_request:
-    paths:
-      - 'wp-content/mu-plugins/**'
-      - 'wp-content/themes/**'
-      - '**/*.css'
-      - 'scripts/ci/check-slider-css-overflow-guard.py'
-      - '.github/workflows/slider-css-overflow-guard.yml'
+  # PR checks share the mad4b-static-guards workflow.
   push:
     branches: [master]
     paths:
@@ -31,3 +25,6 @@ jobs:
 
       - name: Run generic slider CSS & async defer guard
         run: python3 scripts/ci/check-slider-css-overflow-guard.py
+
+      - name: Run generalized widget dynamic hierarchy guard
+        run: python3 scripts/ci/check-widget-dynamic-hierarchy-guard.py

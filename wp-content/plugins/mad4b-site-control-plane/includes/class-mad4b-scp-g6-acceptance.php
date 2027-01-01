@@ -172,6 +172,7 @@ final class MAD4B_SCP_G6_Acceptance {
 	public static function render() {
 		if ( ! self::can_manage() ) return;
 		echo '<div class="wrap"><h1>' . esc_html__( 'AI and Knowledge Workspace', 'mad4b-site-control-plane' ) . '</h1>';
+		if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE_SLUG ); }
 		echo '<p>' . esc_html__( 'Review plans and knowledge provenance here. Provider access, budgets, consent and execution are independent approvals.', 'mad4b-site-control-plane' ) . '</p>';
 		echo '<h2>' . esc_html__( 'Available read-only reviews', 'mad4b-site-control-plane' ) . '</h2><ul>';
 		foreach ( array( 'Content candidate and redacted DAG review', 'AI proposal and model routing policy', 'Knowledge source metadata and citation evaluation' ) as $item )

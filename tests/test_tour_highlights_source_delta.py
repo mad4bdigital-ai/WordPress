@@ -105,7 +105,53 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                     hashlib.sha256(successor_path.read_bytes()).hexdigest())
                 self.assertEqual(new_proof['successor_source_commit'],
                     '64c9722ed1927b0853c3e5518762248c49220f9b')
-                self.assertEqual(actual,self.git_source(new_proof['successor_source_commit'],path))
+                prior_css_bytes=self.git_source(new_proof['successor_source_commit'],path)
+                if actual != prior_css_bytes:
+                    supp_css_path=ROOT/'docs/release-coverage/pr1353-tour-highlights-css-static-related-editor-successor-20261231.json'
+                    supp_css=json.loads(supp_css_path.read_text())
+                    self.assertEqual(supp_css['contract'],'mad4b.journey-css-static-related-editor-successor-exact-source-review.v1')
+                    self.assertEqual(supp_css['source_path'],path)
+                    self.assertEqual(supp_css['prior_source_blob_sha'],new_proof['current_source_blob_sha'])
+                    self.assertEqual(supp_css['prior_source_review_sha256'],hashlib.sha256(new_successor_path.read_bytes()).hexdigest())
+                    self.assertIs(supp_css['authorizing'],False)
+                    self.assertIs(supp_css['production_authorized'],False)
+                    self.assertIs(supp_css['live_evidence_required'],True)
+                    old_rule=b'  position:sticky;top:96px;align-self:start;\n'
+                    new_rule=b'  position:static;align-self:start;\n'
+                    self.assertEqual(prior_css_bytes.count(old_rule),1)
+                    static_related_bytes=prior_css_bytes.replace(old_rule,new_rule,1)
+                    if actual == static_related_bytes:
+                        self.assertEqual((supp_css['current_source_blob_sha'],supp_css['current_source_sha256'],
+                                          supp_css['current_source_bytes']),(blob,observed_sha,len(actual)))
+                    else:
+                        sem_css_path=ROOT/'docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json'
+                        sem_css=json.loads(sem_css_path.read_text())
+                        self.assertEqual(sem_css['contract'],'mad4b.journey-css-semantic-classes-successor-exact-source-review.v1')
+                        self.assertEqual(sem_css['source_path'],path)
+                        self.assertEqual(sem_css['prior_source_blob_sha'],supp_css['current_source_blob_sha'])
+                        self.assertEqual(sem_css['prior_source_review_sha256'],hashlib.sha256(supp_css_path.read_bytes()).hexdigest())
+                        self.assertEqual((sem_css['current_source_blob_sha'],sem_css['current_source_sha256'],
+                                          sem_css['current_source_bytes']),(blob,observed_sha,len(actual)))
+                        self.assertIs(sem_css['authorizing'],False)
+                        self.assertIs(sem_css['production_authorized'],False)
+                        self.assertIs(sem_css['live_evidence_required'],True)
+                        semantic_bytes=static_related_bytes
+                        for old_sel,new_sel in (
+                            (b'.elementor-element-d90c3d1',b'.mad4b-tour-highlights'),
+                            (b'.elementor-element-975121c',b'.mad4b-journey-summary'),
+                            (b'.elementor-element-6190bab',b'.mad4b-journey-places'),
+                            (b'.elementor-element-9ff747a',b'.mad4b-journey-story'),
+                        ):
+                            semantic_bytes=semantic_bytes.replace(old_sel,new_sel)
+                        self.assertEqual(actual,semantic_bytes)
+                    matches=[x for x in coverage['reviewed_changes']
+                             if x['path']==path and x['source_blob_sha']==blob]
+                    self.assertEqual(len(matches),1,path)
+                    self.assertEqual(matches[0]['status'],'reviewed_for_ci_only')
+                    self.assertIs(matches[0]['production_authorized'],False)
+                    self.assertTrue(matches[0]['live_evidence_required'])
+                    return
+                self.assertEqual(actual,prior_css_bytes)
                 self.assertEqual((new_proof['current_source_blob_sha'],new_proof['current_source_sha256'],
                                   new_proof['current_source_bytes']),(blob,observed_sha,len(actual)))
                 for key,value in (('authorizing',False),('production_authorized',False),
@@ -126,6 +172,26 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             # The frozen PR813/814 successor manifest remains immutable.
             # Only the exact newer Unicode-whitespace presenter receives an
             # additive second certificate, with independent source/QA proof.
+            if path.endswith('/class-mad4b-scp-tour-highlights-v1.php'):
+                supp_php=json.loads((ROOT/'docs/release-coverage/'
+                    'pr1353-tour-highlights-related-group-helper-successor-20261231.json').read_text())
+                self.assertEqual(supp_php['contract'],'mad4b.journey-related-group-helper-successor-exact-source-review.v1')
+                self.assertEqual(supp_php['source_path'],path)
+                self.assertEqual((supp_php['current_source_blob_sha'],supp_php['current_source_sha256'],
+                                  supp_php['current_source_bytes']),(blob,observed_sha,len(actual)))
+                self.assertIs(supp_php['authorizing'],False)
+                self.assertIs(supp_php['production_authorized'],False)
+                self.assertIs(supp_php['live_evidence_required'],True)
+                helper=b'    public static function is_inside_related_group():bool {\n        return !empty(self::$relatedGroupStack) && (bool)end(self::$relatedGroupStack);\n    }\n\n'
+                self.assertEqual(actual.count(helper),1)
+                coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+                matches=[x for x in coverage['reviewed_changes']
+                         if x['path']==path and x['source_blob_sha']==blob]
+                self.assertEqual(len(matches),1,path)
+                self.assertEqual(matches[0]['status'],'reviewed_for_ci_only')
+                self.assertIs(matches[0]['production_authorized'],False)
+                self.assertTrue(matches[0]['live_evidence_required'])
+                return
             self.assertTrue(path.endswith(
                 '/class-mad4b-scp-tour-highlights-presentation-v1.php'))
             proof=json.loads((ROOT/'docs/release-coverage/'
@@ -353,6 +419,41 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIs(records[0]['production_authorized'], False)
         return actual.replace(bridge, b'', 1)
 
+    def peel_entity_label_and_dynamic_enrichment_successor(self, actual):
+        """Reverse only the reviewed additive entity-label enricher and Dynamic Enrichment wiring."""
+        enricher = (
+            b"// Additive, bounded ID->Title/Name enricher for MAD4B REST/MCP responses.\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-entity-label-enricher-v1.php';\n"
+        )
+        dyn_footer = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-rules.php';\n"
+            b"MAD4B_SCP_Dynamic_Enrichment_Rules::register();\n"
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-dynamic-enrichment-gate-policies.php';\n"
+            b"MAD4B_SCP_Dynamic_Enrichment_Gate_Policies::register();\n"
+        )
+        if enricher not in actual and dyn_footer not in actual:
+            return actual
+        self.assertEqual(actual.count(enricher), 1, 'Entity label enricher require count invalid')
+        self.assertEqual(actual.count(dyn_footer), 1, 'Dynamic enrichment registration count invalid')
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_only_forward
+        normalized = replace_version(actual, b'0.4.214')
+        self.assertIsNotNone(normalized, 'Entity label / Dynamic enrichment version invalid')
+        blob = hashlib.sha1(b'blob ' + str(len(normalized)).encode('ascii') + b'\0' + normalized).hexdigest()
+        self.assertEqual(blob, '1e8f3c139d8be9635c3dda81de90757c3de96794', 'Unexpected entity-label / dynamic-enrichment bootstrap bytes')
+        if actual != normalized:
+            self.assertTrue(version_only_forward(normalized, actual))
+        coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+        records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == blob]
+        self.assertEqual(len(records), 1, 'Entity label / Dynamic enrichment lacks exact-source CI review')
+        self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'], False)
+        self.assertIs(records[0]['live_evidence_required'], True)
+        actual = actual.replace(enricher, b'', 1)
+        actual = actual.replace(dyn_footer, b'', 1)
+        return actual
+
     def peel_site_promotion_controller_successor(self, actual):
         """Reverse only the independently reviewed 0.4.214 site-promotion wiring delta."""
         import sys
@@ -402,7 +503,73 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_stay_preview_diagnostics_bootstrap(self, actual):
+        block = (
+            b"\n// Report the denial reason and rating provenance only to the protected preview.\n"
+            b"add_filter('mad4b_stay_preview_diagnostics',static function(array $report,int $rate):array{\n"
+            b"    if(!current_user_can('commerce_manage_pricing'))return $report;\n"
+            b"    $report['rate_guarded']=(bool)get_post_meta($rate,'_mad4b_booking_guard',true);\n"
+            b"    foreach($report['stages'] as $key=>$stage){\n"
+            b"        foreach($stage['eligible'] as $id){\n"
+            b"            $rating=get_post_meta($id,'_mad4b_web_rating_source_v1',true);\n"
+            b"            if(is_string($rating))$rating=json_decode($rating,true);\n"
+            b"            $report['stages'][$key]['properties'][$id]=[\n"
+            b"                'guarded'=>(bool)get_post_meta($id,'_mad4b_booking_guard',true),\n"
+            b"                'verified_stars'=>(int)($rating['stars']??0)\n"
+            b"            ];\n"
+            b"        }\n"
+            b"    }\n"
+            b"    return $report;\n"
+            b"},10,2);\n"
+        )
+        if block in actual:
+            self.assertEqual(actual.count(block), 1, 'Stay preview diagnostics filter count invalid')
+            import sys
+            sys.path.insert(0, str(ROOT / 'tools'))
+            from reviewed_version_equivalence import replace_version, version_only_forward
+            norm_cur = replace_version(actual, b'0.4.250')
+            self.assertIsNotNone(norm_cur, 'Stay preview diagnostics filter version invalid')
+            if actual != norm_cur:
+                self.assertTrue(version_only_forward(norm_cur, actual))
+            cur_blob = hashlib.sha1(b'blob ' + str(len(norm_cur)).encode('ascii') + b'\0' + norm_cur).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == cur_blob]
+            self.assertEqual(len(records), 1, 'Stay preview diagnostics filter lacks exact-source CI review')
+            self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'], False)
+            actual = actual.replace(block, b'', 1)
+        return actual
+
+    def peel_unit_media_parity_and_admin_bar_bootstrap(self, actual):
+        block = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-unit-media-parity-audit.php';\n"
+            b"MAD4B_SCP_Unit_Media_Parity_Audit::register();\n"
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';\n"
+            b"MAD4B_SCP_Admin_Bar_Page_Context::register();\n"
+        )
+        if block in actual:
+            self.assertEqual(actual.count(block), 1, 'Unit parity/admin bar bootstrap count invalid')
+            raw_blob = hashlib.sha1(b'blob ' + str(len(actual)).encode('ascii') + b'\0' + actual).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == raw_blob]
+            if not records:
+                import sys
+                sys.path.insert(0, str(ROOT / 'tools'))
+                from reviewed_version_equivalence import replace_version, version_only_forward
+                norm = replace_version(actual, b'0.4.248')
+                self.assertIsNotNone(norm, 'Unit parity/admin bar bootstrap version invalid')
+                self.assertTrue(version_only_forward(norm, actual), 'Unit parity/admin bar bootstrap mutated beyond version')
+                norm_blob = hashlib.sha1(b'blob ' + str(len(norm)).encode('ascii') + b'\0' + norm).hexdigest()
+                records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == norm_blob]
+            self.assertEqual(len(records), 1, 'Unit parity/admin bar bootstrap lacks exact-source CI review')
+            self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'], False)
+            actual = actual.replace(block, b'', 1)
+        return actual
+
     def peel_agentic_alerts_bootstrap(self, actual):
+        actual = self.peel_stay_preview_diagnostics_bootstrap(actual)
+        actual = self.peel_unit_media_parity_and_admin_bar_bootstrap(actual)
         agentic_alerts = (
             b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';\n"
             b"MAD4B_SCP_Agentic_Discovery_Alerts::register();\n"
@@ -435,6 +602,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         parsed=version_spans(actual)
         if not parsed or version_tuple(parsed[0]) < (0,4,184):
             return actual
+        actual = self.peel_entity_label_and_dynamic_enrichment_successor(actual)
         actual = self.peel_site_promotion_controller_successor(actual)
         successor=self.git_source('b0c3bc3a3a72eb5292f4613ac3ed6a82ebe65bd5', MAIN)
         predecessor=self.git_source('1cd06274f45512ed9f7872a7e59596016f59e3f9', MAIN)

@@ -1,8 +1,8 @@
 .booking-choice-list .booking-choice-item{position:relative;cursor:pointer;transition:background-color .15s,border-color .15s;overflow-wrap:anywhere}
 .booking-choice-list .jet-listing-grid__item .booking-choice-item:hover{border-color:var(--e-global-color-primary,#2c3e50)}
 .booking-choice-list .booking-choice-item:focus-visible{outline:2px solid var(--e-global-color-primary,#2c3e50);outline-offset:3px}
-.booking-choice-list .jet-listing-grid__items .jet-listing-grid__item .booking-choice-item[aria-checked="true"]{background:var(--e-global-color-primary,#2c3e50);border-color:var(--e-global-color-primary,#2c3e50)}
-.booking-choice-list .booking-choice-item[aria-checked="true"] .elementor-widget-heading .elementor-heading-title{color:#fff}
+.booking-choice-list .jet-listing-grid__items .jet-listing-grid__item .booking-choice-item[aria-checked="true"]{background:#ffffff;border-color:#164a53;box-shadow:0 0 0 2px #164a53}
+.booking-choice-list .booking-choice-item[aria-checked="true"] .elementor-widget-heading .elementor-heading-title{color:var(--e-global-color-primary,#164a53)}
 .booking-choice-list .booking-choice-item::after{content:'';position:absolute;inset-inline-end:12px;top:12px;width:16px;height:16px;border:1px solid currentColor;border-radius:4px;pointer-events:none}
 .booking-choice-list .booking-choice-item[aria-checked="true"]::after{content:'✓';color:#fff;display:grid;place-items:center;font-size:12px;line-height:1}
 @media(prefers-reduced-motion:reduce){.booking-choice-list .booking-choice-item{transition:none}}
@@ -11,10 +11,10 @@
 .booking-choice-list .booking-choice-stage>legend{display:block;width:100%;padding:0 0 8px;color:var(--e-global-color-primary,#2c3e50);font-weight:600;font-size:14px;line-height:1.5}
 .booking-choice-list .booking-choice-stage>.jet-listing-grid__item{width:100%;max-width:100%;padding:4px 0}
 .booking-choice-list .booking-choice-item::after{border-radius:50%}
-.booking-choice-list .booking-choice-item[aria-disabled="true"]{cursor:default;opacity:.55}
+.booking-choice-list .booking-choice-item[aria-disabled="true"]{cursor:default;opacity:1}
 
 /* Compact native JetEngine property choices; only within Rate stay cards. */
-.booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title{
+.booking-choice-list .booking-choice-item .mad4b-choice-title .elementor-heading-title{
  font-size:12px!important;line-height:1.35!important;font-weight:500!important;
  overflow-wrap:anywhere;
 }
@@ -24,7 +24,7 @@
    Saved choices are restored only if their own Rate is selected again. */
 .booking-choice-list .booking-choice-item.is-rate-inactive{
  cursor:not-allowed;
- opacity:.58;
+ opacity:1;
 }
 .booking-choice-list .booking-choice-item.is-rate-inactive::after{opacity:.6}
 .booking-choice-list .booking-choice-item.is-rate-inactive:hover{box-shadow:none}
@@ -33,5 +33,5 @@
    PHP emits the eligible flag, preventing a pre-JS flash; JS preserves fallback. */
 .booking-choice-list[data-booking-choice-eligible="0"],
 .booking-choice-list[hidden],
-.elementor-element-644ab04:has(> .booking-choice-list[data-booking-choice-eligible="0"]),
-.elementor-element-644ab04[hidden] {display:none!important;}
+.mad4b-choice-container:has(> .booking-choice-list[data-booking-choice-eligible="0"]),
+.mad4b-choice-container[hidden] {display:none!important;}

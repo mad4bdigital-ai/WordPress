@@ -7,14 +7,17 @@ No workflow or job is removed from the existing CI schedule by this planner.
 """
 from __future__ import annotations
 import argparse
+import os
 from collections import Counter
 import json
 from pathlib import Path
 import re
 
 if __package__:
+    from .ci_gate_groups import group_rows, summary
     from .ci_qualification_identity import commit_tree, canonical_digest
 else:
+    from ci_gate_groups import group_rows, summary
     from ci_qualification_identity import commit_tree, canonical_digest
 
 CONTRACT = "mad4b.ci-qualification-plan.v1"
@@ -88,6 +91,7 @@ def plan(repo, prior, candidate, source, dependencies):
               "execution_skip_count": 0, "rows": result, "affects_release_authority": False,
               "dependency_closure_verified": False, "runtime_identity_complete": False,
               **{f:False for f in FLAGS}}
+    output["gate_groups"] = group_rows(result, "workflow")
     output["plan_digest"] = canonical_digest(output)
     return output
 
@@ -105,7 +109,10 @@ def main():
                   json.loads(a.source_observation.read_text()),
                   json.loads(a.dependency_observation.read_text()))
     a.output.write_text(json.dumps(report,sort_keys=True,indent=2)+"\n")
-    print(json.dumps({k:v for k,v in report.items() if k!="rows"},sort_keys=True))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+            stream.write(summary(report["gate_groups"]))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("rows", "gate_groups")},sort_keys=True))
 
 
 if __name__ == "__main__":

@@ -109,6 +109,7 @@ final class MAD4B_SCP_Operational_Remediation {
         echo '<div class="wrap mad4b-remediation" id="mad4b-remediation">';
         echo '<header class="mad4b-remediation-header"><div><p class="mad4b-eyebrow">MAD4B / Control Plane</p>';
         echo '<h1>Operational Remediation</h1>';
+        if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) { MAD4B_SCP_Admin_Experience::render_infra_nav( 'mad4b-operational-remediation' ); }
         echo '<p class="mad4b-header-subtitle">Read-only diagnostics, recovery routes and accountable next actions.</p></div>';
         echo '<a class="button button-secondary mad4b-refresh" href="' . esc_url( admin_url( 'admin.php?page=mad4b-operational-remediation' ) ) . '">Refresh report</a></header>';
         $items = is_array( $view['work_items'] ?? null ) ? $view['work_items'] : array();

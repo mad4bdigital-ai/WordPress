@@ -3,7 +3,7 @@
  'use strict';
  const selected=new Map(),initialized=new WeakSet();
  const listSelector='.booking-choice-list',itemSelector='.booking-choice-item';
- // A hotel is selectable only from the Rate currently chosen by the guest.
+ // Promote the owner before applying a property. Never send a choice to the previous rate.
  let activeRateId=null;
  function syncRate(){
   const next=window.SharedPresentationSelectionV1?.getSnapshot?.()?.selectedRateId;
@@ -20,6 +20,23 @@
   if(!list||!group||!option||!list.contains(option))return null;
   return {list,group,optionId:option.dataset.postId,stageKey:group.dataset.bookingChoiceStage,contextId:context?.dataset.postId||'',key:[context?.dataset.postId||'page',list.dataset.id||'list',group.dataset.bookingChoiceStage].join(':')};
  }
+ function resolveTourId(){
+  const snapTour=Number(window.SharedPresentationSelectionV1?.getSnapshot?.()?.tourId||0);
+  if(Number.isSafeInteger(snapTour)&&snapTour>0)return snapTour;
+  const domTour=Number(document.querySelector('[data-tour-id]')?.dataset?.tourId||document.querySelector('input[name="tour_id"]')?.value||0);
+  return Number.isSafeInteger(domTour)&&domTour>0?domTour:0;
+ }
+ function owner(id){
+  const status=id?.list?.dataset?.bookingChoiceStatus||'';
+  if(!id||(status!=='ready'&&status!=='incomplete'))return null;
+  const rate=Number(id.contextId),tourId=resolveTourId();
+  if(!Number.isSafeInteger(rate)||rate<1||!tourId)return null;
+  let plan;try{plan=JSON.parse(id.list.dataset.bookingChoicePlan||'null')}catch{return null}
+  if(!plan?.stages?.some(s=>s.key===id.stageKey&&Array.isArray(s.properties)&&s.properties.some(p=>String(p)===String(id.optionId))))return null;
+  const button=document.querySelector('.mad4b-rate-header-select[data-rate-id="'+rate+'"]');
+  if(button&&(button.disabled||button.getAttribute('aria-disabled')==='true'))return null;
+  return {tourId,rateId:rate,remove:false};
+ }
  function soleProperty(id){
   let plan;try{plan=JSON.parse(id?.list?.dataset.bookingChoicePlan||'null');}catch{return false;}
   const stage=plan?.stages?.find(s=>s.key===id?.stageKey);
@@ -28,17 +45,29 @@
  }
  function render(item){
   const id=identity(item);if(!id)return;
-  const enabled=activeContext(id);
+  const enabled=activeContext(id),available=enabled||!!owner(id);
   const value=selected.get(id.key),active=enabled&&value===id.optionId;
   item.setAttribute('role','radio');item.removeAttribute('aria-pressed');
   // A sole server-authorized stay follows Select Rate; no second toggle.
   const fixed=enabled&&soleProperty(id);
-  item.setAttribute('aria-disabled',String(!enabled||fixed));
+  if(!id.list.hasAttribute('data-vessel-config')&&id.list.dataset.stayCopy){
+   const copy=JSON.parse(id.list.dataset.stayCopy);
+   const words=copy.words[copy.kinds[id.optionId]]||copy.words.stay;
+   const title=item.querySelector('.mad4b-choice-title');
+   if(title){
+    let label=item.querySelector('[data-stay-action]');
+    if(!label){label=document.createElement('span');label.dataset.stayAction='';label.style.cssText='font:inherit;font-size:14px;text-decoration:underline;cursor:pointer';title.after(label)}
+    const text=active?words.remove:words.choose;
+    if(label.textContent!==text)label.textContent=text;
+    label.hidden=!available||fixed;
+   }
+  }
+  item.setAttribute('aria-disabled',String(!available||fixed));
   item.classList.toggle('is-fixed-choice',fixed);
   item.setAttribute('aria-checked',String(active));item.classList.toggle('is-selected',active);
-  item.classList.toggle('is-rate-inactive',!enabled);
+  item.classList.toggle('is-rate-inactive',!available);
   const first=id.group.querySelector(itemSelector)===item;
-  item.setAttribute('tabindex',enabled&&(active||(!value&&first))?'0':'-1');
+  item.setAttribute('tabindex',available&&(active||((!enabled||!value)&&first))?'0':'-1');
  }
  function renderGroup(group){group.querySelectorAll(itemSelector).forEach(render);}
  function unavailable(list,code){
@@ -81,7 +110,7 @@
     if(!allowed.has(id))continue;
     const native=used.has(id)?row.cloneNode(true):row;used.add(id);group.append(native);count++;
    }
-   if(!count){complete=false;const message=document.createElement('p');message.textContent='No eligible hotel options';group.append(message);}
+   if(!count){complete=false;const message=document.createElement('p');message.textContent='No eligible accommodation options';group.append(message);}
    fragment.append(group);
   }
   if(!used.size){
@@ -104,7 +133,20 @@
  function choose(item,toggle=true){
   const id=identity(item);
   syncRate();
-  if(!activeContext(id))return;
+  if(!activeContext(id)){
+   const detail=owner(id);if(!detail)return;
+   document.dispatchEvent(new CustomEvent('rate-selection-request',{detail}));
+   syncRate();
+   if(!activeContext(id)){
+    queueMicrotask(()=>{
+     syncRate();
+     if(activeContext(id)&&!soleProperty(id))choose(item,false);
+    });
+    return;
+   }
+   if(soleProperty(id))return;
+   toggle=false;
+  }
   const clear=toggle&&selected.get(id.key)===id.optionId;
   clear?selected.delete(id.key):selected.set(id.key,id.optionId);
   renderGroup(id.group);
@@ -115,7 +157,14 @@
  }
  function target(event){
   const item=event.target.closest?.(`${listSelector} ${itemSelector}`);
-  if(!item||item.getAttribute('aria-disabled')==='true'||!activeContext(identity(item))||event.target.closest('a,button,input,select,textarea,summary,[contenteditable="true"]'))return null;
+  if(!item||item.getAttribute('aria-disabled')==='true'||event.target.closest('a,button,input,select,textarea,summary,[contenteditable="true"]'))return null;
+  if(item.closest('[data-vessel-config]')){
+   if(event.type==='click'||(event.type==='keydown'&&!event.repeat&&['Enter',' '].includes(event.key))){
+    const button=item.querySelector('button[data-vessel]');
+    if(button&&!button.disabled){event.preventDefault();button.click()}
+   }
+   return null;
+  }
   return item;
  }
  document.addEventListener('click',event=>{const item=target(event);if(item)choose(item);});
@@ -179,5 +228,15 @@
  // New JetEngine listing rows can arrive after a Rate was selected.
  document.addEventListener('jet-filter-content-rendered',()=>queueMicrotask(refreshRate));
  document.addEventListener('booking-component-context-change',()=>queueMicrotask(refreshRate));
+ document.addEventListener('DOMContentLoaded',()=>queueMicrotask(refreshRate),{once:true});
+ window.addEventListener('load',()=>queueMicrotask(refreshRate),{once:true});
+ if(!resolveTourId()){
+  let tries=0;
+  const waitBroker=()=>{
+   if(resolveTourId()){refreshRate();return;}
+   if(++tries<25)window.setTimeout(waitBroker,150);
+  };
+  window.setTimeout(waitBroker,100);
+ }
  new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)initialize(node);}).observe(document.body,{childList:true,subtree:true});
 })();

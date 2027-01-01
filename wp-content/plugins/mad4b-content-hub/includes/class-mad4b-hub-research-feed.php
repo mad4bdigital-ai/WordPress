@@ -147,6 +147,7 @@ final class MAD4B_Hub_Research_Feed {
         $nonce=wp_create_nonce('wp_rest');
         $url=rest_url('mad4b-hub/v1/research-feed/run');
         echo '<div class="wrap"><h1>Research → Content Hub (Staging)</h1>';
+        if ( class_exists( 'MAD4B_Content_Hub' ) && method_exists( 'MAD4B_Content_Hub', 'render_hub_nav' ) ) { MAD4B_Content_Hub::render_hub_nav( 'mad4b-hub-research-feed' ); }
         echo '<p>One-click Firecrawl capture of this site, persisted research evidence, an isolated draft and a Hub review inbox. Nothing is distributed or published.</p>';
         echo '<button type="button" id="mad4b-hub-e2e" class="button button-primary">Run source-to-Hub E2E test</button>';
         echo '<p><a href="'.esc_url(rest_url('mad4b-hub/v1/research-feed/inbox')).'">Inbox API (administrator only)</a></p>';

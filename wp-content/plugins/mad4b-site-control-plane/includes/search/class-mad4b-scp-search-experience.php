@@ -45,6 +45,7 @@ final class MAD4B_SCP_Search_Experience {
 		$model = MAD4B_SCP_Search_Runtime::status( array( 'profile_id' => $id ) );
 		MAD4B_SCP_Admin_Experience::styles();
 		echo '<div class="wrap mad4b-scp-admin-page"><h1>' . esc_html__( 'Search Intelligence', 'mad4b-site-control-plane' ) . '</h1>';
+		if ( class_exists( 'MAD4B_SCP_Dynamic_Enrichment_Rules' ) ) { MAD4B_SCP_Dynamic_Enrichment_Rules::render_suite_nav( self::PAGE_SLUG ); }
 		echo '<p class="description">' . esc_html__( 'Configure a paused profile, connect a provider and review the budget before capturing search observations.', 'mad4b-site-control-plane' ) . '</p>';
 		echo '<p><a class="button button-secondary" href="' . esc_url( MAD4B_SCP_Admin_Workspace::link( self::PAGE_SLUG, array( 'section' => 'providers', 'profile_id' => $id ), 'search-providers' ) ) . '">' . esc_html__( 'Add or manage search API credentials', 'mad4b-site-control-plane' ) . '</a></p>';
 		MAD4B_SCP_Search_Profile_Admin::render( $id );

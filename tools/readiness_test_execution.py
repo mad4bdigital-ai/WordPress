@@ -33,6 +33,7 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
     # Isolated site-neutral tour card integrity discovery and save-guard fixture.
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php",
@@ -845,6 +846,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php": ("OK: admin-suite-nav-runtime passed (5 suites, 58 active-state renders)",),
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php": ("TOUR_CARD_INTEGRITY_HERMETIC_OK",),
     "tests/mad4b-critical-plugin-health-guard-hermetic.php": ("PASS: mad4b-critical-plugin-health-guard-hermetic (4/4 assertions passed)",),
     "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php": ("FIRST_PARTY_PACKAGE_ONLY_REGISTRY: PASS",),
@@ -1190,21 +1192,35 @@ def admitted_candidate_paths(plan):
         "wp-content/plugins/mad4b-site-control-plane/tests/mcp-official-required-preflight-runtime.php",
     }
     return {t["path"] for item in plan["items"] for t in item["test_candidates"]
-            if t["changed_in_pr"] and t["path"] in eligible}
+            if t["path"] in eligible and candidate_priority(t) is not None}
+
+
+def candidate_priority(test):
+    if test["changed_in_pr"]:
+        return 0
+    # Re-run an unchanged mapped fixture on the new code for diagnostics.
+    # Never execute a lexical match alone or grant same-PR review credit.
+    reasons = test.get("reasons", [])
+    if "BASE_REVIEW_REGRESSION" in reasons:
+        return 1
+    if "HISTORICAL_REVIEW_REGRESSION" in reasons:
+        return 2
+    return None
 
 
 def candidate_execution_selection(plan, maximum):
-    """Only reviewed standalone PHP fixtures, never arbitrary search matches."""
+    """Give changed fixtures first use of the existing budget."""
     ensure(type(maximum) is int and 1 <= maximum <= 64, "Invalid candidate execution budget")
     eligible = admitted_candidate_paths(plan)
     selected = set()
-    queues = [[t["path"] for t in item["test_candidates"]
-               if t["changed_in_pr"] and t["path"] in eligible]
-              for item in plan["items"]]
-    while any(queues) and len(selected) < maximum:
-        for queue in queues:
-            if queue and len(selected) < maximum:
-                selected.add(queue.pop(0))
+    for priority in range(3):
+        queues = [[t["path"] for t in item["test_candidates"]
+                   if t["path"] in eligible and candidate_priority(t) == priority]
+                  for item in plan["items"]]
+        while any(queues) and len(selected) < maximum:
+            for queue in queues:
+                if queue and len(selected) < maximum:
+                    selected.add(queue.pop(0))
     return sorted(selected)
 
 
@@ -1237,7 +1253,9 @@ def run_incremental_candidates(plan, head, timeout, maximum):
                      "required_regression_tests": names}, head, timeout, child_environment=environment)
     verify_checkout()
     results = {x["path"]: {k: v for k, v in x.items() if k != "reason"} for x in run["tests"]}
+    changed = {t["path"] for item in fresh["items"] for t in item["test_candidates"] if t["changed_in_pr"]}
     for name, row in results.items():
+        row["changed_in_pr"] = name in changed
         row["test_blob"] = blobs[name]
     sources = []
     admitted = admitted_candidate_paths(fresh)

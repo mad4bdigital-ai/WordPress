@@ -448,6 +448,7 @@ final class MAD4B_Company_Service_Catalog_V1 {
         $p=self::permission();
         if(is_wp_error($p))wp_die(esc_html($p->get_error_message()));
         echo '<div class="wrap"><h1>Company Management · Service Catalog</h1>';
+        if ( class_exists( 'MAD4B_Company_Brand_Readiness_Hub' ) && method_exists( 'MAD4B_Company_Brand_Readiness_Hub', 'render_company_nav' ) ) { MAD4B_Company_Brand_Readiness_Hub::render_company_nav( 'mad4b-company-service-catalog' ); }
         echo '<p>Each verified company has one catalog mode. <strong>Tour Only</strong> keeps Tours public and places enabled Property, Transportation and other services inside verified Tour context. <strong>Full Catalog</strong> is only a company plan until separate provider readiness and tenant deployment.</p>';
         echo '<p>Changing this plan does not alter Service Activation, WordPress product visibility, payments, prices or any remote company site.</p>';
         $status=sanitize_key((string)($_GET['catalog_status']??''));

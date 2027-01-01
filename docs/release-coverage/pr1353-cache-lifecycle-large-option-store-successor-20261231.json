@@ -1,0 +1,16 @@
+{
+  "contract": "mad4b.cache-lifecycle-large-option-store-successor-review.v1",
+  "source_path": "wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php",
+  "prior_source_blob_sha": "7ace9e711c0bd984e34414e7043eb734f254f604",
+  "current_source_blob_sha": "1abf98721645c7c3686f71bdd522bee1a7baaa15",
+  "current_source_sha256": "97ec1156c73c433ca5e0888562a9c698589cd0ece8c41fba66eb7964ea43a29d",
+  "current_source_bytes": 103370,
+  "authorizing": false,
+  "production_authorized": false,
+  "live_evidence_required": true,
+  "regression_tests": [
+    "tests/test_cache_lifecycle_forward_source_v22.py",
+    "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+  ],
+  "review_summary": "Additive CI-only exact source review for MAD4B_Cache_Lifecycle_V1 1.0.40 offloaded large option store resolution (mad4b_large_option_store) with strict table-name regex, fallback to wp_options, and preserved FOR UPDATE / BINARY CAS / transaction-guard invariants. No Production authority granted. Updated for commit 531b8daada gating page_for_posts (/blog/) invalidation behind post-type check without weakening FOR UPDATE / BINARY CAS / transaction-guard invariants."
+}

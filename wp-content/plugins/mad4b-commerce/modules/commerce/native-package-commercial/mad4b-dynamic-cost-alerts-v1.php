@@ -179,6 +179,20 @@ final class MAD4B_Dynamic_Cost_Alerts_V1 {
     }
    }
   }
+  if(in_array($type,['tours-and-activities','tour-rates'],true)&&class_exists('MAD4B_Completeness_Gates_V1',false)&&method_exists('MAD4B_Completeness_Gates_V1','check_occupancy_monotonicity')){
+   $occTargets=($type==='tour-rates')?[$id]:array_merge([$id],array_map('intval',(array)get_posts(['post_type'=>'tour-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>30,'orderby'=>'ID','order'=>'DESC','meta_key'=>'related_tour_id','meta_value'=>$id,'suppress_filters'=>true])));
+   $occTargets=array_values(array_unique(array_filter($occTargets)));
+   $occMembers=[];$occBad=[];
+   foreach($occTargets as $oid){
+    $occMembers[]=hash('sha256',(string)$oid);
+    $chk=MAD4B_Completeness_Gates_V1::check_occupancy_monotonicity((int)$oid);
+    if(!$chk['ok'])$occBad[]=$chk;
+   }
+   sort($occMembers);$members['pricing:occupancy_monotonicity']=$occMembers;$covered['pricing:occupancy_monotonicity']=true;
+   if($occBad){
+    $add('pricing:occupancy_monotonicity','occupancy_monotonicity_violation','Occupancy monotonicity violation on '.count($occBad).' rate/post record(s)',array_slice($occBad,0,10));
+   }
+  }
   foreach($issues as &$row){$group=$row['source_evidence']['group'];if(isset($members[$group]))$row['source_evidence']['coverage_members']=$members[$group];}
   unset($row);
   return ['contract'=>self::CONTRACT,'product_id'=>$id,'scope'=>$scope,'issues'=>array_values($issues),
