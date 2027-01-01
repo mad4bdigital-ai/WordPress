@@ -110,6 +110,7 @@ def commands(selected):
         add(0, "python3 tools/audit_mcp_skills_coverage.py")
     if "slider-css-overflow-guard" in selected:
         add(1, "python3 scripts/ci/check-slider-css-overflow-guard.py")
+        add(1, "python3 scripts/ci/check-widget-dynamic-hierarchy-guard.py")
     if "mad4b-perf-parity-guards" in selected:
         add(1, "python3 tools/audit_perf_parity_guards.py")
         for path in (
