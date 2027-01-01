@@ -453,7 +453,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'dfsb'                    => ['dfsb-container-background'],
+                        'mad4b-dfsb'                => ['mad4b-dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
@@ -468,7 +468,7 @@ add_action('template_redirect', static function (): void {
                         }
                     }
                     // Always keep desktop mega-menu, body-consolidated & icon-list if header exists above the fold
-                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'dfsb-container-background'] as $dk) {
+                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'mad4b-dfsb-container-background'] as $dk) {
                         if (!in_array($dk, $default_keep, true)) {
                             $default_keep[] = $dk;
                         }
@@ -720,7 +720,7 @@ add_action('template_redirect', static function (): void {
         $atf_css_bytes = 0;
         $atf_scope = $is_mob ? 'mobile_2sec' : 'desktop_3sec';
         $atf_max_sec = $is_mob ? 2 : 3;
-        $atf_cap_bytes = $is_mob ? 24576 : 36864;
+        $atf_cap_bytes = $is_mob ? 32768 : 49152;
         if (stripos($html, 'id="mad4b-atf-critical-v1"') === false
             && preg_match('#<link\b[^>]*id=["\']mad4b-bundle-templates-v2["\'][^>]*>#i', $html, $tbm_tag) && stripos($tbm_tag[0], 'media="print"') !== false && preg_match('#\bhref=["\']([^"\']+)["\']#i', $tbm_tag[0], $tbm)
         ) {
@@ -781,35 +781,39 @@ add_action('template_redirect', static function (): void {
                         $out_len = 0;
                         // Extract non-nested CSS rule blocks safely (top-level selector{decls})
                         if (preg_match_all('#([^{}]+)\{([^{}]+)\}#', $raw_css, $rm, PREG_SET_ORDER)) {
+                            $pass1 = [];
+                            $pass2 = [];
                             foreach ($rm as $rule) {
                                 $sel = trim($rule[1]);
                                 $decl = trim($rule[2]);
                                 if ($sel === '' || $decl === '' || strpos($sel, '@') === 0) {
                                     continue;
                                 }
-                                $keep = false;
-                                if ($has_tabs && stripos($sel, 'e-n-tab-title') !== false) {
-                                    $keep = true;
+                                $chunk = $sel . '{' . $decl . '}';
+                                // PASS 1: nested-tabs / aria-selected / pill styling (highest priority — prevents dark-teal -> gold/white flash!)
+                                if ($has_tabs && (stripos($sel, 'e-n-tab-title') !== false || stripos($sel, 'e-n-tabs-heading') !== false)) {
+                                    $pass1[] = $chunk;
+                                    continue;
                                 }
-                                if (!$keep && !empty($el_ids) && stripos($sel, 'elementor-element-') !== false) {
+                                // PASS 2: exact ATF elementor-element-<id> rules
+                                if (!empty($el_ids) && stripos($sel, 'elementor-element-') !== false) {
                                     if (preg_match_all('#\belementor-element-([a-f0-9]{6,10})\b#i', $sel, $sem)) {
                                         foreach ($sem[1] as $seid) {
                                             if (isset($el_ids['elementor-element-' . strtolower($seid)])) {
-                                                $keep = true;
+                                                $pass2[] = $chunk;
                                                 break;
                                             }
                                         }
                                     }
                                 }
-                                if ($keep) {
-                                    $chunk = $sel . '{' . $decl . '}';
-                                    $clen = strlen($chunk);
-                                    if (($out_len + $clen) > $atf_cap_bytes) {
-                                        break;
-                                    }
-                                    $out_rules[] = $chunk;
-                                    $out_len += $clen;
+                            }
+                            foreach (array_merge($pass1, $pass2) as $chunk) {
+                                $clen = strlen($chunk);
+                                if (($out_len + $clen) > $atf_cap_bytes) {
+                                    break;
                                 }
+                                $out_rules[] = $chunk;
+                                $out_len += $clen;
                             }
                         }
                         if (!empty($out_rules)) {
@@ -837,12 +841,12 @@ add_action('template_redirect', static function (): void {
                         '#<img\b[^>]*>#is',
                         static function (array $im) use (&$hdr_eager): string {
                             $tag = $im[0];
-                            if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false) {
+                            if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false && stripos($tag, 'fetchpriority="high"') === false && stripos($tag, "fetchpriority='high'") === false) {
                                 return $tag;
                             }
                             $t = preg_replace('#\s+loading=(?:"lazy"|\'lazy\')#i', ' loading="eager"', $tag);
                             $t = preg_replace('#\s+decoding=(?:"async"|\'async\')#i', ' decoding="sync"', (string) $t);
-                            $t = preg_replace('#\s+fetchpriority=(?:"low"|\'low\')#i', '', (string) $t);
+                            $t = preg_replace('#\s+fetchpriority=(?:"(?:low|high)"|\'(?:low|high)\')#i', '', (string) $t);
                             if ($t !== $tag) {
                                 $hdr_eager++;
                             }
@@ -867,12 +871,12 @@ add_action('template_redirect', static function (): void {
                         if (!$is_flag_or_logo) {
                             return $tag;
                         }
-                        if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false) {
+                        if (stripos($tag, 'loading="lazy"') === false && stripos($tag, "loading='lazy'") === false && stripos($tag, 'fetchpriority="low"') === false && stripos($tag, "fetchpriority='low'") === false && stripos($tag, 'fetchpriority="high"') === false && stripos($tag, "fetchpriority='high'") === false) {
                             return $tag;
                         }
                         $t = preg_replace('#\s+loading=(?:"lazy"|\'lazy\')#i', ' loading="eager"', $tag);
                         $t = preg_replace('#\s+decoding=(?:"async"|\'async\')#i', ' decoding="sync"', (string) $t);
-                        $t = preg_replace('#\s+fetchpriority=(?:"low"|\'low\')#i', '', (string) $t);
+                        $t = preg_replace('#\s+fetchpriority=(?:"(?:low|high)"|\'(?:low|high)\')#i', '', (string) $t);
                         if ($t !== $tag) {
                             $hdr_eager++;
                         }
@@ -886,8 +890,42 @@ add_action('template_redirect', static function (): void {
             }
         }
 
+        // v2.9.11: Self-generalizing LCP preload discovery — ensures every device class (including Desktop >=768px)
+        // has a matching <link rel="preload" as="image" fetchpriority="high"> for the actual --mad4b-lcp-image URL.
+        $lcp_auto = 0;
+        if (stripos($html, '--mad4b-lcp-image') !== false) {
+            $has_desk_preload = false;
+            if (preg_match_all('#<link\b[^>]*rel=["\']preload["\'][^>]*as=["\']image["\'][^>]*>#i', $html, $plm)) {
+                foreach ($plm[0] as $pl_tag) {
+                    $has_mob_only = (stripos($pl_tag, 'max-width') !== false && stripos($pl_tag, 'min-width') === false);
+                    if (!$has_mob_only && stripos($pl_tag, 'fetchpriority="high"') !== false) {
+                        $has_desk_preload = true;
+                        break;
+                    }
+                }
+            }
+            if (!$has_desk_preload) {
+                $desk_url = '';
+                // Pick the last (desktop/default) --mad4b-lcp-image URL outside a max-width media query if possible
+                if (preg_match_all('#--mad4b-lcp-image\s*:\s*url\(\s*["\']?([^"\'\)\s]+)["\']?\s*\)#i', $html, $lm)) {
+                    $candidates = array_values(array_unique($lm[1]));
+                    if (!empty($candidates)) {
+                        $desk_url = end($candidates);
+                    }
+                }
+                if ($desk_url !== '') {
+                    $hp_lcp = stripos($html, '</head>');
+                    if ($hp_lcp !== false) {
+                        $preload_tag = '<link rel="preload" as="image" fetchpriority="high" href="' . esc_url($desk_url) . '" media="(min-width:768px)" data-mad4b-auto-lcp="1">';
+                        $html = substr_replace($html, $preload_tag, $hp_lcp, 0);
+                        $lcp_auto = 1;
+                    }
+                }
+            }
+        }
+
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.9;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';atf_scope=' . $atf_scope . ';atf_css_b=' . $atf_css_bytes . ';hdr_eager=' . $hdr_eager . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.11;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';atf_scope=' . $atf_scope . ';atf_css_b=' . $atf_css_bytes . ';hdr_eager=' . $hdr_eager . ';lcp_auto=' . $lcp_auto . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
