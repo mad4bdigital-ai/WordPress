@@ -5008,5 +5008,12 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "ec98bf70c5df16db3dd91cfb960ad4bd1cc9279ea6c11c03f854af7d8920b0d0": {
+    "reason": "PR #1354 MAD4B_SCP_Admin_Bar_Page_Context::find_reverse_links performs a bounded (LIMIT 25) read-only SELECT DISTINCT prepared lookup on published tour-rates postmeta for admin-bar context behind can_view() (is_user_logged_in and manage_options or edit_others_posts)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php"
+    ]
   }
 }
