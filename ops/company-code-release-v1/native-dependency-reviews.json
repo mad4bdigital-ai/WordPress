@@ -5015,5 +5015,243 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php"
     ]
+  },
+  "4bb63c417d18251034819d58a5083373c2a600875b9172586139aecebe50b2f9": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (@file-or-unattributed: actor_context, configuration, entrypoint, field_storage, hook, scheduler)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "22986b9803c844de3f4fe3753d933057aefd81fde171393698b36d3029420dde": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::apply_to_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "a4c1301596d0d3a47104e707b129d82d8032de5cb3ebb60f1440470755105aed": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::get_config: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "fd02cbeeb8ffde5e7660c45eac38ab9b6e964dbf9c2fb6d8c3af7daad85c4875": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_default_optional_extras_v1::maybe_run_backfill: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "5163e0b54aa04e6979a421450e3803f40eb40ed2ad91ec1a1943e1abda55f477": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::detect_vessel_property_for_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "c9a7e40020491244d6718efbf9d253f129e6f3b340f9813daab32664f050dd75": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::enforce_rates_for_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "29a22b17659500bfffca222c92cb790c64f5344f1f7a56039bca966e145ef5ba": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::maybe_upgrade: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "9669ba0ecfc35faa4013890666e313e7433da635d3b13cb36ca145d410eee6e2": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::on_save_rate: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "3bbb40f0aec9e28699a6e02bbe51f4e3fdfe41b9ee4f97d49c10c642bc3deb30": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::on_save_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "764242a04b2f0f24c7edf46a58d82994acf6d95b055870fd089f2c531f5e4939": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::run_upgrade: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "7d052cbd0692a4358ea166446033b4887c7281853d8e43653518c7c006d66856": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::sync_cruise_classified_tour_rates: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "1b4e70640986c982d316fdfe5683ff06f4ccffd27598231e4145bdc18522a4fb": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_parity_self_upgrade_v1::sync_vessel_property_binding: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "eca2f7bb9b91ace1f402074dd28b858777fa56b87a7d87eb98b57dd0f3bfd702": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_rate_generator_v1::get_en_cruise_tour_ids: field_storage, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "8fedf795324478a9d5ba712753c6fd4abeba32e4e01bf7949150692debbfbbda": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_cruise_rate_generator_v1::resolve_unit_pricing_by_package: field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "067ef9a21d836a1681e34b61cbf63d1a3e721cd6db705c1eb23b5b9ae709962e": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_itinerary_guide_integrity_gate_v1::audit_all_programs: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "876d9fd276ad3b25ee5a6bfde3f906259130ddbf7f0ab74d3b62dba3c6032715": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_itinerary_guide_integrity_gate_v1::on_term_meta_change: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "d742b85361933fd8d43038468c140f5adf2ed95d110ccc9758850bebeeee8a81": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_package_default_optional_extras_v1::apply_to_tour: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "74039ab752f050aae0146b688f32ed7e6d033c3ce171e4556f9d0bd30b7978c2": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_package_default_optional_extras_v1::find_matching_candidates: dynamic_dispatch, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "13b2b19373fff6a8e2912a740801e4e952314812bb5dbc526800f9a23d234445": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::get_policy: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "af33105b5735bb24c9d174adaffee2f19ad65b8c0e05b70884620966f3eb4379": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::maybe_seed_policy: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "3e181c7e6b1c065a368efc9d28590092099a35def09c7e64dac3543b770f9a2d": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_property_reference_fallback_policy_v1::record_review_notice: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "d244ace108c5b27380efee9769cd05d539b7eb92833120915cb23ee869448b46": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_tour_component_rate_engine_v1::resolve_tour_package_terms: taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "9c2b98ee75dcc0176226f9630fe08ecee6f7c894ebac6ea879425a568f050b1e": {
+    "reason": "PR #1353 cruise rate generator, vessel parity, guide markup, and optional extras dependency review covered by hermetic PHP fixture (mad4b_tour_component_rate_engine_v1::scan_and_notify_gaps: configuration, dynamic_dispatch, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
+    ]
+  },
+  "6ce85a6f2ecfc36e2f0d08f96ca4e2dbeda7cdf1886657ae4bf2e970c06f0a72": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::apply_all_candidate_ready_direct_prices: configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "d1a25202f3978efa82699df01a02c5ee86836caa376c0a5ebe0c31f264fc1ed0": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::apply_direct_price_dynamic_mapping: configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "e81cdb47135fe6469566e961af855118c4e7232c52782d0a44e3c69bf035a17d": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::build_maps_disambiguation: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "22412b4206ee60808717e0770f5f152ebd6ce44de452ed6066f35efb2207337a": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::enrich_all_pending_vehicle_jobs: configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "4000a3aafeeb58dd006004c21534ed6610497a8257da7321f72876a1fe4d813e": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::enrich_vehicle_capacities_for_post: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "90862fd748001544fb836a035f9264441ff5c6c78a07152d42f792eb4576a866": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::recheck_direct_price_for_post: configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "4c9397207365811942893f152a97ca7773d055e138df095d1c39fed2b14cb618": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::reconcile_queue_against_live_state: configuration, dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "0803633d6582b8fb887a83d0582d47fd4d1e8e51227657880a39b9bae4312691": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::run_auto_research_trigger: configuration, field_storage, hook)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "a255d70dc3786981e3d0587a2eb402870c30711783e2cc2db388c309113c509f": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::set_direct_price_source_override: actor_context, configuration, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "c49931182424b54add10ca375431d481cdd3920e8b005b820c9fd8e6c5b40ce4": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::sideload_images: field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "af41efd0df079ff018ca9f9947f27e804245b374a11ff981a00121e5a3691e70": {
+    "reason": "PR #1353 web enrichment fetcher SSRF guard, field map, live resolvers, and fail-closed URL override covered by hermetic PHP fixture (mad4b_web_enrichment_fetcher_v1::stage_for_post: configuration, field_storage, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
   }
 }
