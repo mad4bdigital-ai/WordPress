@@ -45,14 +45,16 @@ add_action('rest_api_init',static function(){
     if(!class_exists('MAD4B_SCP_Switcher_Sources'))
      require_once MAD4B_SCP_DIR.'includes/class-mad4b-scp-switcher-sources.php';
    }
-   if(!class_exists('MAD4B_Country_Switcher')||!class_exists('Travel_Booking_Traveller_Nationality_Switcher'))
-    return new WP_Error('preferences_unavailable','Preference modules unavailable',['status'=>503]);
    $action=(string)$request->get_param('action');
    $code=strtoupper((string)$request->get_param('country'));
    $nonce=(string)$request->get_param('nonce');
    if(!in_array($action,['country','manual_passport','auto_passport'],true)||
       strlen($nonce)<8||strlen($nonce)>120)
     return new WP_Error('invalid_request','Invalid preference operation',['status'=>400]);
+   $has_country=class_exists('MAD4B_Country_Switcher');
+   $has_passport=class_exists('Travel_Booking_Traveller_Nationality_Switcher');
+   if(($action==='country'&&!$has_country)||($action!=='country'&&!$has_passport))
+    return new WP_Error('preferences_unavailable','Preference module unavailable',['status'=>503]);
    $nonceAction=$action==='country'?'mad4b_country_choose':'travel_booking_save_nationality';
    if(!wp_verify_nonce($nonce,$nonceAction))
     return new WP_Error('invalid_nonce','Invalid preference nonce',['status'=>403]);
@@ -60,8 +62,8 @@ add_action('rest_api_init',static function(){
     $result=MAD4B_Country_Switcher::set_country($code);
     if(is_wp_error($result))return new WP_Error($result->get_error_code(),$result->get_error_message(),['status'=>400]);
     // Do not override an existing explicit Passport nationality.
-    $manual=Travel_Booking_Traveller_Nationality_Switcher::selected_manual();
-    $passport=$manual?:Travel_Booking_Traveller_Nationality_Switcher::valid($code);
+    $manual=$has_passport?Travel_Booking_Traveller_Nationality_Switcher::selected_manual():'';
+    $passport=$has_passport?($manual?:Travel_Booking_Traveller_Nationality_Switcher::valid($code)):'';
     $mode=$manual?'manual':'auto';
    }elseif($action==='manual_passport'){
     $result=Travel_Booking_Traveller_Nationality_Switcher::choose($code);
@@ -94,7 +96,7 @@ add_action('rest_api_init',static function(){
     'contract'=>'visitor-preferences.v1',
     'country'=>(string)$market,'passport'=>(string)$passport,'mode'=>$mode,
     'country_flag'=>$market?MAD4B_SCP_Switcher_Sources::country_flag($market):'',
-    'passport_flag'=>$passport?Travel_Booking_Traveller_Nationality_Switcher::flag_url($passport):'',
+    'passport_flag'=>($has_passport&&$passport)?Travel_Booking_Traveller_Nationality_Switcher::flag_url($passport):'',
     'market_profile_id'=>$profile['profile_id']??null,
     'currency'=>$auto_currency?:(function_exists('pricing_display_currency')?pricing_display_currency():'USD'),
     'requires_market_revalidation'=>$action==='country',

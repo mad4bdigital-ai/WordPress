@@ -20,9 +20,11 @@
   const label=select?.closest('label');
   if(!select||!label||form.dataset.mad4bCountrySearch==='v1.9')return;
   form.dataset.mad4bCountrySearch='v1.9';
-  const listId='market-country-options-'+(++counter);
+  const seq=++counter;
+  const listId='market-country-options-'+seq;
+  const inputId='market-country-input-'+seq;
   const box=document.createElement('div');box.className='mad4b-country-search';
-  const input=document.createElement('input');input.type='search';input.className='mad4b-country-search__input';
+  const input=document.createElement('input');input.type='search';input.id=inputId;input.className='mad4b-country-search__input';
   input.placeholder=labels()[0];input.setAttribute('aria-label',labels()[2]);
   input.setAttribute('role','combobox');input.setAttribute('aria-haspopup','listbox');
   input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls',listId);
@@ -31,7 +33,23 @@
   list.setAttribute('role','listbox');list.hidden=true;
   const feedback=document.createElement('span');feedback.className='mad4b-country-search__feedback';
   feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.hidden=true;
-  box.append(input,list,feedback);select.insertAdjacentElement('afterend',box);
+  box.append(input,list,feedback);
+  // Decouple native <select> from wrapping <label> so clicking label text, flag,
+  // or whitespace focuses the single custom combobox instead of opening the OS <select>.
+  const field=document.createElement('div');field.className='mad4b-country-field';
+  const labelSpan=label.querySelector('.mad4b-switcher-label');
+  const flagEl=label.querySelector('img.mad4b-country-flag');
+  if(labelSpan){
+    const newLabel=document.createElement('label');
+    newLabel.className=labelSpan.className;
+    newLabel.setAttribute('for',inputId);
+    newLabel.textContent=labelSpan.textContent;
+    field.appendChild(newLabel);
+  }
+  if(flagEl)field.appendChild(flagEl);
+  field.appendChild(box);
+  label.replaceWith(field);
+  field.insertAdjacentElement('afterend',select);
   select.classList.add('mad4b-country-search__native');
   select.tabIndex=-1;select.setAttribute('aria-hidden','true');
   let results=[],active=-1,shown=0,closing=0,composing=false;
