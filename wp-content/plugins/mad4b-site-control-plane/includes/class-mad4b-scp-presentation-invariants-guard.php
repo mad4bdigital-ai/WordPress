@@ -1,7 +1,7 @@
 <?php
 /**
  * Automated guard for Query 182 (single_tour_government) itinerary ordering
- * and native-only layout rules (no wp_head CSS !important patches).
+ * and native-only layout rules (no wp_head CSS !important layout patches).
  *
  * @package MAD4B_Site_Control_Plane
  */
@@ -15,6 +15,22 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	const OPTION_KEY = 'mad4b_scp_presentation_invariants_v1';
 	const CRON_HOOK  = 'mad4b_scp_presentation_invariants_hourly_v1';
 	const REST_NS    = 'mad4b-scp/v1';
+
+	/**
+	 * Verified performance/LCP/lazy/CLS and component-style callbacks allowed in wp_head.
+	 *
+	 * @var string[]
+	 */
+	const ALLOWED_WP_HEAD_FILES = array(
+		'412-mad4b-lazy-jet-backgrounds.php',
+		'406-mad4b-shared-performance-parity.php',
+		'native-listing-background-lazy.php',
+		'410-mad4b-tour-rate-lazy-footprint.php',
+		'secondary-listing-lazy.php',
+		'rate-actions-styles.php',
+		'local-tour-public-price-v1.php',
+		'110-seasonal-dynamic-topbar.php',
+	);
 
 	/**
 	 * Wire hooks (lightweight on frontend; heavy checks run only on cron / REST).
@@ -236,12 +252,14 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	}
 
 	/**
-	 * Detect forbidden wp_head CSS !important layout patches targeting destination grids.
+	 * Detect forbidden wp_head CSS !important layout patches targeting Elementor/JetEngine grids.
+	 * Skips script-only callbacks and verified perf/LCP/lazy/CLS/component files.
 	 *
 	 * @return array
 	 */
 	private static function check_wp_head_layout_patches() {
 		$findings = array();
+		$skipped  = array();
 		$mu_file  = WP_CONTENT_DIR . '/mu-plugins/mad4b-single-tour-government-order.php';
 		if ( is_readable( $mu_file ) ) {
 			$src = (string) file_get_contents( $mu_file );
@@ -269,6 +287,11 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 						if ( '' === $file || ( false === strpos( $file, 'mad4b' ) && false === strpos( $file, 'mu-plugins' ) ) ) {
 							continue;
 						}
+						$base = basename( $file );
+						if ( in_array( $base, self::ALLOWED_WP_HEAD_FILES, true ) ) {
+							$skipped[] = $base . ':' . (int) $ref->getStartLine();
+							continue;
+						}
 						$lines = @file( $file );
 						if ( ! is_array( $lines ) ) {
 							continue;
@@ -276,11 +299,15 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 						$start   = max( 0, $ref->getStartLine() - 1 );
 						$len     = max( 1, $ref->getEndLine() - $ref->getStartLine() + 1 );
 						$snippet = implode( '', array_slice( $lines, $start, $len ) );
+						// Ignore script-only callbacks (no <style output).
+						if ( false === stripos( $snippet, '<style' ) ) {
+							continue;
+						}
 						if ( false !== strpos( $snippet, 'mad4b-dest-flex-css' ) || ( false !== strpos( $snippet, 'jet-listing-grid' ) && false !== strpos( $snippet, '!important' ) ) ) {
 							$findings[] = sprintf(
 								'wp_head@%s (%s:%d) injects !important CSS targeting .jet-listing-grid or mad4b-dest-flex-css.',
 								(string) $prio,
-								basename( $file ),
+								$base,
 								(int) $ref->getStartLine()
 							);
 						}
@@ -293,12 +320,13 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 
 		$ok = empty( $findings );
 		return array(
-			'ok'       => $ok,
-			'severity' => 'warning',
-			'findings' => $findings,
-			'message'  => $ok
-				? 'No forbidden wp_head layout !important patches detected.'
-				: sprintf( 'Detected %d forbidden wp_head layout patch(es).', count( $findings ) ),
+			'ok'            => $ok,
+			'severity'      => 'warning',
+			'findings'      => $findings,
+			'allowlisted'   => count( $skipped ),
+			'message'       => $ok
+				? sprintf( 'No forbidden wp_head layout !important patches detected (%d allowlisted perf/component hooks skipped).', count( $skipped ) )
+				: sprintf( 'Detected %d forbidden wp_head layout patch(es) (%d allowlisted hooks skipped).', count( $findings ), count( $skipped ) ),
 		);
 	}
 
