@@ -149,7 +149,11 @@ const MAD4B_OCC_POLICY_DEFAULT={schema:'mad4b.occupancy-priority-policy.v1',tie_
   '.mad4b-ff-rate-caption{display:block;font-weight:600;margin-bottom:5px}',
   '.mad4b-ff-rate-select{display:block;width:100%;max-width:100%;min-height:44px}',
   '.mad4b-ff-quote-output{display:block;margin-block:10px;font-weight:600}',
-  '.mad4b-extra-adult-pref-wrap{margin-top:6px;margin-bottom:6px}'
+  '.mad4b-extra-adult-pref-wrap{margin-top:6px;margin-bottom:6px}',
+  '.mad4b-native-tier-choice{cursor:pointer;border-radius:10px;padding-inline:10px;transition:background-color .15s ease,box-shadow .15s ease}',
+  '.mad4b-native-tier-choice:hover{background-color:rgba(181,140,66,.06)}',
+  '.mad4b-native-tier-choice[aria-pressed="true"],.mad4b-native-tier-choice.is-price-tier-selected{background-color:rgba(181,140,66,.10)!important;box-shadow:inset 0 0 0 2px var(--e-global-color-accent,#b58c42)!important}',
+  '.mad4b-native-tier-choice:focus-visible{outline:3px solid var(--e-global-color-accent,#b58c42);outline-offset:2px}'
  ].join('\n');
  (document.head||document.documentElement).appendChild(st);
 })();
@@ -1264,7 +1268,23 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   if(rate)enrichHotelAccordions(state,rate,adults);
   // A one-property stage is already controlled by the main Select Rate.
     // Do not ask for the same hotel again in Fluent Form #6.
-    setVisible(row,values.length!==1);
+    setVisible(row,true);
+    if(control){
+      const sole=values.length===1;
+      const promptOpt=control.querySelector('option[value=""]');
+      if(promptOpt){promptOpt.disabled=sole;promptOpt.hidden=sole;}
+      if(sole){
+        const soleVal=String(values[0].id);
+        if(control.value!==soleVal)control.value=soleVal;
+        control.setAttribute('aria-readonly','true');
+        row.dataset.soleIncluded='1';
+        const hintEl=row.querySelector('.shared-stay-source-policy');
+        if(hintEl)hintEl.textContent=language==='ar'?'مشمول في السعر · يخضع لتأكيد التوفر':'Included in rate · subject to availability';
+      }else{
+        control.removeAttribute('aria-readonly');
+        delete row.dataset.soleIncluded;
+      }
+    }
     if(values.length===1&&!current&&!state.sourcePending){
       document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
         detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
@@ -2150,7 +2170,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     updateCouplesMix(false);
    }
   }
-  occupancy.addEventListener('change',ev=>{const state=states.get(form);if(!state)return;if(ev&&ev.isTrusted)state.userPickedOccupancy=true;try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=asRateId(broker.getSnapshot().selectedRateId)||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
+  occupancy.addEventListener('change',ev=>{const state=states.get(form);if(!state)return;if(ev&&ev.isTrusted)state.userPickedOccupancy=true;const curRate=asRateId(broker.getSnapshot().selectedRateId);if(curRate)renderOriginalPriceChoices(curRate,occupancy.value);try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=curRate||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
   label.append(labelText,occupancy,helper);
   const picker=document.createElement('section');picker.className='shared-extra-picker';
   picker.hidden=true;picker.dataset.selectedCount='0';
