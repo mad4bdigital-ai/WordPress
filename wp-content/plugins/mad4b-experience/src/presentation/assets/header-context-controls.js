@@ -68,6 +68,9 @@
         if (input) {
           input.value = value || '';
           input.dataset.saved = input.value;
+          if (field === 'market_country') {
+            input.closest('form')?.dispatchEvent(new CustomEvent('country-search:sync'));
+          }
           if (field === 'nationality') {
             input.closest('form')?.dispatchEvent(new CustomEvent('passport-search:sync'));
             input.closest('form')?.dispatchEvent(new CustomEvent('passport-preference:mode',{
@@ -227,7 +230,7 @@
       if(panel&&!panel.id)panel.id='header-mobile-preferences-panel';
       root.querySelector('[data-header-context-toggle]')?.setAttribute('aria-controls',panel?.id||'');
       localizeMobile(root);
-      window.setTimeout(()=>localizeMobile(root),250);
+      if(window.requestIdleCallback)window.requestIdleCallback(()=>localizeMobile(root),{timeout:2000});else window.setTimeout(()=>localizeMobile(root),1200);
     }else close(root);
   }
   let wasMobile=null;
@@ -269,6 +272,18 @@
         if (!select.value) return;
         if (select.value === select.dataset.saved) return;
         save(root,select.name === 'market_country'?'country':'manual_passport',select.value,select);
+      });
+      root.addEventListener('submit',event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches('form.mad4b-country-switcher')) return;
+        event.preventDefault();
+        const select = form.querySelector('select[name="market_country"]');
+        if (!select || !select.value) return;
+        if (select.value === select.dataset.saved) {
+          status(root,'Saved');
+          return;
+        }
+        save(root,'country',select.value,select);
       });
       root.addEventListener('passport-preference:reset',event => {
         if (event.target.closest('.header-context-controls') === root) {
@@ -313,5 +328,34 @@
   document.addEventListener('header-preferences:state',() => roots().forEach(update));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init);
   else init();
+  function hydrateFromContext(ctx){
+    if (!ctx || typeof ctx !== 'object') return;
+    roots().forEach(root => {
+      let changed = false;
+      if (ctx.bucket) root.dataset.mad4bBucket = String(ctx.bucket);
+      const country = root.querySelector('select[name="market_country"]');
+      if (country && !country.value && !country.dataset.saved && ctx.country) {
+        const code = String(ctx.country).toUpperCase();
+        if ([...country.options].some(o => o.value === code)) {
+          country.value = code;
+          changed = true;
+        }
+      }
+      const passport = root.querySelector('select[name="nationality"]');
+      if (passport && !passport.value && !passport.dataset.saved && ctx.passport) {
+        const pcode = String(ctx.passport).toUpperCase();
+        if ([...passport.options].some(o => o.value === pcode)) {
+          passport.value = pcode;
+          passport.closest('form')?.dispatchEvent(new CustomEvent('passport-search:sync'));
+          changed = true;
+        }
+      }
+      if (changed) update(root);
+    });
+  }
+  document.addEventListener('mad4b:context-ready', event => {
+    hydrateFromContext(event && event.detail ? event.detail : window.MAD4B_CONTEXT);
+  });
+  if (window.MAD4B_CONTEXT) hydrateFromContext(window.MAD4B_CONTEXT);
   document.addEventListener('elementor/popup/show',init);
 })();
