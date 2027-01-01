@@ -72,20 +72,22 @@ body.ast-page-builder-template .post-navigation {
   padding-right: 0 !important;
 }
 
-/* MAD4B: Guarantee legible scrim & contrast on Elementor cover CTA cards */
-body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__bg-overlay {
+/* MAD4B: Self-healing scrim & WCAG contrast guard for Elementor cover/overlay CTA cards (all 16+ templates) */
+body .elementor .elementor-widget-call-to-action .elementor-cta__bg-overlay {
   mix-blend-mode: normal !important;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__bg-overlay {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 68%, transparent) 0%,
-    color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 84%, transparent) 100%
+    var(--m4-primary-scrim-soft, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 68%, transparent)) 0%,
+    var(--m4-primary-scrim-strong, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 84%, transparent)) 100%
   ) !important;
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta:hover .elementor-cta__bg-overlay {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--company-brand-secondary, var(--e-global-color-secondary, #204C50)) 76%, transparent) 0%,
-    color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 88%, transparent) 100%
+    var(--m4-secondary-scrim-soft, color-mix(in srgb, var(--company-brand-secondary, var(--e-global-color-secondary, #204C50)) 76%, transparent)) 0%,
+    var(--m4-primary-scrim-strong, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 88%, transparent)) 100%
   ) !important;
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__content {
@@ -93,21 +95,21 @@ body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elem
   z-index: 2;
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__title {
-  color: #FFFFFF !important;
+  color: var(--m4-on-primary, #FFFFFF) !important;
   text-shadow: 0 1px 3px rgba(16, 45, 64, 0.45);
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__description {
-  color: #EEF3F4 !important;
+  color: var(--m4-on-dark-muted, #EEF3F4) !important;
   text-shadow: 0 1px 2px rgba(16, 45, 64, 0.4);
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button {
-  color: #FFFFFF !important;
-  background-color: var(--company-brand-secondary, var(--e-global-color-secondary, #204C50)) !important;
+  color: var(--m4-on-secondary, #FFFFFF) !important;
+  background-color: var(--m4-scrim-hover, var(--company-brand-secondary, var(--e-global-color-secondary, #204C50))) !important;
   border: 1px solid rgba(255, 255, 255, 0.65) !important;
 }
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button:hover,
 body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button:focus-visible {
-  background-color: var(--company-brand-primary, var(--e-global-color-primary, #102D40)) !important;
+  background-color: var(--m4-scrim-base, var(--company-brand-primary, var(--e-global-color-primary, #102D40))) !important;
   border-color: #FFFFFF !important;
-  color: #FFFFFF !important;
+  color: var(--m4-on-primary, #FFFFFF) !important;
 }
