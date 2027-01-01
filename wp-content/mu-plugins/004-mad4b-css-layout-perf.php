@@ -239,7 +239,7 @@ add_action('template_redirect', static function (): void {
                 $url = mad4b_css_write_bundle('bundle-' . $layer, implode("\n", $layers[$layer]), $bundle_dir, $bundle_url);
                 if ($url !== '') {
                     $bundles_emitted++;
-                    $bundle_tags .= '<link rel="stylesheet" id="mad4b-bundle-' . $layer . '-v2" href="' . esc_url($url) . '" media="print" onload="this.media=\'all\'" data-mad4b-layer="' . $layer . '" data-no-optimize="1">';
+                    $bundle_tags .= '<link rel="stylesheet" id="mad4b-bundle-' . $layer . '-v2" href="' . esc_url($url) . '" media="print" onload="this.media=\'all\'" data-mad4b-layer="' . $layer . '" data-no-optimize="1"><noscript><link rel="stylesheet" href="' . esc_url($url) . '" data-no-optimize="1"></noscript>';
                 }
             }
             if ($bundle_tags !== '') {
@@ -453,7 +453,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'dfsb'                    => ['dfsb-container-background'],
+                        'etg-dfsb'                => ['etg-dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
@@ -468,7 +468,7 @@ add_action('template_redirect', static function (): void {
                         }
                     }
                     // Always keep desktop mega-menu, body-consolidated & icon-list if header exists above the fold
-                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'dfsb-container-background'] as $dk) {
+                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'etg-dfsb-container-background'] as $dk) {
                         if (!in_array($dk, $default_keep, true)) {
                             $default_keep[] = $dk;
                         }
@@ -514,18 +514,26 @@ add_action('template_redirect', static function (): void {
                         $deferred_head++;
                         $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
                         if (!is_string($t)) return $tag;
-                        return rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'" data-mad4b-css-defer="auto">';
+                        $deferred_tag = rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'" data-mad4b-css-defer="auto">';
+                        if (preg_match('#\bhref=[\'"]([^\'"]+)[\'"]#i', $tag, $hm)) {
+                            $deferred_tag .= '<noscript><link rel="stylesheet" href="' . $hm[1] . '" data-no-optimize="1"></noscript>';
+                        }
+                        return $deferred_tag;
                     },
                     $head
                 );
                 if (is_string($head_new)) $head = $head_new;
-                // v2.9.6: Remove HFE stock twin CSS when Elementor custom-breakpoint copies are already active in <head>
+                // v2.9.8: Remove HFE stock twin CSS only when Elementor custom-breakpoint copy is active AND sync (not media="print") in <head>
                 $twin_map = [
                     'widget-icon-list-css' => 'hfe-icons-list-css',
                     'widget-mega-menu-css' => 'hfe-mega-menu-css',
                 ];
                 foreach ($twin_map as $custom_id => $stock_id) {
-                    if (stripos($head, $custom_id) !== false && stripos($head, $stock_id) !== false) {
+                    $custom_sync = false;
+                    if (preg_match('#<link\b[^>]*\bid=[\'"]' . preg_quote($custom_id, '#') . '[\'"][^>]*>#i', $head, $cm)) {
+                        $custom_sync = (stripos($cm[0], 'media="print"') === false && stripos($cm[0], "media='print'") === false);
+                    }
+                    if ($custom_sync && stripos($head, $stock_id) !== false) {
                         $head = (string) preg_replace('#<link\b[^>]*\bid=[\'"]' . preg_quote($stock_id, '#') . '[\'"][^>]*>#i', '', $head, 1);
                         $dupes_removed++;
                     }
@@ -550,7 +558,11 @@ add_action('template_redirect', static function (): void {
                         $deferred_body++;
                         $t = preg_replace('#\s+media=[\'"][^\'"]*[\'"]#i', '', $tag);
                         if (!is_string($t)) return $tag;
-                        return rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'">';
+                        $deferred_btag = rtrim(substr($t, 0, -1), " \t\r\n/") . ' media="print" onload="this.media=\'all\'">';
+                        if (preg_match('#\bhref=[\'"]([^\'"]+)[\'"]#i', $tag, $hm)) {
+                            $deferred_btag .= '<noscript><link rel="stylesheet" href="' . $hm[1] . '" data-no-optimize="1"></noscript>';
+                        }
+                        return $deferred_btag;
                     },
                     $rest
                 );
@@ -646,20 +658,24 @@ add_action('template_redirect', static function (): void {
             $html = substr_replace($html, $cv_css, $hpos, 0);
         }
 
-        // Single-page / mobile-layout runtime guard: never defer mobile-layout runtime CSS or tour template layout CSS
-        $is_single_or_mob_rt = (stripos($html, 'data-mad4b-mobile-layout-runtime="1"') !== false)
-            || (function_exists('is_singular') && is_singular('tours-and-activities'));
-        if ($is_single_or_mob_rt) {
+        // v2.9.8: Single-page / mobile-layout runtime guard — skip <noscript>, promote bundle-templates ONLY on singular tours
+        $is_single_tour = (function_exists('is_singular') && is_singular('tours-and-activities'));
+        $is_mob_rt = (stripos($html, 'data-mad4b-mobile-layout-runtime="1"') !== false);
+        if ($is_single_tour || $is_mob_rt) {
             $html = preg_replace_callback(
-                '#<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
-                static function (array $mm): string {
+                '#<noscript\b[^>]*>.*?</noscript>|<link\b[^>]*\brel=[\'"]stylesheet[\'"][^>]*>#is',
+                static function (array $mm) use ($is_single_tour): string {
                     $t = $mm[0];
+                    if (stripos($t, '<noscript') === 0) {
+                        return $t;
+                    }
                     if (stripos($t, 'media="print"') === false && stripos($t, "media='print'") === false) {
                         return $t;
                     }
-                    if (stripos($t, 'data-mad4b-mobile-layout-runtime') !== false
+                    $promote_tpl = $is_single_tour && (stripos($t, 'mad4b-bundle-templates-') !== false);
+                    if ($promote_tpl
+                        || stripos($t, 'data-mad4b-mobile-layout-runtime') !== false
                         || stripos($t, 'mad4b-tour-toc-native-') !== false
-                        || stripos($t, 'mad4b-bundle-templates-') !== false
                         || stripos($t, 'mobile-layout.css') !== false) {
                         $p = preg_replace('#\s+media=(?:"[^"]*"|\'[^\']*\')#i', '', $t);
                         $p = preg_replace('#\s+onload=(?:"[^"]*"|\'[^\']*\')#i', '', (string) $p);
@@ -678,7 +694,19 @@ add_action('template_redirect', static function (): void {
             $guard_css .= '.jet-checkboxes-list .jet-checkboxes-list__item .jet-checkboxes-list__input{outline:0;visibility:hidden;margin:0;float:left;font-size:inherit;width:0;height:0;display:none!important}';
         }
         if (stripos($html, 'class="m4-money"') !== false) {
-            $guard_css .= '.m4-money>.m4-unit{display:none!important}.m4-money[data-m4-view="base"]>.m4-default{display:inline!important}.m4-money[data-m4-view="USD"]>.m4-USD{display:inline!important}.m4-money[data-m4-view="EUR"]>.m4-EUR{display:inline!important}.m4-money[data-m4-view="GBP"]>.m4-GBP{display:inline!important}.m4-money[data-m4-view="EGP"]>.m4-EGP{display:inline!important}';
+            $fx_codes = ['USD', 'EUR', 'GBP', 'EGP'];
+            if (preg_match_all('#\bm4-([A-Z]{3})\b#', $html, $fxm)) {
+                foreach ($fxm[1] as $fc) {
+                    if (!in_array($fc, $fx_codes, true)) {
+                        $fx_codes[] = $fc;
+                    }
+                }
+            }
+            sort($fx_codes);
+            $guard_css .= '.m4-money>.m4-unit{display:none!important}.m4-money[data-m4-view="base"]>.m4-default{display:inline!important}';
+            foreach ($fx_codes as $fc) {
+                $guard_css .= '.m4-money[data-m4-view="' . $fc . '"]>.m4-' . $fc . '{display:inline!important}';
+            }
         }
         if ($guard_css !== '' && stripos($html, 'id="mad4b-jsf-cb-guard"') === false) {
             $hp = stripos($html, '</head>');
@@ -688,7 +716,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.7;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.8;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
