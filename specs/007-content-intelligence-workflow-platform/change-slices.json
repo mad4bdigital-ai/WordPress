@@ -15959,6 +15959,36 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
       ]
+    },
+    {
+      "id": "pr1353-mu-compat-ownership-migration",
+      "semantic_unit": "PR #1353 canonical MU-plugin ownership migration into mad4b-adaptive-asset-intelligence/includes/mu-compat",
+      "revert_boundary": "Revert the listed mu-compat modules together with their wp-content/mu-plugins delegators and drift baseline update.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/001-mad4b-adaptive-perf-tuner.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/002-mad4b-context-hydration.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/003-mad4b-origin-url-sanitizer.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/004-mad4b-css-layout-perf.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/005-mad4b-a11y-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/006-mad4b-media-payload-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/007-mad4b-psi-hygiene-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/008-mad4b-adaptive-js-dom-guard.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/009-mad4b-continent-slug-redirects.php"
+      ]
+    },
+    {
+      "id": "pr1353-ndc-hermetic-review-tests",
+      "semantic_unit": "PR #1353 hermetic NDC callable review tests",
+      "revert_boundary": "Revert the listed PR #1353 hermetic NDC review test files together and rerun Native dependency contract review.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-rate-cascade-rollup-ops-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-dynamic-enrichment-policies-rules-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

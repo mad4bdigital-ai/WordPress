@@ -1,13 +1,22 @@
 {
   "overlapping_mu_plugin_files": [
     "000-mad4b-pricing-page-context.php",
+    "001-mad4b-adaptive-perf-tuner.php",
     "002-mad4b-accommodation-policy.php",
+    "002-mad4b-context-hydration.php",
     "003-mad4b-lifecycle-access.php",
+    "003-mad4b-origin-url-sanitizer.php",
+    "004-mad4b-css-layout-perf.php",
     "004-mad4b-rate-authoring.php",
+    "005-mad4b-a11y-guard.php",
     "005-mad4b-hotel-meal-base-policy.php",
     "006-mad4b-accommodation-layered-pricing.php",
+    "006-mad4b-media-payload-guard.php",
+    "007-mad4b-psi-hygiene-guard.php",
     "007-mad4b-stay-price-layers-admin.php",
+    "008-mad4b-adaptive-js-dom-guard.php",
     "008-mad4b-stay-pricing-controls-panel.php",
+    "009-mad4b-continent-slug-redirects.php",
     "009-mad4b-stay-secondary-supplier.php",
     "013-mad4b-component-selling-basis-v1.php",
     "020-mad4b-stay-commercial-readiness.php",
@@ -149,5 +158,5 @@
     "mad4b-unified-pricing-policy-registry-v1.php",
     "slider-overflow-guard.php"
   ],
-  "count": 148
+  "count": 157
 }
