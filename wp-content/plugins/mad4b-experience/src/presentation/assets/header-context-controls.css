@@ -410,8 +410,8 @@
 /* MAD4B Brand Kit & Single-Layer Country Switcher (Central #60050 gate)
  * Prevents dropdown/search results from overlapping Apply or adjacent fields. */
 .elementor-location-header .header-context-toggle{
-  border-color:var(--e-global-color-62e8100,#D9D1CA);
-  background:var(--e-global-color-0ce0fb4,#FFFFFF);
+  border-color:var(--mad4b-border,#D9D1CA);
+  background:var(--mad4b-surface,#FFFFFF);
   color:var(--e-global-color-primary,#102D40);
 }
 .elementor-location-header .header-context-toggle:hover{
@@ -425,14 +425,14 @@
 .elementor-location-header .header-context-controls.is-open .header-context-panel:has(.mad4b-country-search__results:not([hidden])){
   overflow-x:hidden !important;
   overflow-y:auto !important;
-  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
-  background:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
+  background:var(--mad4b-surface,#FFFFFF) !important;
   color:var(--e-global-color-text,#102D40) !important;
   box-shadow:0 12px 28px rgba(16,45,64,.12) !important;
 }
 .elementor-location-header .header-context-panel .mad4b-country-search__input{
-  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
-  background:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
+  background:var(--mad4b-surface,#FFFFFF) !important;
   color:var(--e-global-color-text,#102D40) !important;
 }
 .elementor-location-header .header-context-panel .mad4b-country-search__input:hover{
@@ -452,9 +452,9 @@
   overflow-y:auto !important;
   margin:6px 0 0 !important;
   padding:4px !important;
-  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
+  border:1px solid var(--mad4b-border,#D9D1CA) !important;
   border-radius:8px !important;
-  background:var(--e-global-color-80789f7,#F9F7F5) !important;
+  background:var(--mad4b-surface-muted,#F9F7F5) !important;
   box-shadow:none !important;
 }
 .elementor-location-header .header-context-panel .mad4b-country-search__option{
@@ -463,10 +463,10 @@
 .elementor-location-header .header-context-panel .mad4b-country-search__option:hover,
 .elementor-location-header .header-context-panel .mad4b-country-search__option[aria-selected="true"]{
   background:var(--e-global-color-secondary,#204C50) !important;
-  color:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+  color:var(--mad4b-surface,#FFFFFF) !important;
 }
 .elementor-location-header .header-context-panel .mad4b-country-search__empty{
-  color:var(--e-global-color-36b053a,#474035) !important;
+  color:var(--e-global-color-text,#474035) !important;
 }
 
 .elementor-location-header .header-context-panel .mad4b-country-field{
