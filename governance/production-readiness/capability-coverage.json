@@ -44391,6 +44391,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Unit media parity audit and remediate REST endpoints enforce manage_options capability gate.",
       "review_rationale": "PR #1354 exact-source CI-only review for class-mad4b-scp-unit-media-parity-audit.php (blob 1689b891f1)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "0258fcef944922d26356cbb0edaa237880448416",
+      "prior_source_blob_sha": "0ae929fec9aafe41474743a02235d9b65dc6ecc6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-integrity-jetengine-source-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls cover bounded read-only presentation auditing; no mutation, deployment or live-site certification authority is created.",
+      "review_rationale": "Exact-source CI-only review of 0258fcef944922d26356cbb0edaa237880448416 vs 0ae929fec9aafe41474743a02235d9b65dc6ecc6: adds read-only scan_card_and_template_surface_gaps (SQL-limited to 600 published Elementor/JetEngine/page rows) to detect unregistered shortcodes, selector.<class> typos, full-area overlay pointer-events risks, missing card heading links, and migrated-mu loader gaps. No writes, CSS overrides or template mutations performed.",
+      "execution_note": "Verified locally via php -l and tests/presentation-integrity-jetengine-source-hermetic.php (PASS)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "23135d13d35a05eb4d0ce097e38d70b082043c54",
+      "prior_source_blob_sha": "ba4069e57fd4587a22670fb9071eddd767aa669f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; additive bootstrap wiring for read-only/governed modules creates no new authority, deployment permission or Production certification.",
+      "review_rationale": "Exact-source CI-only review of 23135d13d35a05eb4d0ce097e38d70b082043c54 vs ba4069e57fd4587a22670fb9071eddd767aa669f: paired plugin header and MAD4B_SCP_VERSION advance from 0.4.221 to 0.4.250 and register entity-label-enricher-v1, dynamic-enrichment-rules, dynamic-enrichment-gate-policies, unit-media-parity-audit and admin-bar-page-context while preserving all preexisting privacy, zero-touch and Admin Route Registry boundaries.",
+      "execution_note": "Verified locally via php -l, pr1354-semantic-adminbar-unit-media-contract.py (5/5 OK), and admin-route-registry-contract.py (PASS, 54 page declarations)."
     }
   ],
   "code_change_rules": {
