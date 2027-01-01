@@ -43341,7 +43341,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -44112,7 +44113,8 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "regression_tests": [
-        "tests/content-completeness-original-hermetic.php"
+        "tests/content-completeness-original-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "review_rationale": "PR #1353 exact-source review: 495-line content completeness module; php -l clean, zero dangerous sinks, content-completeness-original-hermetic.php passed 19/19 cases.",
       "prior_source_blob_sha": "a9491c00b2d7d28ef1960037a343d659b307b5f2"
@@ -44209,7 +44211,8 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "regression_tests": [
-        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+        "tests/locale-experience-alerts-owned-observations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "review_rationale": "PR #1353 exact-source review: 513-line locale experience alerts module; php -l clean, zero dangerous sinks, locale-experience-alerts-owned-observations-hermetic.php passed.",
       "prior_source_blob_sha": "ddd08bf09aef1b6a0eaad101963a130c99187dba"
@@ -44391,67 +44394,6 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Unit media parity audit and remediate REST endpoints enforce manage_options capability gate.",
       "review_rationale": "PR #1354 exact-source CI-only review for class-mad4b-scp-unit-media-parity-audit.php (blob 1689b891f1)."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
-      "source_blob_sha": "67024dd3af170f3a64630cde3338dcb837fdac50",
-      "prior_source_blob_sha": "88ac59bef710bb57215d08927877ef79ac51c259",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Verified 1-line UI navigation addition from commit 1cbfe34a9a (MAD4B_SCP_Admin_Experience::render_infra_nav('mad4b-operational-remediation')) over prior reviewed blob 88ac59bef710bb57215d08927877ef79ac51c259. No security, authority, or policy logic changed. Evidence is CI-only and does not certify live Production or remote execution.",
-      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
-      "execution_note": "Mapped current-head regression operational-remediation-control-runtime.php passed."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php",
-      "source_blob_sha": "3cf201365f43d9744dbeffb0b0d79e2ab27cd8f6",
-      "control_ids": [
-        "AI-01",
-        "LOCALIZATION-01",
-        "PROVIDERS-02"
-      ],
-      "needs_new_control": false,
-      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
-      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; CI-only exact-source review creates no Production or remote-site authority.",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
-      ],
-      "review_rationale": "PR #1353 exact-source review: 495-line content completeness module; php -l clean, zero dangerous sinks, content-completeness-original-hermetic.php passed 19/19 cases.",
-      "prior_source_blob_sha": "a9491c00b2d7d28ef1960037a343d659b307b5f2"
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
-      "source_blob_sha": "7ab3da0814fdc884fe8ca2496201ca84cd9389f4",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "needs_new_control": false,
-      "owner_role": "MAD4B repository CI source reviewer (not owner authorization)",
-      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; CI-only exact-source review creates no Production or remote-site authority.",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
-      ],
-      "review_rationale": "PR #1353 exact-source review: 513-line locale experience alerts module; php -l clean, zero dangerous sinks, locale-experience-alerts-owned-observations-hermetic.php passed.",
-      "prior_source_blob_sha": "ddd08bf09aef1b6a0eaad101963a130c99187dba"
     }
   ],
   "code_change_rules": {
