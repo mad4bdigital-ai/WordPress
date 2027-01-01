@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Adaptive JS Auto-Defer & Heavy-DOM Guard
- * Version: 1.5.1
+ * Version: 1.5.2
  * Description: Self-discovering, device-aware, inline-dependency-safe JS defer classifier and dynamic heavy-DOM containment for anonymous frontend GET/HEAD requests. Zero hardcoded site URLs or paths.
  */
 if (!defined('ABSPATH')) {
@@ -60,8 +60,6 @@ add_action('template_redirect', static function (): void {
             'header-context-controls.js',
             'header-market-country-search.js',
             'container-dynamic-background.js',
-            'recipe-registry.js',
-            'frontend-form-recipe.js',
             'themes/astra/assets/js/minified/frontend.min.js',
             'uploads/astra-addon/astra-addon-',
         ]);
@@ -346,7 +344,7 @@ add_action('template_redirect', static function (): void {
 
         if (!headers_sent()) {
             $mode = $is_mob ? 'mobile_dep_guard' : 'desktop_dep_guard';
-            header('X-MAD4B-JS-Guard: v1.5.1;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';undelayed=' . $undelayed . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
+            header('X-MAD4B-JS-Guard: v1.5.2;mode=' . $mode . ';auto_defer=' . $auto_deferred . ';kept_sync=' . $kept_sync . ';dep_keep=' . $dep_keep . ';undelayed=' . $undelayed . ';dom_tags=' . $dom_tags . ';heavy_cv=' . $heavy_cv, true);
         }
         return $html;
     });

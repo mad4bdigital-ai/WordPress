@@ -791,7 +791,7 @@ add_action('template_redirect', static function (): void {
                                 }
                                 $chunk = $sel . '{' . $decl . '}';
                                 // PASS 1: nested-tabs / aria-selected / pill styling (highest priority — prevents dark-teal -> gold/white flash!)
-                                if ($has_tabs && (stripos($sel, 'e-n-tab-title') !== false || stripos($sel, 'e-n-tabs-heading') !== false)) {
+                                if ($has_tabs && stripos($sel, 'native-destinations-tabs') === false && (stripos($sel, 'e-n-tab-title') !== false || stripos($sel, 'e-n-tabs-heading') !== false || stripos($decl, '--n-tabs-title-') !== false)) {
                                     $pass1[] = $chunk;
                                     continue;
                                 }
@@ -890,7 +890,7 @@ add_action('template_redirect', static function (): void {
             }
         }
 
-        // v2.9.11: Self-generalizing LCP preload discovery — ensures every device class (including Desktop >=768px)
+        // v2.9.12: Self-generalizing LCP preload discovery — ensures every device class (including Desktop >=768px)
         // has a matching <link rel="preload" as="image" fetchpriority="high"> for the actual --mad4b-lcp-image URL.
         $lcp_auto = 0;
         if (stripos($html, '--mad4b-lcp-image') !== false) {
@@ -925,7 +925,7 @@ add_action('template_redirect', static function (): void {
         }
 
         if (!headers_sent()) {
-            header('X-MAD4B-CSS-Engine: v2.9.11;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';atf_scope=' . $atf_scope . ';atf_css_b=' . $atf_css_bytes . ';hdr_eager=' . $hdr_eager . ';lcp_auto=' . $lcp_auto . ';saved=' . $bytes_saved, true);
+            header('X-MAD4B-CSS-Engine: v2.9.12;mode=' . ($is_mob ? 'mobile_async' : 'desktop_atf_guard') . ';fx_hoist=' . ($fx_hoisted ?? 0) . ';atf_keep=' . ($atf_detected ?? 0) . ';dedupe=' . $dupes_removed . ';coalesced=' . $coalesced_count . ';bundles=' . $bundles_emitted . ';ext=' . $ext_bytes . ';hoist=' . $hoisted_count . ';defer=' . $deferred_head . ';defer_body=' . $deferred_body . ';lcp_trim=' . $lcp_trimmed . ';atf_scope=' . $atf_scope . ';atf_css_b=' . $atf_css_bytes . ';hdr_eager=' . $hdr_eager . ';lcp_auto=' . $lcp_auto . ';saved=' . $bytes_saved, true);
         }
         return $html;
     });
