@@ -4,8 +4,8 @@
   "reviewed_base_sha": "e3e974a88c118b89d4da59f5bd4c3e0edf387948",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 292,
-  "changed_paths_sha256": "e5f6353e74a971c2d70d2e4b84c9b53ed7f76bd64da50edb033559afc0780ab6",
+  "changed_file_count": 293,
+  "changed_paths_sha256": "2233058578b0f18ca3f1286fce237a5fa72a9081d16dac4ac2d0be1f548d9ef0",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -65,6 +65,7 @@
         "governance/production-readiness/capability-coverage.json",
         "specs/007-content-intelligence-workflow-platform/change-slices.json",
         "tools/readiness_test_execution.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py",
         "specs/007-content-intelligence-workflow-platform/implementation-closure.md",
         "specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json",
         "tests/test_feature007_capfab_parent_reconciliation.py",
@@ -15935,6 +15936,6 @@
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2888,
+  "source_cohort_added_path_count": 2889,
   "source_cohort_added_slice_count": 187
 }

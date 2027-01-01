@@ -33,6 +33,7 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
     # Isolated site-neutral tour card integrity discovery and save-guard fixture.
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php",
@@ -845,6 +846,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    "wp-content/plugins/mad4b-site-control-plane/tests/admin-suite-nav-runtime.php": ("OK: admin-suite-nav-runtime passed (5 suites, 58 active-state renders)",),
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php": ("TOUR_CARD_INTEGRITY_HERMETIC_OK",),
     "tests/mad4b-critical-plugin-health-guard-hermetic.php": ("PASS: mad4b-critical-plugin-health-guard-hermetic (4/4 assertions passed)",),
     "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php": ("FIRST_PARTY_PACKAGE_ONLY_REGISTRY: PASS",),
