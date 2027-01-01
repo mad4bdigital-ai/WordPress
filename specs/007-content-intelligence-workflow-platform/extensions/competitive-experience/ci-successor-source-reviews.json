@@ -656,6 +656,25 @@
         "SECURITY-01"
       ],
       "review_rationale": "Exact-source CI-only successor adds read-only scan_card_and_template_surface_gaps() (0 writes, 6 reads verified by presentation-integrity-jetengine-source-hermetic.php). No permissions, deployments, owner approval, or production authority changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "34627b45312cd4c7b3d7eecb1b491584997aaab8",
+      "prior_source_blob_sha": "23135d13d35a05eb4d0ce097e38d70b082043c54",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact-source CI-only successor for mad4b-site-control-plane.php carried over from feat/stay-preferences-20270101 (7fcd25c0e1). No permissions, deployments, owner approval, or production authority changed."
     }
   ]
 }
