@@ -121,6 +121,6 @@ add_action('wp_head',static function(){ ?>
 .shared-extra-feature-carousel .jet-listing-grid__item a,.shared-extra-feature-carousel .jet-listing-grid__item button{min-height:2.75rem}
 .shared-extra-feature-carousel .jet-listing-grid__item img{max-width:100%;object-fit:cover}
 .shared-extra-feature-carousel .jet-swiper-button-prev,.shared-extra-feature-carousel .jet-swiper-button-next{touch-action:manipulation}
-@media(max-width:767px){.shared-extra-feature-carousel{flex-direction:column!important;width:100%;gap:1.25rem}.shared-extra-feature-carousel .jet-listing-grid{width:100%}.shared-extra-feature-carousel .jet-listing-grid__item{max-width:100%}}
+@media(max-width:767px){.shared-extra-feature-carousel{flex-direction:column;width:100%;gap:1.25rem}.shared-extra-feature-carousel .jet-listing-grid{width:100%}.shared-extra-feature-carousel .jet-listing-grid__item{max-width:100%}}
 </style>
 <?php },55);
