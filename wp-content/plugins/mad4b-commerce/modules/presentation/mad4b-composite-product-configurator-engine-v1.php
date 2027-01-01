@@ -654,6 +654,18 @@ class MAD4B_Composite_Product_Configurator_Engine_V1 {
             . ".mad4b-tl-v5-delta-bar .mad4b-tl-v5-net{font-size:14px;font-weight:800}"
             . ".mad4b-tl-v7-notice{margin:10px 0 14px;padding:8px 12px;border:1px solid #e2e8f0;border-inline-start:3px solid #94a3b8;border-radius:8px;background:#f8fafc;color:#475569;font-size:11.5px;line-height:1.45}"
             . ".mad4b-tl-v7-notice strong{color:#334155}"
+            . "@media(max-width:767px){"
+            . ".mad4b-tl-v4{padding-inline-start:0;margin:10px 0}"
+            . ".mad4b-tl-v4:before,.mad4b-tl-v8-ctx-node{display:none!important}"
+            . ".mad4b-tl-v2-item{padding:10px;border-radius:12px;margin-bottom:12px}"
+            . ".mad4b-tl-v2-node{position:static;inset-inline-start:auto;top:auto;width:22px;height:22px;font-size:10px;margin:0 0 6px;box-shadow:none;display:inline-flex}"
+            . ".mad4b-tl-v8-ctx-inj{padding:8px 10px;margin:0 0 10px}"
+            . ".mad4b-tl-v7-notice{padding:8px 10px;margin:8px 0 10px}"
+            . ".mad4b-tl-v11-addon-grid{grid-template-columns:1fr}"
+            . ".mad4b-tl-v2-track.is-slider>.mad4b-tl-v2-card{flex:0 0 88%}"
+            . ".mad4b-tl-v2-track.is-grid{grid-template-columns:1fr}"
+            . ".mad4b-tl-v5-delta-bar{padding:10px;font-size:12px}"
+            . "}"
             . "</style>";
 
         $js = "<script id=\"mad4b-tl-v5-js\">"
