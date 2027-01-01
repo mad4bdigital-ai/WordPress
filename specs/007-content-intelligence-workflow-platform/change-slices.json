@@ -15933,6 +15933,32 @@
         "tools/ci_verdict_observation.py",
         "tools/test_ci_gate_groups.py"
       ]
+    },
+    {
+      "id": "pr1354-unified-unit-qv-audit-adminbar-and-mu-portability",
+      "semantic_unit": "PR #1354 semantic-class portability across MU plugins, unit quickview, critical CSS, admin-bar page context, unit media parity audit, and successor proof",
+      "revert_boundary": "Revert the listed PR #1354 semantic-class portability, admin-bar context, unit media parity audit, CSS perf engine, and successor proof files together and rerun their affected static and hermetic checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json",
+        "wp-content/mu-plugins/001-mad4b-adaptive-perf-tuner.php",
+        "wp-content/mu-plugins/002-mad4b-context-hydration.php",
+        "wp-content/mu-plugins/003-mad4b-origin-url-sanitizer.php",
+        "wp-content/mu-plugins/004-mad4b-css-layout-perf.php",
+        "wp-content/mu-plugins/005-mad4b-a11y-guard.php",
+        "wp-content/mu-plugins/006-mad4b-media-payload-guard.php",
+        "wp-content/mu-plugins/007-mad4b-psi-hygiene-guard.php",
+        "wp-content/mu-plugins/008-mad4b-adaptive-js-dom-guard.php",
+        "wp-content/mu-plugins/009-mad4b-continent-slug-redirects.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-quickview-elementor-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/tags.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/widget.php",
+        "wp-content/plugins/mad4b-platform/modules/critical-css/421-mad4b-public-critical-css-coverage.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-bar-page-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-admin-bar-page-context-ndc-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1354-semantic-adminbar-unit-media-contract.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

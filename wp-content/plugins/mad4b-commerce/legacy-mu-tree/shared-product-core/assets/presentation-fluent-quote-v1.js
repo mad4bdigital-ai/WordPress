@@ -1117,6 +1117,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
           for(const [nm,it] of byName.entries()){if(nm&&labelTxt.includes(nm)){item=it;break;}}
         }
         if(!item)continue;
+        if(card.closest('.mad4b-property-units-disclosure,.jet-listing-grid--70099,.mad4b-rate-unit-original-style'))continue;
+        if(card.querySelector(':scope > .mad4b-hotel-acc-bar')||card.querySelector('.mad4b-hotel-acc-bar'))continue;
         card.classList.add('mad4b-hotel-acc-card');
         if(inp&&!inp.dataset.mad4bAccBound){
           inp.dataset.mad4bAccBound='1';
@@ -2297,6 +2299,8 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
        let item=(postId&&byId.get(String(postId)))||byName.get(txt);
        if(!item){for(const [nm,it] of byName.entries()){if(nm&&txt.includes(nm)){item=it;break;}}}
        if(!item)continue;
+       if(card.closest('.mad4b-property-units-disclosure,.jet-listing-grid--70099,.mad4b-rate-unit-original-style'))continue;
+       if(card.querySelector(':scope > .mad4b-hotel-acc-bar')||card.querySelector('.mad4b-hotel-acc-bar'))continue;
        card.classList.add('mad4b-hotel-acc-card');
        const bar=document.createElement('div');bar.className='mad4b-hotel-acc-bar';
        const meta=document.createElement('div');meta.className='mad4b-hotel-acc-meta';

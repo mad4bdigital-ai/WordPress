@@ -615,7 +615,7 @@
 
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
-    const desktopForms=[...document.querySelectorAll('.elementor-element-7631225e .jet-ajax-search__form')];
+    const desktopForms=[...document.querySelectorAll('.mad4b-search-desktop .jet-ajax-search__form')];
     const popupForms=popupId>0
       ?[...document.querySelectorAll(
         '#elementor-popup-modal-'+Math.floor(popupId)+' .elementor-widget-jet-ajax-search .jet-ajax-search__form')]
@@ -800,7 +800,7 @@
     else if(noData) syncQueryCount(310,0);
     if(Number.isSafeInteger(serverFound) && serverFound!==ids.size && (ids.size>0||noData)){
       document.dispatchEvent(new CustomEvent('mad4b-date-rate-readback-mismatch',{
-        detail:{query_id:310,server_found:serverFound,rendered:ids.size}
+        detail:{query_role:'tour_rates',server_found:serverFound,rendered:ids.size}
       }));
     }
   }
@@ -855,8 +855,8 @@
   function rateDateFields() {
     if(cfg.context!=='single')return;
     const native=document.querySelector(
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates_accordion"],'+
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates"]'
+      '.jet-date-range[data-query-id="tour_rates_accordion"],'+
+      '.jet-date-range[data-query-id="tour_rates"]'
     );
     if(!native)return;
     const widget=native.closest('.elementor-widget-jet-smart-filters-date-range');

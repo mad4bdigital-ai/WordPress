@@ -14,7 +14,7 @@
 .booking-choice-list .booking-choice-item[aria-disabled="true"]{cursor:default;opacity:1}
 
 /* Compact native JetEngine property choices; only within Rate stay cards. */
-.booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title{
+.booking-choice-list .booking-choice-item .mad4b-choice-title .elementor-heading-title{
  font-size:12px!important;line-height:1.35!important;font-weight:500!important;
  overflow-wrap:anywhere;
 }
@@ -33,5 +33,5 @@
    PHP emits the eligible flag, preventing a pre-JS flash; JS preserves fallback. */
 .booking-choice-list[data-booking-choice-eligible="0"],
 .booking-choice-list[hidden],
-.elementor-element-644ab04:has(> .booking-choice-list[data-booking-choice-eligible="0"]),
-.elementor-element-644ab04[hidden] {display:none!important;}
+.mad4b-choice-container:has(> .booking-choice-list[data-booking-choice-eligible="0"]),
+.mad4b-choice-container[hidden] {display:none!important;}

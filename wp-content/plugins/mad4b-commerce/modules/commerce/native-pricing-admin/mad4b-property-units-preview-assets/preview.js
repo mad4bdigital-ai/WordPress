@@ -23,8 +23,9 @@
     note:'Disposizioni indicative; categoria, nave e disponibilità da confermare.'}
  };
  const t=copy[lang]||copy.en;
- const nativeClass='.elementor-element:has(.mad4b-property-units-disclosure)';
- const gridClass='.elementor-widget-jet-listing-grid';
+ const unitCfg=window.MAD4BUnitPreviewConfig||{};
+ const nativeClass=unitCfg.nativeSelector||'.mad4b-unit-host';
+ const gridClass=unitCfg.gridSelector||'.mad4b-unit-grid';
  function nestDemoInActualProperty(){
   const sample=document.getElementById('mad4b-staging-units-sample');
   if(!sample)return;
@@ -95,9 +96,19 @@
       slider.update();
       if(typeof slider.updateAutoHeight==='function')slider.updateAutoHeight(0);
       if(!el.dataset.mad4bRateUnitHeightBound&&typeof slider.on==='function'){
-       const sync=()=>{if(typeof slider.updateAutoHeight==='function')slider.updateAutoHeight(160);};
+       const sync=()=>{if(typeof slider.updateAutoHeight==='function')slider.updateAutoHeight(120);};
        slider.on('slideChangeTransitionEnd',sync);
        slider.on('breakpoint',sync);
+       slider.on('slidesLengthChange',sync);
+       const wrap=el.querySelector('.swiper-wrapper');
+       if(wrap&&typeof ResizeObserver==='function'){
+        const ro=new ResizeObserver(()=>requestAnimationFrame(sync));
+        wrap.querySelectorAll('.swiper-slide').forEach(s=>ro.observe(s));
+       }
+       if(wrap&&typeof MutationObserver==='function'){
+        const mo=new MutationObserver(()=>requestAnimationFrame(sync));
+        mo.observe(wrap,{childList:true,subtree:true,characterData:true});
+       }
        el.dataset.mad4bRateUnitHeightBound='1';
       }
      });

@@ -1151,7 +1151,7 @@
     }
     if(Number.isSafeInteger(serverFound) && serverFound!==ids.size && (ids.size>0||noData)){
       document.dispatchEvent(new CustomEvent('mad4b-date-rate-readback-mismatch',{
-        detail:{query_id:310,server_found:serverFound,rendered:ids.size}
+        detail:{query_role:'tour_rates',server_found:serverFound,rendered:ids.size}
       }));
     }
   }

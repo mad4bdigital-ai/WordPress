@@ -69,10 +69,10 @@ body.single-tours-and-activities .fluent_form_6 .shared-price-first-preview .sha
  margin:0;
 }
 @media(max-width:600px){
- .elementor-46193 .tour-native-package-tier .elementor-element-e64796e .jet-listing-dynamic-field__content{
+ .tour-native-package-tier .mad4b-package-tier-price .jet-listing-dynamic-field__content{
   font-size:16px!important;padding:3px 8px!important;
  }
- .booking-choice-list .booking-choice-item .elementor-element-76d4f7c .elementor-heading-title{
+ .booking-choice-list .booking-choice-item .mad4b-choice-title .elementor-heading-title{
   font-size:11.5px!important;
  }
 }

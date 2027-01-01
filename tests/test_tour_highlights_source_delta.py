@@ -113,15 +113,37 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                     self.assertEqual(supp_css['source_path'],path)
                     self.assertEqual(supp_css['prior_source_blob_sha'],new_proof['current_source_blob_sha'])
                     self.assertEqual(supp_css['prior_source_review_sha256'],hashlib.sha256(new_successor_path.read_bytes()).hexdigest())
-                    self.assertEqual((supp_css['current_source_blob_sha'],supp_css['current_source_sha256'],
-                                      supp_css['current_source_bytes']),(blob,observed_sha,len(actual)))
                     self.assertIs(supp_css['authorizing'],False)
                     self.assertIs(supp_css['production_authorized'],False)
                     self.assertIs(supp_css['live_evidence_required'],True)
                     old_rule=b'  position:sticky;top:96px;align-self:start;\n'
                     new_rule=b'  position:static;align-self:start;\n'
                     self.assertEqual(prior_css_bytes.count(old_rule),1)
-                    self.assertEqual(actual,prior_css_bytes.replace(old_rule,new_rule,1))
+                    static_related_bytes=prior_css_bytes.replace(old_rule,new_rule,1)
+                    if actual == static_related_bytes:
+                        self.assertEqual((supp_css['current_source_blob_sha'],supp_css['current_source_sha256'],
+                                          supp_css['current_source_bytes']),(blob,observed_sha,len(actual)))
+                    else:
+                        sem_css_path=ROOT/'docs/release-coverage/pr1354-tour-highlights-css-semantic-classes-successor-20261231.json'
+                        sem_css=json.loads(sem_css_path.read_text())
+                        self.assertEqual(sem_css['contract'],'mad4b.journey-css-semantic-classes-successor-exact-source-review.v1')
+                        self.assertEqual(sem_css['source_path'],path)
+                        self.assertEqual(sem_css['prior_source_blob_sha'],supp_css['current_source_blob_sha'])
+                        self.assertEqual(sem_css['prior_source_review_sha256'],hashlib.sha256(supp_css_path.read_bytes()).hexdigest())
+                        self.assertEqual((sem_css['current_source_blob_sha'],sem_css['current_source_sha256'],
+                                          sem_css['current_source_bytes']),(blob,observed_sha,len(actual)))
+                        self.assertIs(sem_css['authorizing'],False)
+                        self.assertIs(sem_css['production_authorized'],False)
+                        self.assertIs(sem_css['live_evidence_required'],True)
+                        semantic_bytes=static_related_bytes
+                        for old_sel,new_sel in (
+                            (b'.elementor-element-d90c3d1',b'.mad4b-tour-highlights'),
+                            (b'.elementor-element-975121c',b'.mad4b-journey-summary'),
+                            (b'.elementor-element-6190bab',b'.mad4b-journey-places'),
+                            (b'.elementor-element-9ff747a',b'.mad4b-journey-story'),
+                        ):
+                            semantic_bytes=semantic_bytes.replace(old_sel,new_sel)
+                        self.assertEqual(actual,semantic_bytes)
                     matches=[x for x in coverage['reviewed_changes']
                              if x['path']==path and x['source_blob_sha']==blob]
                     self.assertEqual(len(matches),1,path)
@@ -481,7 +503,35 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_unit_media_parity_and_admin_bar_bootstrap(self, actual):
+        block = (
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-unit-media-parity-audit.php';\n"
+            b"MAD4B_SCP_Unit_Media_Parity_Audit::register();\n"
+            b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';\n"
+            b"MAD4B_SCP_Admin_Bar_Page_Context::register();\n"
+        )
+        if block in actual:
+            self.assertEqual(actual.count(block), 1, 'Unit parity/admin bar bootstrap count invalid')
+            raw_blob = hashlib.sha1(b'blob ' + str(len(actual)).encode('ascii') + b'\0' + actual).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == raw_blob]
+            if not records:
+                import sys
+                sys.path.insert(0, str(ROOT / 'tools'))
+                from reviewed_version_equivalence import replace_version, version_only_forward
+                norm = replace_version(actual, b'0.4.248')
+                self.assertIsNotNone(norm, 'Unit parity/admin bar bootstrap version invalid')
+                self.assertTrue(version_only_forward(norm, actual), 'Unit parity/admin bar bootstrap mutated beyond version')
+                norm_blob = hashlib.sha1(b'blob ' + str(len(norm)).encode('ascii') + b'\0' + norm).hexdigest()
+                records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == norm_blob]
+            self.assertEqual(len(records), 1, 'Unit parity/admin bar bootstrap lacks exact-source CI review')
+            self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'], False)
+            actual = actual.replace(block, b'', 1)
+        return actual
+
     def peel_agentic_alerts_bootstrap(self, actual):
+        actual = self.peel_unit_media_parity_and_admin_bar_bootstrap(actual)
         agentic_alerts = (
             b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';\n"
             b"MAD4B_SCP_Agentic_Discovery_Alerts::register();\n"

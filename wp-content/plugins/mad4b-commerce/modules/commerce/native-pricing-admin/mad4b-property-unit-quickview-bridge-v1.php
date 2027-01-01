@@ -10,7 +10,10 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
  const KEY='mad4b_unit_quickview';
  const MAX_RELATIONS=120;
  public static function source():bool {
-  return untrailingslashit(home_url('/'))===home_url();
+  $opt=apply_filters('mad4b_unit_qv_bridge_enabled',get_option('mad4b_unit_qv_bridge_enabled',null));
+  if($opt!==null)return in_array($opt,[true,1,'1','on','yes'],true);
+  $env=function_exists('wp_get_environment_type')?wp_get_environment_type():'production';
+  return in_array($env,['staging','development','local'],true);
  }
  public static function numeric($v):int {
   if(!is_scalar($v)||is_bool($v)||!preg_match('/^[1-9][0-9]{0,10}$/D',(string)$v))return 0;
@@ -82,7 +85,8 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
   // under the host Tour. Display Unit-backed facts in the *same native content
   // container*, not values inherited from Tour's filtered listing grids.
   $detailRoot=$byId('d1ae891');
-  if($detailRoot instanceof \DOMElement){
+  $hasNativeSpecs=$byId('29a3de0') instanceof \DOMElement;
+  if(!$hasNativeSpecs && $detailRoot instanceof \DOMElement){
    $facts=[
     ['Area','footage_sqft','sq ft'],
     ['Beds','no_beds',''],
@@ -261,28 +265,28 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
    .'.mad4b-unit-frame-content{max-width:1050px;margin:0 auto;padding:clamp(12px,2vw,24px)}'
    .'.mad4b-unit-frame-kicker{font-size:12px;font-weight:700;color:#b28b4d;margin-bottom:8px}'
    .'.mad4b-unit-frame-content h2{font-family:inherit;font-size:clamp(20px,2.5vw,30px);margin:4px 0 14px;color:#153c4b}'
-   .'.mad4b-unit-frame-content .elementor{max-width:100%}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-hidden-nav{display:none!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-root{max-width:100%}'
+   .'.mad4b-unit-frame-content .mad4b-qv-hide{display:none!important}'
    .'.mad4b-unit-frame-content .jet-listing-not-found{display:none!important}'
    .'.mad4b-unit-frame-footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:22px 0}'
    .'.mad4b-unit-frame-select{border:1px solid #174a55;background:#174a55;border-radius:9px;padding:12px 18px;min-height:44px;color:white;font-size:15px;font-weight:700;cursor:pointer}'
    .'.mad4b-unit-frame-select:focus-visible{outline:3px solid #b48d50;outline-offset:3px}'
    .'.mad4b-unit-frame-status{font-size:13px;color:#624e25}'
    .'.mad4b-unit-frame-qa{padding:9px 0;margin:0 0 16px;border-bottom:1px solid #e6e9eb;font-size:12px;line-height:1.55;color:#5a7077}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-hidden-cta{display:none!important}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-media-wrap{min-width:0!important;overflow:hidden;border-radius:12px}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-media-box{min-height:240px!important;overflow:hidden;border-radius:11px!important;display:block!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-meta-hide{display:none!important}'
+   .'.mad4b-unit-frame-content .mad4b-qv-media{min-width:0!important;overflow:hidden;border-radius:12px}'
+   .'.mad4b-unit-frame-content .mad4b-qv-gallery{min-height:240px!important;overflow:hidden;border-radius:11px!important;display:block!important}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-image{display:block;width:100%;height:100%;min-height:240px;max-height:400px;object-fit:cover;border-radius:11px}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-body-col{min-width:0;max-width:100%}'
-   .'.mad4b-unit-frame-content .mad4b-unit-frame-specs-col{width:100%;min-width:0}'
+   .'.mad4b-unit-frame-content .mad4b-qv-details{min-width:0;max-width:100%}'
+   .'.mad4b-unit-frame-content .mad4b-qv-specs{width:100%;min-width:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 0;padding:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec{padding:12px;border-radius:9px;border:1px solid #e6ebed;background:#f8fbfb;min-width:0}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec dt{font-size:12px;color:#5c747b;font-weight:500}'
    .'.mad4b-unit-frame-content .mad4b-native-unit-spec dd{font-size:16px;color:#154a54;font-weight:700;margin:3px 0 0}'
    .'@media(max-width:420px){.mad4b-unit-frame-content .mad4b-native-unit-specs{gap:7px}.mad4b-unit-frame-content .mad4b-native-unit-spec{padding:9px}}'
    .'.mad4b-unit-frame-content .jet-listing-not-found{display:none!important}'
-   .'@media(max-width:767px){.mad4b-unit-frame-content .elementor{min-width:0}.mad4b-unit-frame-content{padding:12px}}'
-   .'</style></head><body class="mad4b-native-unit-quickview-frame">'
+   .'@media(max-width:767px){.mad4b-unit-frame-content .mad4b-qv-root{min-width:0}.mad4b-unit-frame-content{padding:12px}}'
+   .(string)apply_filters('mad4b_unit_qv_frame_extra_css',(string)get_option('mad4b_unit_qv_frame_extra_css_v1','')).'</style></head><body class="mad4b-native-unit-quickview-frame">'
    .'<main class="mad4b-unit-frame-content"><div class="mad4b-unit-frame-kicker">'
    .esc_html($qa?'Cabin layout preview':'Room & cabin details').'</div>'
    .'<h2>'.esc_html($title).'</h2>';
@@ -308,41 +312,111 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
   echo '</body></html>';
   exit;
  }
+ public static function json_view():void {
+  if(!self::source()||(string)($_GET['mad4b_unit_qv_json']??'')!=='1')return;
+  [$tour,$rate,$property,$unit]=self::request();
+  $qa=(string)($_GET['mad4b_units_preview']??'')==='1';
+  if(!is_singular('tours-and-activities')||(int)get_queried_object_id()!==$tour
+    ||!self::proof($tour,$rate,$property,$unit,$qa)){
+   status_header(403);nocache_headers();
+   wp_send_json_error(['message'=>'Room preview unavailable for this accommodation.'],403);
+  }
+  nocache_headers();
+  $collect_ids=static function(int $post_id,array $keys):array {
+   $ids=[];
+   $thumb=(int)get_post_thumbnail_id($post_id);
+   if($thumb>0)$ids[]=$thumb;
+   foreach($keys as $k){
+    $raw=get_post_meta($post_id,$k,true);
+    if(is_array($raw)){
+     foreach($raw as $item){
+      if(is_array($item)&&isset($item['id']))$ids[]=(int)$item['id'];
+      elseif(is_numeric($item))$ids[]=(int)$item;
+     }
+    }elseif(is_string($raw)&&$raw!==''){
+     foreach(explode(',',$raw) as $part){
+      $part=trim($part);
+      if(ctype_digit($part))$ids[]=(int)$part;
+     }
+    }elseif(is_numeric($raw)){
+     $ids[]=(int)$raw;
+    }
+   }
+   return array_values(array_unique(array_filter($ids)));
+  };
+  $filter_urls=static function(array $ids):array {
+   $urls=[];
+   foreach($ids as $aid){
+    $url=wp_get_attachment_image_url($aid,'large')?:wp_get_attachment_url($aid);
+    if(!$url)continue;
+    $meta=wp_get_attachment_metadata($aid);
+    $w=(int)($meta['width']??0);
+    $base=strtolower(basename((string)parse_url($url,PHP_URL_PATH)));
+    if(($w>0&&$w<300)||preg_match('/(^|[_-])(logo|star\d*|icon|badge)([_.-]|$)/',$base))continue;
+    if(!in_array($url,$urls,true))$urls[]=$url;
+   }
+   return $urls;
+  };
+  $gallery=$filter_urls($collect_ids($unit,['unit_gellery','gallery','room_gallery','unit_gallery']));
+  $isFallback=false;
+  if(empty($gallery)){
+   $gallery=$filter_urls($collect_ids($property,['property_gallery','gallery']));
+   $isFallback=!empty($gallery);
+  }
+  $types=['twin_room'=>'Twin Cabin','family_room'=>'Family Suite'];
+  $rawType=trim((string)get_post_meta($unit,'room_type',true));
+  $roomType=$rawType!==''?($types[$rawType]??ucwords(str_replace('_',' ',sanitize_key($rawType)))):'';
+  $specs=[];
+  foreach([['sq ft','footage_sqft'],['Beds','no_beds'],['Baths','no_bathrooms'],['Adults','no_adults'],['Children','no_children']] as [$label,$key]){
+   $val=get_post_meta($unit,$key,true);
+   if(!is_scalar($val)||!preg_match('/^(0|[1-9][0-9]{0,4})$/D',trim((string)$val)))continue;
+   if((int)$val===0&&$key!=='no_children')continue;
+   $specs[]=$label==='sq ft'?(absint($val).' '.$label):(absint($val).' '.$label);
+  }
+  $amenities=[];
+  $terms=wp_get_object_terms($unit,'amenities',['fields'=>'names']);
+  if(!is_wp_error($terms)&&is_array($terms)){
+   $amenities=array_values(array_unique(array_filter(array_map('trim',$terms))));
+  }
+  $boardType='';
+  $pru=get_post_meta($property,'property_room_units',true);
+  $pruArr=is_string($pru)?json_decode($pru,true):(is_array($pru)?$pru:[]);
+  if(is_array($pruArr)){
+   foreach($pruArr as $row){
+    if(is_array($row)&&(int)($row['unit_id']??0)===$unit&&!empty($row['board_type'])){
+     $boardType=sanitize_text_field((string)$row['board_type']);
+     break;
+    }
+   }
+  }
+  wp_send_json_success([
+   'tourId'=>$tour,
+   'rateId'=>$rate,
+   'propertyId'=>$property,
+   'unitId'=>$unit,
+   'title'=>self::display_title($unit),
+   'propertyTitle'=>wp_strip_all_tags(get_the_title($property)),
+   'roomType'=>$roomType,
+   'boardType'=>$boardType,
+   'gallery'=>$gallery,
+   'isPropertyFallback'=>$isFallback,
+   'specs'=>$specs,
+   'amenities'=>$amenities,
+   'qaOnly'=>$qa,
+  ],200);
+ }
  public static function enqueue():void {
   if(!self::source()||!is_singular('tours-and-activities')||
     (string)($_GET[self::KEY]??'')==='1')return;
-  $mu=defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR:(WP_CONTENT_DIR.'/mu-plugins');
-  $pl=defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR:(WP_CONTENT_DIR.'/plugins');
-  $css=__DIR__.'/mad4b-extra-quick-preview/quick-preview.css';
-  $css_url=plugins_url('mad4b-extra-quick-preview/quick-preview.css',__FILE__);
-  if(!is_readable($css)&&is_readable($mu.'/mad4b-extra-quick-preview/quick-preview.css')){
-   $css=$mu.'/mad4b-extra-quick-preview/quick-preview.css';
-   $css_url=content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.css');
-  }elseif(!is_readable($css)&&is_readable($pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css')){
-   $css=$pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css';
-   $css_url=plugins_url('mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css');
-  }
-  if(is_readable($css))wp_enqueue_style('mad4b-extra-quick-preview',$css_url,[],(string)filemtime($css));
+  $qp_dir=WP_PLUGIN_DIR.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview';$css_l=$qp_dir.'/quick-preview.css';$css=is_readable($css_l)?$css_l:((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-extra-quick-preview/quick-preview.css');$css_u=is_readable($css_l)?plugins_url('mad4b-extra-quick-preview/quick-preview.css',WP_PLUGIN_DIR.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php'):content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.css');if(is_readable($css))wp_enqueue_style('mad4b-extra-quick-preview',$css_u,[],(string)filemtime($css));
   // Reuse the existing Extra/Transport Quick View dialog controller; do not
   // replace its transport/extra handlers or duplicate their modal implementation.
-  $controller=__DIR__.'/mad4b-extra-quick-preview/quick-preview.js';
-  $controller_url=plugins_url('mad4b-extra-quick-preview/quick-preview.js',__FILE__);
-  if(!is_readable($controller)&&is_readable($mu.'/mad4b-extra-quick-preview/quick-preview.js')){
-   $controller=$mu.'/mad4b-extra-quick-preview/quick-preview.js';
-   $controller_url=content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.js');
-  }elseif(!is_readable($controller)&&is_readable($pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js')){
-   $controller=$pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js';
-   $controller_url=plugins_url('mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js');
-  }
-  $actions=__DIR__.'/mad4b-property-units-preview-assets/native-unit-actions.js';
-  $actions_url=plugins_url('mad4b-property-units-preview-assets/native-unit-actions.js',__FILE__);
-  if(!is_readable($actions)&&is_readable($mu.'/mad4b-property-units-preview-assets/native-unit-actions.js')){
-   $actions=$mu.'/mad4b-property-units-preview-assets/native-unit-actions.js';
-   $actions_url=content_url('mu-plugins/mad4b-property-units-preview-assets/native-unit-actions.js');
-  }
-  if(is_readable($controller)&&is_readable($actions)){
-   wp_enqueue_script('mad4b-extra-quick-preview',$controller_url,[],(string)filemtime($controller),true);
-   wp_enqueue_script('mad4b-property-unit-native-actions',$actions_url,['mad4b-extra-quick-preview'],(string)filemtime($actions),true);
+  $qp_js=WP_PLUGIN_DIR.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js';$act_l=__DIR__.'/mad4b-property-units-preview-assets/native-unit-actions.js';$controller=is_readable($qp_js)?$qp_js:((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-extra-quick-preview/quick-preview.js');$actions=is_readable($act_l)?$act_l:((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-property-units-preview-assets/native-unit-actions.js');$ctrl_u=is_readable($qp_js)?plugins_url('mad4b-extra-quick-preview/quick-preview.js',WP_PLUGIN_DIR.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php'):content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.js');if(is_readable($controller)&&is_readable($actions)){wp_enqueue_script('mad4b-extra-quick-preview',$ctrl_u,
+    [],(string)filemtime($controller),true);
+   $act_u=is_readable($act_l)?plugins_url('mad4b-property-units-preview-assets/native-unit-actions.js',__FILE__):content_url('mu-plugins/mad4b-property-units-preview-assets/native-unit-actions.js');
+   wp_enqueue_script('mad4b-property-unit-native-actions',
+    $act_u,
+    ['mad4b-extra-quick-preview'],(string)filemtime($actions),true);
    wp_add_inline_script('mad4b-property-unit-native-actions',
     'window.MAD4BNativeUnitChoiceConfigV1=Object.freeze('.wp_json_encode([
      'tourId'=>(int)get_queried_object_id(),'sourceOnly'=>true,
@@ -352,4 +426,5 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
  }
 }}
 add_action('template_redirect',[MAD4B_Property_Unit_Quickview_Bridge_V1::class,'view'],2);
+add_action('template_redirect',[MAD4B_Property_Unit_Quickview_Bridge_V1::class,'json_view'],1);
 add_action('wp_enqueue_scripts',[MAD4B_Property_Unit_Quickview_Bridge_V1::class,'enqueue'],115);

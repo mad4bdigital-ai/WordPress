@@ -87,6 +87,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if (!self::is_localized_front_page()) {
                 return;
             }
+            // The active hero owns the image and breakpoint, including DPR.
+            if (is_callable(['MAD4B_Delayed_Hero_YT','responsive_sources'])
+                && MAD4B_Delayed_Hero_YT::active_page() && MAD4B_Delayed_Hero_YT::mode() !== 'native') {
+                $src = MAD4B_Delayed_Hero_YT::responsive_sources();
+                if (!empty($src['compact']) && !empty($src['wide']) && !empty($src['compact_media']) && !empty($src['wide_media'])) {
+                    foreach (['compact','wide'] as $size) {
+                        echo '<link rel="preload" as="image" fetchpriority="high" href="' . esc_url($src[$size]) . '" media="' . esc_attr($src[$size.'_media']) . '" data-mad4b-static-lcp="1" />' . PHP_EOL;
+                    }
+                    $GLOBALS['mad4b_preloaded_hero_sources_v1']=$src;
+                    return;
+                }
+            }
             $urls = self::resolve_hero_lcp_urls();
             $desk = $urls['desktop'];
             $mob  = $urls['mobile'];
@@ -388,6 +400,327 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * page sections and footer to skip initial Style & Layout on thousands of offscreen DOM nodes.
          * DB-configurable via mad4b_perf_content_visibility_v1 (enabled, skip_top_sections, intrinsic_height).
          */
+        /**
+         * Safely defers below-the-fold Elementor widget ready-triggers on the front page
+         * to reduce synchronous main-thread blocking (TBT) without delaying header, hero,
+         * menus, forms, currency switchers, or any interactive control.
+         */
+        
+        /**
+         * Round 9 (Central only): Delay strictly non-critical homepage JS until first user interaction
+         * (scroll/pointerdown/touchstart/keydown/mousemove/wheel) or 5.5s fallback, preserving execution order.
+         * Never touches jQuery, menus, currency switcher, language switcher, or unified date/flatpickr.
+         */
+        public static function emit_delay_noncritical_js_loader(): void {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            if (!self::is_localized_front_page()) {
+                return;
+            }
+            $enabled = function_exists('get_option') ? get_option('mad4b_perf_delay_noncritical_js_v1', true) : true;
+            if (!$enabled) {
+                return;
+            }
+            ?>
+<script id="mad4b-delay-js-loader">
+(function(){
+ 'use strict';
+ var loaded=false,timer=null;
+ var evs=['scroll','pointerdown','touchstart','keydown','mousemove','wheel'];
+ function hydrate(){
+  if(loaded)return;
+  loaded=true;
+  if(timer){clearTimeout(timer);timer=null;}
+  for(var i=0;i<evs.length;i++)window.removeEventListener(evs[i],hydrate);
+  var nodes=document.querySelectorAll('script[type="text/mad4b-delay"][data-mad4b-src]');
+  window.__mad4bDelayedCount=nodes.length;
+  var idx=0;
+  function next(){
+   if(idx>=nodes.length){
+    window.__mad4bDelayedDone=true;
+    return;
+   }
+   var old=nodes[idx++];
+   var s=document.createElement('script');
+   for(var a=0;a<old.attributes.length;a++){
+    var attr=old.attributes[a];
+    if(attr.name==='type'||attr.name==='data-mad4b-src'||attr.name==='src'||attr.name==='defer'||attr.name==='async')continue;
+    s.setAttribute(attr.name,attr.value);
+   }
+   s.async=false;
+   s.src=old.getAttribute('data-mad4b-src');
+   s.onload=next;
+   s.onerror=next;
+   if(old.parentNode)old.parentNode.replaceChild(s,old);
+   else document.body.appendChild(s);
+  }
+  next();
+ }
+ for(var i=0;i<evs.length;i++)window.addEventListener(evs[i],hydrate,{once:true,passive:true});
+ window.addEventListener('load',function(){
+  timer=setTimeout(hydrate,5500);
+ },{once:true});
+})();
+</script>
+            <?php
+        }
+
+        public static function filter_delay_noncritical_home_js(string $tag, string $handle, string $src): string {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return $tag;
+            }
+            if (!self::is_localized_front_page()) {
+                return $tag;
+            }
+            $enabled = function_exists('get_option') ? get_option('mad4b_perf_delay_noncritical_js_v1', true) : true;
+            if (!$enabled || strpos($tag, 'src=') === false || strpos($tag, 'type="text/mad4b-delay"') !== false) {
+                return $tag;
+            }
+            $delay_needles = [
+                'gtm4wp-client-device-data.js',
+                'sourcebuster/sourcebuster.min.js',
+                'frontend/order-attribution.min.js',
+                'jquery-blockui/jquery.blockUI.min.js',
+                'frontend/add-to-cart.min.js',
+                'res/js/cart_widget.min.js',
+                'jet-woo-product-gallery/assets/lib/swiper/swiper.min.js',
+                'jet-woo-builder/assets/js/frontend.min.js',
+                'jet-engine/assets/lib/macy/macy.js',
+                'ultimate-elementor/assets/lib/isotope/isotope.min.js',
+                'ultimate-elementor/assets/lib/jquery-element-resize/jquery_resize.min.js',
+                'ultimate-elementor/assets/min-js/uael-frontend.min.js',
+                'ultimate-elementor/assets/lib/fancybox/jquery_fancybox.min.js',
+                'ultimate-elementor/assets/lib/justifiedgallery/justifiedgallery.min.js',
+                'wp-includes/js/imagesloaded.min.js',
+                'jet-tabs/assets/js/jet-tabs-frontend.min.js',
+                'jet-blog/assets/js/jet-blog.min.js',
+                'jet-elements/assets/js/jet-elements.min.js',
+                'jet-forms-popup-notification-master/assets/js/frontend.js',
+                'fluentform/assets/js/form-submission.js',
+                'fluentform/assets/js/fluent-forms-elementor-widget.js',
+                'jet-engine/assets/js/frontend/modules/calendar.js',
+                'jet-engine/assets/js/frontend/modules/data-stores.js',
+                'jet-blocks/assets/js/lib/jsticky/jquery.jsticky.min.js',
+                'mad4b-footer-interactions.js',
+                'mad4b-shared-social-rail.js',
+                'mad4b-support-action.js',
+                'mad4b-fluent-phone-brand-and-dial.js',
+                'dfsb-archive-editorial.js',
+                'accommodation-policy.js',
+                // Round 10: verified 0 above-the-fold usage on mobile homepage
+                'jet-engine/assets/lib/slick/slick.min.js',
+                'elementor/assets/lib/swiper/v8/swiper.min.js',
+                'jet-engine/assets/js/frontend/modules/jet-smart-filters.js',
+                'jet-engine/assets/js/frontend/frontend.js',
+                'jet-blocks/assets/js/jet-blocks.min.js',
+                'dynamic-filter-seo-bridge/assets/js/ajax-taxonomy-reconcile.js',
+                'dynamic-filter-seo-bridge/assets/js/ajax-filter-state.js',
+                'dynamic-filter-seo-bridge/assets/js/jsf-native-rebind.js',
+                'dynamic-filter-seo-bridge/assets/js/container-dynamic-background.js',
+                'mad4b-jetengine/modules/functional-modes/assets/recipe-registry.js',
+                'mad4b-jetengine/modules/functional-modes/assets/frontend-form-recipe.js',
+            ];
+            $matched = false;
+            $extra_n = function_exists('get_option') ? get_option('mad4b_perf_delay_noncritical_js_extra_v1', []) : [];
+            $excl_n  = function_exists('get_option') ? get_option('mad4b_perf_delay_noncritical_js_exclude_v1', []) : [];
+            if (is_array($extra_n) && $extra_n) {
+                $delay_needles = array_values(array_unique(array_merge($delay_needles, array_map('strval', $extra_n))));
+            }
+            if (function_exists('apply_filters')) {
+                $delay_needles = (array) apply_filters('mad4b_perf_delay_noncritical_js_needles', $delay_needles);
+            }
+            if (is_array($excl_n) && $excl_n) {
+                $delay_needles = array_values(array_diff($delay_needles, array_map('strval', $excl_n)));
+            }
+            foreach ($delay_needles as $needle) {
+                if (strpos($src, $needle) !== false) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                return $tag;
+            }
+            $rewritten = preg_replace('/\btype=(["\']).*?\1/i', '', $tag);
+            $rewritten = preg_replace('/\s(defer|async)(?:=(["\']).*?\2)?/i', '', $rewritten);
+            $rewritten = preg_replace('/\bsrc=(["\'])/i', 'type="text/mad4b-delay" data-mad4b-src=$1', $rewritten, 1);
+            return is_string($rewritten) ? $rewritten : $tag;
+        }
+
+        public static function emit_elementor_btf_yield_script(): void {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            if (!self::is_localized_front_page()) {
+                return;
+            }
+            $enabled = function_exists('get_option') ? get_option('mad4b_perf_defer_elementor_btf_v1', true) : true;
+            if (!$enabled) {
+                return;
+            }
+            ?>
+<script id="mad4b-skip-jetblog-p1-ajax">
+(function(){
+ 'use strict';
+ var interacted=false;
+ function mark(){interacted=true;}
+ window.addEventListener('orientationchange',mark,{passive:true});
+ document.addEventListener('click',function(e){
+  if(e.target&&e.target.closest&&e.target.closest('.jet-smart-listing__filter-item,.jet-smart-listing__arrow'))mark();
+ },true);
+ if(window.XMLHttpRequest&&!window.__mad4bJbXhrPatched){
+  window.__mad4bJbXhrPatched=true;
+  var origOpen=XMLHttpRequest.prototype.open;
+  var origSend=XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open=function(method,url){
+   this.__mad4bUrl=String(url||'');
+   return origOpen.apply(this,arguments);
+  };
+  XMLHttpRequest.prototype.send=function(body){
+   try{
+    if(!interacted&&this.__mad4bUrl&&this.__mad4bUrl.indexOf('jet_blog_ajax=1')!==-1){
+     var b=typeof body==='string'?body:'';
+     if(b.indexOf('jet_blog_smart_listing_get_posts')!==-1&&
+        (b.indexOf('paged%5D=1')!==-1||b.indexOf('paged]=1')!==-1)&&
+        b.indexOf('%5Bterm%5D=')===-1&&b.indexOf('[term]=')===-1&&
+        document.querySelector('.jet-smart-listing .jet-smart-listing__featured,.jet-smart-listing .jet-smart-listing__post')){
+      window.__mad4bJbSkipped=(window.__mad4bJbSkipped||0)+1;
+      try{this.abort();}catch(e){}
+      return;
+     }
+    }
+   }catch(e){}
+   return origSend.apply(this,arguments);
+  };
+ }
+})();
+</script>
+<script id="mad4b-elem-btf-yield">
+(function(){
+ 'use strict';
+ var stats={eager:0,deferred:0,flushed:0,errors:0};
+ window.__mad4bElemBtfStats=stats;
+ if(typeof window.IntersectionObserver!=='function')return;
+ var queue=[],ready=[],seen=new WeakSet(),io=null,drainStarted=false,drainScheduled=false,interactiveFlush=false;
+ var cachedVh=window.innerHeight||document.documentElement.clientHeight||900;
+ function isProtected(el){
+  if(!el||el.nodeType!==1)return true;
+  var page=el.closest('[data-elementor-type="wp-page"]');
+  if(!page)return true;
+  if(el.matches('[data-elementor-type="wp-page"] > .e-con.e-parent'))return true;
+  if(el.matches('form,input,select,textarea,.e-n-menu,.mad4b-header-currency,[data-mad4b-eager]')||
+     (el.children.length<=8 && el.querySelector('form,.e-n-menu,.woocommerce-cart,.ahc-btn,[data-mad4b-currency]'))){
+   return true;
+  }
+  var r=el.getBoundingClientRect();
+  if(r.top<cachedVh+120 && r.height>0)return true;
+  if(r.top===0 && r.height===0)return true;
+  return false;
+ }
+ function flushOne(item){
+  if(!item||item.done)return;
+  item.done=true;
+  if(io&&item.el){try{io.unobserve(item.el);}catch(e){}}
+  stats.flushed++;
+  try{item.run();}catch(e){stats.errors++;}
+ }
+ function pump(){
+  drainScheduled=false;
+  var next=null;
+  while(ready.length){
+   var c=ready.shift();
+   if(c&&!c.done){next=c;break;}
+  }
+  if(!next && (interactiveFlush || drainStarted)){
+   while(queue.length){
+    var q=queue.shift();
+    if(q&&!q.done){next=q;break;}
+   }
+  }
+  if(next)flushOne(next);
+  if(ready.length || (interactiveFlush && queue.length)){
+   scheduleNext();
+  }
+ }
+ function scheduleNext(){
+  if(drainScheduled)return;
+  drainScheduled=true;
+  if(typeof window.requestIdleCallback==='function'){
+   window.requestIdleCallback(pump,{timeout:interactiveFlush?200:1800});
+  }else{
+   window.setTimeout(pump,interactiveFlush?16:80);
+  }
+ }
+ function scheduleDrain(){
+  if(drainStarted)return;
+  drainStarted=true;
+  var delay=interactiveFlush?16:4500;
+  window.setTimeout(function(){
+   if(ready.length||queue.length)scheduleNext();
+  },delay);
+ }
+ function attach(orig){
+  return function($el){
+   try{
+    var el=($el&&$el.jquery)?$el[0]:($el&&$el.nodeType===1?$el:null);
+    if(!el||seen.has(el)||interactiveFlush||isProtected(el)){
+     stats.eager++;
+     return orig.apply(this,arguments);
+    }
+    seen.add(el);
+    var ctx=this,args=arguments;
+    var item={el:el,done:false,queued:false,run:function(){orig.apply(ctx,args);}};
+    queue.push(item);
+    stats.deferred++;
+    if(!io){
+     io=new IntersectionObserver(function(entries){
+      var added=false;
+      for(var i=0;i<entries.length;i++){
+       if(!entries[i].isIntersecting)continue;
+       var it=entries[i].target.__mad4bBtfItem;
+       if(it&&!it.done&&!it.queued){
+        it.queued=true;
+        ready.push(it);
+        added=true;
+       }
+      }
+      if(added)scheduleNext();
+     },{rootMargin:'250px 0px'});
+    }
+    el.__mad4bBtfItem=item;
+    io.observe(el);
+    return;
+   }catch(e){
+    stats.errors++;
+    return orig.apply(this,arguments);
+   }
+  };
+ }
+ function hook(){
+  var ef=window.elementorFrontend;
+  if(!ef||!ef.elementsHandler||typeof ef.elementsHandler.runReadyTrigger!=='function')return;
+  if(ef.elementsHandler.__mad4bBtfWrapped)return;
+  ef.elementsHandler.__mad4bBtfWrapped=true;
+  ef.elementsHandler.runReadyTrigger=attach(ef.elementsHandler.runReadyTrigger);
+ }
+ window.addEventListener('elementor/frontend/init',hook,{once:true});
+ function onUserMove(){
+  interactiveFlush=true;
+  scheduleDrain();
+  scheduleNext();
+ }
+ window.addEventListener('scroll',onUserMove,{once:true,passive:true});
+ window.addEventListener('wheel',onUserMove,{once:true,passive:true});
+ window.addEventListener('touchstart',onUserMove,{once:true,passive:true});
+ window.addEventListener('load',function(){
+  if(queue.length||ready.length)scheduleDrain();
+ },{once:true});
+})();
+</script>
+            <?php
+        }
+
         public static function emit_below_fold_content_visibility(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
                 return;
@@ -411,14 +744,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     : ['[data-elementor-type="wp-page"]', '[data-elementor-type="single-post"]', '[data-elementor-type="archive"]'];
                 foreach ($types as $t) {
                     $css .= $t . ' .jet-listing-grid__item{contain:layout style;}'
-                        . $t . ' > .e-con.e-parent:nth-child(n+' . $nth . '):not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
+                        . $t . ' > .e-con.e-parent:nth-child(n+' . $nth . '){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
                         . $t . ' .swiper-wrapper > .swiper-slide:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 320px;}'
                         . $t . '>[data-elementor-type="section"],' . $t . ' .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}';
                 }
                 if ($is_front) {
                     $css .= '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}';
                 }
-                $css .= '[data-elementor-type="footer"]:not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}';
+                $css .= '[data-elementor-type="footer"]{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}';
             }
             echo '<style id="mad4b-cv-below-fold-v1">' . $css . "</style>\n";
         }
@@ -1884,6 +2217,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $cache = [];
             $html = preg_replace_callback("/(<(?:img\b[^>]*\bsrc|link\b[^>]*\bas=[\"\']image[\"\'][^>]*\bhref)=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
                 $u = $m[2];
+                // Never switch the preload alone to a different asset than the CSS.
+                $hero=$GLOBALS['mad4b_preloaded_hero_sources_v1']??[];
+                if ($hero && stripos($m[1],'<link')===0 && in_array($u,[$hero['compact'],$hero['wide']],true))return $m[0];
                 if (strpos($u, $base_url) !== 0) return $m[0];
                 if (!array_key_exists($u, $cache)) {
                     $rel = substr($u, strlen($base_url));
@@ -2225,6 +2561,33 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 },
                 $html
             );
+            // A Jet term card may override the optimized stylesheet with the
+            // original JPEG inline. Keep the original for fallback and recovery.
+            if (strpos($html,'data-mad4b-source=')!==false && function_exists('is_front_page') && is_front_page()) {
+                $choices=[];
+                $updated=preg_replace_callback(
+                    '~(<div data-mad4b-source="(https://[^"?#]+\.(?:jpe?g|png|webp))" data-mad4b-media="background" data-mad4b-media-critical="1" style=")(background-image:url\(&quot;\2&quot;\)!important;)~i',
+                    static function($m)use($resolve,$baseurl,$basedir,&$choices){
+                        $url=$m[2];
+                        if(!str_starts_with($url,$baseurl.'/'))return $m[0];
+                        if(!isset($choices[$url])){
+                            $choices[$url]='';
+                            $rel=rawurldecode(substr($url,strlen($baseurl)));
+                            if(str_contains($rel,'..')||!preg_match('~^/[0-9]{4}/[0-9]{2}/[\pL\pN ._–-]+$~uD',$rel))return $m[0];
+                            $chosen=$resolve($url);
+                            if($chosen===$url||!str_ends_with($chosen,'.avif'))return $m[0];
+                            $file=$basedir.rawurldecode(substr($chosen,strlen($baseurl)));
+                            $a=@getimagesize($basedir.$rel);
+                            $b=@getimagesize($file);
+                            if(!$a||!$b||!$a[1]||!$b[1]||$b[0]<600||$b[0]>$a[0]||
+                               abs(($a[0]/$a[1])/($b[0]/$b[1])-1)>0.015||($b['mime']??'')!=='image/avif')return $m[0];
+                            $choices[$url]=$chosen;
+                        }
+                        if(!$choices[$url])return $m[0];
+                        return $m[0].'background-image:image-set(url(&quot;'.esc_url($choices[$url]).'&quot;) type(&quot;image/avif&quot;),url(&quot;'.$url.'&quot;))!important;';
+                    },$html);
+                if(is_string($updated))$html=$updated;
+            }
             return $html;
         }
 
@@ -2364,8 +2727,21 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         }
         public static function boot(): void {
             add_action('template_redirect', static function(): void { if (!is_admin() && !is_feed() && !wp_doing_ajax() && !(defined('REST_REQUEST') && REST_REQUEST)) ob_start([__CLASS__, 'apply_agentic_and_post_css_safe']); }, 1);
+            add_action('init', static function (): void {
+                if (is_admin()) return;
+                remove_action('wp_head', 'print_emoji_detection_script', 7);
+                remove_action('wp_print_styles', 'print_emoji_styles');
+                remove_action('wp_enqueue_scripts', 'wp_enqueue_emoji_styles');
+                remove_filter('the_content_feed', 'wp_staticize_emoji');
+                remove_filter('comment_text_rss', 'wp_staticize_emoji');
+                remove_filter('wp_mail', 'wp_staticize_emoji_for_email');
+                add_filter('emoji_svg_url', '__return_false');
+            }, 99);
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
+            add_action('wp_head', [__CLASS__, 'emit_elementor_btf_yield_script'], 3);
+            add_action('wp_head', [__CLASS__, 'emit_delay_noncritical_js_loader'], 3);
+            add_filter('script_loader_tag', [__CLASS__, 'filter_delay_noncritical_home_js'], 9999, 3);
             add_action('wp_head', [__CLASS__, 'emit_dynamic_cls_probe'], 2);
             add_action('wp_head', [__CLASS__, 'emit_dynamic_lcp_discovery_probe'], 2);
             add_filter('wp_get_attachment_image_attributes', [__CLASS__, 'filter_lcp_image_attributes'], 999, 3);
@@ -2374,6 +2750,22 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_action('send_headers', [__CLASS__, 'send_content_language_header'], 20);
             add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
             add_action('wp_enqueue_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 998);
+            add_action('wp_enqueue_scripts', static function (): void {
+                if (is_admin() || !self::is_localized_front_page()) return;
+                wp_dequeue_script('jet-engine-items-number-switcher');
+                wp_deregister_script('jet-engine-items-number-switcher');
+                    // mad4b_drop_unused_tween_home: jet-elements declares jet-tween-js globally even with 0 parallax/tween widgets.
+                    if (function_exists('wp_scripts')) {
+                        $scripts = wp_scripts();
+                        if ($scripts && isset($scripts->registered['jet-elements']) && is_array($scripts->registered['jet-elements']->deps)) {
+                            $scripts->registered['jet-elements']->deps = array_values(array_diff(
+                                $scripts->registered['jet-elements']->deps,
+                                ['jet-tween-js']
+                            ));
+                        }
+                    }
+                    wp_dequeue_script('jet-tween-js');
+            }, 9999);
             add_action('wp_print_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 1);
             add_action('wp_enqueue_scripts', [__CLASS__, 'move_jquery_to_footer'], 999);
             add_action('wp_print_scripts', [__CLASS__, 'move_jquery_to_footer'], 1);

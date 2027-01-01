@@ -309,6 +309,9 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-rate-field-scoping-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unit-tier-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-web-enrichment-fetcher-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-quickview-elementor-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/tags.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-unit-qv-classes/widget.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)

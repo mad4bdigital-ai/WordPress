@@ -131,11 +131,16 @@ if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
 test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
 # Exact merged graph-aware 415 candidate for Source only. Keep the historical
 # Wayfa profile and its existing V1 qualification unchanged.
-CONSUMER_PATH="$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"
+CONSUMER_PATH="$WP/plugins/mad4b-platform/modules/critical-css/415-mad4b-critical-css-orchestrator.php"
+if [[ ! -f "$CONSUMER_PATH" || -L "$CONSUMER_PATH" ]]; then
+ CONSUMER_PATH="$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"
+fi
 [[ -f "$CONSUMER_PATH" && ! -L "$CONSUMER_PATH" ]] || { echo "HOLD $SITE missing native consumer";exit 5; }
 ACTUAL_CONSUMER_SHA=$(sha256sum "$CONSUMER_PATH"|cut -d' ' -f1)
 if [[ "$SITE" == source && "$ACTUAL_CONSUMER_SHA" == 9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a ]];then
  CONSUMER_SHA=9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a
+elif [[ "$SITE" == source && "$ACTUAL_CONSUMER_SHA" == 4fe8bb26bb0c83d0da9104327971377836a7467ae22b7583a8c58bc3ecd18fca ]];then
+ CONSUMER_SHA=4fe8bb26bb0c83d0da9104327971377836a7467ae22b7583a8c58bc3ecd18fca
 fi
 [[ "$ACTUAL_CONSUMER_SHA" == "$CONSUMER_SHA" ]] || { echo "HOLD $SITE live native consumer drift";exit 5; }
 test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
@@ -192,7 +197,7 @@ fi
 # checking when observed source identity is unchanged. The daily audit
 # independently monitors the actual delivery and fallback profile.
 EVENT_LEDGER="$OUT/$SITE/event-gate-state.json"
-if python3 "$TOOLS/event-gate.py" decide "$SITE" "$STATE"   "$WP/mad4b-critical-css-v1/manifest.json"   "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"   "$EVENT_LEDGER";then
+if python3 "$TOOLS/event-gate.py" decide "$SITE" "$STATE"   "$WP/mad4b-critical-css-v1/manifest.json"   "$CONSUMER_PATH"   "$EVENT_LEDGER";then
   :
 else
   rc=$?
@@ -206,7 +211,7 @@ fi
 GATE_STATUS=hold
 GATE_REASON=source_unavailable
 record_event_gate(){
-  python3 "$TOOLS/event-gate.py" complete "$SITE" "$STATE"     "$WP/mad4b-critical-css-v1/manifest.json"     "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"     "$EVENT_LEDGER" "$GATE_STATUS" "$GATE_REASON" || true
+  python3 "$TOOLS/event-gate.py" complete "$SITE" "$STATE"     "$WP/mad4b-critical-css-v1/manifest.json"     "$CONSUMER_PATH"     "$EVENT_LEDGER" "$GATE_STATUS" "$GATE_REASON" || true
 }
 trap record_event_gate EXIT
 # Lock expensive browser only after content fingerprint admits a real
@@ -264,7 +269,7 @@ LOCALES=$(paste -sd, "$JOB/locales.txt")
 # homepage cache keys ONCE per exact WordPress dependency identity, before
 # collecting browser evidence. Never infer equivalence from CSS alone.
 if [[ "$SITE" == wayfa ]];then
- if ! python3 "$TOOLS/wayfa-home-preflight.py"     "$STATE" "$WP/mad4b-critical-css-v1/manifest.json"     "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"     "$OUT/wayfa/home-qa-freshness.json" "$JOB/wayfa-home-qa-freshness.json";then
+ if ! python3 "$TOOLS/wayfa-home-preflight.py"     "$STATE" "$WP/mad4b-critical-css-v1/manifest.json"     "$CONSUMER_PATH"     "$OUT/wayfa/home-qa-freshness.json" "$JOB/wayfa-home-qa-freshness.json";then
    echo 'HOLD wayfa: exact home cache preflight failed; native CSS retained'
    exit 0
  fi

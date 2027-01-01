@@ -57,7 +57,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
             'url'=>admin_url('admin.php?page=mad4b-pricing-workspace')];
     }
     private static function library_route(): ?array {
-        // Wayfatours redirects the Native Preset Library to a missing-provider
+        // Some tenant sites redirect the Native Preset Library to a missing-provider
         // notice when financial inheritance is absent. Never publish a
         // misleading shortcut to that URL.
         if(function_exists('shared_product_financial_override')
