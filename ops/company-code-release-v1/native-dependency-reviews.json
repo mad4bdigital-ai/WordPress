@@ -6037,5 +6037,26 @@
     "tests": [
       "tests/stay-preferences-hermetic.php"
     ]
+  },
+  "292978fd69f1f3894317e2a0041bd7eeb1a155d16f66fe5c86a61b2da06990a0": {
+    "scope": "shared_runtime",
+    "reason": "The public price comparison verifies the parent tour, restricts options to the qualified set, anchors delta to lowest eligible double estimate, and gates public read route to GET.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "36747eafe2dd0be15e11e702a7b34d724d3a970e04130cdbfebaefcbea563b11": {
+    "scope": "shared_runtime",
+    "reason": "Stage catalog and linked order inquiry check the party, tier, eligibility and date without changing payment amounts.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
+  },
+  "e96afeea00429234dccd469045b1bf4ae4c8fd562ceb7542b575e7c6e193beea": {
+    "scope": "shared_runtime",
+    "reason": "The cruise selector uses the existing component channel, rejects unrelated levels before resolving posted IDs, and guards WP_Error responses.",
+    "tests": [
+      "tests/stay-preferences-hermetic.php"
+    ]
   }
 }

@@ -1,4 +1,5 @@
 <?php
+if (!function_exists('is_wp_error')) { function is_wp_error($thing): bool { return $thing instanceof WP_Error; } }
 // Hermetic preferences, room allocation, registration and dynamic pricing checks.
 define('ABSPATH',__DIR__.'/');
 $hooks=[];

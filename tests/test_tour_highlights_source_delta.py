@@ -503,6 +503,43 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_stay_preview_diagnostics_bootstrap(self, actual):
+        block = (
+            b"\n// Report the denial reason and rating provenance only to the protected preview.\n"
+            b"add_filter('mad4b_stay_preview_diagnostics',static function(array $report,int $rate):array{\n"
+            b"    if(!current_user_can('commerce_manage_pricing'))return $report;\n"
+            b"    $report['rate_guarded']=(bool)get_post_meta($rate,'_mad4b_booking_guard',true);\n"
+            b"    foreach($report['stages'] as $key=>$stage){\n"
+            b"        foreach($stage['eligible'] as $id){\n"
+            b"            $rating=get_post_meta($id,'_mad4b_web_rating_source_v1',true);\n"
+            b"            if(is_string($rating))$rating=json_decode($rating,true);\n"
+            b"            $report['stages'][$key]['properties'][$id]=[\n"
+            b"                'guarded'=>(bool)get_post_meta($id,'_mad4b_booking_guard',true),\n"
+            b"                'verified_stars'=>(int)($rating['stars']??0)\n"
+            b"            ];\n"
+            b"        }\n"
+            b"    }\n"
+            b"    return $report;\n"
+            b"},10,2);\n"
+        )
+        if block in actual:
+            self.assertEqual(actual.count(block), 1, 'Stay preview diagnostics filter count invalid')
+            import sys
+            sys.path.insert(0, str(ROOT / 'tools'))
+            from reviewed_version_equivalence import replace_version, version_only_forward
+            norm_cur = replace_version(actual, b'0.4.250')
+            self.assertIsNotNone(norm_cur, 'Stay preview diagnostics filter version invalid')
+            if actual != norm_cur:
+                self.assertTrue(version_only_forward(norm_cur, actual))
+            cur_blob = hashlib.sha1(b'blob ' + str(len(norm_cur)).encode('ascii') + b'\0' + norm_cur).hexdigest()
+            coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == cur_blob]
+            self.assertEqual(len(records), 1, 'Stay preview diagnostics filter lacks exact-source CI review')
+            self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'], False)
+            actual = actual.replace(block, b'', 1)
+        return actual
+
     def peel_unit_media_parity_and_admin_bar_bootstrap(self, actual):
         block = (
             b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-unit-media-parity-audit.php';\n"
@@ -531,6 +568,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         return actual
 
     def peel_agentic_alerts_bootstrap(self, actual):
+        actual = self.peel_stay_preview_diagnostics_bootstrap(actual)
         actual = self.peel_unit_media_parity_and_admin_bar_bootstrap(actual)
         agentic_alerts = (
             b"\nrequire_once __DIR__ . '/includes/class-mad4b-scp-agentic-discovery-alerts.php';\n"
