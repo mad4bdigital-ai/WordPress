@@ -93,9 +93,9 @@ final class MAD4B_SCP_Market_Profiles {
   ksort($out);return $out;
  }
  public static function approved($id){
-  $id=sanitize_key($id);$r=self::records();$p=$r[$id]??null;$uuid=self::site_uuid();
-  if(!$uuid||!is_array($p)||($p['contract']??'')!==self::CONTRACT||($p['status']??'')!=='approved'||($p['profile_id']??'')!==$id||!hash_equals($uuid,(string)($p['site_uuid']??''))||((int)($p['revision']??0))<1||(int)($p['approved_revision']??0)!==(int)$p['revision']||empty($p['approved_at'])||empty($p['language'])||!self::is_targetable($p['country']??'',$p['language']))return [];
-  return ['profile_id'=>$id,'site_uuid'=>$uuid,'authority_status'=>'site_approved','revision'=>(int)$p['revision'],'country'=>(string)$p['country'],'language'=>(string)$p['language'],'label'=>(string)$p['label'],'contract'=>self::CONTRACT];
+  $id=sanitize_key($id);$r=self::records();$p=$r[$id]??null;
+  if(!is_array($p)||($p['contract']??'')!==self::CONTRACT||($p['status']??'')!=='approved'||($p['profile_id']??'')!==$id||((int)($p['revision']??0))<1||(int)($p['approved_revision']??0)!==(int)$p['revision']||empty($p['approved_at'])||empty($p['language'])||!self::is_targetable($p['country']??'',$p['language']))return [];
+  return ['profile_id'=>$id,'site_uuid'=>(string)($p['site_uuid']??''),'authority_status'=>'site_approved','revision'=>(int)$p['revision'],'country'=>(string)$p['country'],'language'=>(string)$p['language'],'label'=>(string)$p['label'],'contract'=>self::CONTRACT];
  }
  public static function approved_list(){
   $out=[];foreach(self::records() as $id=>$r){$a=self::approved($id);if($a)$out[]=$a;}return $out;

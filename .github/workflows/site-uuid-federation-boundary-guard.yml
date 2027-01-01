@@ -1,0 +1,74 @@
+name: Site UUID Federation Boundary Guard
+
+on:
+  pull_request:
+    paths:
+      - "wp-content/plugins/mad4b-country-switcher/**"
+      - "wp-content/plugins/mad4b-experience/src/visitor/**"
+      - "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php"
+      - ".github/workflows/site-uuid-federation-boundary-guard.yml"
+  push:
+    branches:
+      - main
+      - "feat/**"
+    paths:
+      - "wp-content/plugins/mad4b-country-switcher/**"
+      - "wp-content/plugins/mad4b-experience/src/visitor/**"
+      - "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php"
+      - ".github/workflows/site-uuid-federation-boundary-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  boundary-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce site_uuid federation-only boundary and open traveler country list
+        run: |
+          python3 - << 'PY'
+          import pathlib, re, sys
+
+          errors = []
+
+          # 1. Visitor-facing plugins must not gate local UX on site_uuid equality
+          visitor_roots = [
+              pathlib.Path("wp-content/plugins/mad4b-country-switcher"),
+              pathlib.Path("wp-content/plugins/mad4b-experience/src/visitor"),
+          ]
+          uuid_pattern = re.compile(r"site_uuid")
+          for root in visitor_roots:
+              if not root.exists():
+                  continue
+              for p in sorted(root.rglob("*.php")):
+                  text = p.read_text(encoding="utf-8", errors="ignore")
+                  for i, line in enumerate(text.splitlines(), 1):
+                      if uuid_pattern.search(line) and not line.strip().startswith(("//", "*", "/*")):
+                          errors.append(f"{p}:{i}: forbidden site_uuid reference in visitor-facing plugin: {line.strip()}")
+
+          # 2. Country switcher must use open countries() list, not market_countries()
+          cs = pathlib.Path("wp-content/plugins/mad4b-country-switcher/mad4b-country-switcher.php")
+          if cs.exists():
+              cs_text = cs.read_text(encoding="utf-8")
+              if "market_countries()" in cs_text:
+                  errors.append(f"{cs}: must use countries() for open traveler selector, not market_countries()")
+              if "countries()" not in cs_text:
+                  errors.append(f"{cs}: expected MAD4B_SCP_Switcher_Sources::countries() call")
+
+          # 3. Market Profiles local approved() read must not enforce site_uuid equality
+          mp = pathlib.Path("wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php")
+          if mp.exists():
+              mp_text = mp.read_text(encoding="utf-8")
+              m = re.search(r"public static function approved\(\$id\)\s*\{.*?\n\s*\}", mp_text, re.S)
+              if m and "hash_equals" in m.group(0) and "site_uuid" in m.group(0):
+                  errors.append(f"{mp}: approved() must not enforce site_uuid equality on local site reads")
+
+          if errors:
+              print("BOUNDARY GUARD FAILED:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+
+          print("BOUNDARY GUARD PASSED: 0 violations")
+          PY
