@@ -87,7 +87,7 @@ add_action('template_redirect', static function (): void {
                     $dec_added++;
                     $changed = true;
                 }
-                if ($img_idx >= 3 && !$is_high && !preg_match('#\bloading=#i', $attrs) && !str_contains(strtolower($attrs), 'no-lazy') && !str_contains(strtolower($attrs), 'custom-logo')) {
+                if ($img_idx >= 3 && !$is_high && !preg_match('#\bloading=#i', $attrs) && !str_contains(strtolower($attrs), 'no-lazy') && !str_contains(strtolower($attrs), 'custom-logo') && !str_contains(strtolower($attrs), 'wpml-ls-flag') && !(str_contains(strtolower($attrs), 'cropped-') && !str_contains(strtolower($attrs), 'footer'))) {
                     $attrs .= ' loading="lazy"';
                     $lazy_added++;
                     $changed = true;
