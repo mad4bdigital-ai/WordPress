@@ -9,6 +9,7 @@ if (class_exists('MAD4B_Scenic_Card_Modes_V1', false)) { return; }
 
 /** CSS only; no new asset request, JS, image preload, or Elementor data rewrite. */
 add_action('wp_head',static function():void {
+    if (class_exists('MAD4B_Scenic_Card_Modes_V1', false)) { return; }
     if(is_admin() || is_feed() || is_preview() || wp_doing_ajax())return;
     $home=is_front_page();
     if(!$home && is_page()) {
