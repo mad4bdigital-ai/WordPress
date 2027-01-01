@@ -252,20 +252,40 @@ final class MAD4B_Extra_Feature_Carousel_Contract_V1 {
     public static function css(): void {
         $id=self::tour();
         if(!$id || self::mode($id)!=='carousel')return;
+        $brand_radius=16;
+        $lf=get_option('look-and-feel',[]);
+        if(is_array($lf) && isset($lf['mad4b_city_card_radius_v1']) && is_numeric($lf['mad4b_city_card_radius_v1'])){
+            $brand_radius=max(0,min(40,(int)$lf['mad4b_city_card_radius_v1']));
+        }elseif(function_exists('company_brand_presentation_context')){
+            $ctx=company_brand_presentation_context();
+            if(is_array($ctx) && isset($ctx['radii']['card']) && is_numeric($ctx['radii']['card'])){
+                $brand_radius=max(0,min(40,(int)$ctx['radii']['card']));
+            }
+        }
+        $kit_id=absint(get_option('elementor_active_kit',0));
+        if($kit_id){
+            $kit_settings=get_post_meta($kit_id,'_elementor_page_settings',true);
+            if(is_array($kit_settings) && isset($kit_settings['container_border_radius']['top']) && is_numeric($kit_settings['container_border_radius']['top'])){
+                $kit_r=max(0,min(40,(int)$kit_settings['container_border_radius']['top']));
+                if(!is_array($lf) || empty($lf['mad4b_city_card_radius_v1']))$brand_radius=$kit_r;
+            }
+        }
         echo '<style id="mad4b-extra-feature-source-parity-v1">'
           .'.mad4b-extra-feature-cards-v1{display:flex;align-items:stretch;gap:0;max-width:100%;min-width:0;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex:0 0 '.self::DESKTOP_INTRO_PCT.'%;width:'.self::DESKTOP_INTRO_PCT.'%;min-width:0;box-sizing:border-box;padding:24px;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 '.self::DESKTOP_CARDS_PCT.'%;width:'.self::DESKTOP_CARDS_PCT.'%;min-width:0;box-sizing:border-box;}'
+          .'body.single-tours-and-activities #you_may_like{padding-inline:0;margin-inline:-10px;width:calc(100% + 20px);max-width:none;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex:0 0 '.self::DESKTOP_INTRO_PCT.'%;width:'.self::DESKTOP_INTRO_PCT.'%;min-width:0;box-sizing:border-box;padding:24px;z-index:auto;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 '.self::DESKTOP_CARDS_PCT.'%;width:'.self::DESKTOP_CARDS_PCT.'%;min-width:0;box-sizing:border-box;overflow:visible;position:relative;z-index:2;}'
           .'.mad4b-extra-feature-cards-v1 .jet-listing-grid,.mad4b-extra-feature-cards-v1 .jet-listing-grid__items{min-width:0;max-width:100%;}'
-          // Wayfa's saved Elementor post-53521.css still contains the legacy
-          // -120px widget margin and off-grid arrow coordinates. Runtime
+          // Template 53521 widget 33a80c96 margins/paddings are natively 0px;
+          // keep clean scoped layout rules without !important overrides. Runtime
           // design projection uses the newer source geometry; override only
           // the authored Feature widget, not other shared Tour cards.
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel > .elementor-widget-container{margin:0!important;padding:0!important;min-width:0!important;width:100%!important;max-width:100%!important;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow{left:10px!important;right:auto!important;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{right:10px!important;left:auto!important;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel > .elementor-widget-container{margin:0;padding:0;min-width:0;width:100%;max-width:100%;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon{z-index:5;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow{left:10px;right:auto;}'
+          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{right:10px;left:auto;}'
           .'@media(max-width:1024px){.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex-basis:32%;width:32%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex-basis:68%;width:68%;}}'
-          .'@media(max-width:767px){.mad4b-extra-feature-cards-v1{flex-direction:column;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 100%;width:100%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{padding:20px;}}'
+          .'@media(max-width:767px){.mad4b-extra-feature-cards-v1{flex-direction:column;gap:0;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 100%;width:100%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{padding:20px;--m4-extra-intro-radius:'.$brand_radius.'px;border-radius:var(--company-brand-radius-card,var(--m4-extra-intro-radius,16px));--border-radius:var(--company-brand-radius-card,var(--m4-extra-intro-radius,16px));overflow:hidden;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{padding-top:8px;}.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow,.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{top:8px;}}'
           .'</style>';
     }
 }
