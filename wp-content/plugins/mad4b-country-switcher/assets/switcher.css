@@ -45,10 +45,10 @@
   min-width:0;
   max-width:100%;
   box-sizing:border-box;
-  border:1px solid var(--e-global-color-62e8100,#D9D1CA);
+  border:1px solid var(--mad4b-border,#D9D1CA);
   border-radius:8px;
   padding:9px 12px;
-  background:var(--e-global-color-0ce0fb4,#FFFFFF);
+  background:var(--mad4b-surface,#FFFFFF);
   color:var(--e-global-color-text,#102D40);
   font:inherit;
   font-size:14px;
@@ -65,7 +65,7 @@
   border:1px solid var(--e-global-color-primary,#102D40);
   border-radius:8px;
   background:var(--e-global-color-primary,#102D40);
-  color:var(--e-global-color-0ce0fb4,#FFFFFF);
+  color:var(--mad4b-surface,#FFFFFF);
   padding:9px 18px;
   font:inherit;
   font-size:13px;
@@ -87,7 +87,7 @@
 .mad4b-country-market-status{
   font-size:12px;
   line-height:1.4;
-  color:var(--e-global-color-36b053a,#474035);
+  color:var(--e-global-color-text,#474035);
 }
 .mad4b-country-switcher + .mad4b-country-switcher{
   display:none;

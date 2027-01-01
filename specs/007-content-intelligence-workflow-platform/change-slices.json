@@ -116,6 +116,8 @@
       "revert_boundary": "Revert read-only market/season services with corresponding country fixtures; never change currency, nationality or live prices through a rollback.",
       "certification": "exact_head",
       "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-preferences.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/market-source-calendar-authority-hermetic.php"
       ]
@@ -8494,6 +8496,7 @@
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
       "certification": "exact_head",
       "path_globs": [
+        "wp-content/plugins/mad4b-country-switcher/assets/switcher.css",
         "wp-content/plugins/mad4b-country-switcher/mad4b-country-switcher.php",
         "wp-content/plugins/mad4b-country-switcher/readme.txt"
       ]

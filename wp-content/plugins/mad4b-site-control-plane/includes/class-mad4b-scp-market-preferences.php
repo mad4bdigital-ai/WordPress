@@ -36,6 +36,9 @@ final class MAD4B_SCP_Market_Preferences {
  }
  private static function valid_preferences($p){
   if(!is_array($p)||($p['contract']??'')!==self::CONTRACT)return [];
+  $cookie_uuid=(string)($p['site_uuid']??'');
+  $local_uuid=MAD4B_SCP_Market_Profiles::site_uuid();
+  if($cookie_uuid!==''&&$local_uuid!==''&&!hash_equals($local_uuid,$cookie_uuid))return [];
   $lang=sanitize_key((string)($p['language']??''));$currency=(string)($p['currency']??'');
   if(!isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$lang])||!in_array($currency,self::currencies(),true))return [];
   $profile=sanitize_key((string)($p['market_profile_id']??''));
