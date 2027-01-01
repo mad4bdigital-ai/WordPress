@@ -660,9 +660,18 @@ class MAD4B_Composite_Product_Configurator_Engine_V1 {
             . ".mad4b-tl-v8-ctx-node{position:absolute;inset-inline-start:-19px;top:50%;transform:translateY(-50%);width:10px;height:10px}"
             . ".mad4b-tl-v2-item{padding:10px;border-radius:12px;margin-bottom:12px}"
             . ".mad4b-tl-v2-node{position:absolute;inset-inline-start:-24px;top:14px;width:20px;height:20px;font-size:10px;margin:0;box-shadow:0 0 0 3px #fff;display:flex}"
-            . ".mad4b-tl-v8-ctx-inj{padding:8px 10px;margin:0 0 10px}"
-            . ".mad4b-tl-v7-notice{padding:8px 10px;margin:8px 0 10px}"
-            . ".mad4b-tl-v11-addon-grid{grid-template-columns:1fr}"
+            . ".mad4b-tl-v8-ctx-inj{padding:6px 8px;margin:0 0 8px;gap:4px;border-radius:9px}"
+            . ".mad4b-tl-v8-ctx-head{font-size:10.5px;line-height:1.3;gap:4px}"
+            . ".mad4b-tl-v8-ctx-head .mad4b-tl-v2-cnt{font-size:9.5px;white-space:nowrap;flex:0 0 auto}"
+            . ".mad4b-tl-v8-ctx-badge{font-size:8.5px;padding:1px 5px;line-height:1.3}"
+            . ".mad4b-tl-v7-notice{padding:7px 9px;margin:6px 0 8px;font-size:10.5px}"
+            . ".mad4b-tl-v11-addon-grid{grid-template-columns:1fr;gap:5px;margin-top:2px}"
+            . ".mad4b-tl-v11-addon-card{gap:7px;padding:5px 8px 5px 6px;border-radius:8px;align-items:center}"
+            . ".mad4b-tl-v11-addon-media{flex:0 0 40px;width:40px;height:40px;border-radius:6px;font-size:15px}"
+            . ".mad4b-tl-v11-addon-body{gap:2px}"
+            . ".mad4b-tl-v11-addon-title{font-size:10.5px;line-height:1.2}"
+            . ".mad4b-tl-v11-addon-meta{gap:3px}"
+            . ".mad4b-tl-v11-addon-card input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;margin:0 0 0 auto!important;padding:0!important;align-self:center}"
             . ".mad4b-tl-v2-track.is-slider>.mad4b-tl-v2-card{flex:0 0 88%}"
             . ".mad4b-tl-v2-track.is-grid{grid-template-columns:1fr}"
             . ".mad4b-tl-v5-delta-bar{padding:10px;font-size:12px}"
@@ -1165,7 +1174,7 @@ class MAD4B_Composite_Product_Configurator_Engine_V1 {
             $out .= "<div class=\"mad4b-tl-v8-ctx-head\" data-role=\"transfer_injection\" data-inj-key=\"" . esc_attr((string)($rt["stage_key"] ?? "")) . "\">";
             $out .= "<span class=\"mad4b-tl-v8-ctx-badge is-transfer\">Transfer</span>";
             $out .= "<strong>" . esc_html((string)($rt["label"] ?? "")) . "</strong>";
-            $out .= "<span class=\"mad4b-tl-v2-cnt\">(" . count($opts) . " opt)</span>";
+            if (!empty($opts)) { $out .= "<span class=\"mad4b-tl-v2-cnt\">(" . count($opts) . " opt)</span>"; }
             $out .= "</div>";
             if (!empty($opts)) {
                 $out .= "<div class=\"mad4b-tl-v11-addon-grid\">";
