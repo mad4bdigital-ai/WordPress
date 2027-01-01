@@ -15688,8 +15688,8 @@
     },
     {
       "id": "feature007-g2-g7-delivery-evidence",
-      "semantic_unit": "Feature 007 G2–G7 delivery evidence manifests and exact CI ownership.",
-      "revert_boundary": "Revert only the G2–G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
+      "semantic_unit": "Feature 007 G2\u2013G7 delivery evidence manifests and exact CI ownership.",
+      "revert_boundary": "Revert only the G2\u2013G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
       "certification": "exact_head",
       "authorizing": false,
       "production_authorized": false,
@@ -15925,6 +15925,7 @@
       "path_globs": [
         ".github/workflows/mad4b-mcp-skills-coverage.yml",
         ".github/workflows/mad4b-static-guards.yml",
+        ".github/workflows/site-uuid-federation-boundary-guard.yml",
         ".github/workflows/slider-css-overflow-guard.yml",
         "scripts/ci/check-widget-dynamic-hierarchy-guard.py",
         "tools/capture_exact_head_action_jobs.py",

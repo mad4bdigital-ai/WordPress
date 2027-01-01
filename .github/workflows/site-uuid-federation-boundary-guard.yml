@@ -17,6 +17,10 @@ on:
       - "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php"
       - ".github/workflows/site-uuid-federation-boundary-guard.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -24,7 +28,10 @@ jobs:
   boundary-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Enforce site_uuid federation-only boundary and open traveler country list
         run: |
           python3 - << 'PY'
