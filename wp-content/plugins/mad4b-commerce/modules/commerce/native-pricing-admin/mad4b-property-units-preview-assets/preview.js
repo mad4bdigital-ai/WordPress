@@ -23,9 +23,8 @@
     note:'Disposizioni indicative; categoria, nave e disponibilità da confermare.'}
  };
  const t=copy[lang]||copy.en;
- const unitCfg=window.MAD4BUnitPreviewConfig||{};
- const nativeClass=unitCfg.nativeSelector||'.mad4b-unit-host';
- const gridClass=unitCfg.gridSelector||'.mad4b-unit-grid';
+ const nativeClass='.elementor-element-a6f421b';
+ const gridClass='.elementor-element-e6f341a';
  function nestDemoInActualProperty(){
   const sample=document.getElementById('mad4b-staging-units-sample');
   if(!sample)return;
@@ -86,6 +85,7 @@
    const body=document.createElement('div');body.className='mad4b-property-units-body';
    existing.forEach(node=>body.append(node));
    details.append(summary,body);host.prepend(details);
+   host.addEventListener('click',ev=>{if(ev.target.closest?.('.jet-listing-grid__slider-icon,.swiper-button-next,.swiper-button-prev'))ev.stopPropagation();});
    details.addEventListener('toggle',()=>{
     if(!details.open)return;
     requestAnimationFrame(()=>{
