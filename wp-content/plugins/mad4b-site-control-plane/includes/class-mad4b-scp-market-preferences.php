@@ -35,7 +35,7 @@ final class MAD4B_SCP_Market_Preferences {
    'source'=>'woo_maxmind_initial_default','commercial_entitlement'=>false];
  }
  private static function valid_preferences($p){
-  if(!is_array($p)||($p['contract']??'')!==self::CONTRACT||($p['site_uuid']??'')!==MAD4B_SCP_Market_Profiles::site_uuid())return [];
+  if(!is_array($p)||($p['contract']??'')!==self::CONTRACT)return [];
   $lang=sanitize_key((string)($p['language']??''));$currency=(string)($p['currency']??'');
   if(!isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$lang])||!in_array($currency,self::currencies(),true))return [];
   $profile=sanitize_key((string)($p['market_profile_id']??''));

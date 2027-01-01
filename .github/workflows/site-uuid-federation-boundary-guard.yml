@@ -79,3 +79,23 @@ jobs:
 
           print("BOUNDARY GUARD PASSED: 0 violations")
           PY
+
+      - name: Check market-preferences & market-context visitor reads
+        run: |
+          python3 - << 'EOF'
+          import sys
+          checks = [
+              ("wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-preferences.php", "valid_preferences(", "!==MAD4B_SCP_Market_Profiles::site_uuid()"),
+              ("wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-context.php", "get_session_selection(", "!==$r['site_uuid']"),
+          ]
+          bad = []
+          for path, fn, forbidden in checks:
+              txt = open(path, encoding="utf-8").read()
+              i = txt.find(fn)
+              if i != -1 and forbidden in txt[i:i+600]:
+                  bad.append(f"{path}:{fn} contains {forbidden}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("MARKET_READ_BOUNDARY_PASS=0_VIOLATIONS")
+          EOF

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Country Switcher
  * Description: Site-approved country selector over MAD4B Market Profiles, WPML, WooCommerce and MaxMind. No pricing or language duplication.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires Plugins: woocommerce, mad4b-site-control-plane
  * License: GPL-2.0-or-later
  * Text Domain: mad4b-country-switcher
@@ -88,8 +88,8 @@ final class MAD4B_Country_Switcher {
   if($context['explicit']&&!$context['eligible_market'])$out.=esc_html__('Choose a supported language for this country.','mad4b-country-switcher');
   elseif($context['source']==='woo_maxmind_advisory')$out.=esc_html__('Suggested by location; please confirm.','mad4b-country-switcher');
   $out.='</span></form>';
-  wp_enqueue_style('mad4b-country-switcher',plugins_url('assets/switcher.css',__FILE__),[], '0.1.0');
-  wp_enqueue_script('mad4b-country-switcher',plugins_url('assets/switcher.js',__FILE__),[], '0.1.0',true);
+  wp_enqueue_style('mad4b-country-switcher',plugins_url('assets/switcher.css',__FILE__),[], '0.2.1');
+  wp_enqueue_script('mad4b-country-switcher',plugins_url('assets/switcher.js',__FILE__),[], '0.2.1',true);
   wp_add_inline_script('mad4b-country-switcher','window.mad4bCountryAjax='.wp_json_encode(admin_url('admin-ajax.php?action=mad4b_country_state')).';','before');
   return $out;
  }

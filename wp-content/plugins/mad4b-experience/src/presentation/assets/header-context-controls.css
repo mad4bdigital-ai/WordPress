@@ -422,3 +422,65 @@
 
   .elementor-location-header :is([data-mad4b-header-slot="primary_nav"]) .elementor-menu-toggle {display:none!important;}
 }
+
+/* MAD4B Brand Kit & Single-Layer Country Switcher (Central #60050 gate)
+ * Prevents dropdown/search results from overlapping Apply or adjacent fields. */
+.elementor-location-header .header-context-toggle{
+  border-color:var(--e-global-color-62e8100,#D9D1CA);
+  background:var(--e-global-color-0ce0fb4,#FFFFFF);
+  color:var(--e-global-color-primary,#102D40);
+}
+.elementor-location-header .header-context-toggle:hover{
+  border-color:var(--e-global-color-accent,#B48A46);
+}
+.elementor-location-header .header-context-toggle:focus-visible{
+  outline:2px solid var(--e-global-color-accent,#B48A46);
+  outline-offset:2px;
+}
+.elementor-location-header .header-context-controls .header-context-panel,
+.elementor-location-header .header-context-controls.is-open .header-context-panel:has(.mad4b-country-search__results:not([hidden])){
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
+  background:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+  color:var(--e-global-color-text,#102D40) !important;
+  box-shadow:0 12px 28px rgba(16,45,64,.12) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input{
+  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
+  background:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+  color:var(--e-global-color-text,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input:hover{
+  border-color:var(--e-global-color-accent,#B48A46) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__input:focus-visible{
+  outline:2px solid var(--e-global-color-accent,#B48A46) !important;
+  outline-offset:1px !important;
+  border-color:var(--e-global-color-primary,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__results:not([hidden]){
+  position:relative !important;
+  top:auto !important;
+  inset-inline:auto !important;
+  z-index:auto !important;
+  max-height:min(200px,34vh) !important;
+  overflow-y:auto !important;
+  margin:6px 0 0 !important;
+  padding:4px !important;
+  border:1px solid var(--e-global-color-62e8100,#D9D1CA) !important;
+  border-radius:8px !important;
+  background:var(--e-global-color-80789f7,#F9F7F5) !important;
+  box-shadow:none !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__option{
+  color:var(--e-global-color-text,#102D40) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__option:hover,
+.elementor-location-header .header-context-panel .mad4b-country-search__option[aria-selected="true"]{
+  background:var(--e-global-color-secondary,#204C50) !important;
+  color:var(--e-global-color-0ce0fb4,#FFFFFF) !important;
+}
+.elementor-location-header .header-context-panel .mad4b-country-search__empty{
+  color:var(--e-global-color-36b053a,#474035) !important;
+}
