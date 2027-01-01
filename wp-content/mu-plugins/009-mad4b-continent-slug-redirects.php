@@ -1,30 +1,13 @@
 <?php
 /**
- * Plugin Name: MAD4B Continent Slug 301 Redirects
- * Description: Permanent 301 redirects from typo continent slugs (africa-containent, africa-containent-ar, asia-containent) to corrected spellings across all subpaths and WPML languages.
+ * Plugin Name: MAD4B Continent Slug 301 Redirects (Compatibility)
+ * Description: Thin delegating loader; MAD4B Adaptive Asset Intelligence owns the canonical module.
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
-
-add_action('template_redirect', static function (): void {
-    if (is_admin() || wp_doing_ajax() || wp_doing_cron()) return;
-    $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
-    if ($uri === '' || stripos($uri, 'containent') === false) return;
-
-    $parts = explode('?', $uri, 2);
-    $path = $parts[0];
-    $qs   = isset($parts[1]) && $parts[1] !== '' ? ('?' . $parts[1]) : '';
-
-    // Order matters: match -ar suffix before base slug.
-    $map = [
-        'africa-containent-ar' => 'africa-continent-ar',
-        'africa-containent'    => 'africa-continent',
-        'asia-containent'      => 'asia-continent',
-    ];
-    $new_path = str_replace(array_keys($map), array_values($map), $path);
-    if ($new_path === $path) return;
-
-    $target = home_url($new_path . $qs);
-    wp_safe_redirect($target, 301, 'MAD4B-Continent-Slug-Fix');
-    exit;
-}, 1);
+$mad4b_shim_009_mad4b_continent_slug_redirects = (defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR : dirname(__DIR__) . '/plugins')
+    . '/mad4b-adaptive-asset-intelligence/includes/mu-compat/009-mad4b-continent-slug-redirects.php';
+if (is_readable($mad4b_shim_009_mad4b_continent_slug_redirects)) {
+    require_once $mad4b_shim_009_mad4b_continent_slug_redirects;
+}
+unset($mad4b_shim_009_mad4b_continent_slug_redirects);
