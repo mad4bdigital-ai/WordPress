@@ -433,12 +433,21 @@ final class MAD4B_Cache_Lifecycle_V1 {
  public static function dependencies(){
   $homeImpact=self::home_impact_preview(array_keys(self::$posts),self::$membership_change||self::$taxonomy_change||self::$dirty);
   $urls=self::$extra;$langs=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);if(!is_array($langs)||!$langs)$langs=['default'=>[]];
+  $blogBase=(int)get_option('page_for_posts');
+  $purgeBlog=$blogBase>0&&(self::$dirty||self::$taxonomy_change||isset(self::$archive_types['post']));
+  if(!$purgeBlog&&$blogBase>0){
+   foreach(array_keys(self::$posts) as $bid){
+    $bt=get_post_type((int)$bid);
+    if($bt==='post'||(int)$bid===$blogBase){$purgeBlog=true;break;}
+   }
+  }
   $original=apply_filters('wpml_current_language',null);
   foreach($langs as $code=>$unused){
    if($code!=='default')do_action('wpml_switch_language',$code);
-   if($homeImpact['purge'])$urls[]=home_url('/');foreach(array_keys(self::$archive_types) as $type){$archive=get_post_type_archive_link($type);if($archive)$urls[]=$archive;}$blog=(int)get_option('page_for_posts');
+   if($homeImpact['purge'])$urls[]=home_url('/');foreach(array_keys(self::$archive_types) as $type){$archive=get_post_type_archive_link($type);if($archive)$urls[]=$archive;}
+   if($purgeBlog){$blog=$blogBase;
    if($blog&&$code!=='default')$blog=(int)apply_filters('wpml_object_id',$blog,'page',false,$code);
-   if($blog&&get_post_status($blog)==='publish')$urls[]=get_permalink($blog);
+   if($blog&&get_post_status($blog)==='publish')$urls[]=get_permalink($blog);}
    foreach(array_keys(self::$posts) as $id){
     $p=get_post($id);if(!$p)continue;$translated=$code==='default'?$id:(int)apply_filters('wpml_object_id',$id,$p->post_type,false,$code);
     if($translated&&get_post_status($translated)==='publish')$urls[]=get_permalink($translated);
