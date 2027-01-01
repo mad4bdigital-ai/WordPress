@@ -453,7 +453,7 @@ add_action('template_redirect', static function (): void {
                         'company-header'          => ['header-control-appearance'],
                         'elementor-widget-heading'=> ['widget-heading'],
                         'elementor-widget-image'  => ['widget-image'],
-                        'etg-dfsb'                => ['etg-dfsb-container-background'],
+                        'dfsb'                    => ['dfsb-container-background'],
                         'hero-poster'             => ['mad4b-hero-poster'],
                         'jet-smart-filters'       => ['jet-smart-filters', 'mad4b-unified-date'],
                     ];
@@ -468,7 +468,7 @@ add_action('template_redirect', static function (): void {
                         }
                     }
                     // Always keep desktop mega-menu, body-consolidated & icon-list if header exists above the fold
-                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'etg-dfsb-container-background'] as $dk) {
+                    foreach (['mad4b-body-consolidated', 'widget-icon-list', 'hfe-icons-list', 'widget-mega-menu', 'hfe-mega-menu', 'astra-addon', 'header-control-appearance', 'mad4b-hero-poster', 'product-native-navigation', 'hfe-style', 'jet-blocks', 'dfsb-container-background'] as $dk) {
                         if (!in_array($dk, $default_keep, true)) {
                             $default_keep[] = $dk;
                         }
