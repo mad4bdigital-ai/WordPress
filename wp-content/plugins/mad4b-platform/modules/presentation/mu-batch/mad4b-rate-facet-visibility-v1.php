@@ -110,10 +110,10 @@ final class MAD4B_Rate_Facet_Visibility_V1 {
   if(!is_singular('tours-and-activities')||self::company_mode()!=='adaptive_labels')return;
   echo '<style id="mad4b-tour-rate-facet-summary-css">'.
    '.mad4b-rate-facet-summary{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;'.
-   'min-height:44px;padding:8px 12px;border:1px solid #d8e2e5;border-radius:8px;'.
-   'background:var(--e-global-color-secondary,#fff);color:var(--e-global-color-primary,#173e4a)}'.
-   '.mad4b-rate-facet-summary__label{font-size:.78rem;opacity:.8}'.
-   '.mad4b-rate-facet-summary__value{font-size:.9rem;font-weight:600}'.
+   'min-height:44px;padding:8px 12px;border:1px solid var(--e-global-color-62e8100,#D9D1CA);border-radius:8px;'.
+   'background:var(--e-global-color-80789f7,#F9F7F5);color:var(--e-global-color-primary,#102D40)}'.
+   '.mad4b-rate-facet-summary__label{font-size:.78rem;color:var(--e-global-color-36b053a,#474035);opacity:1}'.
+   '.mad4b-rate-facet-summary__value{font-size:.9rem;font-weight:600;color:var(--e-global-color-primary,#102D40)}'.
    '</style>'."\n";
  }
  static function active_filter(string $field):bool {
