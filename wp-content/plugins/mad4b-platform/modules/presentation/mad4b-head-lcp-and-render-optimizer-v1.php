@@ -743,7 +743,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     ? ['[data-elementor-type="wp-page"]']
                     : ['[data-elementor-type="wp-page"]', '[data-elementor-type="single-post"]', '[data-elementor-type="archive"]'];
                 foreach ($types as $t) {
-                    $css .= $t . ' .jet-listing-grid__item{contain:layout style;}'
+                    $css .= $t . ' .jet-listing-grid__items:not(.jet-listing-grid__masonry)>.jet-listing-grid__item{contain:layout style;}'
                         . $t . ' > .e-con.e-parent:nth-child(n+' . $nth . '){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
                         . $t . ' .swiper-wrapper > .swiper-slide:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 320px;}'
                         . $t . '>[data-elementor-type="section"],' . $t . ' .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}';

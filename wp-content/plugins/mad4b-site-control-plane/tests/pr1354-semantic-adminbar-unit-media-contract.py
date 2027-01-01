@@ -34,7 +34,7 @@ class Pr1354SemanticAdminbarUnitMediaContract(unittest.TestCase):
 
     def test_scp_version_header_matches_0_4_248(self):
         src = (ROOT / 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php').read_text()
-        self.assertIn('Version: 0.4.248', src)
+        self.assertIn('Version: 0.4.250', src)
 
 
 if __name__ == '__main__':
