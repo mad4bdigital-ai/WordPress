@@ -1000,48 +1000,42 @@ add_filter('elementor/widget/render_content',static function(string $html,$widge
 
 
 /* MAD4B_QUERY182_DIRECT_CITY_V1 */
-add_filter('jet-engine/query-builder/query/parsed-query-args', static function ($args, $query) {
-    if (!is_array($args) || !is_object($query) || !method_exists($query, 'get_query_type')) {
-        return $args;
-    }
-    if ($query->get_query_type() !== 'terms') {
-        return $args;
+add_filter('jet-engine/query-builder/query/items', static function ($items, $query) {
+    if (!is_object($query) || !method_exists($query, 'get_query_type') || $query->get_query_type() !== 'terms') {
+        return $items;
     }
     $qid = (string)($query->query_id ?? '');
     $id  = (int)($query->id ?? 0);
     if ($qid !== 'single_tour_government' && $id !== 182) {
-        return $args;
+        return $items;
     }
-    $object_ids = $args['object_ids'] ?? [];
-    if (empty($object_ids)) {
-        return $args;
+    $obj_ids = $query->final_query['object_ids'] ?? null;
+    if (is_array($obj_ids)) {
+        $obj_id = (int)reset($obj_ids);
+    } elseif ($obj_ids) {
+        $obj_id = (int)$obj_ids;
+    } else {
+        $obj_id = (int)get_the_ID();
     }
-    $obj_id = is_array($object_ids) ? (int)reset($object_ids) : (int)$object_ids;
     if ($obj_id <= 0) {
-        return $args;
+        return $items;
     }
     $terms = wp_get_post_terms($obj_id, 'destinations', ['fields' => 'all']);
     if (is_wp_error($terms) || empty($terms)) {
-        return $args;
+        return $items;
     }
-    $keep = [];
+    $out = [];
     foreach ($terms as $t) {
         $dt = (string)get_term_meta($t->term_id, 'destination_type', true);
         if ($dt === 'state_governorate') {
-            $keep[] = (int)$t->term_id;
+            $out[] = $t;
         } elseif ($dt === 'city' && (int)$t->parent > 0) {
-            $pdt = (string)get_term_meta((int)$t->parent, 'destination_type', true);
-            if ($pdt === 'country') {
-                $keep[] = (int)$t->term_id;
+            if ((string)get_term_meta((int)$t->parent, 'destination_type', true) === 'country') {
+                $out[] = $t;
             }
         }
     }
-    if (!empty($keep)) {
-        unset($args['meta_query']);
-        $args['include'] = array_values(array_unique($keep));
-        $args['hide_empty'] = false;
-    }
-    return $args;
+    return $out;
 }, 20, 2);
 
 require_once __DIR__ . '/mad4b-agentic-discovery-v1.php';
