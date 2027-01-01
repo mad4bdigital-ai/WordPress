@@ -43341,7 +43341,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -44112,7 +44112,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "regression_tests": [
-        "tests/content-completeness-original-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "review_rationale": "PR #1353 exact-source review: 495-line content completeness module; php -l clean, zero dangerous sinks, content-completeness-original-hermetic.php passed 19/19 cases.",
       "prior_source_blob_sha": "a9491c00b2d7d28ef1960037a343d659b307b5f2"
@@ -44209,7 +44209,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "regression_tests": [
-        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-readiness-surface-contract.py"
       ],
       "review_rationale": "PR #1353 exact-source review: 513-line locale experience alerts module; php -l clean, zero dangerous sinks, locale-experience-alerts-owned-observations-hermetic.php passed.",
       "prior_source_blob_sha": "ddd08bf09aef1b6a0eaad101963a130c99187dba"
