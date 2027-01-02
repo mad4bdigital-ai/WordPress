@@ -258,14 +258,14 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	 * @return array
 	 */
 	private static function check_wp_head_layout_patches() {
-		$url      = add_query_arg( 'mad4b_inv_check', time(), home_url( '/' ) );
+		$url      = home_url( '/' );
 		$response = wp_remote_get(
 			$url,
 			array(
-				'timeout'     => 15,
+				'timeout'     => 30,
 				'redirection' => 3,
 				'sslverify'   => false,
-				'headers'     => array( 'User-Agent' => 'MAD4B-SCP-Invariants-Guard/0.4.248' ),
+				'headers'     => array( 'User-Agent' => 'MAD4B-SCP-Invariants-Guard/0.4.249' ),
 			)
 		);
 
