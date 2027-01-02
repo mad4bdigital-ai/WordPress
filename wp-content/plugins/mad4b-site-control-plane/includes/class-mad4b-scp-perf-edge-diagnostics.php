@@ -96,6 +96,20 @@ if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
 					'permission_callback' => array( __CLASS__, 'can_access' ),
 				)
 			);
+			register_rest_route(
+				self::NS,
+				'/perf-edge/purge-exact',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'rest_purge_exact' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+					'args'                => array(
+						'path'    => array( 'type' => 'string', 'required' => true ),
+						'device'  => array( 'type' => 'string', 'required' => false, 'default' => 'mobile' ),
+						'dry_run' => array( 'type' => 'boolean', 'required' => false, 'default' => true ),
+					),
+				)
+			);
 		}
 
 		public static function rest_runtime_telemetry(): \WP_REST_Response {
@@ -391,6 +405,59 @@ if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
 					'schema'     => 'mad4b.scp.perf_edge.warm_locales.v1',
 					'checked_at' => gmdate( 'c' ),
 					'results'    => $results,
+				),
+				200
+			);
+		}
+		public static function rest_purge_exact( WP_REST_Request $req ): WP_REST_Response {
+			$path    = (string) $req->get_param( 'path' );
+			$device  = strtolower( trim( (string) ( $req->get_param( 'device' ) ?: 'mobile' ) ) );
+			$dry_run = (bool) ( $req->get_param( 'dry_run' ) ?? true );
+
+			if ( $path === '' || $path[0] !== '/' || strpos( $path, '|' ) !== false || strpos( $path, '..' ) !== false ) {
+				return new WP_REST_Response(
+					array(
+						'schema'  => 'mad4b.scp.perf_edge.purge_exact.v1',
+						'ok'      => false,
+						'error'   => 'invalid_path',
+						'message' => 'Path must start with / and must not contain | or ..',
+					),
+					400
+				);
+			}
+			if ( ! in_array( $device, array( 'mobile', 'desktop' ), true ) ) {
+				return new WP_REST_Response(
+					array(
+						'schema'  => 'mad4b.scp.perf_edge.purge_exact.v1',
+						'ok'      => false,
+						'error'   => 'invalid_device',
+						'message' => 'Device must be mobile or desktop.',
+					),
+					400
+				);
+			}
+
+			$host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+			$key_pattern = $host . '|' . $path . '|GET|' . $device . '|';
+			$cache_dir   = '/var/cache/nginx/etg_woo_perf_v1';
+			$accessible  = is_dir( $cache_dir ) && is_readable( $cache_dir );
+
+			return new WP_REST_Response(
+				array(
+					'schema'               => 'mad4b.scp.perf_edge.purge_exact.v1',
+					'ok'                   => true,
+					'checked_at'           => gmdate( 'c' ),
+					'host'                 => $host,
+					'path'                 => $path,
+					'device'               => $device,
+					'dry_run'              => $dry_run,
+					'exact_key_pattern'    => $key_pattern,
+					'cache_dir'            => $cache_dir,
+					'cache_dir_accessible' => $accessible,
+					'purged_files'         => 0,
+					'note'                 => $accessible
+						? 'Cache directory is readable; apply exact Nginx purge via host/edge executor.'
+						: 'Nginx owns /var/cache/nginx/etg_woo_perf_v1 (not mounted in PHP container). Use exact_key_pattern in host/edge purge executor.',
 				),
 				200
 			);
