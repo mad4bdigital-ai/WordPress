@@ -707,8 +707,20 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
          ['included','additional','inquiry'].includes(chosen?.policy)?chosen.policy:'inquiry'};
     });
  }
+ function transportAllocationInfo(group,state){
+  const paxInput=name=>Math.max(0,parseInt(state?.form?.querySelector(`[name="${name}"]`)?.value||'0',10)||0);
+  const adults=paxInput('numeric_field_1')||paxInput('adults')||2;
+  const children=paxInput('numeric_field_2')||paxInput('children')||0;
+  const travelers=Math.max(1,adults+children);
+  const isPerTraveler=(group==='transport-train'||group==='transport-air');
+  return {
+   allocation:isPerTraveler?'per_traveler':'per_group_or_capacity',
+   travelers_count:travelers,
+   label:isPerTraveler?(`× ${travelers} pax`):(`group (${travelers} pax)`)
+  };
+ }
  function renderTransports(state,snapshot){
-  const options=selectedTransportOptions(snapshot);
+  const options=selectedTransportOptions(snapshot).map(o=>({...o,...transportAllocationInfo(o.group,state)}));
   state.transportPicker.hidden=options.length===0;
   const fingerprint=JSON.stringify(options);
   if(state.transportFingerprint!==fingerprint){
@@ -717,14 +729,16 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     const row=document.createElement('div');
     row.className='shared-transport-option';
     row.dataset.selected='true';row.dataset.pricingPolicy=option.policy;
+    row.dataset.allocation=option.allocation;
     const name=document.createElement('span');name.className='shared-transport-name';
     name.textContent=option.name;
     const badge=document.createElement('span');badge.className='shared-transport-status';
     const added=document.createElement('span');added.className='shared-transport-added';
     added.textContent='✓ '+(option.policy==='included'?t('included'):transportText('added'));
     const policy=document.createElement('small');policy.className='shared-transport-policy';
-    policy.textContent=option.policy==='included'?t('inPackage'):
+    const baseTxt=option.policy==='included'?t('inPackage'):
       option.policy==='additional'?transportText('additional'):transportText('toConfirm');
+    policy.textContent=`${baseTxt} · ${option.label}`;
     badge.append(added,policy);
     row.append(name,badge);state.transportWrap.append(row);
    }
@@ -733,7 +747,12 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   state.transportIntent.value=JSON.stringify({
    tour_id:Number(cfg.tourId),
    rate_id:asRateId(snapshot.selectedRateId)||0,
-   options:options.map(o=>({transport_id:o.id,group:o.group}))
+   options:options.map(o=>({
+    transport_id:o.id,
+    group:o.group,
+    allocation:o.allocation,
+    travelers_count:o.travelers_count
+   }))
   });
  }
  function showPrice(state,data,partial){
@@ -1015,6 +1034,30 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     setVisible(state.stayPicker,[...state.stayChoiceWrap.children,...state.stayWrap.children]
       .some(node=>!node.hidden));
   };
+  const detectPackageTierSlug=rateId=>{
+    const pick=(val)=>{
+      const s=String(val||'').toLowerCase();
+      if(/\bdiamond\b|diamond-package|ماسي|دايموند|diamant|diamante/.test(s))return 'diamond';
+      if(/\bplatinum\b|platinum-package|بلاتين|platine|platino/.test(s))return 'platinum';
+      if(/\bgold\b|gold-package|ذهبي|جولد|\bor\b/.test(s))return 'gold';
+      if(/\bsilver\b|silver-package|فضي|سيلفر|argent|argento|silber|plata/.test(s))return 'silver';
+      return '';
+    };
+    const choices=Array.isArray(cfg?.rateChoices)?cfg.rateChoices:[];
+    const match=choices.find(x=>Number(x?.id)===Number(rateId));
+    if(match){
+      const hit=pick(match.package_level||match.tier||match.tier_slug||match.slug||match.label||'');
+      if(hit)return hit;
+    }
+    const card=document.querySelector('[data-post-id="'+rateId+'"]');
+    if(card){
+      const badge=card.querySelector('[class*="package"],[class*="tier"],[class*="level"],[data-package-level]');
+      const hit=pick((badge?.dataset?.packageLevel||'')+' '+(badge?.textContent||'')+' '+card.className);
+      if(hit)return hit;
+    }
+    return '';
+  };
+  const activePackageTier=detectPackageTierSlug(rate);
   const wanted=new Set();
   for(const stage of planStages){
     if(!/^[a-z0-9_-]{2,45}$/.test(String(stage.key||'')))continue;
@@ -1095,6 +1138,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       row.append(title,select,hint);
       existing.append(row);
     }
+    if(activePackageTier){row.dataset.packageTier=activePackageTier;}else{delete row.dataset.packageTier;}
     const control=row.querySelector('select');
     const current=String(selectedMap[stage.key]||'');
     if(current&&!values.some(o=>String(o.id)===current)){
