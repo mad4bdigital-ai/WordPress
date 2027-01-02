@@ -395,6 +395,18 @@ add_action('wp_enqueue_scripts',static function():void {
     $pricingAsset['url'],
     [],$pricingAsset['version']);
  }
+ $tierThemeCss=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-form6-tier-theme-v1.css');
+ if($tierThemeCss!==null){
+  wp_enqueue_style('shared-presentation-form6-tier-theme-v1',
+    $tierThemeCss['url'],
+    ['shared-presentation-pricing-basis-v1'],$tierThemeCss['version']);
+ }
+ $tierThemeJs=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-form6-tier-theme-v1.js');
+ if($tierThemeJs!==null){
+  wp_enqueue_script('shared-presentation-form6-tier-theme-v1',
+    $tierThemeJs['url'],
+    ['shared-presentation-fluent-quote-v1'],$tierThemeJs['version'],true);
+ }
 },30);
 
 // Register the form's own stylesheet before wp_head. Fluent Forms guards

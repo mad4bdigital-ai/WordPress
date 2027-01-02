@@ -1,0 +1,59 @@
+/* Form #6 dynamic package-tier stay stage card theming & contrast fixes.
+ * Kept outside pinned presentation-pricing-basis-v1.css to preserve
+ * ops/site-runtime/form6-native-rate-stay-20261118 source SHA contract.
+ */
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-selection {
+ --mad4b-stay-bg:#f8fafb;
+ --mad4b-stay-border:#d1dce3;
+ --mad4b-stay-accent:#64748b;
+ --mad4b-stay-title:#163c48;
+ --mad4b-stay-policy:#526370;
+ padding:12px 12px 12px 14px;
+ border:1px solid var(--mad4b-stay-border);
+ border-inline-start:4px solid var(--mad4b-stay-accent);
+ background:var(--mad4b-stay-bg);
+ color:var(--mad4b-stay-title);
+ transition:background-color .18s ease,border-color .18s ease,color .18s ease;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-selection[data-package-tier="silver"] {
+ --mad4b-stay-bg:#f1f5f9;
+ --mad4b-stay-border:#94a3b8;
+ --mad4b-stay-accent:#64748b;
+ --mad4b-stay-title:#1e293b;
+ --mad4b-stay-policy:#475569;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-selection[data-package-tier="gold"] {
+ --mad4b-stay-bg:#fcf8ee;
+ --mad4b-stay-border:#d4b26a;
+ --mad4b-stay-accent:#b58c42;
+ --mad4b-stay-title:#4d3812;
+ --mad4b-stay-policy:#6f5321;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-selection[data-package-tier="platinum"] {
+ --mad4b-stay-bg:#eef2f6;
+ --mad4b-stay-border:#6b7f93;
+ --mad4b-stay-accent:#334155;
+ --mad4b-stay-title:#0f172a;
+ --mad4b-stay-policy:#3f4f63;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-selection[data-package-tier="diamond"] {
+ --mad4b-stay-bg:#eef6fc;
+ --mad4b-stay-border:#7fb3d5;
+ --mad4b-stay-accent:#2b6cb0;
+ --mad4b-stay-title:#0f2e4a;
+ --mad4b-stay-policy:#2c5282;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-title {
+ color:var(--mad4b-stay-title);
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-hotel {
+ border:1px solid var(--mad4b-stay-border,#b7cad4);
+ color:#163c48;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-hotel:focus-visible {
+ outline:2px solid var(--mad4b-stay-accent,#64748b);
+ outline-offset:2px;
+}
+body.single-tours-and-activities form.fluent_form_6 .shared-stay-source-policy {
+ color:var(--mad4b-stay-policy);
+}

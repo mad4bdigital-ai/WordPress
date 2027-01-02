@@ -1015,30 +1015,6 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     setVisible(state.stayPicker,[...state.stayChoiceWrap.children,...state.stayWrap.children]
       .some(node=>!node.hidden));
   };
-  const detectPackageTierSlug=rateId=>{
-    const pick=(val)=>{
-      const s=String(val||'').toLowerCase();
-      if(/\bdiamond\b|diamond-package|ماسي|دايموند|diamant|diamante/.test(s))return 'diamond';
-      if(/\bplatinum\b|platinum-package|بلاتين|platine|platino/.test(s))return 'platinum';
-      if(/\bgold\b|gold-package|ذهبي|جولد|\bor\b/.test(s))return 'gold';
-      if(/\bsilver\b|silver-package|فضي|سيلفر|argent|argento|silber|plata/.test(s))return 'silver';
-      return '';
-    };
-    const choices=Array.isArray(cfg?.rateChoices)?cfg.rateChoices:[];
-    const match=choices.find(x=>Number(x?.id)===Number(rateId));
-    if(match){
-      const hit=pick(match.package_level||match.tier||match.tier_slug||match.slug||match.label||'');
-      if(hit)return hit;
-    }
-    const card=document.querySelector('[data-post-id="'+rateId+'"]');
-    if(card){
-      const badge=card.querySelector('[class*="package"],[class*="tier"],[class*="level"],[data-package-level]');
-      const hit=pick((badge?.dataset?.packageLevel||'')+' '+(badge?.textContent||'')+' '+card.className);
-      if(hit)return hit;
-    }
-    return '';
-  };
-  const activePackageTier=detectPackageTierSlug(rate);
   const wanted=new Set();
   for(const stage of planStages){
     if(!/^[a-z0-9_-]{2,45}$/.test(String(stage.key||'')))continue;
@@ -1119,7 +1095,6 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
       row.append(title,select,hint);
       existing.append(row);
     }
-    if(activePackageTier){row.dataset.packageTier=activePackageTier;}else{delete row.dataset.packageTier;}
     const control=row.querySelector('select');
     const current=String(selectedMap[stage.key]||'');
     if(current&&!values.some(o=>String(o.id)===current)){
