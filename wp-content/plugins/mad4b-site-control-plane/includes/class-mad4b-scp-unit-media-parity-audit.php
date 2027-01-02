@@ -323,7 +323,7 @@ if ( ! class_exists( 'MAD4B_SCP_Unit_Media_Parity_Audit', false ) ) {
 				$file = '/tmp/mad4b_scp_audit_backup_' . gmdate( 'Ymd_His' ) . '.json';
 				file_put_contents( $file, wp_json_encode( $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) );
 				$report['backup_file'] = $file;
-				wp_cache_flush();
+				do_action('mad4b/public_html/safe_purge_all', 'unit_media_parity_audit');
 			}
 			return $report;
 		}

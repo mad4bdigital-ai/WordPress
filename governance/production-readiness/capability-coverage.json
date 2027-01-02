@@ -13729,6 +13729,405 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "Existing mapped controls remain binding; CI-only source review records no new authority, deployment permission, or Production certification.",
       "review_rationale": "PR #1358 CI-only source review for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php in wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php; verified on head 6f0a60d2e3 with production_authorized=false."
+    },
+    {
+      "id": "ability:mad4b/public_html/safe_purge_all",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/public_html/safe_purge_all (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-autonomous-cycle",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-autonomous-cycle (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-commercial-readiness",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-commercial-readiness (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-discover-candidates",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-discover-candidates (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-overnight-source-audit",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-overnight-source-audit (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-reconcile-property-relations",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-reconcile-property-relations (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-stage-promoter-apply",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-stage-promoter-apply (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-stage-promoter-preview",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-stage-promoter-preview (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "ability:mad4b/tour-stay-sync-research-queue",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability ability:mad4b/tour-stay-sync-research-queue (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/ops/cache-purge",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability rest:mad4b-scp/v1/ops/cache-purge (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/ops/parity-check",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability rest:mad4b-scp/v1/ops/parity-check (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/ops/research-queue/summary",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability rest:mad4b-scp/v1/ops/research-queue/summary (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/ops/taxonomy-terms-bulk-sync",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability rest:mad4b-scp/v1/ops/taxonomy-terms-bulk-sync (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "rest:mad4b-scp/v1/ops/unit-publish-on-request",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability rest:mad4b-scp/v1/ops/unit-publish-on-request (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "review_rationale": "Exact-head CI-only review of additive capability service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php (wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php) on PR #1359; no Production authorization granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; CI-only review creates no new authority or Production certification.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
     }
   ],
   "lifecycle": [
@@ -45104,6 +45503,647 @@
       "coverage_reuse_rationale": "Peeled historical chain CI-only review entry for mad4b-site-control-plane.php; no new authority or Production authorization.",
       "review_rationale": "PR #1358 CI-only peeled-layer review (peel_reviewed_tenant_native_ownership_bridge:pp_blob) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
       "execution_note": "Verified by pr1358-readiness-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "7d418b93ac1be96c50673f17ea481a2df2c9728f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review for mad4b-site-control-plane.php (0.4.259 on PR #1359); no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php at 0.4.259 (commit baafd9e226 registering 6 perf/cache policy keys in site-policy operations); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py, schema-lifecycle-same-version-contract.py, and staging-certification-contract.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "3962174c081cd00acd3df4c029044fa6a523e2fd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.261); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "6d3768393212d88b85b0884800c579a927070dd9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (norm-0.4.250) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (norm-0.4.250) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.261); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d71d1107eeed5d10ddfeb84ff4b770e44965be5c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD-0.4.262) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD-0.4.262) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "c0ee5ad57a7f01f1c1aa189f5f8bab2a82c4c694",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (peel_stay_preview_diagnostics_bootstrap-0.4.250) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (peel_stay_preview_diagnostics_bootstrap-0.4.250) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "723c495a22412d4ae30b06251f891bbe1fca90b2",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.249) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.249) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "120949e25c0acb340bd16be1bd619c42c09b7328",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only peeled-layer review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.248) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only peeled-layer review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.248) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "5939d7fbec4bee5d51a789c01c92f47cc8f6ec8a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only peeled-layer review (peel_agentic_alerts_bootstrap-0.4.216) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only peeled-layer review (peel_agentic_alerts_bootstrap-0.4.216) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "cfd794dfff58a37b03710f386877bbb328ee8ab4",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of cfd794dfff58a37b03710f386877bbb328ee8ab4 for wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+      "source_blob_sha": "f3959169b725161143df98ada1bae5caa23e4b11",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of f3959169b725161143df98ada1bae5caa23e4b11 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "759bd096b7aa5ff19a29429afccca46c77024773",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 759bd096b7aa5ff19a29429afccca46c77024773 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php",
+      "source_blob_sha": "d8e239704440a9f9660457c68beeb72caf2a7bd5",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of d8e239704440a9f9660457c68beeb72caf2a7bd5 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php",
+      "source_blob_sha": "ee1fd119718d47dd200da69c1142571334ad8131",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of ee1fd119718d47dd200da69c1142571334ad8131 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-invariants-guard.php",
+      "source_blob_sha": "fe63f0b22f6caf4da2cec3c097fe37877a2ddde9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-invariants-guard.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of fe63f0b22f6caf4da2cec3c097fe37877a2ddde9 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-invariants-guard.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php",
+      "source_blob_sha": "72c568a3b1fa30266b33b3f431908b9126926b47",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 72c568a3b1fa30266b33b3f431908b9126926b47 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php",
+      "source_blob_sha": "f701d94729bdf207bbd042b18fa46652f25d5c34",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of f701d94729bdf207bbd042b18fa46652f25d5c34 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "9f0a70b74be5f6b91593e7b55d63139911740337",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 9f0a70b74be5f6b91593e7b55d63139911740337 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php",
+      "source_blob_sha": "f4a3377e2ac9e5514eaacd5cd345f798cc88bdd6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of f4a3377e2ac9e5514eaacd5cd345f798cc88bdd6 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php",
+      "source_blob_sha": "425de2e2b7d3bc2cf21b6350868ecd57d6cc2b82",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 425de2e2b7d3bc2cf21b6350868ecd57d6cc2b82 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php",
+      "source_blob_sha": "1717a5b25fc5fab242e0a172e3a65b04fa9ab764",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 1717a5b25fc5fab242e0a172e3a65b04fa9ab764 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-workflow-runtime.php",
+      "source_blob_sha": "82ed78722e4f52fdb283eef9883cb1b582049d88",
+      "control_ids": [
+        "AUTOMATION-01",
+        "GOVERNANCE-01",
+        "PERFORMANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-workflow-runtime.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 82ed78722e4f52fdb283eef9883cb1b582049d88 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-workflow-runtime.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php",
+      "source_blob_sha": "54547a3787be2add122583c7b2bd82c8734316a5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 54547a3787be2add122583c7b2bd82c8734316a5 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php",
+      "source_blob_sha": "894ae1a0c6aa4d702875c021f76c47ec014be9d7",
+      "prior_source_blob_sha": "e65ba3014b80db38b52574e00283ddc2c69123d0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; separating site_uuid federation equality from local approved() read-only lookups introduces no new write surface, deployment authority or Production certification.",
+      "review_rationale": "Exact-source CI-only review of 646746692fe047285ffffea8bde65f85efa94aaf vs e65ba3014b80db38b52574e00283ddc2c69123d0: removes the local site_uuid hash_equals gate from MAD4B_SCP_Market_Profiles::approved($id) and returns the stored site_uuid field while preserving contract, status, profile_id, revision, approved_revision, approved_at, language and is_targetable checks.",
+      "execution_note": "Verified locally via php -l (no syntax errors) and PYTHONPATH=tests python3 -m unittest tests/test_tour_highlights_source_delta.py; wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php requires a disposable administrator WordPress runtime."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f732da29700f10afa5605f5d96cd5e738f755c37",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD-0.4.262) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD-0.4.262) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php",
+      "source_blob_sha": "30556e72b428565c931cc376c1dbfab99d510c91",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of ee1fd119718d47dd200da69c1142571334ad8131 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts.",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "15cd162fdd0bdc74af689ef0801796ccd37acf76",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of 9f0a70b74be5f6b91593e7b55d63139911740337 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts.",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "dcca5e00108f08df157ef9c7662c7dfb092dcbe4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD-0.4.262) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD-0.4.262) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py.",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php",
+      "source_blob_sha": "cf708313461c7151a69f9c19058f3636abf38542",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "Exact-blob CI-only review of ee1fd119718d47dd200da69c1142571334ad8131 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts.",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "704979307042f05c09e93bd87df3e962e7ce18eb",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD-0.4.262) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD-0.4.262) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py.",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
     }
   ],
   "code_change_rules": {

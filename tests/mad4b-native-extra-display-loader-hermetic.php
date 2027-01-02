@@ -36,7 +36,7 @@ $expected=['commerce'=>'loaded','router'=>'loaded','existing'=>'existing_owner',
 check(MAD4B_Native_Extra_Display_Loader_V1::status()===$expected,'owner status');
 if(in_array($case,['commerce','router','existing'],true)){
  check(function_exists('mad4b_shared_extra_locale_value_v1') && shortcode_exists('extra_options_field'),'owner symbols');
- $expected_hooks=['init'=>[[65,1]],'body_class'=>[[10,1]],'wp_head'=>[[50,1],[55,1]],'elementor/frontend/container/should_render'=>[[40,2]]];
+ $expected_hooks=['init'=>[[65,1]],'body_class'=>[[10,1]],'wp_enqueue_scripts'=>[[55,1]],'elementor/frontend/container/should_render'=>[[40,2]]];
  $delta=[];foreach($GLOBALS['hooks'] as $h=>$rows){
    $before=$baseline[$h]??[];
    check(array_slice($rows,0,count($before))===$before,'existing owner changed');

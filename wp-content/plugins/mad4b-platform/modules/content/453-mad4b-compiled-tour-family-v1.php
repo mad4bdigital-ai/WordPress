@@ -352,9 +352,11 @@ final class MAD4B_Compiled_Tour_Family_V1 {
     public static function dump(): void {
         if (!self::$receipt
             || ($_SERVER['HTTP_X_MAD4B_COMPILED_RECEIPT']??'')!=='receipt-20261124')return;
-        @file_put_contents('/tmp/mad4b-compiled-family-20261124.jsonl',
-            wp_json_encode(['time'=>microtime(true),'events'=>self::$receipt]).PHP_EOL,
-            FILE_APPEND|LOCK_EX);
+        if ((defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) || (defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/.mad4b-purge/.diag-enabled'))) {
+            @file_put_contents('/tmp/mad4b-compiled-family-20261124.jsonl',
+                wp_json_encode(['time'=>microtime(true),'events'=>self::$receipt]).PHP_EOL,
+                FILE_APPEND|LOCK_EX);
+        }
     }
 
     /** Update only dependency revision, never globally flush Redis/CSS. */

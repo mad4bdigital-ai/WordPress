@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Itinerary Overnight Source and Stage Synchronizer
- * Version: 1.2.1
+ * Version: 1.3.0
  * Description: Structured itinerary overnight fields are the sole night-geometry source; editor sync is guarded, non-commercial and WPML-safe.
  */
 defined('ABSPATH') || exit;
@@ -9,6 +9,9 @@ if (!class_exists('MAD4B_Itinerary_Overnight_Source_V1',false)) {
 final class MAD4B_Itinerary_Overnight_Source_V1 {
     public const F_KIND='mad4b_overnight_kind';
     public const F_DEST='mad4b_overnight_destination';
+    public const F_BOARD='mad4b_overnight_board';
+    public const F_SERVICE_MODE='mad4b_overnight_service_mode';
+    public const F_TRANSPORT_ID='mad4b_overnight_transport_id';
     public const PLAN='_mad4b_package_accommodation_source_plan_v1';
     public const BIND='_mad4b_package_stay_verified_room_program_links_v1';
     public const PROJECTION='_mad4b_itinerary_overnight_projection_v1';
@@ -97,18 +100,41 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
             ];
             if(!isset($allowed[$kind])||!in_array($dest,$allowed[$kind],true))
                 return new WP_Error('overnight_kind_destination_inconsistent',['day'=>$i+1]);
-            $days[]=['day'=>$i+1,'type'=>$kind,'destination'=>$dest];
+            $boardRaw=strtolower(trim((string)($item[self::F_BOARD]??'')));
+            $board=in_array($boardRaw,['ro','bb','hb','fb','ai'],true)?$boardRaw:'';
+            $modeRaw=strtolower(trim((string)($item[self::F_SERVICE_MODE]??'')));
+            $serviceMode=in_array($modeRaw,['private','group'],true)?$modeRaw:'';
+            $transportId=absint($item[self::F_TRANSPORT_ID]??0);
+            $dayRow=['day'=>$i+1,'type'=>$kind,'destination'=>$dest];
+            if($board!=='')$dayRow['board']=$board;
+            if($serviceMode!=='')$dayRow['service_mode']=$serviceMode;
+            if($transportId>0)$dayRow['transport_id']=$transportId;
+            $days[]=$dayRow;
         }
         $spans=[];$i=0;$groupNo=0;
         while($i<$n-1){
             $start=$i;$kind=$days[$i]['type'];$dest=$days[$i]['destination'];
-            do {$i++;}while($i<$n-1&&$days[$i]['type']===$kind&&$days[$i]['destination']===$dest);
+            $board=$days[$i]['board']??'';
+            $serviceMode=$days[$i]['service_mode']??'';
+            $transportId=(int)($days[$i]['transport_id']??0);
+            do {$i++;}while(
+                $i<$n-1
+                && $days[$i]['type']===$kind
+                && $days[$i]['destination']===$dest
+                && ($days[$i]['board']??'')===$board
+                && ($days[$i]['service_mode']??'')===$serviceMode
+                && (int)($days[$i]['transport_id']??0)===$transportId
+            );
             $groupNo++;
-            $spans[]=[
+            $span=[
                 'stage_key'=>$kind.'-'.$dest.'-'.str_pad((string)$groupNo,2,'0',STR_PAD_LEFT),
                 'lodging_kind'=>$kind, 'destination_key'=>$dest,
                 'source_day_start'=>$start+1,'day_offset'=>$start,'nights'=>$i-$start,
             ];
+            if($board!=='')$span['board']=$board;
+            if($serviceMode!=='')$span['service_mode']=$serviceMode;
+            if($transportId>0)$span['transport_id']=$transportId;
+            $spans[]=$span;
         }
         if(array_sum(array_column($spans,'nights'))!==$n-1)
             return new WP_Error('overnight_night_sum_does_not_match');
@@ -119,6 +145,7 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
             'day_count'=>$n,
             'night_count'=>$n-1,
             'source_digest'=>self::digest($raw),
+            'geometry_digest'=>self::digest($days),
             'days'=>$days,
             'stages'=>$spans,
             'checkout_authorized'=>false,
@@ -132,8 +159,10 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
     private static function stageFromNew(array $span):array {
         return $span+[
             'traveler_group'=>'all','destination_term_id'=>0,
-            'board'=>in_array($span['lodging_kind'],['hotel','resort'],true)
-               ?(in_array($span['destination_key'],['sharm','hurghada'],true)?'ai':'bb'):'',
+            'board'=>(string)(($span['board']??'')!==''
+               ?$span['board']
+               :(in_array($span['lodging_kind'],['hotel','resort'],true)
+                  ?(in_array($span['destination_key'],['sharm','hurghada'],true)?'ai':'bb'):'')),
             'hotel_alternatives_or_by_tier'=>[],
             'candidate_provider'=>'shared_product_accommodation_assignment',
             'candidate_property_ids_confirmed'=>false,
@@ -258,6 +287,7 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
             'contract'=>'mad4b.itinerary-overnight-sync-state.v1',
             'tour_id'=>$tour,'status'=>$state,
             'source_digest'=>$result['source_digest'],
+            'geometry_digest'=>$result['geometry_digest'],
             'day_count'=>$result['day_count'],
             'night_count'=>$result['night_count'],
             'stage_count'=>count($spans),
@@ -283,33 +313,51 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
             }
             update_post_meta($tour,self::PROJECTION,wp_slash($result));
             update_post_meta($tour,self::STATUS,wp_slash($status));
-            $es=(int)apply_filters('wpml_object_id',$tour,'tours-and-activities',false,'es');
-            if($es>0 && $es!==$tour && get_post_type($es)==='tours-and-activities')
-                self::mirrorSpanish($tour,$es,$result);
+            $mirrorReport=self::mirrorTranslations($tour,$result);
+            if(!empty($mirrorReport)){
+                $status['wpml_mirror']=$mirrorReport;
+                update_post_meta($tour,self::STATUS,wp_slash($status));
+            }
         }
         return ['projection'=>$result,'sync'=>$status];
     }
-    public static function mirrorSpanish(int $en,int $es,array $projection):void {
-        $src=get_post_meta($en,'itinerary_item',true);
-        $dst=get_post_meta($es,'itinerary_item',true);
-        if(!is_array($src)||!is_array($dst)||array_keys($src)!==array_keys($dst)){
-            update_post_meta($en,self::STATUS,[
-              'contract'=>'mad4b.itinerary-overnight-sync-state.v1',
-              'status'=>'spanish_itinerary_day_count_or_keys_mismatch',
-              'commercially_eligible'=>false]);
-            return;
+    public static function mirrorTranslations(int $en,array $projection):array {
+        $langs=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);
+        $codes=['fr','de','es','it','ar'];
+        if(is_array($langs)&&$langs){
+            $codes=array_values(array_filter(array_keys($langs),static fn($c)=>is_string($c)&&$c!==''&&$c!=='en'));
         }
-        $changed=false;
-        foreach($src as $key=>$row){
-            if(!is_array($row)||!is_array($dst[$key]))return;
-            foreach([self::F_KIND,self::F_DEST] as $field){
-                $expected=(string)($row[$field]??'');
-                if((string)($dst[$key][$field]??'')!==$expected){
-                    $dst[$key][$field]=$expected;$changed=true;
+        $src=get_post_meta($en,'itinerary_item',true);
+        $report=[];
+        if(!is_array($src))return $report;
+        $fields=[self::F_KIND,self::F_DEST,self::F_BOARD,self::F_SERVICE_MODE,self::F_TRANSPORT_ID];
+        foreach($codes as $lang){
+            $tid=(int)apply_filters('wpml_object_id',$en,'tours-and-activities',false,$lang);
+            if($tid<=0||$tid===$en||get_post_type($tid)!=='tours-and-activities')continue;
+            $dst=get_post_meta($tid,'itinerary_item',true);
+            if(!is_array($dst)||array_keys($src)!==array_keys($dst)){
+                $report[$lang]=['post_id'=>$tid,'status'=>'itinerary_keys_mismatch'];
+                continue;
+            }
+            $changed=false;
+            foreach($src as $key=>$row){
+                if(!is_array($row)||!is_array($dst[$key]))continue;
+                foreach($fields as $field){
+                    if(!array_key_exists($field,$row)&&!array_key_exists($field,$dst[$key]))continue;
+                    $expected=(string)($row[$field]??'');
+                    if((string)($dst[$key][$field]??'')!==$expected){
+                        $dst[$key][$field]=$expected;$changed=true;
+                    }
                 }
             }
+            if($changed)update_post_meta($tid,'itinerary_item',wp_slash($dst));
+            $report[$lang]=['post_id'=>$tid,'status'=>$changed?'mirrored':'in_sync'];
         }
-        if($changed)update_post_meta($es,'itinerary_item',wp_slash($dst));
+        return $report;
+    }
+    /** Back-compat wrapper for Spanish-only callers. */
+    public static function mirrorSpanish(int $en,int $es,array $projection):void {
+        self::mirrorTranslations($en,$projection);
     }
     /**
      * Dynamic editorial candidates for an existing, structured, matching
@@ -325,8 +373,7 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
         $stored=get_post_meta($parent,self::PROJECTION,true);
         if(!is_array($stored)||($stored['contract']??'')!=='mad4b.itinerary-overnight-source.v1'
            || ($stored['tour_id']??0)!==$parent
-           || !hash_equals((string)($stored['source_digest']??''),
-                 self::digest(get_post_meta($parent,'itinerary_item',true))))
+           || !self::storedMatchesCurrent($parent,$stored))
             return $prior;
         $key=(string)($stage['stage_key']??'');$geometryOK=false;
         foreach((array)($stored['stages']??[]) as $projected) {
@@ -380,6 +427,33 @@ final class MAD4B_Itinerary_Overnight_Source_V1 {
         }
         $cityTierCache[$cacheKey]=$out;
         return array_values(array_unique(array_merge($prior,$out)));
+    }
+    private static function extractGeometryRows($raw):array {
+        if(!is_array($raw))return [];
+        $out=[];$idx=0;
+        foreach($raw as $item){
+            if(!is_array($item))return [];
+            $kind=sanitize_key((string)($item[self::F_KIND]??''));
+            $dest=sanitize_key((string)($item[self::F_DEST]??''));
+            $boardRaw=strtolower(trim((string)($item[self::F_BOARD]??'')));
+            $board=in_array($boardRaw,['ro','bb','hb','fb','ai'],true)?$boardRaw:'';
+            $modeRaw=strtolower(trim((string)($item[self::F_SERVICE_MODE]??'')));
+            $serviceMode=in_array($modeRaw,['private','group'],true)?$modeRaw:'';
+            $transportId=absint($item[self::F_TRANSPORT_ID]??0);
+            $row=['day'=>++$idx,'type'=>$kind,'destination'=>$dest];
+            if($board!=='')$row['board']=$board;
+            if($serviceMode!=='')$row['service_mode']=$serviceMode;
+            if($transportId>0)$row['transport_id']=$transportId;
+            $out[]=$row;
+        }
+        return $out;
+    }
+    private static function storedMatchesCurrent(int $parent,array $stored):bool {
+        $raw=get_post_meta($parent,'itinerary_item',true);
+        if(!empty($stored['geometry_digest'])&&is_string($stored['geometry_digest'])){
+            return hash_equals($stored['geometry_digest'],self::digest(self::extractGeometryRows($raw)));
+        }
+        return hash_equals((string)($stored['source_digest']??''),self::digest($raw));
     }
     public static function onMeta($mid,$post,$key,$value):void {
         if($key!=='itinerary_item'||self::$running)return;

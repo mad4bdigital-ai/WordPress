@@ -4897,7 +4897,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 		// after point deletion. Repair only the Options cache group and never
 		// flush unrelated application caches.
 		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) {
-			wp_cache_flush_group( 'options' );
+			wp_cache_flush_group( 'options' ); // mad4b-ci-allow: scoped_group_flush
 		}
 	}
 

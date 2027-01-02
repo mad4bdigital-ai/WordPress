@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.97
+ * Version: 0.1.118
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -178,7 +178,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.97';
+ public const VERSION='0.1.118';
  public static function installed():bool {return true;}
 }
 
@@ -219,7 +219,6 @@ if (class_exists('MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1', false)
 if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php'; if (class_exists('MAD4B_Itinerary_Order_Orchestrator_V1', false)) { MAD4B_Itinerary_Order_Orchestrator_V1::boot(); } }
 if (class_exists('MAD4B_Native_Package_Commercial_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Package_Commercial_Loader_V1::class, 'bootPolicy'],8); }
-// Loads native-pricing-admin modules including mad4b-package-ops-control-v1.php.
 if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) {
     if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php'; }
     if (class_exists('MAD4B_Native_Pricing_Admin_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Pricing_Admin_Loader_V1::class, 'boot'],11); }
@@ -242,6 +241,20 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-composition-v1.php'
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
+
+
+/* MAD4B_PACKAGE_OPS_CONTROL_V1 */
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php')) {
+    require_once __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php';
+}
+
+/* MAD4B_ITINERARY_STAGE_PROMOTER_V1 */
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php')) {
+    require_once __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php';
+    if (class_exists('MAD4B_Itinerary_Stage_Promoter_V1', false) && method_exists('MAD4B_Itinerary_Stage_Promoter_V1', 'boot')) {
+        MAD4B_Itinerary_Stage_Promoter_V1::boot();
+    }
+}
 
 /* MAD4B_NATIVE_MIGRATED_MU_LOADER */
 if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) { require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php'; }

@@ -127,7 +127,11 @@ final class CompanyPolicyLibraryRest
             update_option(self::AUDIT_OPTION, array_slice($audit, -100), false);
 
             $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'");
-            do_action('litespeed_purge_all');
+            if (class_exists('MAD4B_Cache_Lifecycle_Controller') && method_exists('MAD4B_Cache_Lifecycle_Controller', 'safe_purge_all')) {
+                MAD4B_Cache_Lifecycle_Controller::safe_purge_all('company_policy_library_rest');
+            } else {
+                do_action('litespeed_purge_all'); // mad4b-ci-allow: fallback_when_lifecycle_controller_absent
+            }
 
             $snap = self::snapshot();
             $snap['changed_keys'] = $changed;

@@ -121,7 +121,7 @@ final class MAD4B_Visitor_State_Batch {
     public static function head(): void {
         if (get_option('mad4b_visitor_preference_batch_v1','off') !== 'on') return;
         if (is_admin() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST)) return;
-        $url = admin_url('admin-ajax.php?action=mad4b_visitor_preference_state');
+        $url = (function_exists('home_url') ? home_url('/mad4b-visitor-state.php') : admin_url('admin-ajax.php?action=mad4b_visitor_preference_state'));
         // A shared cached page cannot prove the next visitor has no preferences.
         // Honor the existing first-paint optimization by deferring the private
         // request, not by embedding an unconditional skip marker in public HTML.

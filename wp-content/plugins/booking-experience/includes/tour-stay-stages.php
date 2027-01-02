@@ -22,7 +22,8 @@ function tour_stay_stage_validate($rate_id,$rows,$package_override=null){
   if($offset===false||$offset===null||$nights===false||$nights===null||$offset+$nights>366)
    return new \WP_Error('tour_stage_calendar_invalid');
   $choices=$r['properties']??null;
-  if(!is_array($choices)||!$choices||count($choices)>30)return new \WP_Error('tour_stage_property_choices_invalid');
+  $has_transport_choices=is_array($r['transport_ids']??null)&&!empty($r['transport_ids']);
+  if(!is_array($choices)||(!$choices&&!$has_transport_choices)||count($choices)>30)return new \WP_Error('tour_stage_property_choices_invalid');
   $ids=[];
   foreach($choices as $id){
    if(!is_numeric($id)||!ctype_digit((string)$id)||!($id=absint($id))||

@@ -254,15 +254,18 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
     ||(get_post_status($tour)!=='publish'&&!$authorized_preview))return $result;
   if($authorized_preview)$result['selection_purpose']='editor_preview_preference_only_not_sale';
   $c=self::CATEGORY[$category];
-  if((string)get_post_meta($tour,$c['enabled'],true)!=='1'){
+  $raw_source=get_post_meta($tour,$c['source'],true);
+  $authorized=array_values(array_filter(array_map('absint',is_array($raw_source)?$raw_source:explode(',',(string)$raw_source))));
+  $flag_on=((string)get_post_meta($tour,$c['enabled'],true)==='1');
+  if(!$flag_on && empty($authorized)){
    $result['status']='disabled';return $result;
   }
+  $result['enabled_via']=$flag_on?'explicit_flag':'non_empty_tour_meta';
   if(function_exists('service_channel_allowed')
     &&!service_channel_allowed('transportations','tour_component')){
    $result['status']='service_channel_disabled';return $result;
   }
   if(count($linked)>80){$result['status']='limit_exceeded';return $result;}
-  $authorized=array_map('absint',(array)get_post_meta($tour,$c['source'],true));
   foreach($linked as $value){
    if(!is_int($value) && !(is_string($value)&&ctype_digit($value))){
     $result['rejections'][]='invalid_identifier';continue;

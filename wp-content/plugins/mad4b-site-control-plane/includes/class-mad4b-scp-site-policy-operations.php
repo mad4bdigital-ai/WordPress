@@ -105,6 +105,29 @@ final class MAD4B_SCP_Site_Policy_Operations
         'perf-defer-below-fold-post-css' => 'mad4b_perf_defer_below_fold_post_css_v1',
         'perf-defer-jet-search-css' => 'mad4b_perf_defer_jet_search_css_v1',
         'perf-lcp-probe' => 'mad4b_perf_lcp_probe_v1',
+        'atf-css-policy' => 'mad4b_atf_css_policy_v1',
+        'media-payload-guard' => 'mad4b_media_payload_guard_v1',
+        'perf-js-keep-sync' => 'mad4b_perf_js_keep_sync_v1',
+        'perf-css-keep-sync' => 'mad4b_perf_css_keep_sync_v1',
+        'perf-js-force-defer' => 'mad4b_perf_js_force_defer_v1',
+        'perf-header-lazy-classes' => 'mad4b_perf_header_lazy_classes_v1',
+        'perf-dedupe-heavy-selects' => 'mad4b_perf_dedupe_heavy_selects_v1',
+        'perf-cold-render-memo' => 'mad4b_perf_cold_render_memo_v1',
+        'perf-style-containment' => 'mad4b_perf_style_containment_v1',
+        'perf-a11y-contrast-guard' => 'mad4b_a11y_contrast_guard_v1',
+        'perf-a11y-guard' => 'mad4b_a11y_guard_v1',
+        'perf-css-coalesce' => 'mad4b_perf_css_coalesce_v1',
+        'perf-css-defer-head' => 'mad4b_perf_css_defer_head_v1',
+        'perf-css-desktop-atf-sync' => 'mad4b_perf_css_desktop_atf_sync_v1',
+        'perf-css-externalize-static' => 'mad4b_perf_css_externalize_static_v1',
+        'perf-css-hoist-body' => 'mad4b_perf_css_hoist_body_v1',
+        'perf-css-layout-opt' => 'mad4b_perf_css_layout_opt_v1',
+        'perf-css-state-hide-guard' => 'mad4b_perf_css_state_hide_guard_v1',
+        'perf-js-auto-defer' => 'mad4b_perf_js_auto_defer_v1',
+        'perf-js-desktop-atf-sync' => 'mad4b_perf_js_desktop_atf_sync_v1',
+        'perf-js-inline-dep-guard' => 'mad4b_perf_js_inline_dep_guard_v1',
+        'perf-single-lcp' => 'mad4b_perf_single_lcp_v1',
+        'perf-psi-hygiene-guard' => 'mad4b_psi_hygiene_guard_v1',
         'media-review-central-default' => 'mad4b_media_review_central_default_v1',
         'content-completeness-rules' => 'mad4b_content_completeness_rules_v1',
         'content-readiness-rules' => 'mad4b_content_readiness_rules_v1',
@@ -261,7 +284,7 @@ final class MAD4B_SCP_Site_Policy_Operations
             $audit = get_option(self::AUDIT_OPTION, []); if (!is_array($audit)) $audit = [];
             $audit[] = ['at' => current_time('mysql', true), 'actor' => get_current_user_id(), 'family' => 'site-option', 'slug' => $slug, 'option' => $opt, 'revision' => $newRev, 'changed_keys' => $changed];
             update_option(self::AUDIT_OPTION, array_slice($audit, -200), false);
-            if ($clearEl) { $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'"); do_action('litespeed_purge_all'); }
+            if ($clearEl) { $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'"); do_action('mad4b/public_html/safe_purge_all', 'site_policy_operations'); }
             $out = self::read_site_option($slug);
             $out['changed_keys'] = $changed; $out['changed_count'] = count($changed);
             return $out;
@@ -328,7 +351,7 @@ final class MAD4B_SCP_Site_Policy_Operations
 
             if ($clearEl) {
                 $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'");
-                do_action('litespeed_purge_all');
+                do_action('mad4b/public_html/safe_purge_all', 'site_policy_operations');
             }
             $out = ($family === 'site-option') ? self::read_site_option($slug) : self::read_domain_policy($slug);
             $out['changed_keys'] = $changed;

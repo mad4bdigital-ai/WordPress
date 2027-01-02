@@ -603,6 +603,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "18d3f34c5cbf669ee9402732e3bd1c76e5a22f424c3dc45bce6018156b4ba050": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php (@file-or-unattributed) with dependency classes ['configuration'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "1904fe79838b4ce937959f0fc6bd8541c332f9abd39b9e12116bb6b810f77fe1": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/content/420-mad4b-wpml-first-paint-auto-coverage.php (mad4b_wpml_first_paint_languages_v1::retry_pending) with dependency classes [configuration]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -1022,6 +1029,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "29e6a59b734ce960df3f6812d6c50efa47fee091e32b414d55bfe01da049849a": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php (mad4b_accommodation_transport_integrity_alerts_v1::full_issue_ids) with dependency classes ['field_storage', 'hook', 'taxonomy'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "2aba082de42f6d1b2e3b4ceb5527a45e23209b6e48573391c74daa9ea0da52e4": {
@@ -1564,6 +1578,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "425b708741aacd20794ee7d7c4aa822a469c1d7927bee867ce2debca6e3b8920": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php (mad4b_scp_tour_stay_orchestrator::discover_multi_stage_candidates) with dependency classes ['field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "4263007c764765dcad68af0df6a762128be0926d3d96bd451e78525c217527b5": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/mad4b-home-seo-translation-priority.php (mad4b_home_seo_translation_priority::target_edit) with dependency classes [actor_context, configuration, field_storage, scheduler]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -1940,6 +1961,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "5143e199be29028affb7297f787e46f2ca4c77e23a5e703f60dea0df69aa271e": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php (mad4b_scp_tour_stay_orchestrator::sync_research_trigger_queue) with dependency classes ['configuration', 'dynamic_dispatch', 'field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "5161092603557549632bbc7d6dab5f285624f1da0cf5bd3a545d30974c95612f": {
     "reason": "Meta Catalog Feed Mapper discovers field metadata through the shared platform schema consumer; the existing contract fixture verifies native post type/taxonomy metadata, JetEngine field exposure and schema-bound cache behavior without changing feed data or authorizing writes.",
     "scope": "shared_runtime",
@@ -2276,6 +2304,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "5ebce66a70dd65441d465d7c8d138f43a4c342643929ab807761a72e7aa7574a": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-rate-generator-v1.php (@file-or-unattributed) with dependency classes ['actor_context', 'configuration', 'entrypoint', 'field_storage', 'hook', 'scheduler'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "5ee303422e9fae5faab83dd0982e4eeca0616749839889c001bd2b9e9183da5c": {
     "reason": "Gallery metadata hooks invalidate only the media revision option; fixture checks unrelated metadata and attachment deletion.",
     "scope": "shared_runtime",
@@ -2352,6 +2387,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "61cf5e920d591c61e24413798d768c0bb4e208f98d97aea6a5dbf91cd03916bb": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-overnight-source-v1.php (mad4b_itinerary_overnight_source_v1::mirrortranslations) with dependency classes ['dynamic_dispatch', 'field_storage', 'translation'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "626d1591fe970600ca4ed0a65202bbbf73052efc9782486a85ea562814574ec9": {
@@ -2553,6 +2595,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "6a37c2d3338a81a15500fad71e0776a34188570fdfdd76ff28d7450980fb4071": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cruise-rate-generator-v1.php (mad4b_cruise_parity_self_upgrade_v1::run_upgrade) with dependency classes ['configuration', 'field_storage', 'hook', 'taxonomy'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "6a5161feb4317f888a0554be5397356faa84e95f8142cac45d7f377bf6c711ab": {
@@ -2873,6 +2922,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "77d3ca818a20f5d5777f9939836b9eb4e52c1b68da6bdd93529e0d8dc40ff472": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-transport-integrity-alerts-v1.php (mad4b_accommodation_transport_integrity_alerts_v1::scan) with dependency classes ['configuration', 'dynamic_dispatch', 'field_storage', 'hook', 'taxonomy'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "77f38dafb3674c3c4eb6885e35764e914137e3b1fb104bfb447729ab35231fcd": {
@@ -3596,6 +3652,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "96f7d82411bf03fdc59bf0948cfe3ea91dc2d3e3935fbee2a0145b2ba5b7dd0f": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php (mad4b_scp_site_policy_operations::apply_flat_patch) with dependency classes ['actor_context', 'configuration', 'dynamic_dispatch', 'hook'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "971bdadc2ef99d5c201d19da5b4698765a05e96d964acb1e2d38015dd950b288": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/infra/mad4b-property-cruise-runs-v1.php (mad4b_property_cruise_runs_v1::applyschema) with dependency classes [actor_context, dynamic_dispatch]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -3650,6 +3713,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-dependency-review-pr1348-hermetic.php"
+    ]
+  },
+  "99135fb8f1838f394162baf74a88baa5062b4fcd77c25297f4f02ba50f88494b": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-platform/modules/presentation/mad4b-page-dependency-cache.php (mad4b_page_dependency_cache::terms_changed) with dependency classes ['native_schema'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "9a1181694973551066b1e400d214c9fbd347a784844f7d36a6e002e52a75aee8": {
@@ -3891,6 +3961,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "a29f44336ec30ce760390c891a434ccbcf1944d1b0991fb4d9ca4090d8238197": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-platform/modules/presentation/mad4b-page-dependency-cache.php (mad4b_page_dependency_cache::invalidate) with dependency classes ['configuration', 'dynamic_dispatch', 'hook', 'scheduler'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "a2b7c3ee328b101835874a4f397eeb601f603ac4b186d7c488bd4e4adff53591": {
@@ -4257,6 +4334,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/pr1353-web-enrichment-fetcher-ndc-hermetic.php"
+    ]
+  },
+  "af8a3b672aec67bd7e65efef8ee15360c1b6a9e5711b24cd2258f1b4347085b9": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/tour-stay-commercial-readiness-v1.php (mad4b_tour_stay_commercial_readiness_v1) with dependency classes ['dynamic_dispatch', 'field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "afa3626b49c2c155f840c20154ff45595e7c32f643f10b4f034bbf87bf668704": {
@@ -4661,6 +4745,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "c2975f25df702870a7fd11e1b7eb386eb9d768dc44746cb1a17d176ea8e5ecf7": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-cache-lifecycle/includes/page-dependency-cache.php (mad4b_page_dependency_cache::invalidate) with dependency classes ['configuration', 'dynamic_dispatch', 'hook', 'scheduler'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "c35fd9205a131c212a20591f84193d6013e995ee432e9f98a21a86cd799beb6a": {
     "reason": "Neutral dynamic-filter-seo-bridge entrypoint registers hooks and configuration version constants aligned with 0.4.28; hermetic PHP fixtures verify environment policy, profile blueprint smoke, and unified read contract. CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -4876,6 +4967,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "cb2f900b484cb47e7c2aa0e648cdf7430a1246edd20a5cc952ff01576b1a79f8": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php (mad4b_scp_ops_matrix_toolkit::taxonomy_bulk_sync) with dependency classes ['dynamic_dispatch', 'taxonomy'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "cb3b759974b83aac6f6633eba95d0ee6405a2cd64bfc502724de92465488d8db": {
     "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php :: @file-or-unattributed: actor_context, field_storage, hook, provider_configuration)",
     "scope": "shared_runtime",
@@ -5076,6 +5174,13 @@
       "wp-content/plugins/mad4b-commerce/tests/pr1353-cruise-rate-generator-ndc-hermetic.php"
     ]
   },
+  "d296125cd54de2b968448ff83646a9a6fdb071a013f048308eabd114e64dc9dc": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-overnight-source-v1.php (mad4b_itinerary_overnight_source_v1::reconcile) with dependency classes ['dynamic_dispatch', 'field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "d3f3b93d38d13a94820ea5ae81d4317208389928ac7fd5dd248e8ef728bba561": {
     "reason": "Reviewed mad4b_dest_activation_tour_exclusion_clauses_v1 in wp-content/plugins/mad4b-experience/includes/mu-compat/mad4b-jsf-destination-activation-v1.php with dependency class [taxonomy]. Checks taxonomy_exists('tour-types') before building read-only NOT IN tax_query clauses for inactive countries and single-country combined-tours exclusion without mutating terms or options. Verified by hermetic destination activation exclusion fixture.",
     "scope": "shared_runtime",
@@ -5248,6 +5353,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "d9720d0496dea406364eb90b45fb05ab54fa327803938e633d42353b5d2d0fe2": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php (mad4b_scp_ops_matrix_toolkit::unit_publish_on_request) with dependency classes ['dynamic_dispatch', 'field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "d9cd047f88a6e11b1a1f7d26b120365932d39783beff348dd489346c795a8250": {
     "reason": "CI-only exact-source review of wp-content/plugins/mad4b-platform/modules/presentation/387-mad4b-archive-filter-reconciler.php (mad4b_archive_filter_plan_v1) with dependency classes [configuration, field_storage]. Preserves existing guards and migrated single-owner module boundaries without granting runtime or Production authorization. Verified by tests/native-dependency-review-pr1348-hermetic.php.",
     "scope": "shared_runtime",
@@ -5288,6 +5400,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "db6552ab6eaafbf195a4906b121c9c7c253fe143d6879013587a85ec1427b6d2": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php (mad4b_scp_tour_stay_orchestrator::reconcile_property_relations) with dependency classes ['field_storage'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "dbb835662cf04f94b90c27b6414ca143b36e0583fab44edf543049843b2da460": {
@@ -5492,6 +5611,20 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-platform-legacy-owner-hermetic.php"
+    ]
+  },
+  "e425e82eb703e5329facc9857f9c35b592c7153ae45d6955ee42fbf7a5c6267c": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-cache-lifecycle/includes/page-dependency-cache.php (mad4b_page_dependency_cache::terms_changed) with dependency classes ['native_schema'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
+  "e4295ae922b03f4a61d47a74308f32ed69dc82c003596dd64940b0b1082e5ce6": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-invariants-guard.php (mad4b_scp_presentation_invariants_guard::check_wp_head_layout_patches) with dependency classes ['configuration'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
@@ -5874,6 +6007,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php"
     ]
   },
+  "f241529b8d6fa993b049f21303c9c3a8e8b782a89f6eb65426ab9adc4348f8a3": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php (mad4b_itinerary_stage_promoter_v1::promote) with dependency classes ['dynamic_dispatch', 'field_storage', 'translation'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "f31316853cb4653df93477f198bcc5e2d312405977c997c62aa4f0db858c14da": {
     "reason": "Exact-head CI dependency profile identifies the existing prepared parent-scoped SELECT DISTINCT post_id read as SQL_EFFECT_UNRESOLVED; it is unchanged and has no mutation. Explicit date now intersects native parent, language, package destination, cruise, status, and FX eligibility; future starts use the same owner. Existing season, source fallback and stop-sale conditions remain. Hermetic fixtures exercise the prepared read, missing parent/season, current/future intersection, invalid dates and rejected upcoming candidates. Source review and isolated test evidence only; no live or release authorization.",
     "scope": "shared_runtime",
@@ -6008,6 +6148,13 @@
       "tests/native-dependency-review-pr1348-hermetic.php"
     ]
   },
+  "f9146c16daea7f0b6a8e91f4278100a0204b136a34d9dce08aef664dce9ee431": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/commerce-composition/includes/CompanyPolicyLibraryRest.php (@file-or-unattributed) with dependency classes ['actor_context', 'configuration', 'entrypoint', 'hook'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
   "f9697195f3819f2daa1f9282b44a9376d4a672059f52da735f3ff10e145526a6": {
     "reason": "PR #1353 static/security dependency review passed: zero unsafe eval/exec primitives and explicit REST permission_callback where applicable (wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-automation-policy-v1.php :: mad4b_automation_policy_v1::sync_dimensions: dynamic_dispatch, taxonomy, translation)",
     "scope": "shared_runtime",
@@ -6048,6 +6195,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "fb28bfe086fd20119a3c8768c84139b9673c2a4a6930731f72fbaa10b0538db4": {
+    "reason": "CI-only exact-signature review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php (mad4b_scp_site_policy_operations::apply_patch) with dependency classes ['actor_context', 'configuration', 'dynamic_dispatch', 'hook'] introduced on PR #1359. Preserves existing capability checks, bounded option/meta storage, and non-authorizing runtime boundaries. No Production authorization or live runtime certification granted.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   },
   "fb47cbb4bea535afe5c839b038b55106436c9b78febe39d91309eebf2a608159": {
@@ -6176,6 +6330,34 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
+    ]
+  },
+  "28332bdaa59bd07395203f630fe9f004199d65176678d31dc8c75a7eb9aee0e5": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
+  "e5eb17d75bb13d9d16ded350b814fc5fc2bf8e3538728df947bc5cdeba9b2a8b": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') while preserving optional_transport_modes (0.1.113) and package_profile_weighted (0.1.114) in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
+  "249227a4785da501dfb5a4ccf5f3f87a8d36a0168bf30ac7862e01f51e1ef4a5": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') while preserving optional_transport_modes (0.1.113), package_profile_weighted (0.1.114), and destination-tree auto-qualification (0.1.115) in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
+  },
+  "9a9a1acd6e31c82c37ceb77d324543e27b06d1f9c28e3f28529d4b170e084e35": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') while preserving dedup guard & transport scope badges (0.1.118) in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
     ]
   }
 }

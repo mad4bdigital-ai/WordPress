@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.251
+ * Version: 0.4.266
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -28,7 +28,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.251' );
+define( 'MAD4B_SCP_VERSION', '0.4.266' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -143,6 +143,8 @@ if ( ! ( defined( 'MAD4B_SCP_FORCE_FULL_BOOT' ) && true === constant( 'MAD4B_SCP
 	if ( '' !== $mad4b_scp_early_rest_path ) {
 		$mad4b_scp_early_owned = 0 === strpos( $mad4b_scp_early_rest_path, '/mcp/mad4b-' )
 			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b/' )
+			|| '/mad4b-scp/v1' === $mad4b_scp_early_rest_path
+			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-scp/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-frontend-impact/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-localization/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )
@@ -918,6 +920,7 @@ if ( ! defined( 'MAD4B_SCP_BOOT_MODULES_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_MO
  */
 MAD4B_SCP_Context_Admin_UI::boot();
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php'; }
+if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php'; }
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php'; }
 MAD4B_SCP_Browser_Acceptance_Admin_UI::boot();
 MAD4B_SCP_Site_Profile_Admin::boot();
@@ -1124,6 +1127,7 @@ MAD4B_SCP_Admin_Bar_Page_Context::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-presentation-invariants-guard.php';
 MAD4B_SCP_Presentation_Invariants_Guard::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-proactive-ops-loop.php';
+require_once __DIR__ . '/includes/class-mad4b-scp-tour-stay-orchestrator.php';
 MAD4B_SCP_Proactive_Ops_Loop::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-plugin-providers.php';
 MAD4B_SCP_Plugin_Providers::register();

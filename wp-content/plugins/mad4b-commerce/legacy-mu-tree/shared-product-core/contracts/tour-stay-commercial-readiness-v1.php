@@ -2,8 +2,8 @@
 /** Native tour stay commercial-readiness inventory; side-effect-free. */
 defined('ABSPATH') || exit;
 if(!function_exists('mad4b_tour_stay_commercial_readiness_v1')){
-function mad4b_tour_stay_commercial_readiness_v1(int $limit=250){
- if($limit<1||$limit>500)return new WP_Error('tour_stay_readiness_limit_invalid');
+function mad4b_tour_stay_commercial_readiness_v1(int $limit=1000){
+ if($limit<1||$limit>5000)return new WP_Error('tour_stay_readiness_limit_invalid');
  if(!function_exists('BookingExperience'.chr(92).'tour_stay_rate_plan'))
   return new WP_Error('tour_stay_native_plan_unavailable');
  $ids=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>$limit+1,

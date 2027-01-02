@@ -4,7 +4,7 @@
   "reviewed_base_sha": "e3e974a88c118b89d4da59f5bd4c3e0edf387948",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 293,
+  "changed_file_count": 84,
   "changed_paths_sha256": "2233058578b0f18ca3f1286fce237a5fa72a9081d16dac4ac2d0be1f548d9ef0",
   "slices": [
     {
@@ -16031,6 +16031,33 @@
         "tests/native-dependency-review-pr1358-hermetic.php"
       ],
       "certification": "exact_head"
+    },
+    {
+      "id": "pr1359-scp-runtime-invariants-and-parity",
+      "semantic_unit": "PR #1359 runtime invariants, package ops control plane, transport presentation context, and CI closure",
+      "revert_boundary": "Revert PR #1359 slice files together with specs/007-content-intelligence-workflow-platform/change-slices.json entry.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-cache-runtime-invariants.yml",
+        ".github/workflows/mad4b-dynamic-autonomy-gate.yml",
+        "plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php",
+        "tests/mad4b-native-extra-display-loader-hermetic.php",
+        "tools/audit_cache_runtime_invariants.py",
+        "tools/audit_dynamic_autonomy_gate.py",
+        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-form6-tier-theme-v1.css",
+        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-form6-tier-theme-v1.js",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/127-portable-tour-transport-visibility.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/128-presentation-transport-context.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/assets/shared-extra-feature-layout.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/assets/mad4b-extra-feature-carousel-contract-v1.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/assets/mad4b-scenic-card-modes-v1.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-scenic-card-modes-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-single-tour-government-order.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ops-matrix-toolkit.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-edge-diagnostics.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-stay-orchestrator.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

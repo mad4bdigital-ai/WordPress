@@ -1038,8 +1038,8 @@ if (!class_exists('MAD4B_Cruise_Parity_Self_Upgrade_V1', false)) {
                 $report['itinerary_integrity'] = MAD4B_Itinerary_Guide_Integrity_Gate_V1::audit_all_programs(true);
             }
 
-            if (function_exists('wp_cache_flush')) {
-                wp_cache_flush();
+            if (function_exists('do_action')) {
+                do_action('mad4b/public_html/safe_purge_all', 'cruise_rate_generator');
             }
             return $report;
         }

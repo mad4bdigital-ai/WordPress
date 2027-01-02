@@ -200,6 +200,18 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_inclusion_policy_mode_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_inclusion_weights_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_mad4b_itinerary_overnight_projection_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
@@ -788,6 +800,12 @@
       ],
       "read_file_count": 1
     },
+    "mad4b_transport_listing_id": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/128-presentation-transport-context.php"
+      ],
+      "read_file_count": 1
+    },
     "mad4b_transport_pdf_alert_languages": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php"
@@ -797,6 +815,12 @@
     "mad4b_transport_pdf_expected_routes": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_transport_template_id": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/128-presentation-transport-context.php"
       ],
       "read_file_count": 1
     },
@@ -858,17 +882,17 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 71,
+    "hidden_postmeta_mad4b_orphans": 73,
     "hidden_postmeta_non_mad4b_orphans": 19,
-    "hidden_postmeta_orphans": 90,
-    "hidden_postmeta_reads": 156,
-    "hidden_postmeta_with_scp_ref": 19,
-    "hidden_postmeta_with_writer": 48,
+    "hidden_postmeta_orphans": 92,
+    "hidden_postmeta_reads": 161,
+    "hidden_postmeta_with_scp_ref": 22,
+    "hidden_postmeta_with_writer": 49,
     "hidden_termmeta_orphans": 0,
     "hidden_termmeta_reads": 3,
-    "option_orphans": 34,
-    "option_reads": 94,
-    "option_with_scp_ref": 37,
+    "option_orphans": 36,
+    "option_reads": 96,
+    "option_with_scp_ref": 38,
     "option_with_writer": 26
   }
 }

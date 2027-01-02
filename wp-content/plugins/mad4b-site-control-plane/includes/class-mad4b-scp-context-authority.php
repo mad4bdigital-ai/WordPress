@@ -5111,7 +5111,7 @@ final class MAD4B_SCP_Context_Authority {
 		wp_cache_delete( $name, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
-		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' );
+		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' ); // mad4b-ci-allow: scoped_group_flush
 	}
 
 	private static function write_option( $name, $value ) {

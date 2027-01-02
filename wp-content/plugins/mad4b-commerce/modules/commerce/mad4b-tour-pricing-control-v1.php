@@ -40,7 +40,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             wp_cache_delete($tour_id, 'post_meta');
         }
         if (function_exists('wp_cache_flush_group')) {
-            @wp_cache_flush_group('mad4b_tour_price');
+            @wp_cache_flush_group('mad4b_tour_price'); // mad4b-ci-allow: scoped_group_flush
         }
         do_action('mad4b/tour_pricing/updated', $tour_id);
     }

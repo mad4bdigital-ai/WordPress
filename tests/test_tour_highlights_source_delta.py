@@ -518,7 +518,49 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
         return peeled
 
+    def peel_pr1359_perf_and_route_bootstrap(self, actual):
+        """Reverse only the exact CI-reviewed PR #1359 SCP 0.4.262 delta."""
+        early_rest = (
+            b"\t\t\t|| '/mad4b-scp/v1' === $mad4b_scp_early_rest_path\n"
+            b"\t\t\t|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-scp/v1/' )\n"
+        )
+        perf_edge = (
+            b"if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php' ) ) { "
+            b"require_once __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php'; }\n"
+        )
+        orchestrator = (
+            b"require_once __DIR__ . '/includes/class-mad4b-scp-tour-stay-orchestrator.php';\n"
+        )
+        if not any(b in actual for b in (early_rest, perf_edge, orchestrator)):
+            return actual
+        raw_blob = hashlib.sha1(b'blob ' + str(len(actual)).encode('ascii') + b'\0' + actual).hexdigest()
+        coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+        records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == raw_blob]
+        if not records:
+            import sys
+            sys.path.insert(0, str(ROOT / 'tools'))
+            from reviewed_version_equivalence import replace_version, version_only_forward
+            norm = replace_version(actual, b'0.4.262')
+            self.assertIsNotNone(norm, 'PR #1359 perf/route bootstrap version invalid')
+            self.assertTrue(version_only_forward(norm, actual), 'PR #1359 perf/route bootstrap mutated beyond version')
+            norm_blob = hashlib.sha1(b'blob ' + str(len(norm)).encode('ascii') + b'\0' + norm).hexdigest()
+            records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == norm_blob]
+        self.assertEqual(len(records), 1, 'PR #1359 perf/route bootstrap lacks exact-source CI review')
+        self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'], False)
+        for marker, label in (
+            (early_rest, 'early /mad4b-scp/v1 REST guard'),
+            (perf_edge, 'perf-edge diagnostics require'),
+            (orchestrator, 'tour-stay orchestrator require'),
+        ):
+            self.assertEqual(actual.count(marker), 1, f'PR #1359 {label} count invalid')
+        actual = actual.replace(early_rest, b'', 1)
+        actual = actual.replace(perf_edge, b'', 1)
+        actual = actual.replace(orchestrator, b'', 1)
+        return actual
+
     def peel_stay_preview_diagnostics_bootstrap(self, actual):
+        actual = self.peel_pr1359_perf_and_route_bootstrap(actual)
         import sys as _sys
         _sys.path.insert(0, str(ROOT / 'tools'))
         from reviewed_version_equivalence import replace_version as _rv, version_only_forward as _vof

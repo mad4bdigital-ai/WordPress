@@ -43,9 +43,6 @@ final class MAD4B_Package_Ops_Control_V1 {
    },
   ]);
  }
- public static function rest_public_read_permission(WP_REST_Request $q): bool {
-  return strtoupper((string) $q->get_method()) === 'GET';
- }
  public static function register_rest_routes(): void {
   $a = static fn(): bool => current_user_can('manage_options');
   register_rest_route(self::REST_NS, '/ops/status', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::status(),200)]);
@@ -56,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'rest_public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -2006,16 +2003,38 @@ final class MAD4B_Package_Ops_Control_V1 {
    $en_posts[] = $p;
   }
   $out = []; $seen = [];
-  // Step 1: exact city-level match
+  $city_slug = sanitize_title($city_kw);
+  $dest_term_id = 0;
+  if ($city_slug !== '' && !in_array($city_slug, ['egypt', 'africa'], true)) {
+   $dt = get_term_by('slug', $city_slug, 'destinations');
+   if ($dt && !is_wp_error($dt)) {
+    $dtype = strtolower((string)get_term_meta($dt->term_id, 'destination_type', true));
+    if (!in_array($dtype, ['continent', 'country'], true)) $dest_term_id = (int)$dt->term_id;
+   }
+  }
+  // Step 1a: destination-taxonomy match (mirrors hotel/extras policy, excluding broad continent/country)
+  if ($dest_term_id > 0) {
+   foreach ($en_posts as $p) {
+    if (!has_term($dest_term_id, 'destinations', $p->ID)) continue;
+    if (isset($seen[$p->ID])) continue;
+    $seen[$p->ID] = true;
+    $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
+    $shape = (string)get_post_meta($p->ID, '_mad4b_pdf_route_shape_v1', true);
+    $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'destination_term','destination_term_id'=>$dest_term_id,'route_shape'=>$shape];
+   }
+   if (!empty($out)) return array_slice($out, 0, 5);
+  }
+  // Step 1b: exact city-level title / origin slug fallback
   foreach ($en_posts as $p) {
    $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
    $orig = strtolower((string)get_post_meta($p->ID, '_mad4b_pdf_route_origin_slug_v1', true));
    if ($city_kw !== '' && stripos($title, $city_kw) === false && strpos($orig, strtolower($city_kw)) === false) continue;
    if (isset($seen[$p->ID])) continue;
    $seen[$p->ID] = true;
-   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'city'];
+   $shape = (string)get_post_meta($p->ID, '_mad4b_pdf_route_shape_v1', true);
+   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'city','route_shape'=>$shape];
   }
-  if (!empty($out)) return array_slice($out, 0, 3);
+  if (!empty($out)) return array_slice($out, 0, 5);
   // Step 2: optional governorate-level fallback controlled by dynamic policy
   if (!$use_gov || $city_kw === '') return [];
   $gov = self::resolve_governorate_term_for_city($city_kw);
@@ -2153,14 +2172,80 @@ final class MAD4B_Package_Ops_Control_V1 {
     if (strpos($t,$c)!==false || strpos($d,$c)!==false) $cities[$c]=true;
    }
   }
+  // Package-independent optional travel mode toggles on tours-and-activities (Extra-options style).
+  $opt_transport_modes = [];
+  $mode_defs = [
+   'vehicles' => ['flag'=>'tour_vehicles_transport_status','field'=>'vehicles_transport_services','label'=>'Optional Vehicles / Road Transport','allocation'=>'per_group_or_capacity'],
+   'train'    => ['flag'=>'tour_train_transport_status','field'=>'train_transport_services','label'=>'Optional Train Transport','allocation'=>'per_traveler'],
+   'air'      => ['flag'=>'tour_air_transport_status','field'=>'air_transport_services','label'=>'Optional Domestic Flight','allocation'=>'per_traveler'],
+  ];
+  foreach ($mode_defs as $mkey => $mcfg) {
+   $enabled = in_array(strtolower(trim((string)get_post_meta($tour_id, $mcfg['flag'], true))), ['1','yes','true','on'], true);
+   $raw_ids = get_post_meta($tour_id, $mcfg['field'], true);
+   $ids_arr = is_array($raw_ids) ? $raw_ids : (is_string($raw_ids) && $raw_ids !== '' ? (array)(maybe_unserialize($raw_ids) ?: explode(',', $raw_ids)) : []);
+   $m_items = [];
+   if ($enabled) {
+    if ($mkey === 'train') $has_tr = true;
+    foreach (array_values(array_unique(array_filter(array_map('intval', $ids_arr)))) as $mid) {
+     if (get_post_type($mid) !== 'transportations' || get_post_status($mid) !== 'publish') continue;
+     $m_items[] = [
+      'transport_id' => $mid,
+      'title' => html_entity_decode(get_the_title($mid), ENT_QUOTES, 'UTF-8'),
+      'mode' => $mkey,
+      'source' => 'explicit_tour_meta',
+      'package_bound' => false,
+      'selection_behavior' => 'extra_option',
+      'allocation' => $mcfg['allocation'],
+     ];
+    }
+    if (empty($m_items) && !empty($cities)) {
+     $mode_tax_map = ['vehicles'=>'private-road-transfer','train'=>'train','air'=>'domestic-flight'];
+     $mtax = $mode_tax_map[$mkey] ?? 'street-transport';
+     $auto_seen = [];
+     foreach (array_keys($cities) as $ck) {
+      foreach (self::find_road_transfers_by_city($mtax, ucfirst($ck), false) as $cand) {
+       $cid = (int)($cand['transport_id'] ?? 0);
+       if ($cid <= 0 || isset($auto_seen[$cid])) continue;
+       $auto_seen[$cid] = true;
+       $m_items[] = [
+        'transport_id' => $cid,
+        'title' => (string)($cand['title'] ?? ''),
+        'mode' => $mkey,
+        'source' => 'auto_qualified_destination_match',
+        'match_level' => (string)($cand['match_level'] ?? 'destination_term'),
+        'package_bound' => false,
+        'selection_behavior' => 'extra_option',
+        'allocation' => $mcfg['allocation'],
+       ];
+      }
+     }
+    }
+   }
+   if ($enabled && !empty($m_items)) {
+    $opt_transport_modes[$mkey] = [
+     'mode' => $mkey,
+     'flag_key' => $mcfg['flag'],
+     'field_key' => $mcfg['field'],
+     'label' => $mcfg['label'],
+     'package_bound' => false,
+     'selection_behavior' => 'extra_option',
+     'allocation' => $mcfg['allocation'],
+     'options' => $m_items,
+    ];
+   }
+  }
+  $stay_word = ($has_cr && !$has_ht) ? 'Cruise' : 'Hotel';
+  $first_city_key = !empty($cities) ? (string)array_key_first($cities) : 'cairo';
+  $last_city_key = !empty($cities) ? (string)array_key_last($cities) : $first_city_key;
   $road = [];
   if (!empty($pol['road_transfers']['enabled']) && !empty($pol['road_transfers']['auto_qualify_from_itinerary'])) {
    if ($has_arr) {
-    $ac = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
+    $ac = ucfirst($first_city_key);
     $raw_a = self::find_road_transfers_by_city('airport-transfer', $ac) ?: self::find_road_transfers_by_city('private-road-transfer', $ac) ?: self::find_road_transfers_by_city('street-transport', $ac);
-    $dir_a = array_values(array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='facility_to_hotel' || stripos((string)($o['title']??''),'airport to hotel')!==false; }));
-    $opts = $dir_a ?: ($raw_a ?: [['transport_id'=>0,'title'=>"Private Airport → Hotel Transfer ($ac)",'type'=>'street-transport']]);
-    $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → Hotel ($ac)",'badge'=>'Road Transfer','options'=>$opts];
+    $dir_a = array_values(array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_to_hotel' || stripos((string)($o['title']??''),'airport to hotel')!==false; }));
+    $gen_a = array_values(array_map(static function($o){ $o['direction_matched']=false; $o['direction_mode']='generic_bidirectional'; return $o; }, array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_unspecified'; })));
+    $opts = $dir_a ?: ($gen_a ?: [['transport_id'=>0,'title'=>"Private Airport → {$stay_word} Transfer ({$ac})",'type'=>'street-transport','direction_matched'=>false]]);
+    $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → {$stay_word} ({$ac})",'badge'=>'Road Transfer','options'=>$opts];
    }
    if ($has_tr && isset($cities['aswan'])) {
     $opts = array_merge(self::find_road_transfers_by_city('railway-station-transfer','aswan'), self::find_road_transfers_by_city('airport-transfer','aswan'));
@@ -2171,11 +2256,12 @@ final class MAD4B_Package_Ops_Control_V1 {
     if ($opts) $road[] = ['stage_key'=>'road-luxor-transfer','label'=>'Luxor: Cruise / Hotel → Station or Airport','badge'=>'Road Transfer','options'=>array_slice($opts,0,3)];
    }
    if ($has_dep) {
-    $dc = isset($cities['cairo']) ? 'Cairo' : ucfirst(array_key_first($cities) ?: 'Cairo');
+    $dc = ucfirst($last_city_key);
     $raw_d = self::find_road_transfers_by_city('airport-transfer', $dc) ?: self::find_road_transfers_by_city('private-road-transfer', $dc) ?: self::find_road_transfers_by_city('street-transport', $dc);
-    $dir_d = array_values(array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='hotel_to_facility' || stripos((string)($o['title']??''),'hotel to airport')!==false; }));
-    $opts = $dir_d ?: ($raw_d ?: [['transport_id'=>0,'title'=>"Private Hotel → Airport Transfer ($dc)",'type'=>'street-transport']]);
-    $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: Hotel → Airport ($dc)",'badge'=>'Road Transfer','options'=>$opts];
+    $dir_d = array_values(array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='hotel_to_facility' || stripos((string)($o['title']??''),'hotel to airport')!==false; }));
+    $gen_d = array_values(array_map(static function($o){ $o['direction_matched']=false; $o['direction_mode']='generic_bidirectional'; return $o; }, array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_unspecified'; })));
+    $opts = $dir_d ?: ($gen_d ?: [['transport_id'=>0,'title'=>"Private {$stay_word} → Airport Transfer ({$dc})",'type'=>'street-transport','direction_matched'=>false]]);
+    $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: {$stay_word} → Airport ({$dc})",'badge'=>'Road Transfer','options'=>$opts];
    }
   }
   $opt_svcs = [];
@@ -2217,21 +2303,150 @@ final class MAD4B_Package_Ops_Control_V1 {
   }
   $inc_raw = get_post_meta($tour_id, 'includes', true);
   $inc_txt = strtolower(is_array($inc_raw) ? wp_json_encode($inc_raw) : (string)$inc_raw);
+  $exc_raw = get_post_meta($tour_id, 'excludes', true);
+  $exc_txt = strtolower(is_array($exc_raw) ? wp_json_encode($exc_raw) : (string)$exc_raw);
+  $res_cfg = is_array($pol['inclusion_resolution'] ?? null) ? $pol['inclusion_resolution'] : [];
+  $tour_mode_override = strtolower(trim((string)get_post_meta($tour_id, '_mad4b_inclusion_policy_mode_v1', true)));
+  $policy_mode = in_array($tour_mode_override, ['tour_context_first', 'package_profile_weighted'], true)
+   ? $tour_mode_override
+   : (in_array(($res_cfg['mode'] ?? ''), ['tour_context_first', 'package_profile_weighted'], true) ? (string)$res_cfg['mode'] : 'tour_context_first');
+  $default_weights = ($policy_mode === 'package_profile_weighted')
+   ? ['profile' => 0.65, 'itinerary' => 0.25, 'meta' => 0.10]
+   : ['profile' => 0.25, 'itinerary' => 0.65, 'meta' => 0.10];
+  $cfg_weights = is_array($res_cfg['weights'] ?? null) ? $res_cfg['weights'] : [];
+  $tour_weights = get_post_meta($tour_id, '_mad4b_inclusion_weights_v1', true);
+  $tour_weights = is_array($tour_weights) ? $tour_weights : [];
+  $raw_w = [
+   'profile'   => isset($tour_weights['profile']) ? max(0.0, (float)$tour_weights['profile']) : (isset($cfg_weights['profile']) ? max(0.0, (float)$cfg_weights['profile']) : $default_weights['profile']),
+   'itinerary' => isset($tour_weights['itinerary']) ? max(0.0, (float)$tour_weights['itinerary']) : (isset($cfg_weights['itinerary']) ? max(0.0, (float)$cfg_weights['itinerary']) : $default_weights['itinerary']),
+   'meta'      => isset($tour_weights['meta']) ? max(0.0, (float)$tour_weights['meta']) : (isset($cfg_weights['meta']) ? max(0.0, (float)$cfg_weights['meta']) : $default_weights['meta']),
+  ];
+  $w_sum = $raw_w['profile'] + $raw_w['itinerary'] + $raw_w['meta'];
+  if ($w_sum <= 0.0) { $raw_w = $default_weights; $w_sum = 1.0; }
+  $weights_used = [
+   'profile'   => round($raw_w['profile'] / $w_sum, 4),
+   'itinerary' => round($raw_w['itinerary'] / $w_sum, 4),
+   'meta'      => round($raw_w['meta'] / $w_sum, 4),
+  ];
+  $hard_override_excludes = array_key_exists('hard_override_excludes', $res_cfg)
+   ? !empty($res_cfg['hard_override_excludes'])
+   : ($policy_mode === 'tour_context_first');
   $tier_map = (array)($pol['tier_inclusions'][$tier_slug] ?? []);
+  $pkg_term_rules = ($pkg_term_id > 0) ? get_term_meta($pkg_term_id, 'mad4b_package_service_rules_v1', true) : [];
+  $pkg_term_rules = is_array($pkg_term_rules) ? $pkg_term_rules : [];
+  $service_patterns = [
+   'entry_visa'           => '/\bvisa\b|entry visa/',
+   'op_arrival_airport'   => '/meet\s*(&|and)\s*(?:assist|greet)|airport representative|arrival\s+(?:meet|assist|greet)/',
+   'op_departure_airport' => '/departure\s+(?:meet|assist|greet)|airport\s+departure|meet\s*(&|and)\s*(?:assist|greet)/',
+   'op_train_station'     => '/train\s+station\s+(?:meet|assist)|railway\s+station\s+assist/',
+   'op_cruise_embark'     => '/embarkation|disembarkation|cruise\s+(?:check[- ]?in|assist)/',
+  ];
   $final_svcs = [];
   foreach ($opt_svcs as $sv) {
    $sk = (string)$sv['key'];
-   $mode=(string)($tier_map[$sk]??'optional');$source='package_tier:'.$tier_slug;if($pkg_term_id>0){$trules=get_term_meta($pkg_term_id,'mad4b_package_service_rules_v1',true);if(is_array($trules)&&isset($trules[$sk])&&in_array($trules[$sk],['optional','included','hidden'],true)){$mode=(string)$trules[$sk];$source='package_level_term_meta:'.$pkg_term_id.':'.$tier_slug;}}
-   if ($sk === 'entry_visa' && preg_match('/\bvisa\b|entry visa/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
-   if ($sk === 'op_arrival_airport' && preg_match('/meet\s*(&|and)\s*assist|airport representative/', $inc_txt)) { $mode = 'included'; $source = 'itinerary_includes'; }
+   $profile_mode = (string)($tier_map[$sk] ?? 'optional');
+   $profile_src = 'package_tier:' . $tier_slug;
+   if (isset($pkg_term_rules[$sk]) && in_array($pkg_term_rules[$sk], ['optional', 'included', 'hidden'], true)) {
+    $profile_mode = (string)$pkg_term_rules[$sk];
+    $profile_src = 'package_level_term_meta:' . $pkg_term_id . ':' . $tier_slug;
+   }
+   $pat = $service_patterns[$sk] ?? '';
+   $is_inc_hit = ($pat !== '' && $inc_txt !== '' && preg_match($pat, $inc_txt));
+   $is_exc_hit = ($pat !== '' && $exc_txt !== '' && preg_match($pat, $exc_txt));
+   $itin_mode = $is_exc_hit ? 'hidden' : ($is_inc_hit ? 'included' : 'optional');
+   $meta_mode = !empty($sv['default_checked']) ? 'included' : 'optional';
+   $scores = ['included' => 0.0, 'optional' => 0.0, 'hidden' => 0.0];
+   if (isset($scores[$profile_mode])) $scores[$profile_mode] += $weights_used['profile'];
+   if (isset($scores[$itin_mode]))    $scores[$itin_mode]    += $weights_used['itinerary'];
+   if (isset($scores[$meta_mode]))    $scores[$meta_mode]    += $weights_used['meta'];
+   $scores = [
+    'included' => round($scores['included'], 4),
+    'optional' => round($scores['optional'], 4),
+    'hidden'   => round($scores['hidden'], 4),
+   ];
+   $resolved_by = 'profile';
+   if ($policy_mode === 'package_profile_weighted') {
+    if ($hard_override_excludes && $is_exc_hit) {
+     $mode = 'hidden';
+     $source = 'itinerary_excludes';
+     $resolved_by = 'hard_override_exclude';
+    } else {
+     $best_mode = $profile_mode;
+     $best_score = $scores[$profile_mode] ?? -1.0;
+     foreach (['included', 'optional', 'hidden'] as $cand) {
+      if ($scores[$cand] > $best_score + 0.0001) {
+       $best_score = $scores[$cand];
+       $best_mode = $cand;
+      }
+     }
+     $mode = $best_mode;
+     $source = 'weighted_resolution:package_profile_weighted:' . $profile_src;
+     $resolved_by = ($mode === $profile_mode) ? 'profile' : (($mode === $itin_mode) ? 'itinerary' : 'weighted');
+    }
+   } else {
+    $mode = $profile_mode;
+    $source = $profile_src;
+    if ($is_exc_hit) {
+     $mode = 'hidden';
+     $source = 'itinerary_excludes';
+     $resolved_by = 'hard_override_exclude';
+    } elseif ($is_inc_hit) {
+     $mode = 'included';
+     $source = 'itinerary_includes';
+     $resolved_by = 'itinerary';
+    }
+   }
    if ($mode === 'hidden') continue;
    $sv['inclusion_mode'] = $mode;
    $sv['inclusion_source'] = $source;
-   if ($mode === 'included') { $sv['default_checked'] = true; $sv['locked'] = true; $sv['price_usd'] = 0.0; $sv['price_label'] = 'Included in ' . ucfirst($tier_slug); }
-   else { $sv['locked'] = false; }
+   $sv['policy_mode'] = $policy_mode;
+   $sv['weights_used'] = $weights_used;
+   $sv['score_breakdown'] = $scores;
+   $sv['resolved_by'] = $resolved_by;
+   if ($mode === 'included') {
+    $sv['default_checked'] = true;
+    $sv['locked'] = true;
+    $sv['price_usd'] = 0.0;
+    $sv['price_label'] = 'Included in ' . ucfirst($tier_slug);
+   } else {
+    $sv['locked'] = false;
+   }
    $final_svcs[] = $sv;
   }
-  return ['tour_id'=>$tour_id,'pkg_term_id'=>$pkg_term_id,'tier'=>$tier_slug,'itinerary_days'=>count($days),'signals'=>['arrival'=>$has_arr,'departure'=>$has_dep,'train'=>$has_tr,'cruise'=>$has_cr,'hotel'=>$has_ht,'cities'=>array_keys($cities)],'road_transfer_stages'=>$road,'optional_services'=>$final_svcs];
+  // Dedup/precedence guard: mark optional_transport_modes items that already exist in resolved road_transfer_stages
+  $pkg_bound_tids = [];
+  foreach ($road as $rs) {
+   foreach ((array)($rs['options'] ?? []) as $ro) {
+    $rtid = (int)($ro['transport_id'] ?? 0);
+    if ($rtid > 0) $pkg_bound_tids[$rtid] = true;
+   }
+  }
+  $overlapping_opt_ids = [];
+  $free_opt_count = 0;
+  foreach ($opt_transport_modes as $mk => &$mdata) {
+   foreach ($mdata['options'] as &$mo) {
+    $moid = (int)($mo['transport_id'] ?? 0);
+    if ($moid > 0 && isset($pkg_bound_tids[$moid])) {
+     $mo['overlaps_package_transfer'] = true;
+     $mo['effective_mode'] = 'included_in_package';
+     $mo['selection_behavior'] = 'locked_by_package';
+     $overlapping_opt_ids[$moid] = $moid;
+    } else {
+     $mo['overlaps_package_transfer'] = false;
+     $mo['effective_mode'] = 'optional_extra';
+     $mo['selection_behavior'] = 'extra_option';
+     $free_opt_count++;
+    }
+   }
+   unset($mo);
+  }
+  unset($mdata);
+  $dedup_summary = [
+   'package_bound_ids' => array_keys($pkg_bound_tids),
+   'overlapping_optional_ids' => array_values($overlapping_opt_ids),
+   'free_optional_count' => $free_opt_count,
+  ];
+  return ['tour_id'=>$tour_id,'pkg_term_id'=>$pkg_term_id,'tier'=>$tier_slug,'inclusion_policy_mode'=>$policy_mode,'inclusion_weights'=>$weights_used,'hard_override_excludes'=>$hard_override_excludes,'itinerary_days'=>count($days),'signals'=>['arrival'=>$has_arr,'departure'=>$has_dep,'train'=>$has_tr,'cruise'=>$has_cr,'hotel'=>$has_ht,'cities'=>array_keys($cities)],'road_transfer_stages'=>$road,'optional_transport_modes'=>$opt_transport_modes,'transport_dedup_summary'=>$dedup_summary,'optional_services'=>$final_svcs];
  }
 
  public static function parity_check(): array {
@@ -2320,7 +2535,21 @@ final class MAD4B_Package_Ops_Control_V1 {
   $markup = 1.2; // fallback matches 20% dynamic dimension baseline when engine unavailable
   $nights = 1;
   $plan = $tour_id > 0 ? get_post_meta($tour_id, '_mad4b_package_accommodation_source_plan_v1', true) : [];
-  if (is_array($plan) && !empty($plan['stages'][0]['nights'])) $nights = max(1, (int)$plan['stages'][0]['nights']);
+  $rate_stay_stages = [];
+  if (!is_array($plan) || empty($plan['stages'])) {
+   $rs_raw = get_post_meta($rate_id, '_booking_experience_stay_stages_v1', true);
+   if (is_string($rs_raw) && $rs_raw !== '') {
+    $rs_dec = json_decode($rs_raw, true);
+    $rate_stay_stages = is_array($rs_dec) ? $rs_dec : (is_array(maybe_unserialize($rs_raw)) ? maybe_unserialize($rs_raw) : []);
+   } elseif (is_array($rs_raw)) {
+    $rate_stay_stages = $rs_raw;
+   }
+  }
+  if (is_array($plan) && !empty($plan['stages'][0]['nights'])) {
+   $nights = max(1, (int)$plan['stages'][0]['nights']);
+  } elseif (!empty($rate_stay_stages[0]['nights'])) {
+   $nights = max(1, (int)$rate_stay_stages[0]['nights']);
+  }
   $items = [];
   foreach ($ids as $idx => $pid) {
    if (get_post_type($pid) !== 'properties' || get_post_status($pid) !== 'publish') continue;
@@ -2426,6 +2655,53 @@ final class MAD4B_Package_Ops_Control_V1 {
      'board' => $board,
      'properties' => $s_props,
     ];
+   }
+  }
+  if (empty($stages_out) && !empty($rate_stay_stages)) {
+   foreach ($rate_stay_stages as $rst) {
+    if (!is_array($rst)) continue;
+    $rkey = (string)($rst['key'] ?? 'stage');
+    $rlbl = (string)($rst['label'] ?? '');
+    $is_cruise_st = (bool)preg_match('/cruise|dahab|boat|vessel/i', $rkey . ' ' . $rlbl);
+    $rkind = $is_cruise_st ? 'cruise' : 'hotel';
+    $rnights = max(1, (int)($rst['nights'] ?? $nights));
+    $rboard = '';
+    if (preg_match('/\(([A-Z]{2,3})\)/i', $rlbl, $bm)) {
+     $rboard = strtoupper($bm[1]);
+    }
+    $rdest = $is_cruise_st ? 'Nile Cruise' : trim((string)preg_replace('/\s*[·•-].*$/u', '', $rlbl));
+    $rprops = array_values(array_unique(array_filter(array_map('intval', (array)($rst['properties'] ?? [])))));
+    if (empty($rprops)) {
+     $rprops = $is_cruise_st ? ($cruise_ids ?: $ids) : $ids;
+    }
+    $s_props = [];
+    foreach ($rprops as $rpid) {
+     if (get_post_type($rpid) !== 'properties' || get_post_status($rpid) !== 'publish') continue;
+     $rstars = wp_get_object_terms($rpid, 'stars', ['fields'=>'names']);
+     $rstar = (!is_wp_error($rstars) && !empty($rstars)) ? (string)$rstars[0] : '';
+     $rcs = (float)get_post_meta($rpid, 'property_single_cost', true);
+     $rcd = (float)get_post_meta($rpid, 'property_double_cost', true);
+     $rct = (float)get_post_meta($rpid, 'property_triple_cost', true);
+     $s_props[] = [
+      'property_id' => $rpid,
+      'name' => get_the_title($rpid),
+      'category' => $rkind,
+      'unit_group_label' => $is_cruise_st ? 'Cabins' : 'Rooms',
+      'stars' => $rstar,
+      'cost_available' => ($rcs > 0 || $rcd > 0 || $rct > 0),
+      'delta_selling' => null,
+     ];
+    }
+    if (!empty($s_props)) {
+     $stages_out[] = [
+      'stage_key' => $rkey,
+      'lodging_kind' => $rkind,
+      'destination' => $rdest,
+      'nights' => $rnights,
+      'board' => $rboard,
+      'properties' => $s_props,
+     ];
+    }
    }
   }
   return ['status'=>'ok','tour_id'=>$tour_id,'rate_id'=>$rate_id,'currency'=>$cur,'fx_usd_to_target'=>$fx,'nights'=>$nights,'adults'=>$adults,'items'=>$items,'stages'=>$stages_out];
