@@ -43,9 +43,6 @@ final class MAD4B_Package_Ops_Control_V1 {
    },
   ]);
  }
- public static function rest_public_read_permission(WP_REST_Request $q): bool {
-  return strtoupper((string) $q->get_method()) === 'GET';
- }
  public static function register_rest_routes(): void {
   $a = static fn(): bool => current_user_can('manage_options');
   register_rest_route(self::REST_NS, '/ops/status', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::status(),200)]);
@@ -56,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>[self::class,'rest_public_read_permission'],'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -2320,7 +2317,21 @@ final class MAD4B_Package_Ops_Control_V1 {
   $markup = 1.2; // fallback matches 20% dynamic dimension baseline when engine unavailable
   $nights = 1;
   $plan = $tour_id > 0 ? get_post_meta($tour_id, '_mad4b_package_accommodation_source_plan_v1', true) : [];
-  if (is_array($plan) && !empty($plan['stages'][0]['nights'])) $nights = max(1, (int)$plan['stages'][0]['nights']);
+  $rate_stay_stages = [];
+  if (!is_array($plan) || empty($plan['stages'])) {
+   $rs_raw = get_post_meta($rate_id, '_booking_experience_stay_stages_v1', true);
+   if (is_string($rs_raw) && $rs_raw !== '') {
+    $rs_dec = json_decode($rs_raw, true);
+    $rate_stay_stages = is_array($rs_dec) ? $rs_dec : (is_array(maybe_unserialize($rs_raw)) ? maybe_unserialize($rs_raw) : []);
+   } elseif (is_array($rs_raw)) {
+    $rate_stay_stages = $rs_raw;
+   }
+  }
+  if (is_array($plan) && !empty($plan['stages'][0]['nights'])) {
+   $nights = max(1, (int)$plan['stages'][0]['nights']);
+  } elseif (!empty($rate_stay_stages[0]['nights'])) {
+   $nights = max(1, (int)$rate_stay_stages[0]['nights']);
+  }
   $items = [];
   foreach ($ids as $idx => $pid) {
    if (get_post_type($pid) !== 'properties' || get_post_status($pid) !== 'publish') continue;
@@ -2426,6 +2437,53 @@ final class MAD4B_Package_Ops_Control_V1 {
      'board' => $board,
      'properties' => $s_props,
     ];
+   }
+  }
+  if (empty($stages_out) && !empty($rate_stay_stages)) {
+   foreach ($rate_stay_stages as $rst) {
+    if (!is_array($rst)) continue;
+    $rkey = (string)($rst['key'] ?? 'stage');
+    $rlbl = (string)($rst['label'] ?? '');
+    $is_cruise_st = (bool)preg_match('/cruise|dahab|boat|vessel/i', $rkey . ' ' . $rlbl);
+    $rkind = $is_cruise_st ? 'cruise' : 'hotel';
+    $rnights = max(1, (int)($rst['nights'] ?? $nights));
+    $rboard = '';
+    if (preg_match('/\(([A-Z]{2,3})\)/i', $rlbl, $bm)) {
+     $rboard = strtoupper($bm[1]);
+    }
+    $rdest = $is_cruise_st ? 'Nile Cruise' : trim((string)preg_replace('/\s*[·•-].*$/u', '', $rlbl));
+    $rprops = array_values(array_unique(array_filter(array_map('intval', (array)($rst['properties'] ?? [])))));
+    if (empty($rprops)) {
+     $rprops = $is_cruise_st ? ($cruise_ids ?: $ids) : $ids;
+    }
+    $s_props = [];
+    foreach ($rprops as $rpid) {
+     if (get_post_type($rpid) !== 'properties' || get_post_status($rpid) !== 'publish') continue;
+     $rstars = wp_get_object_terms($rpid, 'stars', ['fields'=>'names']);
+     $rstar = (!is_wp_error($rstars) && !empty($rstars)) ? (string)$rstars[0] : '';
+     $rcs = (float)get_post_meta($rpid, 'property_single_cost', true);
+     $rcd = (float)get_post_meta($rpid, 'property_double_cost', true);
+     $rct = (float)get_post_meta($rpid, 'property_triple_cost', true);
+     $s_props[] = [
+      'property_id' => $rpid,
+      'name' => get_the_title($rpid),
+      'category' => $rkind,
+      'unit_group_label' => $is_cruise_st ? 'Cabins' : 'Rooms',
+      'stars' => $rstar,
+      'cost_available' => ($rcs > 0 || $rcd > 0 || $rct > 0),
+      'delta_selling' => null,
+     ];
+    }
+    if (!empty($s_props)) {
+     $stages_out[] = [
+      'stage_key' => $rkey,
+      'lodging_kind' => $rkind,
+      'destination' => $rdest,
+      'nights' => $rnights,
+      'board' => $rboard,
+      'properties' => $s_props,
+     ];
+    }
    }
   }
   return ['status'=>'ok','tour_id'=>$tour_id,'rate_id'=>$rate_id,'currency'=>$cur,'fx_usd_to_target'=>$fx,'nights'=>$nights,'adults'=>$adults,'items'=>$items,'stages'=>$stages_out];
