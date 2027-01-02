@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.101
+ * Version: 0.1.102
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -219,7 +219,6 @@ if (class_exists('MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1', false)
 if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial/mad4b-itinerary-order-orchestrator-v1.php'; if (class_exists('MAD4B_Itinerary_Order_Orchestrator_V1', false)) { MAD4B_Itinerary_Order_Orchestrator_V1::boot(); } }
 if (class_exists('MAD4B_Native_Package_Commercial_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Package_Commercial_Loader_V1::class, 'bootPolicy'],8); }
-// Loads native-pricing-admin modules including mad4b-package-ops-control-v1.php.
 if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) {
     if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php'; }
     if (class_exists('MAD4B_Native_Pricing_Admin_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Pricing_Admin_Loader_V1::class, 'boot'],11); }
