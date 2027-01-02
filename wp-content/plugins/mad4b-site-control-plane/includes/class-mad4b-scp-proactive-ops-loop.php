@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * 7. Meta-observability (Dead-Man's Switch + dynamic Coverage Score & Matrix).
  */
 final class MAD4B_SCP_Proactive_Ops_Loop {
-	public const VERSION             = '2.0.0';
+	public const VERSION             = '3.0.0';
 	public const CRON_HOOK           = 'mad4b_scp_proactive_ops_hourly_v1';
 	public const REST_NS             = 'mad4b-scp/v1';
 	public const SOURCE_KEY          = 'proactive-ops-loop-v1';
@@ -23,6 +23,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 	public const OPT_HOSTINGER_FLEET = 'mad4b_scp_hostinger_fleet_targets_v1';
 	public const OPT_MANIFEST_BASE   = 'mad4b_scp_plugin_manifest_baseline_v1';
 	public const OPT_TIER1_OPT_IN    = 'mad4b_scp_tier1_opt_in_v1';
+	public const OPT_DIGEST          = 'mad4b_scp_routed_alerts_digest_v1';
 	public const MAX_QUEUE           = 100;
 
 	public static function register(): void {
@@ -76,6 +77,10 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 			array( 'id' => 'hostinger_fleet', 'scope' => 'fleet', 'tier' => '0_dry_run', 'covers' => array( 'hostinger-fleet' ), 'callback' => array( __CLASS__, 'check_hostinger_fleet_probes' ) ),
 			array( 'id' => 'synthetic_funnel', 'scope' => 'commerce', 'tier' => '2_cas_approval', 'covers' => array( 'mad4b-commerce', 'tour', 'cruise_tour', 'funnel' ), 'callback' => array( __CLASS__, 'check_synthetic_funnel' ) ),
 			array( 'id' => 'plugin_manifest_drift', 'scope' => 'fleet', 'tier' => '0_dry_run', 'covers' => array( 'mad4b-site-control-plane', 'manifest-drift' ), 'callback' => array( __CLASS__, 'check_plugin_manifest_drift' ) ),
+			array( 'id' => 'backup_clutter', 'scope' => 'hygiene', 'tier' => '0_dry_run', 'covers' => array( 'backup-clutter' ), 'callback' => array( __CLASS__, 'check_backup_clutter' ) ),
+			array( 'id' => 'fx_rates_freshness', 'scope' => 'data', 'tier' => '1_safe_self_heal', 'covers' => array( 'currency-data' ), 'callback' => array( __CLASS__, 'check_fx_rates_freshness' ) ),
+			array( 'id' => 'redis_flush_telemetry', 'scope' => 'infra', 'tier' => '0_dry_run', 'covers' => array( 'redis-telemetry' ), 'callback' => array( __CLASS__, 'check_redis_flush_telemetry' ) ),
+			array( 'id' => 'mu_guards_integrity', 'scope' => 'hygiene', 'tier' => '0_dry_run', 'covers' => array( 'mu-plugins', 'form6-css' ), 'callback' => array( __CLASS__, 'check_mu_guards_integrity' ) ),
 		);
 		$filtered = apply_filters( 'mad4b_scp_proactive_checks', $defaults );
 		return is_array( $filtered ) ? array_values( array_filter( $filtered, static fn( $c ): bool => is_array( $c ) && ! empty( $c['id'] ) && is_callable( $c['callback'] ?? null ) ) ) : $defaults;
@@ -117,7 +122,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 	public static function get_channel_config(): array {
 		$cfg = get_option( self::OPT_CHANNEL, array() );
 		return array_merge( array(
-			'enabled' => false, 'email' => '', 'webhook_url' => '',
+			'enabled' => false, 'mode' => 'control_plane_digest', 'digest_enabled' => true, 'email' => '', 'webhook_url' => '',
 			'maintenance_until' => 0, 'last_sent' => array(),
 			'routing' => array( 'critical' => 0, 'high' => 3600, 'medium' => 86400, 'low' => 86400, 'info' => 86400 ),
 		), is_array( $cfg ) ? $cfg : array() );
@@ -160,6 +165,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 			? MAD4B_CP_Notifications::ingest_batch( array( 'source' => self::SOURCE_KEY, 'sites_evaluated' => array( $site ), 'notifications' => $alerts ) )
 			: null;
 		$queue_count = self::update_dry_run_queue( $alerts, $now );
+		$tier1_exec  = self::run_tier1_safe_self_heals( $alerts, $now );
 		$outbound    = self::maybe_dispatch_outbound( $alerts, $now_ts );
 
 		$report = array(
@@ -176,6 +182,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 			'checks' => $checks,
 			'ingest_result' => is_array( $ingest_result ) ? array_intersect_key( $ingest_result, array_flip( array( 'discovered', 'reopened', 'updated', 'resolved' ) ) ) : null,
 			'queue_count' => $queue_count,
+			'tier1_actions' => $tier1_exec,
 			'outbound' => $outbound,
 		);
 		update_option( self::OPT_STATUS, $report, false );
@@ -197,23 +204,46 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 
 	private static function compute_coverage_matrix( array $registry, array $checks ): array {
 		$covered_tags = array();
+		$ext_count = 0;
 		foreach ( $registry as $entry ) {
+			if ( ( $entry['provider_type'] ?? '' ) === 'external' ) $ext_count++;
 			foreach ( (array) ( $entry['covers'] ?? array() ) as $tag ) $covered_tags[ (string) $tag ] = true;
 		}
-		$expected = array( 'mad4b-site-control-plane', 'mad4b-commerce', 'mad4b-platform', 'shell-mcp', 'hostinger-fleet' );
-		foreach ( (array) ( $checks['extras_policy']['modes_seen'] ?? array() ) as $mode ) {
-			if ( ! in_array( (string) $mode, $expected, true ) ) $expected[] = (string) $mode;
+		$active_plugins = (array) get_option( 'active_plugins', array() );
+		$mad4b_slugs = array();
+		foreach ( $active_plugins as $pf ) {
+			if ( strpos( (string) $pf, 'mad4b-' ) === 0 ) {
+				$mad4b_slugs[] = explode( '/', (string) $pf )[0];
+			}
 		}
+		sort( $mad4b_slugs );
+		$p_cov = array(); $p_unc = array();
+		foreach ( $mad4b_slugs as $slug ) {
+			if ( isset( $covered_tags[ $slug ] ) ) $p_cov[] = $slug;
+			else $p_unc[] = $slug;
+		}
+		$expected = array_values( array_unique( array_merge(
+			$mad4b_slugs,
+			array( 'shell-mcp', 'hostinger-fleet', 'backup-clutter', 'currency-data', 'redis-telemetry', 'mu-plugins' ),
+			array_map( 'strval', (array) ( $checks['extras_policy']['modes_seen'] ?? array() ) )
+		) ) );
 		$covered = array(); $uncovered = array();
 		foreach ( $expected as $item ) {
 			if ( isset( $covered_tags[ $item ] ) ) $covered[] = $item;
 			else $uncovered[] = $item;
 		}
 		$total = count( $expected );
+		$ptot = count( $mad4b_slugs );
 		return array(
-			'score_pct' => $total > 0 ? (int) round( ( count( $covered ) / $total ) * 100 ) : 100,
+			'score_pct' => $total > 0 ? (int) round( ( count( $covered ) / $total ) * 100 ) : 0,
 			'covered_count' => count( $covered ),
 			'total_tracked' => $total,
+			'active_plugins_total' => $ptot,
+			'active_plugins_covered_count' => count( $p_cov ),
+			'active_plugins_coverage_pct' => $ptot > 0 ? round( ( count( $p_cov ) / $ptot ) * 100, 1 ) : 0.0,
+			'active_plugins_covered' => $p_cov,
+			'active_plugins_uncovered' => $p_unc,
+			'external_providers_count' => $ext_count,
 			'covered' => $covered,
 			'uncovered' => $uncovered,
 		);
@@ -355,6 +385,86 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 		return array( 'ok' => ! $drifted, 'manifest_sha256' => $sha, 'baseline_sha256' => $baseline['manifest_sha256'], 'plugin_count' => count( $manifest ) );
 	}
 
+	private static function check_backup_clutter( string $site, string $domain, array &$alerts ): array {
+		$found = array();
+		$roots = array_merge( array( WPMU_PLUGIN_DIR ), (array) glob( WP_PLUGIN_DIR . '/mad4b-*', GLOB_ONLYDIR ) );
+		foreach ( $roots as $root ) {
+			if ( ! is_dir( $root ) ) continue;
+			$it = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ) );
+			$it->setMaxDepth( 3 );
+			foreach ( $it as $fi ) {
+				if ( $fi->isFile() && strpos( $fi->getFilename(), '.bak' ) !== false ) {
+					$found[] = str_replace( WP_CONTENT_DIR . '/', '', $fi->getPathname() );
+				}
+			}
+		}
+		if ( ! empty( $found ) ) {
+			$alerts[] = self::make_alert( $site, $domain, 'backup_clutter_detected', 'low', count( $found ) . ' .bak* clutter files in mu-plugins/plugins', array_slice( $found, 0, 10 ), 'Archive or remove stale .bak* copies after Git verification.', '0_dry_run' );
+		}
+		return array( 'ok' => empty( $found ), 'count' => count( $found ), 'samples' => array_slice( $found, 0, 10 ) );
+	}
+
+	private static function check_fx_rates_freshness( string $site, string $domain, array &$alerts ): array {
+		$path = WPMU_PLUGIN_DIR . '/currency-data/public-rates.json';
+		if ( ! is_file( $path ) ) {
+			$alerts[] = self::make_alert( $site, $domain, 'fx_rates_missing', 'high', 'currency-data/public-rates.json missing', array( $path ), 'Regenerate FX snapshot.', '1_safe_self_heal' );
+			return array( 'ok' => false, 'reason' => 'missing' );
+		}
+		$age_h = round( ( time() - (int) filemtime( $path ) ) / 3600, 1 );
+		$json = json_decode( (string) file_get_contents( $path ), true );
+		$valid = is_array( $json ) && ! empty( $json['base'] ) && ! empty( $json['dates'] );
+		$stale = ( $age_h > 48.0 );
+		if ( ! $valid || $stale ) {
+			$alerts[] = self::make_alert( $site, $domain, 'fx_rates_stale', 'medium', 'FX public-rates.json invalid or stale (' . $age_h . 'h)', array( 'age_hours=' . $age_h, 'valid=' . ( $valid ? '1' : '0' ) ), 'Refresh currency-data/public-rates.json.', '1_safe_self_heal' );
+		}
+		return array( 'ok' => $valid && ! $stale, 'age_hours' => $age_h, 'base' => $json['base'] ?? null, 'currency_count' => is_array( $json['dates'] ?? null ) ? count( $json['dates'] ) : 0 );
+	}
+
+	private static function check_redis_flush_telemetry( string $site, string $domain, array &$alerts ): array {
+		$cands = array( WPMU_PLUGIN_DIR . '/.mad4b-host-telemetry/redis-flush-status-v2.json', WP_CONTENT_DIR . '/.mad4b-host-telemetry/redis-flush-status-v2.json' );
+		$path = '';
+		foreach ( $cands as $c ) { if ( is_file( $c ) ) { $path = $c; break; } }
+		if ( $path === '' ) return array( 'ok' => true, 'state' => 'telemetry_file_absent' );
+		$j = json_decode( (string) file_get_contents( $path ), true );
+		if ( ! is_array( $j ) ) return array( 'ok' => false, 'reason' => 'invalid_json' );
+		$status = strtoupper( (string) ( $j['status'] ?? 'OK' ) );
+		$is_alert = ( $status !== 'OK' );
+		if ( $is_alert ) {
+			$alerts[] = self::make_alert( $site, $domain, 'redis_flush_provenance_drift_alert', 'high', 'Redis telemetry ' . $status . ': ' . ( $j['classification'] ?? 'unknown' ) . ' (flushdb=' . (int) ( $j['flushdb_calls'] ?? 0 ) . ')', array( 'observed=' . ( $j['observed_utc'] ?? '' ), 'caller=' . ( $j['last_caller'] ?? 'unknown' ) ), 'Trace caller issuing flushdb_calls and clear drift status.', '0_dry_run' );
+		}
+		return array( 'ok' => ! $is_alert, 'status' => $status, 'classification' => $j['classification'] ?? null, 'flushdb_calls' => (int) ( $j['flushdb_calls'] ?? 0 ), 'observed_utc' => $j['observed_utc'] ?? null );
+	}
+
+	private static function check_mu_guards_integrity( string $site, string $domain, array &$alerts ): array {
+		$req = array( '000-mad4b-frontend-admin-plugin-defer.php', '001-mad4b-adaptive-perf-tuner.php', '002-mad4b-context-hydration.php', '003-mad4b-origin-url-sanitizer.php', '004-mad4b-css-layout-perf.php', '005-mad4b-a11y-guard.php', '006-mad4b-media-payload-guard.php', '007-mad4b-psi-hygiene-guard.php', '008-mad4b-adaptive-js-dom-guard.php', '009-mad4b-continent-slug-redirects.php', 'mad4b-single-tour-government-order.php', '431-mad4b-remote-operations-admin.php', 'mad4b-extra-form6/style.css' );
+		$missing = array();
+		foreach ( $req as $rf ) {
+			$ap = WPMU_PLUGIN_DIR . '/' . $rf;
+			if ( ! is_file( $ap ) || filesize( $ap ) === 0 ) $missing[] = $rf;
+		}
+		$probe = wp_remote_head( home_url( '/destinations/africa/' ), array( 'timeout' => 4, 'redirection' => 0, 'sslverify' => false ) );
+		$http = is_wp_error( $probe ) ? 0 : (int) wp_remote_retrieve_response_code( $probe );
+		$red_ok = ( $http === 0 || $http < 500 );
+		if ( ! empty( $missing ) ) $alerts[] = self::make_alert( $site, $domain, 'mu_guards_missing', 'high', 'Required MU-plugin guard files missing/empty', $missing, 'Restore missing MU-plugin files from Git baseline.', '2_cas_approval' );
+		if ( ! $red_ok ) $alerts[] = self::make_alert( $site, $domain, 'continent_redirect_http_error', 'high', 'Continent redirect probe returned HTTP ' . $http, array( '/destinations/africa/ -> ' . $http ), 'Inspect 009-mad4b-continent-slug-redirects.php.', '0_dry_run' );
+		return array( 'ok' => empty( $missing ) && $red_ok, 'checked' => count( $req ), 'missing' => $missing, 'redirect_probe_http' => $http );
+	}
+
+	private static function run_tier1_safe_self_heals( array $alerts, string $now ): array {
+		$actions = array();
+		$opt_in = (array) get_option( self::OPT_TIER1_OPT_IN, array() );
+		foreach ( $alerts as $a ) {
+			$code = (string) ( $a['code'] ?? '' );
+			if ( ( $a['remediation_tier'] ?? '' ) !== '1_safe_self_heal' ) continue;
+			if ( empty( $opt_in[ $code ] ) ) continue;
+			if ( $code === 'proactive_loop_dead_man_switch' ) {
+				self::schedule_if_missing();
+				$actions[] = array( 'code' => $code, 'action' => 'rescheduled_hourly_cron', 'at' => $now );
+			}
+		}
+		return $actions;
+	}
+
 	private static function update_dry_run_queue( array $alerts, string $now ): int {
 		$queue = get_option( self::OPT_QUEUE, array() );
 		if ( ! is_array( $queue ) ) $queue = array();
@@ -397,6 +507,13 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 			if ( isset( $last[ $fp ] ) && ( $now - (int) $last[ $fp ] ) < $win ) continue;
 			if ( ! empty( $cfg['email'] ) && function_exists( 'wp_mail' ) ) wp_mail( (string) $cfg['email'], '[MAD4B SCP][' . strtoupper( $sev ) . '] ' . (string) $a['title'], (string) wp_json_encode( $a, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 			if ( ! empty( $cfg['webhook_url'] ) && function_exists( 'wp_remote_post' ) ) wp_remote_post( (string) $cfg['webhook_url'], array( 'timeout' => 5, 'headers' => array( 'Content-Type' => 'application/json' ), 'body' => (string) wp_json_encode( $a ) ) );
+			if ( ! empty( $cfg['digest_enabled'] ) ) {
+				$dg = get_option( self::OPT_DIGEST, array() );
+				if ( ! is_array( $dg ) ) $dg = array();
+				$dg[ $fp ] = array( 'routed_at' => gmdate( 'c', $now ), 'severity' => $sev, 'code' => $a['code'] ?? '', 'title' => $a['title'] ?? '', 'site' => $a['site'] ?? '' );
+				if ( count( $dg ) > self::MAX_QUEUE ) $dg = array_slice( $dg, -self::MAX_QUEUE, null, true );
+				update_option( self::OPT_DIGEST, $dg, false );
+			}
 			$last[ $fp ] = $now; $sent++;
 		}
 		$cfg['last_sent'] = $last;
