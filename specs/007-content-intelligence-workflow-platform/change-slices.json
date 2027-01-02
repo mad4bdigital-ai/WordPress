@@ -15691,8 +15691,8 @@
     },
     {
       "id": "feature007-g2-g7-delivery-evidence",
-      "semantic_unit": "Feature 007 G2\u2013G7 delivery evidence manifests and exact CI ownership.",
-      "revert_boundary": "Revert only the G2\u2013G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
+      "semantic_unit": "Feature 007 G2–G7 delivery evidence manifests and exact CI ownership.",
+      "revert_boundary": "Revert only the G2–G7 delivery manifest packet together; preserve immutable historical fingerprints and all source/owner authorization boundaries.",
       "certification": "exact_head",
       "authorizing": false,
       "production_authorized": false,
@@ -16009,6 +16009,26 @@
         "wp-content/plugins/mad4b-commerce/modules/presentation/unit-preference.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.js",
         "wp-content/plugins/mad4b-commerce/modules/presentation/vessel-preferences.php"
+      ]
+    },
+    {
+      "id": "pr1358-brand-portability-and-ci-closure",
+      "semantic_unit": "PR #1358 brand portability, runtime owner consolidation, and CI-only contract verification",
+      "revert_boundary": "Revert PR #1358 closure commit together with its CI-only review registries",
+      "path_globs": [
+        "tests/packaged-native-owners.php",
+        "tests/verify-package-owners.py",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-extras-policy-profiles-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-support/company-email-brand.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/native-support/home-hero.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/native-support/page-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-integrity-engine.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-orchestrator.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-providers.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-invariants-guard.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py",
+        "tests/native-dependency-review-pr1358-hermetic.php"
       ]
     }
   ],
