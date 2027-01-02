@@ -178,7 +178,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.101';
+ public const VERSION='0.1.116';
  public static function installed():bool {return true;}
 }
 
@@ -242,6 +242,11 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
 
+
+/* MAD4B_PACKAGE_OPS_CONTROL_V1 */
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php')) {
+    require_once __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php';
+}
 
 /* MAD4B_ITINERARY_STAGE_PROMOTER_V1 */
 if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php')) {
