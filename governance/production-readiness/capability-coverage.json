@@ -45236,6 +45236,50 @@
       "coverage_reuse_rationale": "Exact-blob CI-only successor review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.249) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
       "review_rationale": "CI-only successor review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.249) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
       "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "120949e25c0acb340bd16be1bd619c42c09b7328",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only peeled-layer review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.248) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only peeled-layer review (peel_unit_media_parity_and_admin_bar_bootstrap-0.4.248) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "5939d7fbec4bee5d51a789c01c92f47cc8f6ec8a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only peeled-layer review (peel_agentic_alerts_bootstrap-0.4.216) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only peeled-layer review (peel_agentic_alerts_bootstrap-0.4.216) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359; production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
     }
   ],
   "code_change_rules": {
