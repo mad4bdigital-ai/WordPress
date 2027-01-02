@@ -811,16 +811,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             }
             if ($pkg_slug === '') { continue; }
             $rk = (int) ($tier_ranks[$pkg_slug] ?? 99);
-            $rp_raw = get_post_meta($rid, 'related_properties_id', true);
-            $rp_ids = [];
-            if (is_array($rp_raw)) {
-                $rp_ids = array_values(array_unique(array_filter(array_map('intval', $rp_raw), static fn($v) => $v > 0)));
-            } elseif (is_numeric($rp_raw) && (int) $rp_raw > 0) {
-                $rp_ids = [(int) $rp_raw];
-            }
-            sort($rp_ids, SORT_NUMERIC);
-            $props_sig = !empty($rp_ids) ? implode(',', $rp_ids) : ('has:' . $r['has_props']);
-            $gkey = $r['tour_id'] . '|' . $season_key . '|' . $r['prog_id'] . '|' . $r['sgl'] . '|' . $r['dbl'] . '|' . $r['trp'] . '|' . $props_sig;
+            $gkey = $r['tour_id'] . '|' . $season_key . '|' . $r['prog_id'] . '|' . $r['sgl'] . '|' . $r['dbl'] . '|' . $r['trp'] . '|' . $r['has_props'];
             $tie_groups[$gkey][] = ['id' => $rid, 'tour_id' => (int) $r['tour_id'], 'pkg' => $pkg_slug, 'rank' => $rk];
         }
         $suppressed_higher_tier_ids = [];

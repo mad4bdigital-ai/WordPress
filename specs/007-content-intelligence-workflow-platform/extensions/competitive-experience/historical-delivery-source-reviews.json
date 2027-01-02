@@ -2531,6 +2531,22 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only source review binding for class-mad4b-scp-automation-slo.php on PR #1359; does not alter immutable historical delivery records or authorize production."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "984bf3c95886c429664f11a24406ea2c2384de19",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only runtime build release marker alignment to 0.4.259 on PR #1359."
     }
   ]
 }
