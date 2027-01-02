@@ -108,6 +108,17 @@ final class MAD4B_Itinerary_Stage_Promoter_V1 {
             $tier = (int)get_post_meta($rid, 'related_package_term_id', true);
             $cruise_ids = array_values(array_unique(array_filter(array_map('intval', (array)get_post_meta($rid, '_mad4b_cruise_stage_property_ids_v1', true)))));
             $rel_props = array_values(array_unique(array_filter(array_map('intval', (array)get_post_meta($rid, 'related_properties_id', true)))));
+            $existing_stages_raw = get_post_meta($rid, '_booking_experience_stay_stages_v1', true);
+            $existing_stages = is_array($existing_stages_raw) ? $existing_stages_raw : [];
+            $existing_by_key = [];
+            $existing_by_offset = [];
+            foreach ($existing_stages as $es) {
+                if (!is_array($es)) { continue; }
+                $ek = (string)($es['key'] ?? '');
+                if ($ek !== '') { $existing_by_key[$ek] = $es; }
+                $eo = (int)($es['day_offset'] ?? -1);
+                if ($eo >= 0) { $existing_by_offset[$eo] = $es; }
+            }
             $built = [];
             $rate_blockers = [];
 
@@ -128,7 +139,17 @@ final class MAD4B_Itinerary_Stage_Promoter_V1 {
                     if ($tid > 0 && get_post_type($tid) === 'transportations' && get_post_status($tid) === 'publish') {
                         $transports = [$tid];
                     } else {
-                        $rate_blockers[] = "missing_transport_id:$skey";
+                        $es = $existing_by_key[$skey] ?? ($existing_by_offset[$offset] ?? null);
+                        if (is_array($es) && !empty($es['transport_ids'])) {
+                            foreach (array_unique(array_filter(array_map('intval', (array)$es['transport_ids']))) as $etid) {
+                                if ($etid > 0 && get_post_type($etid) === 'transportations' && get_post_status($etid) === 'publish') {
+                                    $transports[] = $etid;
+                                }
+                            }
+                        }
+                        if (!$transports) {
+                            $rate_blockers[] = "missing_transport_id:$skey";
+                        }
                     }
                 } elseif ($kind === 'cruise') {
                     $props = $cruise_ids;
@@ -143,6 +164,15 @@ final class MAD4B_Itinerary_Stage_Promoter_V1 {
                         $props = array_values(array_filter(array_map('intval', (array)$ps['hotel_alternatives_or_by_tier'][$tier])));
                     } elseif (!empty($rel_props) && !empty($ps['candidate_property_ids_confirmed'])) {
                         $props = $rel_props;
+                    } else {
+                        $es = $existing_by_key[$skey] ?? ($existing_by_offset[$offset] ?? null);
+                        if (is_array($es) && !empty($es['properties'])) {
+                            foreach (array_unique(array_filter(array_map('intval', (array)$es['properties']))) as $epid) {
+                                if ($epid > 0 && get_post_type($epid) === 'properties' && get_post_status($epid) === 'publish') {
+                                    $props[] = $epid;
+                                }
+                            }
+                        }
                     }
                     if (!$props) {
                         $rate_blockers[] = "missing_hotel_candidates:$skey";
