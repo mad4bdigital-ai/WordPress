@@ -360,7 +360,9 @@ class MAD4B_SCP_Dynamic_Integrity_Engine_V1 {
         $counts['a11y_contrast_guard_missing'] = 0;
         $a11y_found = false;
         foreach (array_merge(
+            glob(WP_CONTENT_DIR . '/mu-plugins/*a11y*guard*.php') ?: [],
             glob(WP_CONTENT_DIR . '/mu-plugins/*a11y*contrast*.php') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/includes/mu-compat/*a11y*guard*.php') ?: [],
             glob(WP_CONTENT_DIR . '/plugins/mad4b-*/**/*a11y*contrast*.php') ?: [],
             glob(WP_CONTENT_DIR . '/plugins/mad4b-*/modules/*/*a11y*.php') ?: [],
             glob(WP_CONTENT_DIR . '/plugins/mad4b-*/legacy-mu-tree/*/*a11y*.php') ?: []
