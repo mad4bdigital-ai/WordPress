@@ -12,9 +12,30 @@ foreach ($slugs as $slug => $suffix) {
     $active = in_array($slug . '/' . $slug . '.php', get_option('active_plugins'), true);
     $owner = 'mad4b_boot_native_modules_' . $suffix;
     $check(function_exists($owner) === $active, "Incorrect ownership: $slug");
+    if ($suffix === 'commerce') {
+        $check(function_exists('mad4b_boot_explicit_modules_mad4b_commerce') === $active, 'Incorrect Commerce shim ownership');
+        if ($active) {
+            $shims = $GLOBALS['mad4b_explicit_module_registry'][$slug] ?? [];
+            $check(count($shims) > 0, 'Commerce shim registry did not run');
+            foreach ($shims as $shim) {
+                $check(in_array(realpath($root . '/' . $shim), $loaded, true), "Shim not executed: $shim");
+            }
+            echo "PASS Commerce shims (" . count($shims) . " modules)\n";
+        }
+    }
     if (!$active) continue;
     $files = $GLOBALS['mad4b_native_module_registry'][$slug] ?? [];
-    $check(count($files) > 0, "Empty registry: $slug");
+    // Protect the verified clean-site baseline even if the loader drops a row silently.
+    $minimum = ['platform'=>190, 'commerce'=>23, 'scp'=>function_exists('mad4b_boot_native_modules_commerce') ? 8 : 9];
+    $check(count(array_unique($files)) >= $minimum[$suffix], "Unexpected module loss: $slug");
+    $source = file_get_contents($root . '/includes/class-mad4b-native-migrated-mu-loader.php');
+    $check(preg_match('/\\$modules\\s*=\\s*\\[(.*?)\\];/s', $source, $block), "Missing module declarations: $slug");
+    preg_match_all('~[\'"]([^\'"]+\\.php)[\'"]~', $block[1], $declared);
+    $shadowed = $GLOBALS['mad4b_native_module_shadowed'] ?? [];
+    foreach (array_diff($declared[1], $files) as $skipped) {
+        $tenant = $suffix === 'scp' && ($GLOBALS['mad4b_native_module_status'][$slug][$skipped] ?? '') === 'tenant_only';
+        $check($tenant || in_array("$slug/$skipped", $shadowed, true), "Unexplained skip: $slug/$skipped");
+    }
     foreach ($files as $file) {
         $check(in_array(realpath($root . '/' . $file), $loaded, true), "Not executed: $slug/$file");
     }
