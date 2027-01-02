@@ -280,45 +280,56 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 		$before = count( $queue );
 		$added = array();
 		$skipped = 0;
+		$auto_closed = 0;
+		$active_keys = array();
 		$now = gmdate( 'c' );
 
-		$enqueue = static function ( string $post_type, int $post_id, string $reason, string $query, array $extra = array() ) use ( &$queue, &$added, &$skipped, $now ): void {
+		$enqueue = static function ( string $post_type, int $post_id, string $reason, string $query, array $extra = array() ) use ( &$queue, &$added, &$skipped, &$active_keys, $now ): void {
 			if ( $post_id <= 0 ) { return; }
 			$key = $post_type . ':' . $post_id . ':' . $reason;
+			$active_keys[ $key ] = true;
+			$hash = hash( 'sha256', $key . '|' . $query );
 			if ( isset( $queue[ $key ] ) ) {
-				$skipped++;
+				if ( ( $queue[ $key ]['status'] ?? '' ) === 'auto_closed' ) {
+					$queue[ $key ]['status'] = 'pending_web_research';
+					$queue[ $key ]['reopened_at'] = $now;
+					$queue[ $key ]['content_hash'] = $hash;
+					$added[ $reason ] = ( $added[ $reason ] ?? 0 ) + 1;
+				} else {
+					if ( empty( $queue[ $key ]['content_hash'] ) ) { $queue[ $key ]['content_hash'] = $hash; }
+					$skipped++;
+				}
 				return;
 			}
-			$item = array_merge( array(
+			$queue[ $key ] = array_merge( array(
 				'post_type' => $post_type,
 				'post_id' => $post_id,
 				'title' => html_entity_decode( (string) get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ),
 				'reason' => $reason,
 				'status' => 'pending_web_research',
 				'source' => 'mad4b-scp-tour-stay-orchestrator',
+				'content_hash' => $hash,
 				'query' => $query,
 				'queued_at' => $now,
 			), $extra );
-			$queue[ $key ] = $item;
 			$added[ $reason ] = ( $added[ $reason ] ?? 0 ) + 1;
 		};
 
-		// 1. All EN published Nile Cruises missing package_levels (dynamic live query)
+		// 1. Dynamic slug-based query for EN published Nile Cruises missing package_levels
 		$cruise_ids = $wpdb->get_col( "
 			SELECT DISTINCT p.ID FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->prefix}icl_translations t
 				ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
 			INNER JOIN {$wpdb->term_relationships} tr_type ON tr_type.object_id = p.ID
 			INNER JOIN {$wpdb->term_taxonomy} tt_type
-				ON tt_type.term_taxonomy_id = tr_type.term_taxonomy_id
-				AND tt_type.taxonomy = 'property-types'
-				AND tt_type.term_id IN (2150)
+				ON tt_type.term_taxonomy_id = tr_type.term_taxonomy_id AND tt_type.taxonomy = 'property-types'
+			INNER JOIN {$wpdb->terms} trm ON trm.term_id = tt_type.term_id
+				AND trm.slug IN ('nile-cruise', 'cruise')
 			WHERE p.post_type = 'properties' AND p.post_status = 'publish'
 				AND NOT EXISTS (
 					SELECT 1 FROM {$wpdb->term_relationships} tr_pkg
 					INNER JOIN {$wpdb->term_taxonomy} tt_pkg
-						ON tt_pkg.term_taxonomy_id = tr_pkg.term_taxonomy_id
-						AND tt_pkg.taxonomy = 'package_levels'
+						ON tt_pkg.term_taxonomy_id = tr_pkg.term_taxonomy_id AND tt_pkg.taxonomy = 'package_levels'
 					WHERE tr_pkg.object_id = p.ID
 				)
 			ORDER BY p.ID ASC
@@ -329,7 +340,26 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			$enqueue( 'properties', $cid, 'cruise_missing_package_levels', trim( $title . ' Nile Cruise star rating category luxury standard' ) );
 		}
 
-		// 2. Pull live integrity scan issues (cabin units, price ties, transport preflight)
+		// 2. Dynamic full-set query for published transportations missing core taxonomy bindings (no 20-item cap)
+		$tr_ids = $wpdb->get_col( "
+			SELECT p.ID FROM {$wpdb->posts} p
+			INNER JOIN {$wpdb->prefix}icl_translations t
+				ON t.element_id = p.ID AND t.element_type = 'post_transportations' AND t.language_code = 'en'
+			WHERE p.post_type = 'transportations' AND p.post_status = 'publish'
+				AND (
+					NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr1 INNER JOIN {$wpdb->term_taxonomy} tt1 ON tt1.term_taxonomy_id = tr1.term_taxonomy_id AND tt1.taxonomy = 'vehicle_types' WHERE tr1.object_id = p.ID )
+					OR NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr2 INNER JOIN {$wpdb->term_taxonomy} tt2 ON tt2.term_taxonomy_id = tr2.term_taxonomy_id AND tt2.taxonomy = 'package_levels' WHERE tr2.object_id = p.ID )
+					OR NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr3 INNER JOIN {$wpdb->term_taxonomy} tt3 ON tt3.term_taxonomy_id = tr3.term_taxonomy_id AND tt3.taxonomy = 'destinations' WHERE tr3.object_id = p.ID )
+				)
+			ORDER BY p.ID ASC
+		" );
+		foreach ( (array) $tr_ids as $trid ) {
+			$trid = (int) $trid;
+			$title = html_entity_decode( (string) get_the_title( $trid ), ENT_QUOTES, 'UTF-8' );
+			$enqueue( 'transportations', $trid, 'transport_preflight_incomplete', trim( $title . ' passenger seat capacity luggage limit Egypt transfer' ) );
+		}
+
+		// 3. Pull live integrity scan issues (cabin units + price ties)
 		$wpml = self::check_wpml_integrity();
 		foreach ( (array) ( $wpml['scan']['issues'] ?? array() ) as $iss ) {
 			$code = (string) ( $iss['code'] ?? '' );
@@ -347,22 +377,28 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 					$t_title = $tid ? html_entity_decode( (string) get_the_title( $tid ), ENT_QUOTES, 'UTF-8' ) : '';
 					$enqueue( 'tour-rates', $rid, 'package_tier_price_tie_needs_diff', trim( $t_title . ' hotel tier difference Silver Gold Diamond Egypt' ), array( 'related_tour_id' => $tid ) );
 				}
-			} elseif ( $code === 'integrity_transport_preflight_incomplete' ) {
-				foreach ( $ids as $trid ) {
-					$trid = (int) $trid;
-					$title = html_entity_decode( (string) get_the_title( $trid ), ENT_QUOTES, 'UTF-8' );
-					$enqueue( 'transportations', $trid, 'transport_preflight_incomplete', trim( $title . ' passenger seat capacity luggage limit Egypt transfer' ) );
-				}
 			}
 		}
 
-		// 3. Structural / transport blockers on active tours (e.g., 60617, 60621, 80962, 60623)
-		foreach ( array( 60617, 60621, 80962, 60623 ) as $tid ) {
-			if ( get_post_status( $tid ) !== 'publish' ) { continue; }
+		// 4. Dynamic scan across published EN tours-and-activities that have published tour-rates (zero hardcoded IDs, fast)
+		$en_tours = $wpdb->get_col( "
+			SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+			INNER JOIN {$wpdb->prefix}icl_translations t
+				ON t.element_id = p.ID AND t.element_type = 'post_tours-and-activities' AND t.language_code = 'en'
+			INNER JOIN {$wpdb->postmeta} pm_rel
+				ON pm_rel.meta_key = 'related_tour_id' AND pm_rel.meta_value = CAST(p.ID AS CHAR)
+			INNER JOIN {$wpdb->posts} rp
+				ON rp.ID = pm_rel.post_id AND rp.post_type = 'tour-rates' AND rp.post_status = 'publish'
+			WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish'
+			ORDER BY p.ID ASC
+		" );
+		foreach ( (array) $en_tours as $tid ) {
+			$tid = (int) $tid;
 			$prev = self::promote_tour_stages( $tid, 'dry-run', false );
 			$title = html_entity_decode( (string) get_the_title( $tid ), ENT_QUOTES, 'UTF-8' );
 			if ( is_wp_error( $prev ) ) {
 				$code = $prev->get_error_code();
+				if ( $code === 'less_than_two_stages' || $code === 'no_overnight_items' ) { continue; }
 				$enqueue( 'tours-and-activities', $tid, 'tour_stay_blocker_' . $code, trim( $title . ' itinerary overnight hotels destination schedule' ), array( 'blocker_code' => $code ) );
 			} elseif ( ! empty( $prev['blockers'] ) ) {
 				$flat = array();
@@ -373,8 +409,21 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			}
 		}
 
+		// 5. Auto-close orchestrator-owned pending tasks whose condition is no longer active
+		foreach ( $queue as $key => &$item ) {
+			if ( ! is_array( $item ) ) { continue; }
+			if ( ( $item['source'] ?? '' ) === 'mad4b-scp-tour-stay-orchestrator'
+				&& ( $item['status'] ?? '' ) === 'pending_web_research'
+				&& ! isset( $active_keys[ $key ] ) ) {
+				$item['status'] = 'auto_closed';
+				$item['closed_at'] = $now;
+				$auto_closed++;
+			}
+		}
+		unset( $item );
+
 		$added_total = array_sum( $added );
-		if ( $apply && $added_total > 0 ) {
+		if ( $apply && ( $added_total > 0 || $auto_closed > 0 ) ) {
 			update_option( $opt_name, $queue, false );
 		}
 		return array(
@@ -385,6 +434,7 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			'added_total' => $added_total,
 			'added_by_reason' => $added,
 			'skipped_existing' => $skipped,
+			'auto_closed' => $auto_closed,
 			'count_after' => $apply ? count( $queue ) : $before,
 		);
 	}
@@ -404,7 +454,8 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			}
 		}
 		$ok = ! empty( $wpml['ok'] ) && ! empty( $comm['ok'] ) && ( (int) ( $rels['summary']['needs_attention'] ?? 0 ) === 0 );
-		return array( 'contract' => self::CONTRACT, 'executed_at' => gmdate( 'c' ), 'auto_heal' => $auto_heal, 'overall_ok' => $ok, 'wpml_integrity' => $wpml, 'commercial' => $comm, 'property_drift' => $rels, 'discovery' => $disc, 'auto_promoted' => $promoted );
+		$research_sync = self::sync_research_trigger_queue( $auto_heal );
+		return array( 'contract' => self::CONTRACT, 'executed_at' => gmdate( 'c' ), 'auto_heal' => $auto_heal, 'overall_ok' => $ok, 'wpml_integrity' => $wpml, 'commercial' => $comm, 'property_drift' => $rels, 'discovery' => $disc, 'auto_promoted' => $promoted, 'research_queue_sync' => $research_sync );
 	}
 }
 

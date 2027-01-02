@@ -178,7 +178,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.107';
+ public const VERSION='0.1.101';
  public static function installed():bool {return true;}
 }
 
