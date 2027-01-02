@@ -720,7 +720,17 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
   };
  }
  function renderTransports(state,snapshot){
-  const options=selectedTransportOptions(snapshot).map(o=>({...o,...transportAllocationInfo(o.group,state)}));
+  const seenIds=new Set();
+  const rawOptions=selectedTransportOptions(snapshot);
+  const options=[];
+  for(const o of rawOptions){
+   const key=`${o.id}:${o.group}`;
+   if(seenIds.has(key))continue;
+   seenIds.add(key);
+   const isPkg=(o.policy==='included');
+   const scope=isPkg?'package_bound':'optional_free';
+   options.push({...o,scope,...transportAllocationInfo(o.group,state)});
+  }
   state.transportPicker.hidden=options.length===0;
   const fingerprint=JSON.stringify(options);
   if(state.transportFingerprint!==fingerprint){
@@ -730,14 +740,16 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
     row.className='shared-transport-option';
     row.dataset.selected='true';row.dataset.pricingPolicy=option.policy;
     row.dataset.allocation=option.allocation;
+    row.dataset.transportScope=option.scope;
     const name=document.createElement('span');name.className='shared-transport-name';
     name.textContent=option.name;
     const badge=document.createElement('span');badge.className='shared-transport-status';
     const added=document.createElement('span');added.className='shared-transport-added';
     added.textContent='✓ '+(option.policy==='included'?t('included'):transportText('added'));
     const policy=document.createElement('small');policy.className='shared-transport-policy';
-    const baseTxt=option.policy==='included'?t('inPackage'):
-      option.policy==='additional'?transportText('additional'):transportText('toConfirm');
+    const scopeTxt=(option.scope==='package_bound')?t('inPackage'):'Optional Add-on · Independent of Package';
+    const baseTxt=option.policy==='included'?scopeTxt:
+      (option.policy==='additional'?`${scopeTxt} · ${transportText('additional')}`:`${scopeTxt} · ${transportText('toConfirm')}`);
     policy.textContent=`${baseTxt} · ${option.label}`;
     badge.append(added,policy);
     row.append(name,badge);state.transportWrap.append(row);
@@ -750,6 +762,7 @@ function rankOccupancyByPolicy(candidates,unitTiers,epVal,remCount,prices){
    options:options.map(o=>({
     transport_id:o.id,
     group:o.group,
+    scope:o.scope,
     allocation:o.allocation,
     travelers_count:o.travelers_count
    }))

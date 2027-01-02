@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -2413,7 +2413,40 @@ final class MAD4B_Package_Ops_Control_V1 {
    }
    $final_svcs[] = $sv;
   }
-  return ['tour_id'=>$tour_id,'pkg_term_id'=>$pkg_term_id,'tier'=>$tier_slug,'inclusion_policy_mode'=>$policy_mode,'inclusion_weights'=>$weights_used,'hard_override_excludes'=>$hard_override_excludes,'itinerary_days'=>count($days),'signals'=>['arrival'=>$has_arr,'departure'=>$has_dep,'train'=>$has_tr,'cruise'=>$has_cr,'hotel'=>$has_ht,'cities'=>array_keys($cities)],'road_transfer_stages'=>$road,'optional_transport_modes'=>$opt_transport_modes,'optional_services'=>$final_svcs];
+  // Dedup/precedence guard: mark optional_transport_modes items that already exist in resolved road_transfer_stages
+  $pkg_bound_tids = [];
+  foreach ($road as $rs) {
+   foreach ((array)($rs['options'] ?? []) as $ro) {
+    $rtid = (int)($ro['transport_id'] ?? 0);
+    if ($rtid > 0) $pkg_bound_tids[$rtid] = true;
+   }
+  }
+  $overlapping_opt_ids = [];
+  $free_opt_count = 0;
+  foreach ($opt_transport_modes as $mk => &$mdata) {
+   foreach ($mdata['options'] as &$mo) {
+    $moid = (int)($mo['transport_id'] ?? 0);
+    if ($moid > 0 && isset($pkg_bound_tids[$moid])) {
+     $mo['overlaps_package_transfer'] = true;
+     $mo['effective_mode'] = 'included_in_package';
+     $mo['selection_behavior'] = 'locked_by_package';
+     $overlapping_opt_ids[$moid] = $moid;
+    } else {
+     $mo['overlaps_package_transfer'] = false;
+     $mo['effective_mode'] = 'optional_extra';
+     $mo['selection_behavior'] = 'extra_option';
+     $free_opt_count++;
+    }
+   }
+   unset($mo);
+  }
+  unset($mdata);
+  $dedup_summary = [
+   'package_bound_ids' => array_keys($pkg_bound_tids),
+   'overlapping_optional_ids' => array_values($overlapping_opt_ids),
+   'free_optional_count' => $free_opt_count,
+  ];
+  return ['tour_id'=>$tour_id,'pkg_term_id'=>$pkg_term_id,'tier'=>$tier_slug,'inclusion_policy_mode'=>$policy_mode,'inclusion_weights'=>$weights_used,'hard_override_excludes'=>$hard_override_excludes,'itinerary_days'=>count($days),'signals'=>['arrival'=>$has_arr,'departure'=>$has_dep,'train'=>$has_tr,'cruise'=>$has_cr,'hotel'=>$has_ht,'cities'=>array_keys($cities)],'road_transfer_stages'=>$road,'optional_transport_modes'=>$opt_transport_modes,'transport_dedup_summary'=>$dedup_summary,'optional_services'=>$final_svcs];
  }
 
  public static function parity_check(): array {
