@@ -17,9 +17,6 @@ body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner > .m
 
 /* Only in Elementor's Extras section; the original Tour card remains untouched. */
 body.single-tours-and-activities .shared-extra-feature-carousel .elementor-widget-jet-listing-dynamic-link {display:none!important}
-/* Restore destination term links inside #single_tour_government (Listing #48562) */
-body.single-tours-and-activities .shared-extra-feature-carousel #single_tour_government .elementor-widget-jet-listing-dynamic-link,
-body.single-tours-and-activities .shared-extra-feature-carousel .m4-tpl-dest-tour-card .elementor-widget-jet-listing-dynamic-link {display:block!important}
 body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-actions .mad4b-extra-preview-open,
 body.single-tours-and-activities .shared-extra-standard-listing .shared-extra-actions .mad4b-extra-preview-open {
   display:inline-flex;justify-content:center;align-items:center;min-height:40px;

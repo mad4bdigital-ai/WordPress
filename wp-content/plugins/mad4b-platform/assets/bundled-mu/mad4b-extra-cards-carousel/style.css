@@ -101,9 +101,7 @@ body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-car
 }
 
 /* mad4b-single-city-visibility-v1: ensure single-governorate link in #single_tour_government (Listing #48562) is always readable next to the location arrow icon */
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-a11y-dest-card-link .jet-listing-dynamic-link__link,
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-single-gov-link .jet-listing-dynamic-link__link,
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .jet-listing-dynamic-link__link {
+.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-single-gov-link .jet-listing-dynamic-link__link {
   color: #165564 !important;
   font-size: 14px !important;
   font-weight: 600 !important;
@@ -116,9 +114,7 @@ body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-car
   opacity: 1 !important;
   visibility: visible !important;
 }
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-a11y-dest-card-link .jet-listing-dynamic-link__link:hover,
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-single-gov-link .jet-listing-dynamic-link__link:hover,
-.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .jet-listing-dynamic-link__link:hover {
+.mad4b-extra-cards-carousel #single_tour_government .m4-tpl-dest-tour-card .m4-single-gov-link .jet-listing-dynamic-link__link:hover {
   color: #0e3d49 !important;
   text-decoration: underline !important;
 }
@@ -135,17 +131,4 @@ body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-car
   max-width: none !important;
   flex: 0 0 auto !important;
   padding: 0 !important;
-}
-
-/* mad4b-multi-dest-badge-contrast-v1: readable pill for multi-city/country count badges (widgets #70d47b9, #a92071e in #33747) over photo surfaces */
-.mad4b-extra-cards-carousel .elementor-element-70d47b9 .jet-listing-dynamic-field__content,
-.mad4b-extra-cards-carousel .elementor-element-a92071e .jet-listing-dynamic-field__content {
-  background: rgba(16, 45, 64, 0.88) !important;
-  color: #ffffff !important;
-  padding: 3px 10px !important;
-  border-radius: 999px !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  line-height: 1.3 !important;
-  display: inline-block !important;
 }

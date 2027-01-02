@@ -2483,6 +2483,54 @@
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_competitive_evidence.py"
       ],
       "review_rationale": "G1 CI-only source review. Four raw line budgets now report advisory size warnings through tools/source_quality_guard.py. The graph, classifier, collector, conformance, prohibited call and PHP direct resource assertions remain intact. Verified in GitHub Actions job 164255060003."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "06742cfd524109fd3e13e33b1614b7649612e5e7",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only SCP 0.4.257 alignment on PR #1359 (tour-stay orchestrator v2, frontend-split CLI guard from PR #1358, and version parity); verified by test_mad4b_plugin_numeric_versions.py, schema-lifecycle-same-version-contract.py, and staging-certification-contract.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "964dd0b9e80d915b39397c48cd4a2d47875a3d61",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only runtime build release marker alignment to 0.4.257 on PR #1359; verified by test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-automation-slo.php",
+      "source_blob_sha": "925a6c888f3c5466aa53396b99be8dfbc605b3cc",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only source review binding for class-mad4b-scp-automation-slo.php on PR #1359; does not alter immutable historical delivery records or authorize production."
     }
   ]
 }
