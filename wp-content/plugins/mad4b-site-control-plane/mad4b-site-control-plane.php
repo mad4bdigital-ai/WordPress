@@ -13,17 +13,6 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-/* MAD4B_TENANT_NATIVE_OWNERSHIP_BRIDGE */
-foreach (['mad4b-commerce', 'mad4b-platform'] as $mad4b_owner_slug) {
-    $mad4b_owner_dir = dirname(__DIR__) . '/' . $mad4b_owner_slug;
-    foreach (['class-mad4b-native-migrated-mu-loader.php', 'class-mad4b-explicit-shim-registry.php'] as $mad4b_inc) {
-        $mad4b_inc_path = $mad4b_owner_dir . '/includes/' . $mad4b_inc;
-        if (is_file($mad4b_inc_path) && is_readable($mad4b_inc_path)) {
-            require_once $mad4b_inc_path;
-        }
-    }
-}
-unset($mad4b_owner_slug, $mad4b_owner_dir, $mad4b_inc, $mad4b_inc_path);
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
@@ -208,6 +197,9 @@ if ( '' !== $mad4b_scp_early_zero_touch_reason ) {
 	return;
 }
 unset( $mad4b_scp_early_zero_touch_reason );
+
+// Each active plugin loads only its own registry. Keep foreign REST and passive CLI untouched.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-native-migrated-mu-loader.php';
 
 // Shared read-only viewport planner is required by public CSS consumers
 // even when the lightweight public document kernel owns the request.

@@ -1212,7 +1212,7 @@ require_once __DIR__ . "/mad4b-cruise-runs-resolver-v1.php";
 
 require_once __DIR__ . "/mad4b-completeness-gates-v1.php";
 
-require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php";
-require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-widget-v1.php";
-require_once "/var/www/html/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php";
+require_once __DIR__ . "/../../presentation/mad4b-composite-product-configurator-engine-v1.php";
+require_once __DIR__ . "/../../presentation/mad4b-composite-product-configurator-widget-v1.php";
+require_once __DIR__ . "/../../presentation/mad4b-stage-timeline-widget-v1.php";
 require_once __DIR__ . "/mad4b-component-rollup-mode-v1.php";

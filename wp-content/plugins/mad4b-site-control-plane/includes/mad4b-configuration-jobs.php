@@ -5,10 +5,19 @@
  * Version: 0.3.0
  */
 defined('ABSPATH') || exit;
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/endpoints.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/providers.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/boards.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/routing.php';
+// Preflight the complete tenant extension before loading any of its files.
+$mad4b_support_root = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+$mad4b_support_files = ['mad4b-configuration-jobs/endpoints.php', 'mad4b-configuration-jobs/providers.php', 'mad4b-configuration-jobs/boards.php', 'mad4b-configuration-jobs/routing.php'];
+foreach ($mad4b_support_files as $support) {
+    if (!is_readable($mad4b_support_root . '/' . $support)) {
+        $GLOBALS['mad4b_native_module_missing'][] = $support;
+        return;
+    }
+}
+foreach ($mad4b_support_files as $support) {
+    require_once $mad4b_support_root . '/' . $support;
+}
+unset($mad4b_support_root, $mad4b_support_files, $support);
 final class MAD4B_Configuration_Jobs {
     use MAD4B_Configuration_Jobs_Endpoints;
     const CONTRACT = 'mad4b.configuration-jobs.v1';

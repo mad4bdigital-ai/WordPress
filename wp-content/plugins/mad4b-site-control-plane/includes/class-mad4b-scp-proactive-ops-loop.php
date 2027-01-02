@@ -43,12 +43,16 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 		}
 	}
 
-	public static function register_rest_routes(): void {
+	public static function can_ingest_shell_health(): bool {
+        return current_user_can( 'manage_options' );
+    }
+
+    public static function register_rest_routes(): void {
 		$auth = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route( self::REST_NS, '/proactive-ops-status', array( 'methods' => 'GET', 'permission_callback' => $auth, 'callback' => static fn(): array => self::get_status() ) );
 		register_rest_route( self::REST_NS, '/proactive-ops-run', array( 'methods' => 'POST', 'permission_callback' => $auth, 'callback' => static fn(): array => self::run() ) );
 		register_rest_route( self::REST_NS, '/health-digest', array( 'methods' => 'GET', 'permission_callback' => $auth, 'callback' => static fn(): array => self::health_digest() ) );
-		register_rest_route( self::REST_NS, '/shell-mcp-health', array( 'methods' => 'POST', 'permission_callback' => $auth, 'callback' => array( __CLASS__, 'rest_ingest_shell_health' ) ) );
+		register_rest_route( self::REST_NS, '/shell-mcp-health', array( 'methods' => 'POST', 'permission_callback' => array( __CLASS__, 'can_ingest_shell_health' ), 'callback' => array( __CLASS__, 'rest_ingest_shell_health' ) ) );
 	}
 
 	public static function rest_ingest_shell_health( WP_REST_Request $req ): array {

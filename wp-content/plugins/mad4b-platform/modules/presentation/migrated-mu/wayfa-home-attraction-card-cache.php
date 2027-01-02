@@ -25,6 +25,11 @@ add_action('wp', static function() {
     $ttl = 30;
     $read = static fn($key) => wp_cache_get($key, 'wayfa_public_term_cards');
     $write = static fn($key, $html) => wp_cache_set($key, $html, 'wayfa_public_term_cards', $ttl);
-    require_once WPMU_PLUGIN_DIR . '/mad4b-shared-render/public-term-cards.php';
+        $support = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-shared-render/public-term-cards.php';
+        if (!is_readable($support)) {
+            $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-shared-render/public-term-cards.php';
+            return;
+        }
+        require_once $support;
     mad4b_register_public_term_cards($doc_id, $widget_id, $listing_id, $taxonomy, $read, $write);
 }, 20);

@@ -40,6 +40,11 @@ add_action('init', static function() {
             @rename($tmp, $file);
         }
     };
-    require_once WPMU_PLUGIN_DIR . '/mad4b-shared-render/public-term-cards.php';
+        $support = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-shared-render/public-term-cards.php';
+        if (!is_readable($support)) {
+            $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-shared-render/public-term-cards.php';
+            return;
+        }
+        require_once $support;
     mad4b_register_public_term_cards($doc_id, $widget_id, $listing_id, $taxonomy, $read, $write);
 }, 20);

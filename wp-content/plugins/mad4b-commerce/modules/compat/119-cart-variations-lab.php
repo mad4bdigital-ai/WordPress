@@ -258,4 +258,4 @@ add_shortcode('booking_variations_lab',static function($attrs){
  </div></section>
  <?php return ob_get_clean();
 });
-require_once WPMU_PLUGIN_DIR.'/cart-variations-lab-assets/hybrid-native-selection.inc.php';
+require_once __DIR__.'/../../legacy-mu-tree/cart-variations-lab-assets/hybrid-native-selection.inc.php';

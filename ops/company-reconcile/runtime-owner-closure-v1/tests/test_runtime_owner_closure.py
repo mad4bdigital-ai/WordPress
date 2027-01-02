@@ -317,6 +317,12 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.php",
             "wp-content/plugins/mad4b-commerce/modules/presentation/unit-preference.php",
         }
+        expected_additive.update({
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-extras-policy-profiles-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-widget-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php',
+        })
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
         self.assertEqual(len(seen),len(historical_seen)+len(expected_additive))

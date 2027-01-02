@@ -182,14 +182,14 @@ if (!function_exists('mad4b_boot_native_modules_platform')) {
         'modules/presentation/424-mad4b-private-html-css-bundler-v1.php',
         'modules/presentation/427-mad4b-public-archive-css-source-v1.php',
         'modules/presentation/428-mad4b-public-destination-css-source-v1.php',
-        'modules/presentation/migrated-mu/429-mad4b-css-wpcron-dispatch-v1.php',
+        'modules/presentation/429-mad4b-css-wpcron-dispatch-v1.php',
         'modules/presentation/429-mad4b-signed-home-destination-card-cache-v1.php',
         'modules/presentation/434-mad4b-jet-query-market-cache-v1.php',
         'modules/presentation/435-mad4b-source-verified-home-term-cards-v1.php',
         'modules/presentation/435-mad4b-wayfa-public-jet-term-response-cache.php',
         'modules/presentation/436-mad4b-private-session-critical-css-v1.php',
         'modules/presentation/436-mad4b-scoped-layout-epoch-renewal-v1.php',
-        'modules/presentation/migrated-mu/438-mad4b-adaptive-css-rum-v1.php',
+        'modules/presentation/438-mad4b-adaptive-css-rum-v1.php',
         'modules/presentation/440-mad4b-elementor-css-unification-v1.php',
         'modules/presentation/445-mad4b-below-fold-lazy-grids-skeleton.php',
         'modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php',
@@ -218,13 +218,24 @@ if (!function_exists('mad4b_boot_native_modules_platform')) {
         'modules/presentation/mad4b-wayfa-public-html-cache.php',
         'modules/presentation/wayfa-home-attraction-card-cache.php'
         ];
+        $active = [];
+        foreach (get_included_files() as $included) {
+            $active[basename($included)] = $included;
+        }
         $loaded = [];
         foreach ($modules as $rel) {
             $file = rtrim($plugin_dir, '/') . '/' . $rel;
             if (!is_file($file) || !is_readable($file)) {
+                $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-platform/' . $rel;
                 continue;
             }
             $real = realpath($file) ?: $file;
+            if (isset($active[basename($file)]) && $active[basename($file)] !== $real
+                && (strpos($active[basename($file)], '/mu-plugins/') !== false
+                    || strpos($active[basename($file)], '/migrated-mu/') !== false)) {
+                $GLOBALS['mad4b_native_module_shadowed'][] = 'mad4b-platform/' . $rel;
+                continue;
+            }
             if (isset($GLOBALS['mad4b_native_module_paths'][$real])) {
                 continue;
             }
@@ -245,7 +256,9 @@ if (!function_exists('mad4b_boot_native_modules_platform')) {
             require_once $file;
             $loaded[] = $rel;
         }
-        $GLOBALS['mad4b_native_module_registry']['mad4b-platform'] = $loaded;
+        $GLOBALS['mad4b_native_module_registry']['mad4b-platform'] = array_values(array_unique(array_merge(
+            $GLOBALS['mad4b_native_module_registry']['mad4b-platform'] ?? [], $loaded
+        )));
         return $loaded;
     }
 }

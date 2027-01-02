@@ -11,7 +11,7 @@ if (!function_exists('mad4b_boot_native_modules_scp')) {
             return [];
         }
         $modules = [
-        'includes/00-mad4b-oauth-private-key-path.php',
+        'includes/class-mad4b-critical-plugin-health-guard-v1.php',
         'includes/000-mad4b-chatgpt-root-oauth-compat.php',
         'includes/322-mad4b-optional-company-authorization-center.php',
         'includes/393-mad4b-host-authority-owner-console.php',
@@ -36,13 +36,44 @@ if (!function_exists('mad4b_boot_native_modules_scp')) {
         'includes/mad4b-tour-leader-itinerary-audit-v1.php',
         'includes/mad4b-z-company-media-mcp.php'
         ];
+        // Host-bound consoles and credentials require explicit installation intent.
+        // Never introduce a default private key path or activate a foreign tenant.
+        $local = defined('MAD4B_SCP_LOCAL_MODULES') && is_array(MAD4B_SCP_LOCAL_MODULES)
+            ? MAD4B_SCP_LOCAL_MODULES : [];
+        $portable = [
+            'class-mad4b-critical-plugin-health-guard-v1.php',
+            '000-mad4b-chatgpt-root-oauth-compat.php',
+            'mad4b-jetsearch-accessible-labels.php',
+            'mad4b-company-adaptive-controls.php',
+            'mad4b-tour-leader-itinerary-audit-v1.php',
+            'mad4b-story-observability.php',
+            'mad4b-gtm-consent-governance.php',
+            'mad4b-mcp-entity-labels-v1.php',
+            '501-mad4b-company-role-reduction-guard.php',
+        ];
+        $active = [];
+        foreach (get_included_files() as $included) {
+            $active[basename($included)] = $included;
+        }
         $loaded = [];
         foreach ($modules as $rel) {
+            $name = basename($rel);
+            if (!in_array($name, $portable, true) && !in_array($name, $local, true)) {
+                $GLOBALS['mad4b_native_module_status']['mad4b-site-control-plane'][$rel] = 'tenant_only';
+                continue;
+            }
             $file = rtrim($plugin_dir, '/') . '/' . $rel;
             if (!is_file($file) || !is_readable($file)) {
+                $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-site-control-plane/' . $rel;
                 continue;
             }
             $real = realpath($file) ?: $file;
+            if (isset($active[basename($file)]) && $active[basename($file)] !== $real
+                && (strpos($active[basename($file)], '/mu-plugins/') !== false
+                    || strpos($active[basename($file)], '/migrated-mu/') !== false)) {
+                $GLOBALS['mad4b_native_module_shadowed'][] = 'mad4b-site-control-plane/' . $rel;
+                continue;
+            }
             if (isset($GLOBALS['mad4b_native_module_paths'][$real])) {
                 continue;
             }
@@ -63,7 +94,9 @@ if (!function_exists('mad4b_boot_native_modules_scp')) {
             require_once $file;
             $loaded[] = $rel;
         }
-        $GLOBALS['mad4b_native_module_registry']['mad4b-site-control-plane'] = $loaded;
+        $GLOBALS['mad4b_native_module_registry']['mad4b-site-control-plane'] = array_values(array_unique(array_merge(
+            $GLOBALS['mad4b_native_module_registry']['mad4b-site-control-plane'] ?? [], $loaded
+        )));
         return $loaded;
     }
 }
