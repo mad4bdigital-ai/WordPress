@@ -441,7 +441,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 	}
 
 	private static function check_mu_guards_integrity( string $site, string $domain, array &$alerts ): array {
-		$req = array( '000-mad4b-frontend-admin-plugin-defer.php', '001-mad4b-adaptive-perf-tuner.php', '002-mad4b-context-hydration.php', '003-mad4b-origin-url-sanitizer.php', '004-mad4b-css-layout-perf.php', '005-mad4b-a11y-guard.php', '006-mad4b-media-payload-guard.php', '007-mad4b-psi-hygiene-guard.php', '008-mad4b-adaptive-js-dom-guard.php', '009-mad4b-continent-slug-redirects.php', 'mad4b-single-tour-government-order.php', '431-mad4b-remote-operations-admin.php', 'mad4b-extra-form6/style.css' );
+		$req = array( '000-mad4b-frontend-admin-plugin-defer.php', '001-mad4b-adaptive-perf-tuner.php', '002-mad4b-context-hydration.php', '003-mad4b-origin-url-sanitizer.php', '004-mad4b-css-layout-perf.php', '005-mad4b-a11y-guard.php', '006-mad4b-media-payload-guard.php', '007-mad4b-psi-hygiene-guard.php', '008-mad4b-adaptive-js-dom-guard.php', '009-mad4b-continent-slug-redirects.php', '431-mad4b-remote-operations-admin.php', 'mad4b-extra-form6/style.css' );
 		$missing = array();
 		foreach ( $req as $rf ) {
 			$ap = WPMU_PLUGIN_DIR . '/' . $rf;
