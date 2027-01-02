@@ -1,7 +1,7 @@
 <?php
 /**
  * Automated guard for Query 182 (single_tour_government) itinerary ordering
- * and native-only layout rules (no wp_head CSS !important layout patches).
+ * and native-only layout rules (inspects rendered <style> tags instead of raw source).
  *
  * @package MAD4B_Site_Control_Plane
  */
@@ -17,19 +17,19 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	const REST_NS    = 'mad4b-scp/v1';
 
 	/**
-	 * Verified performance/LCP/lazy/CLS and component-style callbacks allowed in wp_head.
+	 * Verified perf/LCP/lazy/CLS and component <style id="..."> blocks allowed in rendered HTML.
 	 *
 	 * @var string[]
 	 */
-	const ALLOWED_WP_HEAD_FILES = array(
-		'412-mad4b-lazy-jet-backgrounds.php',
-		'406-mad4b-shared-performance-parity.php',
-		'native-listing-background-lazy.php',
-		'410-mad4b-tour-rate-lazy-footprint.php',
-		'secondary-listing-lazy.php',
-		'rate-actions-styles.php',
-		'local-tour-public-price-v1.php',
-		'110-seasonal-dynamic-topbar.php',
+	const ALLOWED_STYLE_IDS = array(
+		'mad4b-staging-listing-bg-lazy',
+		'mad4b-rate-lazy-footprint-v1',
+		'mad4b-native-lazy-layout-proof-v1',
+		'mad4b-perf-mobile-city-lcp',
+		'rate-lab-rate-actions-style',
+		'lab-tour-price-presentation-v1',
+		'lab-tour-price-card-contrast',
+		'etg-seasonal-dynamic-topbar',
 	);
 
 	/**
@@ -252,81 +252,90 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	}
 
 	/**
-	 * Detect forbidden wp_head CSS !important layout patches targeting Elementor/JetEngine grids.
-	 * Skips script-only callbacks and verified perf/LCP/lazy/CLS/component files.
+	 * Fetch rendered homepage HTML and inspect actual emitted <style> tags
+	 * (zero false positives from PHP comments or early-returned dormant callbacks).
 	 *
 	 * @return array
 	 */
 	private static function check_wp_head_layout_patches() {
-		$findings = array();
-		$skipped  = array();
-		$mu_file  = WP_CONTENT_DIR . '/mu-plugins/mad4b-single-tour-government-order.php';
-		if ( is_readable( $mu_file ) ) {
-			$src = (string) file_get_contents( $mu_file );
-			if ( false !== strpos( $src, 'mad4b-dest-flex-css' ) || false !== stripos( $src, "add_action( 'wp_head'" ) || false !== stripos( $src, "add_action('wp_head'" ) ) {
-				$findings[] = 'mu-plugins/mad4b-single-tour-government-order.php contains a wp_head style patch.';
-			}
+		$url      = add_query_arg( 'mad4b_inv_check', time(), home_url( '/' ) );
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => 15,
+				'redirection' => 3,
+				'sslverify'   => false,
+				'headers'     => array( 'User-Agent' => 'MAD4B-SCP-Invariants-Guard/0.4.248' ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'ok'       => false,
+				'severity' => 'warning',
+				'findings' => array( 'Failed to fetch rendered homepage: ' . $response->get_error_message() ),
+				'message'  => 'Could not inspect rendered <style> tags on homepage.',
+			);
 		}
 
-		global $wp_filter;
-		if ( isset( $wp_filter['wp_head'] ) && is_object( $wp_filter['wp_head'] ) && ! empty( $wp_filter['wp_head']->callbacks ) ) {
-			foreach ( $wp_filter['wp_head']->callbacks as $prio => $callbacks ) {
-				foreach ( (array) $callbacks as $entry ) {
-					$fn = isset( $entry['function'] ) ? $entry['function'] : null;
-					try {
-						if ( $fn instanceof Closure ) {
-							$ref = new ReflectionFunction( $fn );
-						} elseif ( is_array( $fn ) && 2 === count( $fn ) ) {
-							$ref = new ReflectionMethod( $fn[0], $fn[1] );
-						} elseif ( is_string( $fn ) && function_exists( $fn ) ) {
-							$ref = new ReflectionFunction( $fn );
-						} else {
-							continue;
-						}
-						$file = (string) $ref->getFileName();
-						if ( '' === $file || ( false === strpos( $file, 'mad4b' ) && false === strpos( $file, 'mu-plugins' ) ) ) {
-							continue;
-						}
-						$base = basename( $file );
-						if ( in_array( $base, self::ALLOWED_WP_HEAD_FILES, true ) ) {
-							$skipped[] = $base . ':' . (int) $ref->getStartLine();
-							continue;
-						}
-						$lines = @file( $file );
-						if ( ! is_array( $lines ) ) {
-							continue;
-						}
-						$start   = max( 0, $ref->getStartLine() - 1 );
-						$len     = max( 1, $ref->getEndLine() - $ref->getStartLine() + 1 );
-						$snippet = implode( '', array_slice( $lines, $start, $len ) );
-						// Ignore script-only callbacks (no <style output).
-						if ( false === stripos( $snippet, '<style' ) ) {
-							continue;
-						}
-						if ( false !== strpos( $snippet, 'mad4b-dest-flex-css' ) || ( false !== strpos( $snippet, 'jet-listing-grid' ) && false !== strpos( $snippet, '!important' ) ) ) {
-							$findings[] = sprintf(
-								'wp_head@%s (%s:%d) injects !important CSS targeting .jet-listing-grid or mad4b-dest-flex-css.',
-								(string) $prio,
-								$base,
-								(int) $ref->getStartLine()
-							);
-						}
-					} catch ( Throwable $e ) {
-						continue;
-					}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$html = (string) wp_remote_retrieve_body( $response );
+		if ( 200 !== $code || '' === $html ) {
+			return array(
+				'ok'       => false,
+				'severity' => 'warning',
+				'findings' => array( sprintf( 'Homepage returned HTTP %d (bytes=%d).', $code, strlen( $html ) ) ),
+				'message'  => sprintf( 'Homepage returned HTTP %d during <style> inspection.', $code ),
+			);
+		}
+
+		$findings     = array();
+		$allowlisted  = 0;
+		$style_blocks = 0;
+
+		if ( preg_match_all( '#<style\b([^>]*)>(.*?)</style>#is', $html, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $m ) {
+				$style_blocks++;
+				$attrs = (string) $m[1];
+				$css   = preg_replace( '#/\*.*?\*/#s', '', (string) $m[2] );
+				$id    = '';
+				if ( preg_match( '/\bid\s*=\s*["\']([^"\']+)["\']/i', $attrs, $im ) ) {
+					$id = (string) $im[1];
+				}
+				if ( 'mad4b-dest-flex-css' === $id ) {
+					$findings[] = 'Rendered HTML contains forbidden <style id="mad4b-dest-flex-css"> patch.';
+					continue;
+				}
+				if ( '' !== $id && in_array( $id, self::ALLOWED_STYLE_IDS, true ) ) {
+					$allowlisted++;
+					continue;
+				}
+				if ( false !== stripos( $css, 'mad4b-dest-flex-css' ) ) {
+					$findings[] = sprintf( 'Rendered <style id="%s"> references mad4b-dest-flex-css.', $id ?: '(inline)' );
+					continue;
+				}
+				// Skip Elementor/JetEngine native generated styles; flag only inline mad4b layout !important patches.
+				if ( '' !== $id && 0 !== stripos( $id, 'mad4b-' ) && 0 !== stripos( $id, 'etg-' ) && 0 !== stripos( $id, 'shared-' ) ) {
+					continue;
+				}
+				if ( false !== stripos( $css, '.jet-listing-grid' ) && false !== stripos( $css, '!important' ) ) {
+					$findings[] = sprintf( 'Rendered <style id="%s"> injects !important CSS targeting .jet-listing-grid.', $id ?: '(inline)' );
 				}
 			}
 		}
 
 		$ok = empty( $findings );
 		return array(
-			'ok'            => $ok,
-			'severity'      => 'warning',
-			'findings'      => $findings,
-			'allowlisted'   => count( $skipped ),
-			'message'       => $ok
-				? sprintf( 'No forbidden wp_head layout !important patches detected (%d allowlisted perf/component hooks skipped).', count( $skipped ) )
-				: sprintf( 'Detected %d forbidden wp_head layout patch(es) (%d allowlisted hooks skipped).', count( $findings ), count( $skipped ) ),
+			'ok'           => $ok,
+			'severity'     => 'warning',
+			'mode'         => 'rendered_html',
+			'http_code'    => $code,
+			'style_blocks' => $style_blocks,
+			'allowlisted'  => $allowlisted,
+			'findings'     => $findings,
+			'message'      => $ok
+				? sprintf( 'No forbidden rendered <style> layout patches found (%d blocks checked, %d allowlisted).', $style_blocks, $allowlisted )
+				: sprintf( 'Detected %d forbidden rendered <style> layout patch(es).', count( $findings ) ),
 		);
 	}
 
