@@ -18,6 +18,8 @@ final class MAD4B_SCP_Market_Profiles {
  }
  /** WPML language policy: configured AND public; hidden languages are installed but excluded. */
  public static function language_visibility(){
+  static $memo=null;
+  if($memo!==null&&!is_admin())return $memo;
   $wpml=isset($GLOBALS['sitepress'])&&is_object($GLOBALS['sitepress']);
   $settings=get_option('icl_sitepress_settings',[]);
   if(!is_array($settings))$settings=[];
@@ -43,10 +45,10 @@ final class MAD4B_SCP_Market_Profiles {
    }
   }
   // WPML present but no public languages: fail closed, never fall back to a hidden default.
-  if($wpml)return ['public'=>$public,'hidden'=>array_keys($hidden),'configured'=>array_keys($configured),'source'=>'wpml'];
+  if($wpml){$res=['public'=>$public,'hidden'=>array_keys($hidden),'configured'=>array_keys($configured),'source'=>'wpml'];if(!is_admin())$memo=$res;return $res;}
   $code=sanitize_key((string)strtok(str_replace('-','_',get_locale()),'_'));
   if(preg_match('/^[a-z]{2,8}$/D',$code))$public[$code]=$code;
-  return ['public'=>$public,'hidden'=>[],'configured'=>array_keys($public),'source'=>'wordpress'];
+  $res=['public'=>$public,'hidden'=>[],'configured'=>array_keys($public),'source'=>'wordpress'];if(!is_admin())$memo=$res;return $res;
  }
  public static function enabled_languages(){return self::language_visibility()['public'];}
  public static function targeted_languages(){
@@ -55,8 +57,12 @@ final class MAD4B_SCP_Market_Profiles {
   return $languages;
  }
  public static function targeting_policy(){
+  static $memo=null;
+  if($memo!==null&&!is_admin())return $memo;
   $p=get_option(self::TARGETING_POLICY,[]);
-  return is_array($p)?$p:[];
+  $res=is_array($p)?$p:[];
+  if(!is_admin())$memo=$res;
+  return $res;
  }
  /** WPML visibility is necessary but not sufficient: owner can exclude non-targeted countries/languages. */
  public static function is_targetable($country,$language){

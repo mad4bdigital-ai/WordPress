@@ -94,10 +94,13 @@ final class MAD4B_Tour_Rate_View_Inheritance_V1 {
   update_option('jet_engine_meta_boxes',$boxes,false);
  }
  static function tour_id():int {
+  static $memo=[];
+  $q=(int)get_queried_object_id();
   $p=function_exists('shared_presentation_primary_tour_post_v1')?shared_presentation_primary_tour_post_v1():null;
   if($p instanceof WP_Post && $p->post_type==='tours-and-activities')return (int)$p->ID;
-  $q=(int)get_queried_object_id();
-  return $q>0 && get_post_type($q)==='tours-and-activities'?$q:0;
+  if(array_key_exists($q,$memo))return $memo[$q];
+  $memo[$q]=$q>0 && get_post_type($q)==='tours-and-activities'?$q:0;
+  return $memo[$q];
  }
  static function widget_mode($widget):string {
   if(!is_object($widget)||!method_exists($widget,'get_name')||$widget->get_name()!=='jet-listing-grid')return '';
@@ -117,7 +120,9 @@ final class MAD4B_Tour_Rate_View_Inheritance_V1 {
   return self::resolve($id)['style']===$view;
  }
  static function before_widget($widget):void {
-  if(self::editor())return;
+  if(self::editor()||!is_object($widget)||!method_exists($widget,'get_name'))return;
+  $wname=(string)$widget->get_name();
+  if($wname!=='jet-listing-grid'&&!str_starts_with($wname,'jet-smart-filters-'))return;
   $id=self::tour_id();if(!$id)return;
   $view=self::widget_mode($widget);
   if($view!==''){
