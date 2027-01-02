@@ -189,21 +189,14 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
     public static function full_issue_ids(string $code): array {
         global $wpdb;
         if ($code === 'integrity_cruise_package_level_missing') {
-            $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', (int) get_option('mad4b_nile_cruises_term_id', 0));
-            if ($cruise_term_id <= 0 && function_exists('get_term_by')) {
-                $cruise_term = get_term_by('slug', 'nile-cruises', 'property-types');
-                if ($cruise_term && !is_wp_error($cruise_term)) {
-                    $cruise_term_id = (int) $cruise_term->term_id;
-                }
-            }
-            $cruise_ids = $cruise_term_id <= 0 ? [] : $wpdb->get_col("
+            $cruise_ids = $wpdb->get_col("
                 SELECT DISTINCT p.ID FROM {$wpdb->posts} p
                 INNER JOIN {$wpdb->prefix}icl_translations t
                     ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
                 INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
                 WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-                  AND tt.taxonomy = 'property-types' AND tt.term_id = " . (int) $cruise_term_id . "
+                  AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
             ");
             $out = [];
             foreach ($cruise_ids as $cid) {
@@ -419,22 +412,15 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_rates_missing_package_levels' => 0,
         ];
 
-        // 1. EN published Nile Cruises (resolved dynamically by semantic slug/option)
-        $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', (int) get_option('mad4b_nile_cruises_term_id', 0));
-        if ($cruise_term_id <= 0 && function_exists('get_term_by')) {
-            $cruise_term = get_term_by('slug', 'nile-cruises', 'property-types');
-            if ($cruise_term && !is_wp_error($cruise_term)) {
-                $cruise_term_id = (int) $cruise_term->term_id;
-            }
-        }
-        $cruise_ids = $cruise_term_id <= 0 ? [] : $wpdb->get_col("
+        // 1. EN published Nile Cruises (property-types term_id = 2150)
+        $cruise_ids = $wpdb->get_col("
             SELECT DISTINCT p.ID FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->prefix}icl_translations t
                 ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
             WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-              AND tt.taxonomy = 'property-types' AND tt.term_id = " . (int) $cruise_term_id . "
+              AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
             ORDER BY p.ID ASC
         ");
         $summary['cruise_total_en'] = count($cruise_ids);
@@ -811,7 +797,16 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             }
             if ($pkg_slug === '') { continue; }
             $rk = (int) ($tier_ranks[$pkg_slug] ?? 99);
-            $gkey = $r['tour_id'] . '|' . $season_key . '|' . $r['prog_id'] . '|' . $r['sgl'] . '|' . $r['dbl'] . '|' . $r['trp'] . '|' . $r['has_props'];
+            $rp_raw = get_post_meta($rid, 'related_properties_id', true);
+            $rp_ids = [];
+            if (is_array($rp_raw)) {
+                $rp_ids = array_values(array_unique(array_filter(array_map('intval', $rp_raw), static fn($v) => $v > 0)));
+            } elseif (is_numeric($rp_raw) && (int) $rp_raw > 0) {
+                $rp_ids = [(int) $rp_raw];
+            }
+            sort($rp_ids, SORT_NUMERIC);
+            $props_sig = !empty($rp_ids) ? implode(',', $rp_ids) : ('has:' . $r['has_props']);
+            $gkey = $r['tour_id'] . '|' . $season_key . '|' . $r['prog_id'] . '|' . $r['sgl'] . '|' . $r['dbl'] . '|' . $r['trp'] . '|' . $props_sig;
             $tie_groups[$gkey][] = ['id' => $rid, 'tour_id' => (int) $r['tour_id'], 'pkg' => $pkg_slug, 'rank' => $rk];
         }
         $suppressed_higher_tier_ids = [];
