@@ -16029,7 +16029,8 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-proactive-ops-loop.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py",
         "tests/native-dependency-review-pr1358-hermetic.php"
-      ]
+      ],
+      "certification": "exact_head"
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
