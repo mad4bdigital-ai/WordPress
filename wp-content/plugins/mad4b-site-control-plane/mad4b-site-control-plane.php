@@ -28,7 +28,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.259' );
+define( 'MAD4B_SCP_VERSION', '0.4.260' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -917,6 +917,7 @@ if ( ! defined( 'MAD4B_SCP_BOOT_MODULES_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_MO
  */
 MAD4B_SCP_Context_Admin_UI::boot();
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php'; }
+if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php'; }
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php'; }
 MAD4B_SCP_Browser_Acceptance_Admin_UI::boot();
 MAD4B_SCP_Site_Profile_Admin::boot();
@@ -1124,7 +1125,6 @@ require_once __DIR__ . '/includes/class-mad4b-scp-presentation-invariants-guard.
 MAD4B_SCP_Presentation_Invariants_Guard::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-proactive-ops-loop.php';
 require_once __DIR__ . '/includes/class-mad4b-scp-tour-stay-orchestrator.php';
-require_once __DIR__ . '/includes/class-mad4b-scp-ops-matrix-toolkit.php';
 MAD4B_SCP_Proactive_Ops_Loop::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-plugin-providers.php';
 MAD4B_SCP_Plugin_Providers::register();

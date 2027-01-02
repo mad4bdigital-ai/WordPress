@@ -1,0 +1,362 @@
+<?php
+/**
+ * MAD4B SCP Perf & Edge Diagnostics REST Surface.
+ *
+ * Unifies live Mobile/Desktop HTML+DOM+CSS+JS probing, entity-labeled ATF
+ * Elementor template breakdown, edge Cache-Control coherence checks,
+ * MU-plugin policy parity status, and safe locale cache warming under
+ * /wp-json/mad4b-scp/v1/perf-edge/*.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
+	final class MAD4B_SCP_Perf_Edge_Diagnostics {
+		public const NS = 'mad4b-scp/v1';
+
+		public const MOB_UA = 'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36';
+		public const DSK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+		/** @var string[] */
+		public const POLICY_OPTIONS = array(
+			'mad4b_atf_css_policy_v1',
+			'mad4b_media_payload_guard_v1',
+			'mad4b_perf_js_keep_sync_v1',
+			'mad4b_perf_css_keep_sync_v1',
+			'mad4b_perf_js_force_defer_v1',
+			'mad4b_perf_header_lazy_classes_v1',
+			'mad4b_a11y_contrast_guard_v1',
+			'mad4b_a11y_guard_v1',
+			'mad4b_perf_css_coalesce_v1',
+			'mad4b_perf_css_defer_head_v1',
+			'mad4b_perf_css_desktop_atf_sync_v1',
+			'mad4b_perf_css_externalize_static_v1',
+			'mad4b_perf_css_hoist_body_v1',
+			'mad4b_perf_css_layout_opt_v1',
+			'mad4b_perf_css_state_hide_guard_v1',
+			'mad4b_perf_js_auto_defer_v1',
+			'mad4b_perf_js_desktop_atf_sync_v1',
+			'mad4b_perf_js_inline_dep_guard_v1',
+			'mad4b_perf_single_lcp_v1',
+			'mad4b_psi_hygiene_guard_v1',
+		);
+
+		public static function init(): void {
+			add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ), 40 );
+		}
+
+		public static function can_access(): bool {
+			return current_user_can( 'manage_options' );
+		}
+
+		public static function register_routes(): void {
+			register_rest_route(
+				self::NS,
+				'/perf-edge/live-probe',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'rest_live_probe' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+				)
+			);
+			register_rest_route(
+				self::NS,
+				'/perf-edge/coherence-probe',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'rest_coherence_probe' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+				)
+			);
+			register_rest_route(
+				self::NS,
+				'/perf-edge/mu-policy-status',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'rest_mu_policy_status' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+				)
+			);
+			register_rest_route(
+				self::NS,
+				'/perf-edge/warm-locales',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'rest_warm_locales' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+				)
+			);
+		}
+
+		/** @return array<string, mixed> */
+		public static function validate_atf_css_policy( array $raw ): array {
+			$enabled   = array_key_exists( 'enabled', $raw ) ? (bool) $raw['enabled'] : true;
+			$top       = isset( $raw['top_sections'] ) ? max( 1, min( 6, (int) $raw['top_sections'] ) ) : 1;
+			$max_tpl   = isset( $raw['max_templates'] ) ? max( 1, min( 8, (int) $raw['max_templates'] ) ) : 1;
+			$max_file  = isset( $raw['max_file_bytes'] ) ? max( 1024, min( 260000, (int) $raw['max_file_bytes'] ) ) : 60000;
+			$max_total = isset( $raw['max_total_bytes'] ) ? max( 1024, min( 260000, (int) $raw['max_total_bytes'] ) ) : 60000;
+			return array(
+				'enabled'         => $enabled,
+				'top_sections'    => $top,
+				'max_templates'   => $max_tpl,
+				'max_file_bytes'  => $max_file,
+				'max_total_bytes' => $max_total,
+			);
+		}
+
+		/** @return array<string, mixed> */
+		private static function probe_single( string $url, string $ua, array $cookies = array() ): array {
+			$args = array(
+				'timeout'     => 25,
+				'redirection' => 2,
+				'headers'     => array(
+					'User-Agent'      => $ua,
+					'Accept-Encoding' => 'gzip',
+				),
+				'cookies'     => $cookies,
+			);
+			$t0   = microtime( true );
+			$resp = wp_remote_get( $url, $args );
+			$ms   = round( ( microtime( true ) - $t0 ) * 1000, 1 );
+			if ( is_wp_error( $resp ) ) {
+				return array(
+					'url'   => $url,
+					'error' => $resp->get_error_message(),
+				);
+			}
+			$code    = (int) wp_remote_retrieve_response_code( $resp );
+			$headers = wp_remote_retrieve_headers( $resp );
+			$body    = (string) wp_remote_retrieve_body( $resp );
+			$enc     = strtolower( (string) ( $headers['content-encoding'] ?? '' ) );
+			$raw     = $body;
+			$gzip_b  = strlen( $body );
+			if ( 'gzip' === $enc && function_exists( 'gzdecode' ) ) {
+				$decoded = @gzdecode( $body );
+				if ( is_string( $decoded ) ) {
+					$raw = $decoded;
+				}
+			}
+			$styles       = array();
+			$inline_total = 0;
+			if ( preg_match_all( '#<style\b([^>]*)>(.*?)</style>#is', $raw, $sm, PREG_SET_ORDER ) ) {
+				foreach ( $sm as $m ) {
+					$inline_total += strlen( $m[2] );
+				}
+			}
+			$atf_bytes = 0;
+			$atf_ids   = array();
+			if ( preg_match( '#<style\b([^>]*id="mad4b-atf-elementor-css-v1"[^>]*)>(.*?)</style>#is', $raw, $am ) ) {
+				$atf_bytes = strlen( $am[2] );
+				if ( preg_match( '#data-post-ids="([^"]+)"#i', $am[1], $pm ) ) {
+					foreach ( array_filter( array_map( 'intval', explode( ',', $pm[1] ) ) ) as $pid ) {
+						$css_path  = WP_CONTENT_DIR . '/uploads/elementor/css/post-' . $pid . '.css';
+						$atf_ids[] = array(
+							'id'        => $pid,
+							'post_type' => get_post_type( $pid ) ?: 'unknown',
+							'title'     => get_the_title( $pid ) ?: '',
+							'css_bytes' => is_file( $css_path ) ? (int) @filesize( $css_path ) : 0,
+						);
+					}
+				}
+			}
+			$imgs_total = 0;
+			$imgs_eager = 0;
+			$imgs_lazy  = 0;
+			$flags_lazy = 0;
+			if ( preg_match_all( '#<img\b[^>]*>#is', $raw, $im ) ) {
+				$imgs_total = count( $im[0] );
+				foreach ( $im[0] as $tag ) {
+					$is_lazy = (bool) preg_match( '#loading=["\']lazy["\']#i', $tag );
+					if ( $is_lazy ) {
+						$imgs_lazy++;
+						if ( false !== stripos( $tag, 'wpml-ls-flag' ) ) {
+							$flags_lazy++;
+						}
+					} else {
+						$imgs_eager++;
+					}
+				}
+			}
+			$sync_js = array();
+			if ( preg_match_all( '#<script\b([^>]*\bsrc=[^>]*)>#is', $raw, $jm ) ) {
+				foreach ( $jm[1] as $attrs ) {
+					if ( preg_match( '#\b(?:defer|async|type=["\']module["\']|text/mad4b-delay)\b#i', $attrs ) ) {
+						continue;
+					}
+					if ( preg_match( '#\bsrc=["\']([^"\']+)["\']#i', $attrs, $srcm ) ) {
+						$sync_js[] = $srcm[1];
+					}
+				}
+			}
+			$dom_tags  = (int) preg_match_all( '#<[a-zA-Z]#', $raw );
+			$options_n = (int) preg_match_all( '#<option\b#i', $raw );
+			$has_meta  = (bool) preg_match( '#<meta[^>]+name=["\']description["\'][^>]*>#i', $raw );
+			$h1_count  = (int) preg_match_all( '#<h1\b#i', $raw );
+
+			return array(
+				'url'                     => $url,
+				'status'                  => $code,
+				'ttfb_ms'                 => $ms,
+				'cache_status'            => (string) ( $headers['x-fastcgi-cache'] ?? $headers['x-cache'] ?? '' ),
+				'cache_control'           => (string) ( $headers['cache-control'] ?? '' ),
+				'raw_bytes'               => strlen( $raw ),
+				'gzip_bytes'              => $gzip_b,
+				'dom_tags'                => $dom_tags,
+				'options_count'           => $options_n,
+				'inline_css_total_bytes'  => $inline_total,
+				'atf_css_bytes'           => $atf_bytes,
+				'atf_templates'           => $atf_ids,
+				'imgs'                    => array(
+					'total'      => $imgs_total,
+					'eager'      => $imgs_eager,
+					'lazy'       => $imgs_lazy,
+					'flags_lazy' => $flags_lazy,
+				),
+				'sync_js_count'           => count( $sync_js ),
+				'sync_js'                 => array_slice( $sync_js, 0, 20 ),
+				'headers'                 => array(
+					'x_mad4b_js_guard'   => (string) ( $headers['x-mad4b-js-guard'] ?? '' ),
+					'x_mad4b_css_engine' => (string) ( $headers['x-mad4b-css-engine'] ?? '' ),
+				),
+				'seo_basics'              => array(
+					'meta_description' => $has_meta,
+					'h1_count'         => $h1_count,
+				),
+			);
+		}
+
+		public static function rest_live_probe( WP_REST_Request $req ): WP_REST_Response {
+			$path = ltrim( (string) $req->get_param( 'path' ), '/' );
+			$url  = home_url( '/' . $path );
+			$robots_resp = wp_remote_get( home_url( '/robots.txt' ), array( 'timeout' => 8 ) );
+			$robots_body = is_wp_error( $robots_resp ) ? '' : trim( (string) wp_remote_retrieve_body( $robots_resp ) );
+			$disallowed  = (bool) preg_match( '#^Disallow:\s*/\s*$#im', $robots_body );
+			$env         = defined( 'WP_ENVIRONMENT_TYPE' ) ? (string) wp_get_environment_type() : 'unknown';
+
+			return new WP_REST_Response(
+				array(
+					'schema'        => 'mad4b.scp.perf_edge.live_probe.v1',
+					'checked_at'    => gmdate( 'c' ),
+					'environment'   => $env,
+					'seo_readiness' => array(
+						'robots_disallow_all'          => $disallowed,
+						'robots_disallow_expected_dev' => ( $disallowed && 'production' !== $env ),
+						'robots_txt_excerpt'           => substr( $robots_body, 0, 200 ),
+					),
+					'mobile'        => self::probe_single( $url, self::MOB_UA ),
+					'desktop'       => self::probe_single( $url, self::DSK_UA ),
+				),
+				200
+			);
+		}
+
+		public static function rest_coherence_probe(): WP_REST_Response {
+			$home = home_url( '/' );
+			$cases = array(
+				'anonymous'      => array( 'url' => $home, 'cookies' => array(), 'expect_cc' => 'public' ),
+				'tracking_query' => array( 'url' => $home . '?utm_source=probe&fbclid=probe', 'cookies' => array(), 'expect_cc' => 'public' ),
+				'safe_ga'        => array( 'url' => $home, 'cookies' => array( new WP_Http_Cookie( array( 'name' => '_ga', 'value' => 'GA1.1.123456.1700000000' ) ) ), 'expect_cc' => 'private, max-age=1800' ),
+				'safe_wpml'      => array( 'url' => $home, 'cookies' => array( new WP_Http_Cookie( array( 'name' => 'wp-wpml_current_language', 'value' => 'en' ) ) ), 'expect_cc' => 'private, max-age=1800' ),
+			);
+			$out = array();
+			foreach ( $cases as $name => $cfg ) {
+				$r = wp_remote_get(
+					$cfg['url'],
+					array(
+						'timeout' => 15,
+						'headers' => array( 'User-Agent' => self::MOB_UA ),
+						'cookies' => $cfg['cookies'],
+					)
+				);
+				if ( is_wp_error( $r ) ) {
+					$out[ $name ] = array( 'ok' => false, 'error' => $r->get_error_message() );
+					continue;
+				}
+				$cc   = (string) wp_remote_retrieve_header( $r, 'cache-control' );
+				$code = (int) wp_remote_retrieve_response_code( $r );
+				$out[ $name ] = array(
+					'status'        => $code,
+					'cache_control' => $cc,
+					'expected'      => $cfg['expect_cc'],
+					'ok'            => ( 200 === $code && false !== stripos( $cc, $cfg['expect_cc'] ) ),
+				);
+			}
+			return new WP_REST_Response(
+				array(
+					'schema'     => 'mad4b.scp.perf_edge.coherence_probe.v1',
+					'checked_at' => gmdate( 'c' ),
+					'cases'      => $out,
+				),
+				200
+			);
+		}
+
+		public static function rest_mu_policy_status(): WP_REST_Response {
+			$mu_dir = defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+			$files  = array();
+			foreach ( (array) glob( $mu_dir . '/00[0-9]-*.php' ) as $path ) {
+				$head = (string) @file_get_contents( $path, false, null, 0, 1024 );
+				$ver  = '';
+				if ( preg_match( '/Version:\s*([^\r\n]+)/i', $head, $vm ) ) {
+					$ver = trim( $vm[1] );
+				}
+				$files[] = array(
+					'file'    => basename( $path ),
+					'version' => $ver,
+					'bytes'   => (int) @filesize( $path ),
+					'mtime'   => gmdate( 'c', (int) @filemtime( $path ) ),
+				);
+			}
+			$opts = array();
+			foreach ( self::POLICY_OPTIONS as $key ) {
+				$opts[ $key ] = get_option( $key, null );
+			}
+			return new WP_REST_Response(
+				array(
+					'schema'     => 'mad4b.scp.perf_edge.mu_policy_status.v1',
+					'checked_at' => gmdate( 'c' ),
+					'mu_plugins' => $files,
+					'options'    => $opts,
+				),
+				200
+			);
+		}
+
+		public static function rest_warm_locales( WP_REST_Request $req ): WP_REST_Response {
+			$locales = array( '', 'ar/', 'fr/', 'de/', 'es/', 'it/' );
+			$results = array();
+			foreach ( $locales as $loc ) {
+				$url = home_url( '/' . $loc );
+				$t0  = microtime( true );
+				$r   = wp_remote_get(
+					$url,
+					array(
+						'timeout' => 25,
+						'headers' => array( 'User-Agent' => self::MOB_UA ),
+					)
+				);
+				$ms  = round( ( microtime( true ) - $t0 ) * 1000, 1 );
+				if ( is_wp_error( $r ) ) {
+					$results[] = array( 'url' => $url, 'error' => $r->get_error_message() );
+				} else {
+					$results[] = array(
+						'url'           => $url,
+						'status'        => (int) wp_remote_retrieve_response_code( $r ),
+						'ttfb_ms'       => $ms,
+						'cache_control' => (string) wp_remote_retrieve_header( $r, 'cache-control' ),
+					);
+				}
+			}
+			return new WP_REST_Response(
+				array(
+					'schema'     => 'mad4b.scp.perf_edge.warm_locales.v1',
+					'checked_at' => gmdate( 'c' ),
+					'results'    => $results,
+				),
+				200
+			);
+		}
+	}
+	MAD4B_SCP_Perf_Edge_Diagnostics::init();
+}
