@@ -119,8 +119,8 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 		$icl = $wpdb->prefix . 'icl_translations';
 		$has_icl = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $icl ) ) === $icl;
 		$sql = $has_icl
-			? $wpdb->prepare( "SELECT DISTINCT p.ID, p.post_title FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'itinerary_item' INNER JOIN {$icl} t ON t.element_id = p.ID AND t.element_type = 'post_tours' WHERE p.post_type = 'tours' AND p.post_status = 'publish' AND (t.source_language_code IS NULL OR t.source_language_code = '') ORDER BY p.ID ASC LIMIT %d", $limit )
-			: $wpdb->prepare( "SELECT DISTINCT p.ID, p.post_title FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'itinerary_item' WHERE p.post_type = 'tours' AND p.post_status = 'publish' ORDER BY p.ID ASC LIMIT %d", $limit );
+			? $wpdb->prepare( "SELECT DISTINCT p.ID, p.post_title FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'itinerary_item' INNER JOIN {$icl} t ON t.element_id = p.ID AND t.element_type = 'post_tours-and-activities' WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish' AND (t.source_language_code IS NULL OR t.source_language_code = '') ORDER BY p.ID ASC LIMIT %d", $limit )
+			: $wpdb->prepare( "SELECT DISTINCT p.ID, p.post_title FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = 'itinerary_item' WHERE p.post_type = 'tours-and-activities' AND p.post_status = 'publish' ORDER BY p.ID ASC LIMIT %d", $limit );
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 		$rows = is_array( $rows ) ? $rows : array();
 		$has_promoter = class_exists( 'MAD4B_Itinerary_Stage_Promoter_V1' );
