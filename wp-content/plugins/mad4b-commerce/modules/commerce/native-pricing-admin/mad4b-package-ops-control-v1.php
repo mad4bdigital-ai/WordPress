@@ -53,7 +53,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -2003,16 +2003,38 @@ final class MAD4B_Package_Ops_Control_V1 {
    $en_posts[] = $p;
   }
   $out = []; $seen = [];
-  // Step 1: exact city-level match
+  $city_slug = sanitize_title($city_kw);
+  $dest_term_id = 0;
+  if ($city_slug !== '' && !in_array($city_slug, ['egypt', 'africa'], true)) {
+   $dt = get_term_by('slug', $city_slug, 'destinations');
+   if ($dt && !is_wp_error($dt)) {
+    $dtype = strtolower((string)get_term_meta($dt->term_id, 'destination_type', true));
+    if (!in_array($dtype, ['continent', 'country'], true)) $dest_term_id = (int)$dt->term_id;
+   }
+  }
+  // Step 1a: destination-taxonomy match (mirrors hotel/extras policy, excluding broad continent/country)
+  if ($dest_term_id > 0) {
+   foreach ($en_posts as $p) {
+    if (!has_term($dest_term_id, 'destinations', $p->ID)) continue;
+    if (isset($seen[$p->ID])) continue;
+    $seen[$p->ID] = true;
+    $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
+    $shape = (string)get_post_meta($p->ID, '_mad4b_pdf_route_shape_v1', true);
+    $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'destination_term','destination_term_id'=>$dest_term_id,'route_shape'=>$shape];
+   }
+   if (!empty($out)) return array_slice($out, 0, 5);
+  }
+  // Step 1b: exact city-level title / origin slug fallback
   foreach ($en_posts as $p) {
    $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
    $orig = strtolower((string)get_post_meta($p->ID, '_mad4b_pdf_route_origin_slug_v1', true));
    if ($city_kw !== '' && stripos($title, $city_kw) === false && strpos($orig, strtolower($city_kw)) === false) continue;
    if (isset($seen[$p->ID])) continue;
    $seen[$p->ID] = true;
-   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'city'];
+   $shape = (string)get_post_meta($p->ID, '_mad4b_pdf_route_shape_v1', true);
+   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'city','route_shape'=>$shape];
   }
-  if (!empty($out)) return array_slice($out, 0, 3);
+  if (!empty($out)) return array_slice($out, 0, 5);
   // Step 2: optional governorate-level fallback controlled by dynamic policy
   if (!$use_gov || $city_kw === '') return [];
   $gov = self::resolve_governorate_term_for_city($city_kw);
@@ -2170,10 +2192,33 @@ final class MAD4B_Package_Ops_Control_V1 {
       'transport_id' => $mid,
       'title' => html_entity_decode(get_the_title($mid), ENT_QUOTES, 'UTF-8'),
       'mode' => $mkey,
+      'source' => 'explicit_tour_meta',
       'package_bound' => false,
       'selection_behavior' => 'extra_option',
       'allocation' => $mcfg['allocation'],
      ];
+    }
+    if (empty($m_items) && !empty($cities)) {
+     $mode_tax_map = ['vehicles'=>'private-road-transfer','train'=>'train','air'=>'domestic-flight'];
+     $mtax = $mode_tax_map[$mkey] ?? 'street-transport';
+     $auto_seen = [];
+     foreach (array_keys($cities) as $ck) {
+      foreach (self::find_road_transfers_by_city($mtax, ucfirst($ck), false) as $cand) {
+       $cid = (int)($cand['transport_id'] ?? 0);
+       if ($cid <= 0 || isset($auto_seen[$cid])) continue;
+       $auto_seen[$cid] = true;
+       $m_items[] = [
+        'transport_id' => $cid,
+        'title' => (string)($cand['title'] ?? ''),
+        'mode' => $mkey,
+        'source' => 'auto_qualified_destination_match',
+        'match_level' => (string)($cand['match_level'] ?? 'destination_term'),
+        'package_bound' => false,
+        'selection_behavior' => 'extra_option',
+        'allocation' => $mcfg['allocation'],
+       ];
+      }
+     }
     }
    }
    if ($enabled && !empty($m_items)) {
@@ -2197,8 +2242,9 @@ final class MAD4B_Package_Ops_Control_V1 {
    if ($has_arr) {
     $ac = ucfirst($first_city_key);
     $raw_a = self::find_road_transfers_by_city('airport-transfer', $ac) ?: self::find_road_transfers_by_city('private-road-transfer', $ac) ?: self::find_road_transfers_by_city('street-transport', $ac);
-    $dir_a = array_values(array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='facility_to_hotel' || stripos((string)($o['title']??''),'airport to hotel')!==false; }));
-    $opts = $dir_a ?: [['transport_id'=>0,'title'=>"Private Airport → {$stay_word} Transfer ({$ac})",'type'=>'street-transport','direction_matched'=>false]];
+    $dir_a = array_values(array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_to_hotel' || stripos((string)($o['title']??''),'airport to hotel')!==false; }));
+    $gen_a = array_values(array_map(static function($o){ $o['direction_matched']=false; $o['direction_mode']='generic_bidirectional'; return $o; }, array_filter($raw_a, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_unspecified'; })));
+    $opts = $dir_a ?: ($gen_a ?: [['transport_id'=>0,'title'=>"Private Airport → {$stay_word} Transfer ({$ac})",'type'=>'street-transport','direction_matched'=>false]]);
     $road[] = ['stage_key'=>'road-arrival-airport','label'=>"Arrival Transfer: Airport → {$stay_word} ({$ac})",'badge'=>'Road Transfer','options'=>$opts];
    }
    if ($has_tr && isset($cities['aswan'])) {
@@ -2212,8 +2258,9 @@ final class MAD4B_Package_Ops_Control_V1 {
    if ($has_dep) {
     $dc = ucfirst($last_city_key);
     $raw_d = self::find_road_transfers_by_city('airport-transfer', $dc) ?: self::find_road_transfers_by_city('private-road-transfer', $dc) ?: self::find_road_transfers_by_city('street-transport', $dc);
-    $dir_d = array_values(array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)get_post_meta($id,'_mad4b_pdf_route_shape_v1',true); return $sh==='hotel_to_facility' || stripos((string)($o['title']??''),'hotel to airport')!==false; }));
-    $opts = $dir_d ?: [['transport_id'=>0,'title'=>"Private {$stay_word} → Airport Transfer ({$dc})",'type'=>'street-transport','direction_matched'=>false]];
+    $dir_d = array_values(array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='hotel_to_facility' || stripos((string)($o['title']??''),'hotel to airport')!==false; }));
+    $gen_d = array_values(array_map(static function($o){ $o['direction_matched']=false; $o['direction_mode']='generic_bidirectional'; return $o; }, array_filter($raw_d, static function($o){ $id=(int)($o['transport_id']??0); $sh=(string)($o['route_shape']??get_post_meta($id,'_mad4b_pdf_route_shape_v1',true)); return $sh==='facility_unspecified'; })));
+    $opts = $dir_d ?: ($gen_d ?: [['transport_id'=>0,'title'=>"Private {$stay_word} → Airport Transfer ({$dc})",'type'=>'street-transport','direction_matched'=>false]]);
     $road[] = ['stage_key'=>'road-departure-airport','label'=>"Departure Transfer: {$stay_word} → Airport ({$dc})",'badge'=>'Road Transfer','options'=>$opts];
    }
   }
