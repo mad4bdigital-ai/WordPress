@@ -45004,7 +45004,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "eba6fd3fc616b1f0a5e9b2ab851cc8fd6669ef8f",
+      "source_blob_sha": "c6c5c3ef1945073b5c48e0e49d8828432e50ce31",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -45104,6 +45104,22 @@
       "coverage_reuse_rationale": "Peeled historical chain CI-only review entry for mad4b-site-control-plane.php; no new authority or Production authorization.",
       "review_rationale": "PR #1358 CI-only peeled-layer review (peel_reviewed_tenant_native_ownership_bridge:pp_blob) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
       "execution_note": "Verified by pr1358-readiness-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-platform/modules/infra/mad4b-legacy-attachment-lookup-memo.php",
+      "source_blob_sha": "1e14cfb51cb5bc200feb87f0b9e4d99607be0686",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
+      ],
+      "review_rationale": "CI-only exact-source review for PR #1358 CLI bootstrap split guard and legacy lookup memo undefined variable fix."
     }
   ],
   "code_change_rules": {
