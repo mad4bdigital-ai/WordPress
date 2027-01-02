@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.254
+ * Version: 0.4.257
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -28,7 +28,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.252' );
+define( 'MAD4B_SCP_VERSION', '0.4.257' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -217,7 +217,6 @@ if ( MAD4B_SCP_Public_Document_Kernel::try_boot() ) {
 // Keeps only verified public runtime classes (market/currency, tour highlights, firecrawl proof)
 // and skips heavy MCP/admin/audit/trace/alerts modules on anonymous GET/HEAD frontend requests.
 if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )
-    && PHP_SAPI !== 'cli'
     && ( ! defined( 'WP_CLI' ) || ! WP_CLI )
     && ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX )
     && ( ! defined( 'DOING_CRON' ) || ! DOING_CRON )
