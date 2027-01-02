@@ -124,7 +124,7 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 		$rows = is_array( $rows ) ? $rows : array();
 		$has_promoter = class_exists( 'MAD4B_Itinerary_Stage_Promoter_V1' );
-		$ready = array(); $blocked = array(); $already = array(); $simple = array();
+		$ready = array(); $blocked = array(); $already = array(); $simple = array(); $day_no_rate = array();
 		foreach ( $rows as $row ) {
 			$tid = (int) ( $row['ID'] ?? 0 );
 			if ( $tid <= 0 ) { continue; }
@@ -142,21 +142,25 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			}
 			$prev = MAD4B_Itinerary_Stage_Promoter_V1::promote( $tid, 'dry-run' );
 			if ( is_wp_error( $prev ) ) {
-				$entry['error_code'] = $prev->get_error_code(); $entry['error'] = $prev->get_error_message(); $blocked[] = $entry; continue;
+				$ec = $prev->get_error_code();
+				$entry['error_code'] = $ec; $entry['error'] = $prev->get_error_message();
+				if ( count( $rate_ids ) === 0 && in_array( $ec, array( 'overnight_structured_fields_incomplete', 'overnight_itinerary_day_count_invalid' ), true ) ) { $day_no_rate[] = $entry; } else { $blocked[] = $entry; }
+				continue;
 			}
-			$eligible = ! empty( $prev['eligible'] ) || ! empty( $prev['preview_eligible'] );
+			$eligible = ! empty( $prev['eligible_for_multi_stage'] ) || ! empty( $prev['eligible'] ) || ! empty( $prev['preview_eligible'] );
 			$blockers = self::extract_blockers( $prev );
 			$stage_count = (int) ( $prev['stage_count'] ?? ( is_array( $prev['stages'] ?? null ) ? count( $prev['stages'] ) : 0 ) );
 			$entry['stage_count'] = $stage_count; $entry['eligible'] = $eligible; $entry['blockers'] = $blockers;
 			if ( $is_multi ) { $already[] = $entry; }
 			elseif ( $eligible && $stage_count >= 2 ) { $ready[] = $entry; }
+			elseif ( count( $rate_ids ) === 0 && in_array( 'no_published_tour_rates', $blockers, true ) ) { $day_no_rate[] = $entry; }
 			elseif ( ! empty( $blockers ) || $stage_count >= 2 ) { $blocked[] = $entry; }
 			else { $simple[] = $entry; }
 		}
 		return array(
 			'contract' => self::CONTRACT, 'checked' => gmdate( 'c' ),
-			'summary' => array( 'scanned_canonical_tours' => count( $rows ), 'multi_stage_ready' => count( $ready ), 'multi_stage_blocked' => count( $blocked ), 'already_multi_stage' => count( $already ), 'single_or_simple' => count( $simple ) ),
-			'multi_stage_ready' => $ready, 'multi_stage_blocked' => $blocked, 'already_multi_stage' => $already,
+			'summary' => array( 'scanned_canonical_tours' => count( $rows ), 'multi_stage_ready' => count( $ready ), 'multi_stage_blocked' => count( $blocked ), 'already_multi_stage' => count( $already ), 'day_or_no_rate_tours' => count( $day_no_rate ), 'single_or_simple' => count( $simple ) ),
+			'multi_stage_ready' => $ready, 'multi_stage_blocked' => $blocked, 'already_multi_stage' => $already, 'day_or_no_rate_count' => count( $day_no_rate ),
 		);
 	}
 
@@ -168,12 +172,15 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 
 	private static function extract_blockers( array $preview ): array {
 		$out = array();
-		foreach ( (array) ( $preview['blockers'] ?? array() ) as $b ) { $out[] = is_string( $b ) ? $b : wp_json_encode( $b ); }
+		foreach ( (array) ( $preview['blockers'] ?? array() ) as $b ) {
+			if ( is_array( $b ) ) { foreach ( $b as $sub ) { if ( is_string( $sub ) && $sub !== '' ) { $out[] = $sub; } } }
+			elseif ( is_string( $b ) && $b !== '' ) { $out[] = $b; }
+		}
 		foreach ( (array) ( $preview['rates'] ?? array() ) as $rate ) {
 			if ( ! is_array( $rate ) ) { continue; }
-			foreach ( (array) ( $rate['blockers'] ?? array() ) as $b ) { $out[] = is_string( $b ) ? $b : wp_json_encode( $b ); }
+			foreach ( (array) ( $rate['blockers'] ?? array() ) as $b ) { if ( is_string( $b ) && $b !== '' ) { $out[] = $b; } }
 		}
-		return array_values( array_unique( array_filter( $out ) ) );
+		return array_values( array_unique( $out ) );
 	}
 
 	private static function parse_property_ids( $raw ): array {
