@@ -2,23 +2,23 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 /**
- * Closed-Loop Performance Orchestrator & Cache-Warm Probe v1.0.0.
- * Reads Redis slow_routes + central_psi_reachability + Core Web Vitals,
- * triggers safe cache-warm probes on / and /de/, and manages opt-in
- * reversible performance flags with snapshot/rollback.
+ * Closed-Loop Performance Orchestrator & Native WPML Cache-Warm Probe v1.1.0.
+ * Auto-discovers WPML languages (including hidden languages natively),
+ * reads Redis slow_routes + Core Web Vitals, warms public routes safely,
+ * and manages opt-in reversible performance flags with snapshot/rollback.
  */
 final class MAD4B_SCP_Perf_Orchestrator {
-	public const VERSION      = '1.0.0';
+	public const VERSION      = '1.1.0';
 	public const OPT_STATE    = 'mad4b_scp_perf_orchestrator_state_v1';
 	public const OPT_SNAPSHOT = 'mad4b_scp_perf_orchestrator_snapshot_v1';
 	public const OPT_OPT_IN   = 'mad4b_scp_perf_orchestrator_opt_in_v1';
 	public const HOOK_WARM    = 'mad4b_scp_cache_warm_probe_v1';
 
 	private const CONTROLLED_FLAGS = array(
-		'mad4b_perf_adaptive_tuner_v1'       => true,
-		'mad4b_perf_auto_card_dynamic_css_v1'=> true,
-		'mad4b_perf_delay_noncritical_js_v1' => true,
-		'mad4b_perf_defer_elementor_btf_v1'  => true,
+		'mad4b_perf_adaptive_tuner_v1'        => true,
+		'mad4b_perf_auto_card_dynamic_css_v1' => true,
+		'mad4b_perf_delay_noncritical_js_v1'  => true,
+		'mad4b_perf_defer_elementor_btf_v1'   => true,
 	);
 
 	public static function register(): void {
@@ -58,25 +58,85 @@ final class MAD4B_SCP_Perf_Orchestrator {
 			'scope'         => 'performance',
 			'provider_type' => 'external',
 			'tier'          => '1_safe_self_heal',
-			'covers'        => array( 'perf-orchestrator', 'cache-warm' ),
+			'covers'        => array( 'perf-orchestrator', 'cache-warm', 'mad4b-wpml-taxonomy-parity' ),
 			'callback'      => array( __CLASS__, 'evaluate' ),
 		);
 		return $checks;
 	}
 
+	public static function discover_wpml_routes(): array {
+		$base = untrailingslashit( set_url_scheme( (string) get_option( 'home' ), 'https' ) );
+		$settings = get_option( 'icl_sitepress_settings', array() );
+		if ( ! is_array( $settings ) ) $settings = array();
+		$default_lang = (string) ( $settings['default_language'] ?? '' );
+		$hidden_langs = array_values( array_filter( array_map( 'strval', (array) ( $settings['hidden_languages'] ?? array() ) ) ) );
+		$neg_type     = (int) ( $settings['language_negotiation_type'] ?? 1 );
+		$dir_default  = ! empty( $settings['urls']['directory_for_default_language'] );
+		$discovered   = array();
+		$seen_codes   = array();
+
+		$active = apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0, 'orderby' => 'code' ) );
+		if ( is_array( $active ) ) {
+			foreach ( $active as $lang ) {
+				if ( ! is_array( $lang ) ) continue;
+				$code = (string) ( $lang['code'] ?? ( $lang['language_code'] ?? '' ) );
+				$url  = (string) ( $lang['url'] ?? '' );
+				if ( $code === '' || $url === '' ) continue;
+				$seen_codes[ $code ] = true;
+				$discovered[] = array(
+					'code'       => $code,
+					'url'        => $url,
+					'hidden'     => in_array( $code, $hidden_langs, true ),
+					'is_default' => ( $code === $default_lang ),
+				);
+			}
+		}
+		// Natively include hidden WPML languages even when omitted by wpml_active_languages.
+		foreach ( $hidden_langs as $hcode ) {
+			if ( isset( $seen_codes[ $hcode ] ) ) continue;
+			$is_def = ( $hcode === $default_lang );
+			if ( $neg_type === 3 ) {
+				$url = $is_def ? $base . '/' : add_query_arg( 'lang', $hcode, $base . '/' );
+			} elseif ( $neg_type === 1 ) {
+				$url = ( $is_def && ! $dir_default ) ? $base . '/' : $base . '/' . trim( $hcode, '/' ) . '/';
+			} else {
+				$url = $base . '/';
+			}
+			$discovered[] = array(
+				'code'       => $hcode,
+				'url'        => $url,
+				'hidden'     => true,
+				'is_default' => $is_def,
+			);
+		}
+		if ( empty( $discovered ) ) {
+			$discovered[] = array( 'code' => $default_lang ?: 'default', 'url' => $base . '/', 'hidden' => false, 'is_default' => true );
+		}
+		return $discovered;
+	}
+
 	public static function warm_public_routes(): array {
-		$routes = array( home_url( '/' ), home_url( '/de/' ) );
+		$routes = self::discover_wpml_routes();
 		$res = array();
-		foreach ( $routes as $url ) {
+		foreach ( $routes as $rt ) {
 			$t0 = microtime( true );
-			$r = wp_remote_get( $url, array(
+			$r = wp_remote_get( $rt['url'], array(
 				'timeout' => 12, 'redirection' => 0, 'sslverify' => false,
 				'user-agent' => 'Mozilla/5.0 Chrome/119.0.0.0 Chrome-Lighthouse',
 			) );
 			$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
 			$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 			$cc   = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_header( $r, 'cache-control' );
-			$res[] = array( 'url' => $url, 'http_code' => $code, 'ms' => $ms, 'cache_control' => $cc );
+			$res[] = array(
+				'code'          => $rt['code'],
+				'url'           => $rt['url'],
+				'hidden'        => $rt['hidden'],
+				'is_default'    => $rt['is_default'],
+				'http_code'     => $code,
+				'ms'            => $ms,
+				'cache_control' => $cc,
+				'ok'            => $rt['hidden'] ? ( $code === 200 || $code === 404 || $code === 302 ) : ( $code === 200 ),
+			);
 		}
 		return $res;
 	}
@@ -86,14 +146,12 @@ final class MAD4B_SCP_Perf_Orchestrator {
 		$slow_count = is_array( $slow ) ? count( $slow ) : 0;
 		$cwv = get_option( 'mad4b_scp_core_web_vitals_v1', array() );
 		$opt_in = (bool) get_option( self::OPT_OPT_IN, false );
+		$routes = self::discover_wpml_routes();
 		$flags = array();
-		foreach ( self::CONTROLLED_FLAGS as $k => $def ) {
-			$flags[ $k ] = (bool) get_option( $k, $def );
-		}
+		foreach ( self::CONTROLLED_FLAGS as $k => $def ) $flags[ $k ] = (bool) get_option( $k, $def );
 		$actions = array();
 		if ( $opt_in && $slow_count >= 3 ) {
-			$snap = array( 'saved_at' => gmdate( 'c' ), 'flags' => $flags );
-			update_option( self::OPT_SNAPSHOT, $snap, false );
+			update_option( self::OPT_SNAPSHOT, array( 'saved_at' => gmdate( 'c' ), 'flags' => $flags ), false );
 			foreach ( self::CONTROLLED_FLAGS as $k => $target ) {
 				if ( empty( $flags[ $k ] ) && $target ) {
 					update_option( $k, true, false );
@@ -105,13 +163,15 @@ final class MAD4B_SCP_Perf_Orchestrator {
 			$actions[] = 'cache_warmed:' . count( $warm );
 		}
 		$state = array(
-			'version'      => self::VERSION,
-			'checked_at'   => gmdate( 'c' ),
-			'opt_in'       => $opt_in,
-			'slow_count'   => $slow_count,
-			'has_cwv'      => ! empty( $cwv ),
-			'flags'        => $flags,
-			'actions'      => $actions,
+			'version'          => self::VERSION,
+			'checked_at'       => gmdate( 'c' ),
+			'opt_in'           => $opt_in,
+			'slow_count'       => $slow_count,
+			'has_cwv'          => ! empty( $cwv ),
+			'discovered_langs' => count( $routes ),
+			'hidden_langs'     => count( array_filter( $routes, static fn( $x ): bool => ! empty( $x['hidden'] ) ) ),
+			'flags'            => $flags,
+			'actions'          => $actions,
 		);
 		update_option( self::OPT_STATE, $state, false );
 		return array_merge( array( 'ok' => true ), $state );
