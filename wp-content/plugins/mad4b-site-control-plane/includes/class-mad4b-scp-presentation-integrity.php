@@ -1477,6 +1477,23 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                 );
             }
         }
+        // Wave A / B / C dynamic integrity engine (policy manifest, generic CSS rules, CSS parity, heartbeat, Kit graph, owned plugin lint)
+        $dynamic_engine_file = __DIR__ . '/class-mad4b-scp-dynamic-integrity-engine.php';
+        if (!class_exists('MAD4B_SCP_Dynamic_Integrity_Engine_V1', false) && is_readable($dynamic_engine_file)) {
+            require_once $dynamic_engine_file;
+        }
+        if (class_exists('MAD4B_SCP_Dynamic_Integrity_Engine_V1', false)) {
+            MAD4B_SCP_Dynamic_Integrity_Engine_V1::run(
+                $counts,
+                $issues,
+                static function (string $pt, int $id, string $code, string $sev, string $label, array $ev = []): array {
+                    return self::issue($pt, $id, $code, $sev, $label, $ev);
+                },
+                static function (string $p, int $max): ?string {
+                    return self::read_bounded_source($p, $max);
+                }
+            );
+        }
     }
 
     public static function cli($args=[], $assoc=[]): void {
