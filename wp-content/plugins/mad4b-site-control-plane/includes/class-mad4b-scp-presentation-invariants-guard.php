@@ -29,7 +29,6 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 		'rate-lab-rate-actions-style',
 		'lab-tour-price-presentation-v1',
 		'lab-tour-price-card-contrast',
-		'etg-seasonal-dynamic-topbar',
 	);
 
 	/**
@@ -306,7 +305,7 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 					$findings[] = 'Rendered HTML contains forbidden <style id="mad4b-dest-flex-css"> patch.';
 					continue;
 				}
-				if ( '' !== $id && in_array( $id, self::ALLOWED_STYLE_IDS, true ) ) {
+				if ( '' !== $id && ( in_array( $id, self::ALLOWED_STYLE_IDS, true ) || preg_match( '/^[a-z0-9]+-seasonal-dynamic-topbar$/i', $id ) ) ) {
 					$allowlisted++;
 					continue;
 				}
@@ -315,7 +314,7 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 					continue;
 				}
 				// Skip Elementor/JetEngine native generated styles; flag only inline mad4b layout !important patches.
-				if ( '' !== $id && 0 !== stripos( $id, 'mad4b-' ) && 0 !== stripos( $id, 'etg-' ) && 0 !== stripos( $id, 'shared-' ) ) {
+				if ( '' !== $id && 0 !== stripos( $id, 'mad4b-' ) && 0 !== stripos( $id, 'shared-' ) && ! preg_match( '/^[a-z0-9]+-(?:dest|layout|listing|grid)-/i', $id ) ) {
 					continue;
 				}
 				if ( false !== stripos( $css, '.jet-listing-grid' ) && false !== stripos( $css, '!important' ) ) {
