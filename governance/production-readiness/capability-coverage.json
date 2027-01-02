@@ -45004,7 +45004,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "c6c5c3ef1945073b5c48e0e49d8828432e50ce31",
+      "source_blob_sha": "eba6fd3fc616b1f0a5e9b2ab851cc8fd6669ef8f",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",

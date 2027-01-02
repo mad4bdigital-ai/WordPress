@@ -86,7 +86,6 @@ $mad4b_native_plugin_method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( 
 // actions. WordPress core owns dispatch; this gate must never reinterpret it.
 $mad4b_native_plugin_has_action = array_key_exists( 'action', $_REQUEST );
 if ( function_exists( 'is_admin' ) && is_admin()
-    && PHP_SAPI !== 'cli'
     && ( ! defined( 'WP_CLI' ) || ! WP_CLI )
     && ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX )
     && in_array( $mad4b_native_plugin_page, array( 'plugin-install.php', 'plugins.php', 'update-core.php' ), true )
