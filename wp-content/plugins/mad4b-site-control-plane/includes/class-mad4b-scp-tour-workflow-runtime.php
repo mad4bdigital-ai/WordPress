@@ -30,7 +30,7 @@ final class MAD4B_SCP_Tour_Workflow_Runtime {
   return array('contract'=>self::CONTRACT,'run_key'=>$prior['task_key'],'stage_count'=>count($stage_rows),
    'preflight'=>$preflight,'stages'=>$stage_rows,'blockers'=>array_values(array_unique($blockers)),
    'next_action'=>empty($config['ready'])?'configure_firecrawl':'verify_provider_connection_and_discover_sources',
-   'dry_run'=>true,'mutation_performed'=>false);
+   'tour_stay_orchestrator'=>class_exists('MAD4B_SCP_Tour_Stay_Orchestrator')?array('contract'=>MAD4B_SCP_Tour_Stay_Orchestrator::CONTRACT,'promoter_loaded'=>class_exists('MAD4B_Itinerary_Stage_Promoter_V1'),'overnight_source_loaded'=>class_exists('MAD4B_Itinerary_Overnight_Source_V1'),'readiness_loaded'=>function_exists('mad4b_tour_stay_commercial_readiness_v1')):null,'dry_run'=>true,'mutation_performed'=>false);
  }
  public static function checkpoint($post_id,$stage,$receipt,$dependency_sha256){
   if(!self::gate())return new WP_Error('mad4b_workflow_scope_denied','Staging administrator required.');

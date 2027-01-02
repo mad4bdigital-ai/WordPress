@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.104
+ * Version: 0.1.105
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -241,6 +241,15 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-composition-v1.php'
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
+
+
+/* MAD4B_ITINERARY_STAGE_PROMOTER_V1 */
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php')) {
+    require_once __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-itinerary-stage-promoter-v1.php';
+    if (class_exists('MAD4B_Itinerary_Stage_Promoter_V1', false) && method_exists('MAD4B_Itinerary_Stage_Promoter_V1', 'boot')) {
+        MAD4B_Itinerary_Stage_Promoter_V1::boot();
+    }
+}
 
 /* MAD4B_NATIVE_MIGRATED_MU_LOADER */
 if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) { require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php'; }

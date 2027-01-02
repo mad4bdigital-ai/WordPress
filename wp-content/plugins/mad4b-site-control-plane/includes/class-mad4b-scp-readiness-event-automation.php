@@ -73,7 +73,7 @@ final class MAD4B_SCP_Readiness_Event_Automation {
     public static function allowed() {
         return current_user_can('manage_options') || current_user_can(self::CAP);
     }
-    public static function disabled() {return true;}
+    public static function disabled() {return !(bool)get_option('mad4b_scp_readiness_events_enabled',false);}
     public static function table() {
         global $wpdb;
         return $wpdb->prefix.self::TABLE;
