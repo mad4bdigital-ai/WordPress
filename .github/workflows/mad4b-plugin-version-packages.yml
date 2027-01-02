@@ -72,6 +72,9 @@ jobs:
                               continue
                           data=subprocess.check_output(['git','show',f"{manifest['head']}:{path}"])
                           z.writestr(path[len('wp-content/plugins/'):],data)
+              if slug == 'mad4b-site-control-plane':
+                  from tools.build_control_plane_provenance import append_package_provenance
+                  append_package_provenance(archive, manifest['head'])
               plugin['archive']=archive.name
               plugin['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
           pathlib.Path('dist/plugin-package-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
@@ -92,6 +95,33 @@ jobs:
                   result=verify('.',Path('dist/plugins')/plugin['archive'],slug)
                   print(result)
           PY
+      - name: Verify declared modules and boot versioned packages without site MU files
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          python3 tests/verify-package-owners.py dist/plugins/*.zip
+          packages=(dist/plugins/{mad4b-site-control-plane,mad4b-platform,mad4b-commerce}-[0-9]*.zip)
+          if (( ! ${#packages[@]} )); then exit 0; fi
+          root="$(mktemp -d)"
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE mad4b_owner_ci'
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$RUNNER_TEMP/wp.phar"
+          cli=(php "$RUNNER_TEMP/wp.phar" --path="$root" --skip-themes)
+          "${cli[@]}" core download --version=6.9
+          "${cli[@]}" config create --dbname=mad4b_owner_ci --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          "${cli[@]}" config set DISABLE_WP_CRON true --raw
+          "${cli[@]}" core install --url=http://mad4b-runtime.test --title=CI --admin_user=fixture --admin_email=fixture@example.invalid --skip-email
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/materialize-packaged-plugin.py --archive wp-content/plugins/mcp-adapter.zip --plugins-dir "$root/wp-content/plugins" --slug mcp-adapter
+          "${cli[@]}" plugin activate mcp-adapter
+          for package in "${packages[@]}"; do
+            unzip -q "$package" -d "$root/wp-content/plugins"
+          done
+          for package in "${packages[@]}"; do
+            slug="$(basename "$package" | sed -E 's/-[0-9].*\.zip$//')"
+            "${cli[@]}" plugin activate "$slug"
+            "${cli[@]}" eval-file "$GITHUB_WORKSPACE/tests/packaged-native-owners.php"
+          done
       - name: Upload versioned packages and manifest
         uses: actions/upload-artifact@v4
         with:

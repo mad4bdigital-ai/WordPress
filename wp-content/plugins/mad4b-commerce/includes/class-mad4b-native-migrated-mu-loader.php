@@ -35,13 +35,24 @@ if (!function_exists('mad4b_boot_native_modules_commerce')) {
         'modules/commerce/mad4b-transport-request-party-context-v1.php',
         'modules/commerce/mad4b-woocommerce-shop-visibility.php'
         ];
+        $active = [];
+        foreach (get_included_files() as $included) {
+            $active[basename($included)] = $included;
+        }
         $loaded = [];
         foreach ($modules as $rel) {
             $file = rtrim($plugin_dir, '/') . '/' . $rel;
             if (!is_file($file) || !is_readable($file)) {
+                $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-commerce/' . $rel;
                 continue;
             }
             $real = realpath($file) ?: $file;
+            if (isset($active[basename($file)]) && $active[basename($file)] !== $real
+                && (strpos($active[basename($file)], '/mu-plugins/') !== false
+                    || strpos($active[basename($file)], '/migrated-mu/') !== false)) {
+                $GLOBALS['mad4b_native_module_shadowed'][] = 'mad4b-commerce/' . $rel;
+                continue;
+            }
             if (isset($GLOBALS['mad4b_native_module_paths'][$real])) {
                 continue;
             }
@@ -62,7 +73,9 @@ if (!function_exists('mad4b_boot_native_modules_commerce')) {
             require_once $file;
             $loaded[] = $rel;
         }
-        $GLOBALS['mad4b_native_module_registry']['mad4b-commerce'] = $loaded;
+        $GLOBALS['mad4b_native_module_registry']['mad4b-commerce'] = array_values(array_unique(array_merge(
+            $GLOBALS['mad4b_native_module_registry']['mad4b-commerce'] ?? [], $loaded
+        )));
         return $loaded;
     }
 }

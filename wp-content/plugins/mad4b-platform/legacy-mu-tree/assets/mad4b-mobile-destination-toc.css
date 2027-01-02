@@ -3,7 +3,7 @@
 
 /* The original full Elementor TOC stays intact and accessible on desktop. */
 @media (max-width: 767px) {
-  body.tax-destinations .elementor-45774 .elementor-element-f10db4f {
+  body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-widget {
     /* Physical gap below the previous mobile content block; scoped to TOC only. */
     margin-block-start: 12px;
     width: 100%;
@@ -17,14 +17,14 @@
     --marker-color: var(--mad4b-client-accent);
   }
   /* Progressive fallback if Elementor generated TOC links are not ready. */
-  body.tax-destinations .elementor-45774 .elementor-element-f10db4f .elementor-toc__body {
+  body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-widget .elementor-toc__body {
     max-height: min(58dvh, 440px);
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
   }
-  body.tax-destinations .elementor-45774 .elementor-element-f10db4f.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
-  body.tax-destinations .elementor-45774 .elementor-element-f10db4f.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
+  body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
+  body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
     display: none !important;
   }
 
@@ -158,10 +158,10 @@
 /* The destination Elementor container is sticky, so elevate its stacking
    context only while the destination drawer is expanded. */
 @media (max-width:767px) {
- body.tax-destinations .elementor-45774 .elementor-element-7394755:has(.mad4b-destination-toc__drawer[open]) {
+ body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-wrap:has(.mad4b-destination-toc__drawer[open]) {
   z-index:80!important;
  }
- body.tax-destinations .elementor-45774 .elementor-element-f10db4f:has(.mad4b-destination-toc__drawer[open]) {
+ body.tax-destinations .m4-tpl-dest-archive .m4-mobile-dest-toc-widget:has(.mad4b-destination-toc__drawer[open]) {
   position:relative;
   z-index:81!important;
  }

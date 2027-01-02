@@ -54,3 +54,62 @@ body.single-tours-and-activities .mad4b-tour-section-anchor {
 body.single-tours-and-activities .e-con:empty {
   display: none !important;
 }
+
+/* MAD4B: Mobile-only radius inheriting Brand Look & Feel / Elementor Kit */
+@media (max-width: 767px) {
+  body .elementor .mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
+    border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+    --border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+  }
+}
+
+/* MAD4B: Cancel Astra page-builder-template padding */
+body.ast-single-post.ast-page-builder-template .site-main > article,
+body.woocommerce.ast-page-builder-template .site-main,
+body.ast-page-builder-template .post-navigation {
+  padding-top: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* MAD4B: Self-healing scrim & WCAG contrast guard for Elementor cover/overlay CTA cards (all 16+ templates) */
+body .elementor .elementor-widget-call-to-action .elementor-cta__bg-overlay {
+  mix-blend-mode: normal !important;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__bg-overlay {
+  background: linear-gradient(
+    180deg,
+    var(--m4-primary-scrim-soft, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 68%, transparent)) 0%,
+    var(--m4-primary-scrim-strong, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 84%, transparent)) 100%
+  ) !important;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta:hover .elementor-cta__bg-overlay {
+  background: linear-gradient(
+    180deg,
+    var(--m4-secondary-scrim-soft, color-mix(in srgb, var(--company-brand-secondary, var(--e-global-color-secondary, #204C50)) 76%, transparent)) 0%,
+    var(--m4-primary-scrim-strong, color-mix(in srgb, var(--company-brand-primary, var(--e-global-color-primary, #102D40)) 88%, transparent)) 100%
+  ) !important;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__content {
+  position: relative;
+  z-index: 2;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__title {
+  color: var(--m4-on-primary, #FFFFFF) !important;
+  text-shadow: 0 1px 3px rgba(16, 45, 64, 0.45);
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__description {
+  color: var(--m4-on-dark-muted, #EEF3F4) !important;
+  text-shadow: 0 1px 2px rgba(16, 45, 64, 0.4);
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button {
+  color: var(--m4-on-secondary, #FFFFFF) !important;
+  background-color: var(--m4-scrim-hover, var(--company-brand-secondary, var(--e-global-color-secondary, #204C50))) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+}
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button:hover,
+body .elementor .elementor-widget-call-to-action.elementor-cta--skin-cover .elementor-cta__button:focus-visible {
+  background-color: var(--m4-scrim-base, var(--company-brand-primary, var(--e-global-color-primary, #102D40))) !important;
+  border-color: #FFFFFF !important;
+  color: var(--m4-on-primary, #FFFFFF) !important;
+}

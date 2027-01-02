@@ -31,6 +31,10 @@ $GLOBALS['presentation_test_writes'] = 0;
 $GLOBALS['wp_filter'] = [];
 class TestPresentationDB {
  public $posts='wp_posts', $postmeta='wp_postmeta', $last_error='';
+ public function get_var($sql){
+  if (strpos($sql,'COUNT(*)') === false) throw new RuntimeException('Unexpected scan query');
+  return 0;
+ }
  public function prepare($sql,...$args){return $sql;}
  public function get_results($sql,$type=null){
   ++$GLOBALS['presentation_test_reads'];$this->last_error=$GLOBALS['presentation_test_error'];
@@ -58,6 +62,7 @@ function update_option($name,$value,$autoload=false){
  return true;
 }
 function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+function wp_next_scheduled($hook){return time()+300;}
 function get_locale(){return 'en_US';}
 function home_url($p='/'){return 'https://tours.example.invalid'.$p;}
 function wp_parse_url($url,$part){return parse_url($url,$part);}

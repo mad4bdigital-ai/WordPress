@@ -21,13 +21,24 @@ body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feat
   padding:clamp(20px,2vw,32px);
   justify-content:center;
 }
+body.single-tours-and-activities #you_may_like {
+  padding-inline:0!important;
+  margin-inline:-10px!important;
+  width:calc(100% + 20px)!important;
+  max-width:none!important;
+}
 body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-collection {
   flex:1 1 0;
   width:auto;
   max-width:100%;
   min-width:0;
   box-sizing:border-box;
-  overflow:hidden;
+  overflow:visible;
+  position:relative;
+  z-index:2;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-intro {
+  z-index:auto!important;
 }
 body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-title,
 body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-title * {
@@ -77,7 +88,13 @@ body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-car
   max-width:100%;min-width:0;margin-inline:0!important;
 }
 @media (max-width:1024px) {
-  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 {flex-direction:column!important;}
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 {flex-direction:column!important;gap:0!important;padding-inline:0!important;margin-inline:0!important;}
   body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-intro,
   body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-collection {flex:0 1 auto;width:100%;max-width:100%;}
+}
+@media (max-width:767px) {
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-collection {padding-top:8px!important;}
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon {z-index:5!important;}
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow {top:8px!important;left:10px!important;right:auto!important;}
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow {top:8px!important;right:10px!important;left:auto!important;}
 }

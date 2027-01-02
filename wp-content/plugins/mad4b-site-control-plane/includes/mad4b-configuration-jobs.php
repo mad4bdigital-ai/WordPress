@@ -5,10 +5,19 @@
  * Version: 0.3.0
  */
 defined('ABSPATH') || exit;
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/endpoints.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/providers.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/boards.php';
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-configuration-jobs/routing.php';
+// Preflight the complete tenant extension before loading any of its files.
+$mad4b_support_root = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+$mad4b_support_files = ['mad4b-configuration-jobs/endpoints.php', 'mad4b-configuration-jobs/providers.php', 'mad4b-configuration-jobs/boards.php', 'mad4b-configuration-jobs/routing.php'];
+foreach ($mad4b_support_files as $support) {
+    if (!is_readable($mad4b_support_root . '/' . $support)) {
+        $GLOBALS['mad4b_native_module_missing'][] = $support;
+        return;
+    }
+}
+foreach ($mad4b_support_files as $support) {
+    require_once $mad4b_support_root . '/' . $support;
+}
+unset($mad4b_support_root, $mad4b_support_files, $support);
 final class MAD4B_Configuration_Jobs {
     use MAD4B_Configuration_Jobs_Endpoints;
     const CONTRACT = 'mad4b.configuration-jobs.v1';
@@ -27,6 +36,11 @@ final class MAD4B_Configuration_Jobs {
         add_action('admin_post_mad4b_config_promote', [__CLASS__, 'admin_promote']);
         add_action('admin_post_mad4b_config_progress', [__CLASS__, 'admin_progress']);
         add_action('admin_init', [__CLASS__, 'schedule_if_missing'], 90);
+        add_action('init', static function(): void {
+            if ((defined('DOING_CRON') && DOING_CRON) || (defined('WP_CLI') && WP_CLI)) {
+                self::schedule_if_missing();
+            }
+        }, 95);
         add_action('mad4b_configuration_jobs_scan', [__CLASS__, 'scan']);
         add_action('mad4b/configuration_jobs/report', [__CLASS__, 'ingest_event'], 10, 1);
         add_action('wp_mail_failed', [__CLASS__, 'mail_failure'], 10, 1);

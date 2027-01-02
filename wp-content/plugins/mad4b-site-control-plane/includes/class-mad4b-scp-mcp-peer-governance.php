@@ -295,6 +295,20 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 	}
 
     private static function reviewed_mad4b_rest_control($route,$definition) {
+        // Only the admin snapshot receiver, never a wildcard MCP namespace.
+        if ('/mad4b-scp/v1/shell-mcp-health' === $route && is_array($definition)) {
+            $owner = 'MAD4B_SCP_Proactive_Ops_Loop';
+            if (!class_exists($owner, false)) return false;
+            $source = realpath(__DIR__ . '/class-mad4b-scp-proactive-ops-loop.php');
+            if (!$source || (new ReflectionClass($owner))->getFileName() !== $source) return false;
+            $routes = array_filter($definition, 'is_int', ARRAY_FILTER_USE_KEY);
+            if (count($routes) !== 1) return false;
+            $endpoint = reset($routes);
+            return is_array($endpoint)
+                && ($endpoint['methods'] ?? null) === ['POST' => true]
+                && ($endpoint['callback'] ?? null) === [$owner, 'rest_ingest_shell_health']
+                && ($endpoint['permission_callback'] ?? null) === [$owner, 'can_ingest_shell_health'];
+        }
         // Narrow recognition of six first-party REST *operations*, not MCP
         // JSON-RPC transports. Requires the exact source registration owner
         // and its original staging-only permission callback on every endpoint.

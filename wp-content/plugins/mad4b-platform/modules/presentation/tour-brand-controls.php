@@ -56,22 +56,52 @@ add_action('wp_enqueue_scripts', static function () {
     wp_enqueue_style('mad4b-tour-brand',plugins_url('assets/tour-brand.css',__FILE__),[],(string)filemtime($css));
 }, 999);
 
-/** Choose the more legible black or white on the local accent. */
+/** Compute WCAG 2.1 luminance & auto-contrast + scrim tokens from active Elementor Kit (works even in inherit mode). */
+function luminance(string $hex): ?float {
+    $hex=ltrim(trim($hex),'#');
+    if (!preg_match('/^[0-9a-f]{6}$/i',$hex)) return null;
+    [$r,$g,$b]=array_map(static function($pair){
+        $n=hexdec($pair)/255;
+        return $n<=0.04045?$n/12.92:(($n+0.055)/1.055)**2.4;
+    },str_split($hex,2));
+    return 0.2126*$r+0.7152*$g+0.0722*$b;
+}
+function contrast_ink(string $hex): string {
+    $lum=luminance($hex);
+    return ($lum!==null && $lum>0.179)?'#102D40':'#FFFFFF';
+}
 add_action('wp_enqueue_scripts',static function(){
     $kit=absint(get_option('elementor_active_kit'));
-    if (!$kit) return;
-    $palette=get_post_meta($kit,'_elementor_page_settings',true);
-    foreach (($palette['system_colors']??[]) as $entry) {
-        if (($entry['_id']??'')!=='accent') continue;
-        $hex=ltrim($entry['color']??'','#');
-        if (!preg_match('/^[0-9a-f]{6}$/i',$hex)) return;
-        [$r,$g,$b]=array_map(static function($pair){
-            $n=hexdec($pair)/255;
-            return $n<=0.04045?$n/12.92:(($n+0.055)/1.055)**2.4;
-        },str_split($hex,2));
-        $ink=(0.2126*$r+0.7152*$g+0.0722*$b)>0.179?'black':'white';
-        wp_add_inline_style('mad4b-tour-brand','body{--m4-auto-contrast:'.$ink.'}');
+    $palette=$kit?get_post_meta($kit,'_elementor_page_settings',true):[];
+    $colors=['primary'=>'#102D40','secondary'=>'#204C50','accent'=>'#B48A46'];
+    if (is_array($palette)) {
+        foreach (($palette['system_colors']??[]) as $entry) {
+            $id=(string)($entry['_id']??'');
+            $c=(string)($entry['color']??'');
+            if (isset($colors[$id]) && preg_match('/^#[0-9a-f]{6}$/i',$c)) $colors[$id]=$c;
+        }
     }
+    $accent_lum=luminance($colors['accent']);
+    $auto_accent=($accent_lum!==null && $accent_lum>0.179)?'black':'white';
+    $on_primary=contrast_ink($colors['primary']);
+    $on_secondary=contrast_ink($colors['secondary']);
+    // If primary itself is light, anchor the scrim to deep slate so overlay text stays WCAG AA/AAA legible over photos.
+    $p_lum=luminance($colors['primary']);
+    $scrim_base=($p_lum!==null && $p_lum>0.35)?'#102D40':$colors['primary'];
+    $s_lum=luminance($colors['secondary']);
+    $scrim_hover=($s_lum!==null && $s_lum>0.35)?'#102D40':$colors['secondary'];
+    $vars=[
+        '--m4-auto-contrast:'.$auto_accent,
+        '--m4-on-primary:'.$on_primary,
+        '--m4-on-secondary:'.$on_secondary,
+        '--m4-on-dark-muted:#EEF3F4',
+        '--m4-scrim-base:'.$scrim_base,
+        '--m4-scrim-hover:'.$scrim_hover,
+        '--m4-primary-scrim-soft:color-mix(in srgb, '.$scrim_base.' 68%, transparent)',
+        '--m4-primary-scrim-strong:color-mix(in srgb, '.$scrim_base.' 84%, transparent)',
+        '--m4-secondary-scrim-soft:color-mix(in srgb, '.$scrim_hover.' 76%, transparent)',
+    ];
+    wp_add_inline_style('mad4b-tour-brand','body{'.implode(';',$vars).';}');
 },1000);
 
 // Restrict the adapter to installations with a configured catalog and an existing native menu.

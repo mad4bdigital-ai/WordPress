@@ -4,6 +4,7 @@ class WP_Error{function __construct(public string $code,...$args){}function get_
 class WP_Term{}
 class WP_Post{}
 function is_wp_error($v){return $v instanceof WP_Error;}
+function add_shortcode($name,$callback){$GLOBALS['shortcodes'][$name][]=$callback;}
 function add_action(...$a){$GLOBALS['hooks'][]=$a;}
 function add_filter(...$a){$GLOBALS['hooks'][]=$a;}
 function apply_filters($name,$value,...$args){return $value;}
@@ -38,6 +39,7 @@ $coverage=MAD4B_Package_Commercial_Cost_Preflight_V1::transportCoverage([],[]);
 ck($coverage['declared_requirements_covered']===false&&$coverage['commercially_approved']===false,'missing transport evidence never proves commercial coverage');
 if(($argv[1]??'')==='existing')ck($r['MAD4B_Package_Transport_Needs_V2']==='existing_owner'&&$coverage['required_count']===null&&$coverage['blockers']===['transport_coverage_provider_unavailable'],'old transport owner retained without fatal or zero-cost inference');
 else ck($r['MAD4B_Package_Transport_Needs_V2']==='loaded'&&is_callable(['MAD4B_Package_Transport_Needs_V2','coverage']),'native original transport coverage available');
+ck(count($GLOBALS['shortcodes']['mad4b_flow_stages_widget']??[])===1,'one flow stages shortcode');
 $before=count($hooks);ck(array_unique(array_values($c::boot()))===['existing_owner']&&count($hooks)===$before,'repeat boot no duplicate registration');
 ck(count(array_filter($hooks,fn($a)=>($a[0]??'')==='mad4b/pricing_registry/quote_handlers'))===1,'layered quote hook registered once');
 $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;

@@ -107,7 +107,12 @@ final class MAD4B_Signed_Home_Card_Cache_V1 {
             $stats['write']++;
             return self::write_verified_fragment($scope,$key,$html);
         };
-        require_once WPMU_PLUGIN_DIR.'/mad4b-shared-render/public-term-cards.php';
+        $support = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-shared-render/public-term-cards.php';
+        if (!is_readable($support)) {
+            $GLOBALS['mad4b_native_module_missing'][] = 'mad4b-shared-render/public-term-cards.php';
+            return;
+        }
+        require_once $support;
         // WPML owns translated Elementor documents and JetEngine listing
         // definitions. Each language needs its exact, observed source graph.
         $lang = (string)apply_filters('wpml_current_language',null);

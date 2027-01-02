@@ -7,7 +7,7 @@
  * Keep the same widths before JavaScript is ready, so a card does not
  * momentarily stretch across the whole slider as an oval.
  */
-.elementor-widget-jet-listing-grid .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
+.m4-top-cities-carousel .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
   > .jet-listing-grid__items.jet-listing-grid--45927.swiper-wrapper
   > .jet-listing-grid__item.swiper-slide {
   width: 33.3333333333%;
@@ -15,7 +15,7 @@
   min-width: 0;
 }
 @media (max-width: 1023px) {
-  .elementor-widget-jet-listing-grid .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
+  .m4-top-cities-carousel .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
     > .jet-listing-grid__items.jet-listing-grid--45927.swiper-wrapper
     > .jet-listing-grid__item.swiper-slide {
     width: 50%;
@@ -23,7 +23,7 @@
   }
 }
 @media (max-width: 767px) {
-  .elementor-widget-jet-listing-grid .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
+  .m4-top-cities-carousel .jet-listing-grid__slider.swiper-lib:not(.swiper-initialized)
     > .jet-listing-grid__items.jet-listing-grid--45927.swiper-wrapper
     > .jet-listing-grid__item.swiper-slide {
     width: 100%;

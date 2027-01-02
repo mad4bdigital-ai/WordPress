@@ -358,7 +358,9 @@ final class MAD4B_Native_Page_Modes {
 
     public static function register_tag($manager): void {
         if(!class_exists('\Elementor\Core\DynamicTags\Tag'))return;
-        require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-page-modes/elementor-tag.php';
+        if (!class_exists('MAD4B_Page_Context_Dynamic_Tag', false)) {
+            require_once __DIR__ . '/native-support/page-context.php';
+        }
         $manager->register(new MAD4B_Page_Context_Dynamic_Tag());
     }
     private static function eligible_type(string $type): bool {

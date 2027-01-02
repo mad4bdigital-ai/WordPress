@@ -43,7 +43,9 @@ final class MAD4B_Home_First_Screen {
     }
     public static function register_tag($registry): void {
         if (!class_exists('\Elementor\Core\DynamicTags\Tag')) return;
-        require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-home-first-screen/elementor-tag.php';
+        if (!class_exists('MAD4B_Home_Hero_Text_Tag', false)) {
+            require_once __DIR__ . '/native-support/home-hero.php';
+        }
         $registry->register(new MAD4B_Home_Hero_Text_Tag());
     }
     public static function invalidate_on_copy_change($old, $new): void {

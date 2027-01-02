@@ -3,7 +3,7 @@
 @media(max-width:767px) {
  /* Canonical archive hero geometry: the only mobile height authority.
     Preserve original Elementor order, background gradient and share/dropbar. */
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5.e-con {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner.e-con {
   box-sizing:border-box;
   flex:0 0 auto;
   height:240px!important;
@@ -22,14 +22,14 @@
   background-position:center center!important;
  }
  /* Keep DFSB slides and UAEL particle canvas behind native hero content. */
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .etg-dfsb-background-stage,
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .uael-particle-wrapper {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .etg-dfsb-background-stage,
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .uael-particle-wrapper {
   z-index:0!important;
   pointer-events:none!important;
  }
  /* UAEL particle canvas was a 215px STATIC flex child, forcing the genuine
     breadcrumb/title/share below the 240px hero. Make it an overlay again. */
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .uael-particle-wrapper {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .uael-particle-wrapper {
   position:absolute!important;
   inset:0!important;
   width:100%!important;
@@ -38,8 +38,8 @@
   overflow:hidden;
  }
 
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > :is(
-  .elementor-element-59a8984,.elementor-element-3c6d458b,.elementor-element-44b808e
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > :is(
+  .m4-archive-compact-breadcrumbs,.m4-arch-price-wrap,.m4-archive-compact-dropbar
  ) {
   position:relative!important;
   z-index:5!important;
@@ -48,69 +48,69 @@
  }
  /* Share uses the original centered Elementor trigger; its inherited
     desktop inline width was pushing the button outside a 412px viewport. */
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .elementor-element-44b808e {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .m4-archive-compact-dropbar {
   flex:0 0 46px!important;
   width:46px!important;
   max-width:46px!important;
   align-self:center!important;
   margin-inline:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .elementor-element-44b808e > .elementor-widget-container,
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .elementor-element-44b808e .jet-dropbar {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .m4-archive-compact-dropbar > .elementor-widget-container,
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .m4-archive-compact-dropbar .jet-dropbar {
   width:100%!important;
   max-width:100%!important;
   margin:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 > .elementor-element-44b808e .jet-dropbar__inner {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner > .m4-archive-compact-dropbar .jet-dropbar__inner {
   margin-inline:auto!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 .elementor-heading-title {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner .elementor-heading-title {
   font-size:clamp(22px,6.3vw,28px)!important;
   line-height:1.14!important;
   letter-spacing:-.015em;
   margin-block:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5 .jet-breadcrumbs {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner .jet-breadcrumbs {
   font-size:11px;line-height:1.25;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-bottom svg {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-bottom svg {
   height:clamp(28px,9vw,40px)!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-bottom {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-bottom {
   height:clamp(28px,9vw,40px)!important;
  }
  /* Keep the Elementor-authored top mountains shape above the image and
     overlay. The earlier 12px rule cut its SVG paths nearly completely. */
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5::before {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner::before {
   z-index:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-top {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-top {
   display:block!important;
   top:0!important;
   height:clamp(25px,7.5vw,35px)!important;
   z-index:8!important;
   pointer-events:none;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-top svg {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-top svg {
   display:block!important;
   width:100%!important;
   height:100%!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-top .elementor-shape-fill {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-top .elementor-shape-fill {
   fill:var(--e-global-color-bnav001,#F6F2E9)!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-6cda41f5>.elementor-shape-bottom {
+ body.post-type-archive-tours-and-activities .m4-arch-price-inner>.elementor-shape-bottom {
   z-index:8!important;
   pointer-events:none;
  }
 }
 /* The existing Elementor inquiry banner remains the sole UI. Its title and
  * price occupy one baseline, with a full-width action below, never 0$. */
-body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-b512fea .elementor-widget-container {
+body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-compact-text .elementor-widget-container {
  visibility:hidden;
 }
 @media(max-width:767px) {
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-5f71a5d5.e-con {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-mobile-dock-inner.e-con {
   display:flex!important;
   flex-direction:column!important;
   align-items:stretch!important;
@@ -120,7 +120,7 @@ body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-
   padding:5px 9px 7px!important;
   grid-template-columns:none!important;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-f271149.e-con {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-dock-row.e-con {
   display:flex!important;
   flex-direction:row!important;
   justify-content:center!important;
@@ -130,21 +130,21 @@ body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-
   width:100%;
   min-width:0;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-792acb7,
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-b512fea {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-compact-heading,
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-compact-text {
   width:auto!important;
   flex:0 1 auto;
   min-width:0;
   margin:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-792acb7 .elementor-heading-title {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-compact-heading .elementor-heading-title {
   font-size:clamp(12px,3.35vw,14px)!important;
   font-weight:600;
   line-height:1.25;
   white-space:nowrap;
   margin:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-b512fea .elementor-widget-container {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-archive-compact-text .elementor-widget-container {
   font-size:clamp(10px,2.85vw,12px)!important;
   line-height:1.25;
   font-variant-numeric:tabular-nums;
@@ -152,12 +152,12 @@ body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-
   white-space:nowrap;
   margin:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-7b9f120c {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-mobile-dock-widget {
   width:100%;
   min-height:0;
   margin:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-34607 .elementor-element-7b9f120c .elementor-button {
+ body.post-type-archive-tours-and-activities .m4-tpl-archive-dock .m4-mobile-dock-widget .elementor-button {
   padding:7px 12px!important;
   min-height:31px;
   line-height:1.2;

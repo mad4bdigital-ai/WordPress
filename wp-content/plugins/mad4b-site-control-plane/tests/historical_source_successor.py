@@ -254,7 +254,7 @@ def is_exact_ci_history_checkout_successor(root, path, contents, historic_sha, h
 # the archived SHA-256 and byte count.
 DELIVERY_REVIEWED_ANCESTORS = {
     "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php":
-        "307281911258139e1280c36ef86974152cc6f355",
+        "e13c2d4211b43ce7fa256323ffde20d24ab0f8b6",
     "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py":
         "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504",
     "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-g5-seo-provider-families.php":

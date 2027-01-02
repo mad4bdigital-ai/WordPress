@@ -12,8 +12,8 @@
   --mad4b-faq-secondary: var(--e-global-color-secondary, var(--mad4b-faq-primary));
   --mad4b-faq-text: var(--e-global-color-text, var(--mad4b-faq-primary));
   --mad4b-faq-accent: var(--e-global-color-accent, var(--mad4b-faq-secondary));
-  --mad4b-faq-surface: var(--e-global-color-0ce0fb4, Canvas);
-  --mad4b-faq-soft-surface: var(--e-global-color-80789f7, var(--mad4b-faq-surface));
+  --mad4b-faq-surface: var(--m4-surface-canvas, Canvas);
+  --mad4b-faq-soft-surface: var(--m4-surface-warm, var(--mad4b-faq-surface));
   --mad4b-faq-line: color-mix(in srgb, var(--mad4b-faq-primary) 18%, transparent);
   --mad4b-faq-hover: color-mix(in srgb, var(--mad4b-faq-accent) 7%, var(--mad4b-faq-surface));
   --mad4b-faq-focus: var(--mad4b-faq-accent);

@@ -121,7 +121,7 @@ body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:var(--
 .mad4b-date-filter-section {
   width:100%;max-width:100%;min-width:0;
   padding:12px 12px 14px;background:var(--e-global-color-4,#f7f8f7);
-  border:1px solid var(--e-global-color-d6f1c25,#e3e7e6);border-radius:12px;
+  border:1px solid var(--m4-border-subtle,#e3e7e6);border-radius:12px;
   margin-block:0 14px;
 }
 .mad4b-date-filter-section .mad4b-ud--archive{position:relative;margin:0;width:100%;min-width:0;max-width:100%}
@@ -567,11 +567,11 @@ body .elementor-popup-modal.mad4b-ud-popup-host {
   body.home .mad4b-home-mobile-popup-first[data-mad4b-yt-id]{
     min-height:240px!important;
   }
-  body.home .mad4b-home-mobile-popup-first .elementor-element-d75607d{
+  body.home .mad4b-home-mobile-popup-first .m4-date-intent-row-main{
     display:none!important;
     margin-bottom:0!important;
   }
-  body.home .mad4b-home-mobile-popup-first .elementor-element-ec12a89{
+  body.home .mad4b-home-mobile-popup-first .m4-date-intent-row-alt{
     position:relative!important;
     inset:auto!important;
     transform:none!important;

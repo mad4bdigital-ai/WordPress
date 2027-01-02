@@ -47,19 +47,20 @@
 /* Keep original JetEngine navigation, but move it below the single Unit card. */
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid {
  position:relative!important;
- padding-bottom:42px!important;
+ padding-bottom:54px!important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider-icon {
- top:auto!important;bottom:0!important;
+ top:auto!important;bottom:8px!important;
  width:34px!important;height:34px!important;
  min-width:34px!important;max-width:34px!important;
  margin:0!important;border-radius:50%!important;
+ z-index:4!important;pointer-events:auto!important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider-icon.prev-arrow {
- left:auto!important;right:44px!important;
+ inset-inline-start:auto!important;inset-inline-end:48px!important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider-icon.next-arrow {
- left:auto!important;right:2px!important;
+ inset-inline-start:auto!important;inset-inline-end:6px!important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid__slider-icon svg {
  width:20px!important;height:20px!important;
@@ -250,7 +251,7 @@
   align-items: stretch !important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .jet-listing-grid {
-  padding-bottom: 46px !important;
+  padding-bottom: 54px !important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-rate-unit-original-style,
 .elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-unit-card-frame,
@@ -262,4 +263,17 @@
 .elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-unit-card-media {
   min-height: 150px !important;
   height: 100% !important;
+}
+
+/* 2027-01-01: Prevent choice title clipping & keep vessel button cleanly separated */
+.booking-choice-list .booking-choice-item > .e-con:first-child {
+  margin-bottom: 6px !important;
+}
+.booking-choice-list .booking-choice-item .mad4b-choice-title {
+  display: block !important;
+  position: relative !important;
+  z-index: 2 !important;
+  overflow: visible !important;
+  margin: 10px 0 4px !important;
+  line-height: 1.35 !important;
 }

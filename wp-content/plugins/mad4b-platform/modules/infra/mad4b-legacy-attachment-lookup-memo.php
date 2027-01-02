@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 (function () {
     $memo = array();
     $max_entries = 1024;
-    $legacy_prefix = (string)get_option('mad4b_legacy_uploads_prefix',''); if ($legacy_prefix==='') { return $url; }
+    $legacy_prefix = (string)get_option('mad4b_legacy_uploads_prefix',''); if ($legacy_prefix==='') { return; }
     $key_for = static function ( $url ) {
         $language = (string) apply_filters( 'wpml_current_language', null );
         return $language . '|' . $url;

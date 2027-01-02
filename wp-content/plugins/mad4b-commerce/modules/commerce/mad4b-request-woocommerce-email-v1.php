@@ -5,7 +5,9 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/includes/mad4b-company-email-brand-v1.php';
+if (!class_exists('MAD4B_Company_Email_Brand_V1', false)) {
+    require_once __DIR__ . '/native-support/company-email-brand.php';
+}
 
 /* Registration happens after WooCommerce loads WC_Email. No email is sent
  * here and no WooCommerce core template or gateway class is modified. */
