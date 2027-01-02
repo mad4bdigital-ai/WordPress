@@ -38,6 +38,9 @@ MAD4B_SCP_Runtime_Phase_Diagnostics::boot();
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-tour-highlights-v1.php';
 // Additive, bounded ID->Title/Name enricher for MAD4B REST/MCP responses.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-entity-label-enricher-v1.php';
+// Lightweight P0/P1/P2 Ops Matrix Toolkit (REST routes + WP-CLI only).
+// Loaded before early zero-touch returns so REST/wp-load.php/CLI expose all 5 ops routes.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-ops-matrix-toolkit.php';
 define( 'MAD4B_SCP_BOOT_RUNTIME_FILE_SHA256', is_readable( __FILE__ ) ? hash_file( 'sha256', __FILE__ ) : '' );
 $mad4b_scp_boot_provenance_path = MAD4B_SCP_DIR . 'MAD4B-BUILD-PROVENANCE.json';
 define( 'MAD4B_SCP_BOOT_PROVENANCE_SHA256', is_readable( $mad4b_scp_boot_provenance_path ) ? hash_file( 'sha256', $mad4b_scp_boot_provenance_path ) : '' );
