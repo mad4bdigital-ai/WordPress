@@ -439,7 +439,7 @@ if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
 
 			$host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 			$key_pattern = $host . '|' . $path . '|GET|' . $device . '|';
-			$cache_dir   = '/var/cache/nginx/etg_woo_perf_v1';
+			$cache_dir   = '/var/cache/nginx/mad4b_woo_perf_v1';
 			$accessible  = is_dir( $cache_dir ) && is_readable( $cache_dir );
 
 			return new WP_REST_Response(
@@ -457,7 +457,7 @@ if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
 					'purged_files'         => 0,
 					'note'                 => $accessible
 						? 'Cache directory is readable; apply exact Nginx purge via host/edge executor.'
-						: 'Nginx owns /var/cache/nginx/etg_woo_perf_v1 (not mounted in PHP container). Use exact_key_pattern in host/edge purge executor.',
+						: 'Nginx owns ' . $cache_dir . ' (not mounted in PHP container). Use exact_key_pattern in host/edge purge executor.',
 				),
 				200
 			);
