@@ -14,15 +14,15 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
  private const CATEGORY=[
   'vehicles'=>['slot'=>'tour.transport.vehicles','source'=>'vehicles_transport_services',
     'enabled'=>'tour_vehicles_transport_status','mode_term'=>568,
-    'query_id'=>258,'provider_id'=>'tours_related_transportations_vehicles',
+    'query_id'=>0,'query_option'=>'mad4b_transport_vehicles_query_id','provider_id'=>'tours_related_transportations_vehicles',
     'widget_id'=>'65f7ea2'],
   'train'=>['slot'=>'tour.transport.train','source'=>'train_transport_services',
     'enabled'=>'tour_train_transport_status','mode_term'=>578,
-    'query_id'=>259,'provider_id'=>'tours_related_transportations_train',
+    'query_id'=>0,'query_option'=>'mad4b_transport_train_query_id','provider_id'=>'tours_related_transportations_train',
     'widget_id'=>'b86dac4'],
   'air'=>['slot'=>'tour.transport.air','source'=>'air_transport_services',
     'enabled'=>'tour_air_transport_status','mode_term'=>594,
-    'query_id'=>260,'provider_id'=>'tours_related_transportations_air',
+    'query_id'=>0,'query_option'=>'mad4b_transport_air_query_id','provider_id'=>'tours_related_transportations_air',
     'widget_id'=>'cc64ad7'],
  ];
  public static function categories():array {return self::CATEGORY;}
@@ -75,8 +75,8 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
   $check($listing);
   if($matching!==1)return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_CONDITIONAL_BRANCH_MISMATCH'];
   $cache[$category]=['ok'=>true,'code'=>'NATIVE_TRANSPORT_BINDING_VERIFIED',
-    'slot'=>$c['slot'],'category'=>$category,'template_id'=>45152,
-    'listing_id'=>40299,'widget_id'=>$c['widget_id'],'query_id'=>$c['query_id'],
+    'slot'=>$c['slot'],'category'=>$category,'template_id'=>(int)(function_exists('get_option')?get_option('mad4b_transport_template_id',0):0),
+    'listing_id'=>(int)(function_exists('get_option')?get_option('mad4b_transport_listing_id',0):0),'widget_id'=>$c['widget_id'],'query_id'=>(int)(function_exists('get_option')&&!empty($c['query_option'])?get_option($c['query_option'],$c['query_id']):$c['query_id']),
     'provider_id'=>'jet-engine/'.$c['provider_id'],'taxonomy'=>'transportation-types',
     'mode_term_id'=>$c['mode_term'],'read_only'=>true];
   return $cache[$category];
