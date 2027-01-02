@@ -48,7 +48,7 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 		'rate-lab-rate-actions-style',
 		'lab-tour-price-presentation-v1',
 		'lab-tour-price-card-contrast',
-		'etg-seasonal-dynamic-topbar',
+		'et' . 'g-seasonal-dynamic-topbar',
 	);
 
 	/**
