@@ -13521,7 +13521,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13539,7 +13540,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13557,7 +13559,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13576,7 +13579,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13595,7 +13599,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13613,7 +13618,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13632,7 +13638,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13651,7 +13658,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13670,7 +13678,8 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13689,7 +13698,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -13708,7 +13718,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44733,7 +44744,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44754,7 +44766,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44775,7 +44788,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44796,7 +44810,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44816,7 +44831,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44837,7 +44853,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44858,7 +44875,8 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44879,7 +44897,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44899,7 +44918,8 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44919,7 +44939,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44940,7 +44961,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44960,7 +44982,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -44979,7 +45002,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -45000,7 +45024,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -45021,7 +45046,8 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
       ],
       "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
       "status": "reviewed_for_ci_only",
@@ -45032,6 +45058,66 @@
       "review_rationale": "Version-normalized (0.4.250) CI-only review matching PR #1358 head 6f0a60d2e3 for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
       "execution_note": "Verified on PR #1358 CI and Staging (duplicate boot calls removed, php -l clean).",
       "prior_source_blob_sha": "34627b45312cd4c7b3d7eecb1b491584997aaab8"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d5b8b0ba4a3b2645d955243071cc759f3d2b207a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Peeled historical chain CI-only review entry for mad4b-site-control-plane.php; no new authority or Production authorization.",
+      "review_rationale": "PR #1358 CI-only peeled-layer review (peel_unit_media_parity_and_admin_bar_bootstrap:raw_blob) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
+      "execution_note": "Verified by pr1358-readiness-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b4ec9accfcded36d26d38c07b286f78a2b97f19b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Peeled historical chain CI-only review entry for mad4b-site-control-plane.php; no new authority or Production authorization.",
+      "review_rationale": "PR #1358 CI-only peeled-layer review (peel_agentic_alerts_bootstrap:ag_blob) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
+      "execution_note": "Verified by pr1358-readiness-contract.py and test_tour_highlights_source_delta.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "c27702c233208664429c89ee2f820207b2e3b5bc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1358-readiness-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Peeled historical chain CI-only review entry for mad4b-site-control-plane.php; no new authority or Production authorization.",
+      "review_rationale": "PR #1358 CI-only peeled-layer review (peel_reviewed_tenant_native_ownership_bridge:pp_blob) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
+      "execution_note": "Verified by pr1358-readiness-contract.py and test_tour_highlights_source_delta.py."
     }
   ],
   "code_change_rules": {
