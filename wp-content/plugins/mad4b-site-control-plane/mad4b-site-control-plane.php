@@ -255,12 +255,6 @@ if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )
                 require_once $mad4b_scp_abs;
             }
         }
-        if ( class_exists( 'MAD4B_SCP_Market_Context' ) && method_exists( 'MAD4B_SCP_Market_Context', 'boot' ) ) {
-            MAD4B_SCP_Market_Context::boot();
-        }
-        if ( class_exists( 'MAD4B_SCP_Market_Preferences' ) && method_exists( 'MAD4B_SCP_Market_Preferences', 'boot' ) ) {
-            MAD4B_SCP_Market_Preferences::boot();
-        }
         if ( class_exists( 'MAD4B_Tour_Highlights_Presentation_V1' ) && method_exists( 'MAD4B_Tour_Highlights_Presentation_V1', 'register' ) ) {
             MAD4B_Tour_Highlights_Presentation_V1::register();
         }
@@ -1106,7 +1100,6 @@ if ( ! $mad4b_passive_admin_read ) {
 MAD4B_SCP_MCP_Runtime_Recovery::boot();
 MAD4B_SCP_MCP_Registration_Bridge::boot_early();
 MAD4B_SCP_MCP_Provider_Isolation::boot_early();
-MAD4B_SCP_Context_Admin_UI::boot();
 register_activation_hook( __FILE__, array( 'MAD4B_SCP_Plugin', 'activate' ) );
 add_action( 'init', array( 'MAD4B_SCP_Plugin', 'boot' ), -1000000 );
 if ( ! defined( 'MAD4B_SCP_BOOT_HOOKS_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_HOOKS_READY_AT', microtime( true ) );

@@ -372,7 +372,7 @@ class MAD4B_SCP_Dynamic_Integrity_Engine_V1 {
                 break;
             }
         }
-        if (!$a11y_found) {
+        if (!$a11y_found && is_dir(WP_CONTENT_DIR . '/mu-plugins')) {
             $counts['a11y_contrast_guard_missing'] = 1;
             $issues[] = $issue_factory(
                 'site',

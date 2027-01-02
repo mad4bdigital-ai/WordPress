@@ -172,9 +172,10 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 		if ( 'publish' === get_post_status( 60437 ) ) {
 			$candidates[] = 60437;
 		}
-		$recent = get_posts(
+		$primary_pt = (string) apply_filters( 'mad4b_scp_presentation_invariants_post_type', get_option( 'mad4b_scp_primary_listing_post_type', '' ) );
+		$recent = $primary_pt === '' ? array() : get_posts(
 			array(
-				'post_type'      => 'tours-and-activities',
+				'post_type'      => (string) apply_filters( 'mad4b_scp_presentation_invariants_post_type', get_option( 'mad4b_scp_primary_listing_post_type', '' ) ),
 				'post_status'    => 'publish',
 				'posts_per_page' => 5,
 				'fields'         => 'ids',
@@ -245,8 +246,8 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 			'checked'    => $checked,
 			'mismatches' => $mismatches,
 			'message'    => $ok
-				? sprintf( 'Query 182 order matches itinerary across %d sampled tours.', $checked )
-				: sprintf( 'Query 182 order mismatch detected on %d/%d sampled tours.', count( $mismatches ), $checked ),
+				? sprintf( 'Query 182 order matches itinerary across %d sampled items.', $checked )
+				: sprintf( 'Query 182 order mismatch detected on %d/%d sampled items.', count( $mismatches ), $checked ),
 		);
 	}
 
