@@ -21,12 +21,12 @@
 /* No vacant price row, no misleading occupancy unit without an amount.
    Preserve future/expired state in the single current-price slot. */
 .elementor-46193 :is(
- .elementor-element-ddf6292,
- .elementor-element-33033a9,
- .elementor-element-11e8877,
- .elementor-element-a38b643,
- .elementor-element-a353ef6,
- .elementor-element-fd04e64
+ .m4-tr-group-primary,
+ .m4-tr-occ-double,
+ .m4-tr-occ-single,
+ .m4-tr-amount-row-1,
+ .m4-tr-amount-row-2,
+ .m4-tr-amount-row-3
 ):not(:has(.tour-native-price-amount)){display:none !important;}
 
 /* The secondary authored pricing section needs an explicit price-unit
@@ -43,7 +43,7 @@
  border-top:3px solid var(--tour-rate-package-accent);
  background-image:linear-gradient(160deg,var(--tour-rate-package-soft),transparent 28%);
 }
-.elementor-46193 .tour-native-package-tier .elementor-element-e64796e .jet-listing-dynamic-field__content{
+.elementor-46193 .tour-native-package-tier .m4-tr-price-field .jet-listing-dynamic-field__content{
  display:inline-flex;
  align-items:center;
  width:fit-content;
@@ -57,7 +57,7 @@
  padding:4px 10px;
  line-height:1.25;
 }
-.elementor-46193 .tour-native-package-tier .elementor-element-9175860 .jet-listing-dynamic-field__content{
+.elementor-46193 .tour-native-package-tier .m4-tr-meta-field .jet-listing-dynamic-field__content{
  font-weight:600;
  color:color-mix(in srgb,var(--tour-rate-package-accent) 45%,#23374b);
 }
@@ -70,7 +70,7 @@
 .elementor-46193 .tour-rate-native-ineligible{
  display:none !important;
 }
-.elementor-46193 .tour-native-package-tier[data-tour-has-egyptians="0"] .elementor-element-12c9aeb{
+.elementor-46193 .tour-native-package-tier[data-tour-has-egyptians="0"] .m4-tr-egyptian-row{
  display:none !important;
 }
 
@@ -80,7 +80,7 @@
  background-clip:padding-box;
  overflow:visible;
 }
-.elementor-46193 .tour-native-package-tier > .elementor-element-1438893{
+.elementor-46193 .tour-native-package-tier > .m4-tr-tier-body{
  border-top-left-radius:25px !important;
  border-top-right-radius:25px !important;
 }
@@ -124,7 +124,7 @@
  text-decoration:line-through;
  opacity:.75;
 }
-.elementor-46193 .elementor-element-2eccb44{
+.elementor-46193 .m4-tr-price-wrap{
  display:flex;
  flex-flow:row wrap;
  align-items:center;
@@ -210,12 +210,12 @@
 }
 
 /* Badge is a content-width label, so the ! control sits next to it. */
-.elementor-46193 .elementor-element-2eccb44 > .elementor-element-e64796e{
+.elementor-46193 .m4-tr-price-wrap > .m4-tr-price-field{
  flex:0 0 auto !important;
  width:max-content !important;
  max-width:100%;
 }
-.elementor-46193 .elementor-element-2eccb44{
+.elementor-46193 .m4-tr-price-wrap{
  justify-content:flex-start !important;
 }
 .elementor-46193 .tour-rate-term-details__content{
@@ -422,7 +422,7 @@
 
 /* QA listing: hide redundant raw Rate post title without removing metadata
    or touching the canonical Package Level badge and Rate selection. */
-.elementor-46193 .elementor-element-9bdd038{
+.elementor-46193 .m4-tr-note-field{
  display:none !important;
 }
 /* Original occupancy rows: consistently identify Triple, Double, Single.
