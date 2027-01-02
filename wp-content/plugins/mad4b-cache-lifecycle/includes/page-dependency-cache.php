@@ -722,7 +722,7 @@ final class MAD4B_Page_Dependency_Cache {
                 $bt[]=trim($fn.($loc!==''?'@'.$loc:''));
             }
             $logLine=(function_exists('wp_json_encode')?wp_json_encode([
-                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'cause'=>sanitize_key($cause),
+                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'cause'=>(function_exists('sanitize_key')?sanitize_key($cause):$cause),
                 'paths_count'=>count($paths),'sample_paths'=>array_slice($paths,0,3),
                 'sample_deps'=>array_slice($deps,0,5),'bt'=>$bt,
             ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode([
@@ -832,7 +832,7 @@ final class MAD4B_Page_Dependency_Cache {
             }
         }
         $receipt=['contract'=>'mad4b.page-dependency.invalidate.v1',
-            'at'=>gmdate('c'),'cause'=>sanitize_key($cause),
+            'at'=>gmdate('c'),'cause'=>(function_exists('sanitize_key')?sanitize_key($cause):$cause),
             'dependencies'=>$deps,'affected'=>count($changed),
             'affected_nodes'=>array_slice($changed,0,25),
             'coverage_unknown'=>$unknown,
