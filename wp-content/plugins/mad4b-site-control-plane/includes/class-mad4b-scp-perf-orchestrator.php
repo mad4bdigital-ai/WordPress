@@ -2,17 +2,21 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 /**
- * Closed-Loop Performance Orchestrator & Native WPML Cache-Warm Probe v1.1.0.
+ * Closed-Loop Performance Orchestrator & Native WPML Staggered Cache-Warm Probe v1.2.0.
  * Auto-discovers WPML languages (including hidden languages natively),
- * reads Redis slow_routes + Core Web Vitals, warms public routes safely,
- * and manages opt-in reversible performance flags with snapshot/rollback.
+ * warms public routes asynchronously one language per cron tick (30s timeout),
+ * reads Redis slow_routes + Core Web Vitals, and manages opt-in reversible performance flags.
  */
 final class MAD4B_SCP_Perf_Orchestrator {
-	public const VERSION      = '1.1.0';
-	public const OPT_STATE    = 'mad4b_scp_perf_orchestrator_state_v1';
-	public const OPT_SNAPSHOT = 'mad4b_scp_perf_orchestrator_snapshot_v1';
-	public const OPT_OPT_IN   = 'mad4b_scp_perf_orchestrator_opt_in_v1';
-	public const HOOK_WARM    = 'mad4b_scp_cache_warm_probe_v1';
+	public const VERSION              = '1.2.0';
+	public const OPT_STATE            = 'mad4b_scp_perf_orchestrator_state_v1';
+	public const OPT_SNAPSHOT         = 'mad4b_scp_perf_orchestrator_snapshot_v1';
+	public const OPT_OPT_IN           = 'mad4b_scp_perf_orchestrator_opt_in_v1';
+	public const OPT_WARM_QUEUE       = 'mad4b_scp_perf_warm_queue_v1';
+	public const HOOK_WARM            = 'mad4b_scp_cache_warm_probe_v1';
+	public const HOOK_WARM_TICK       = 'mad4b_scp_cache_warm_tick_v1';
+	public const WARM_TIMEOUT_SECONDS = 30;
+	public const TICK_DELAY_SECONDS   = 5;
 
 	private const CONTROLLED_FLAGS = array(
 		'mad4b_perf_adaptive_tuner_v1'        => true,
@@ -24,15 +28,106 @@ final class MAD4B_SCP_Perf_Orchestrator {
 	public static function register(): void {
 		add_filter( 'mad4b_scp_proactive_checks', array( __CLASS__, 'register_check' ), 30 );
 		add_action( self::HOOK_WARM, array( __CLASS__, 'warm_public_routes' ) );
+		add_action( self::HOOK_WARM_TICK, array( __CLASS__, 'run_warm_tick' ) );
 		add_action( 'litespeed_purged_all', array( __CLASS__, 'schedule_warm' ) );
 		add_action( 'mad4b_cache_purged', array( __CLASS__, 'schedule_warm' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
 	}
 
 	public static function schedule_warm(): void {
-		if ( function_exists( 'wp_next_scheduled' ) && function_exists( 'wp_schedule_single_event' ) && ! wp_next_scheduled( self::HOOK_WARM ) ) {
-			wp_schedule_single_event( time() + 10, self::HOOK_WARM );
+		self::enqueue_warm_queue();
+	}
+
+	public static function get_warm_queue(): array {
+		$q = get_option( self::OPT_WARM_QUEUE, array() );
+		return is_array( $q ) ? $q : array();
+	}
+
+	public static function enqueue_warm_queue( array $routes = array() ): array {
+		$routes = ! empty( $routes ) ? array_values( $routes ) : self::discover_wpml_routes();
+		$now    = gmdate( 'c' );
+		$queue  = array(
+			'mode'            => 'async_staggered',
+			'timeout_seconds' => self::WARM_TIMEOUT_SECONDS,
+			'created_at'      => $now,
+			'updated_at'      => $now,
+			'finished_at'     => '',
+			'queued'          => count( $routes ),
+			'pending'         => $routes,
+			'results'         => array(),
+			'completed'       => empty( $routes ),
+		);
+		update_option( self::OPT_WARM_QUEUE, $queue, false );
+		if ( ! empty( $routes ) && function_exists( 'wp_next_scheduled' ) && function_exists( 'wp_schedule_single_event' ) && ! wp_next_scheduled( self::HOOK_WARM_TICK ) ) {
+			wp_schedule_single_event( time() + self::TICK_DELAY_SECONDS, self::HOOK_WARM_TICK );
 		}
+		return $queue;
+	}
+
+	public static function warm_single_route( array $rt, int $timeout = self::WARM_TIMEOUT_SECONDS ): array {
+		$t0 = microtime( true );
+		$r  = wp_remote_get( $rt['url'], array(
+			'timeout'     => max( 5, $timeout ),
+			'redirection' => 0,
+			'sslverify'   => false,
+			'user-agent'  => 'Mozilla/5.0 Chrome/119.0.0.0 Chrome-Lighthouse',
+		) );
+		$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+		$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+		$cc   = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_header( $r, 'cache-control' );
+		$hidden = ! empty( $rt['hidden'] );
+		return array(
+			'code'          => (string) ( $rt['code'] ?? '' ),
+			'url'           => (string) ( $rt['url'] ?? '' ),
+			'hidden'        => $hidden,
+			'is_default'    => ! empty( $rt['is_default'] ),
+			'http_code'     => $code,
+			'ms'            => $ms,
+			'cache_control' => $cc,
+			'ok'            => $hidden ? ( $code === 200 || $code === 404 || $code === 302 ) : ( $code === 200 ),
+			'warmed_at'     => gmdate( 'c' ),
+		);
+	}
+
+	public static function run_warm_tick(): array {
+		$queue   = self::get_warm_queue();
+		$pending = isset( $queue['pending'] ) && is_array( $queue['pending'] ) ? array_values( $queue['pending'] ) : array();
+		$results = isset( $queue['results'] ) && is_array( $queue['results'] ) ? array_values( $queue['results'] ) : array();
+		if ( empty( $pending ) ) {
+			$queue['pending']     = array();
+			$queue['results']     = $results;
+			$queue['completed']   = true;
+			$queue['updated_at']  = gmdate( 'c' );
+			$queue['finished_at'] = ! empty( $queue['finished_at'] ) ? $queue['finished_at'] : gmdate( 'c' );
+			update_option( self::OPT_WARM_QUEUE, $queue, false );
+			return array( 'completed' => true, 'remaining' => 0, 'tick' => null );
+		}
+
+		$next = array_shift( $pending );
+		$tick = is_array( $next ) ? self::warm_single_route( $next, self::WARM_TIMEOUT_SECONDS ) : null;
+		if ( is_array( $tick ) ) {
+			$results[] = $tick;
+		}
+		$done = empty( $pending );
+		$queue['mode']            = 'async_staggered';
+		$queue['timeout_seconds'] = self::WARM_TIMEOUT_SECONDS;
+		$queue['pending']         = $pending;
+		$queue['results']         = $results;
+		$queue['completed']       = $done;
+		$queue['updated_at']      = gmdate( 'c' );
+		if ( $done ) {
+			$queue['finished_at'] = gmdate( 'c' );
+		}
+		update_option( self::OPT_WARM_QUEUE, $queue, false );
+
+		if ( ! $done && function_exists( 'wp_next_scheduled' ) && function_exists( 'wp_schedule_single_event' ) && ! wp_next_scheduled( self::HOOK_WARM_TICK ) ) {
+			wp_schedule_single_event( time() + self::TICK_DELAY_SECONDS, self::HOOK_WARM_TICK );
+		}
+		return array(
+			'completed' => $done,
+			'remaining' => count( $pending ),
+			'tick'      => $tick,
+		);
 	}
 
 	public static function register_rest(): void {
@@ -44,7 +139,15 @@ final class MAD4B_SCP_Perf_Orchestrator {
 		register_rest_route( 'mad4b-scp/v1', '/perf-warm', array(
 			'methods' => 'POST',
 			'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-			'callback' => static fn(): array => self::warm_public_routes(),
+			'callback' => static function ( $request ): array {
+				$sync = is_object( $request ) && method_exists( $request, 'get_param' ) ? (bool) $request->get_param( 'sync' ) : false;
+				return self::warm_public_routes( $sync );
+			},
+		) );
+		register_rest_route( 'mad4b-scp/v1', '/perf-warm-queue', array(
+			'methods' => 'GET',
+			'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
+			'callback' => static fn(): array => self::get_warm_queue(),
 		) );
 	}
 
@@ -115,28 +218,14 @@ final class MAD4B_SCP_Perf_Orchestrator {
 		return $discovered;
 	}
 
-	public static function warm_public_routes(): array {
+	public static function warm_public_routes( bool $sync = false ): array {
 		$routes = self::discover_wpml_routes();
+		if ( ! $sync ) {
+			return self::enqueue_warm_queue( $routes );
+		}
 		$res = array();
 		foreach ( $routes as $rt ) {
-			$t0 = microtime( true );
-			$r = wp_remote_get( $rt['url'], array(
-				'timeout' => 12, 'redirection' => 0, 'sslverify' => false,
-				'user-agent' => 'Mozilla/5.0 Chrome/119.0.0.0 Chrome-Lighthouse',
-			) );
-			$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
-			$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
-			$cc   = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_header( $r, 'cache-control' );
-			$res[] = array(
-				'code'          => $rt['code'],
-				'url'           => $rt['url'],
-				'hidden'        => $rt['hidden'],
-				'is_default'    => $rt['is_default'],
-				'http_code'     => $code,
-				'ms'            => $ms,
-				'cache_control' => $cc,
-				'ok'            => $rt['hidden'] ? ( $code === 200 || $code === 404 || $code === 302 ) : ( $code === 200 ),
-			);
+			$res[] = self::warm_single_route( $rt, self::WARM_TIMEOUT_SECONDS );
 		}
 		return $res;
 	}
@@ -159,19 +248,22 @@ final class MAD4B_SCP_Perf_Orchestrator {
 					$actions[] = 'enabled:' . $k;
 				}
 			}
-			$warm = self::warm_public_routes();
-			$actions[] = 'cache_warmed:' . count( $warm );
+			$queued = self::warm_public_routes( false );
+			$actions[] = 'cache_warm_queued:' . (int) ( $queued['queued'] ?? 0 );
 		}
+		$queue = self::get_warm_queue();
 		$state = array(
-			'version'          => self::VERSION,
-			'checked_at'       => gmdate( 'c' ),
-			'opt_in'           => $opt_in,
-			'slow_count'       => $slow_count,
-			'has_cwv'          => ! empty( $cwv ),
-			'discovered_langs' => count( $routes ),
-			'hidden_langs'     => count( array_filter( $routes, static fn( $x ): bool => ! empty( $x['hidden'] ) ) ),
-			'flags'            => $flags,
-			'actions'          => $actions,
+			'version'              => self::VERSION,
+			'checked_at'           => gmdate( 'c' ),
+			'opt_in'               => $opt_in,
+			'slow_count'           => $slow_count,
+			'has_cwv'              => ! empty( $cwv ),
+			'discovered_langs'     => count( $routes ),
+			'hidden_langs'         => count( array_filter( $routes, static fn( $x ): bool => ! empty( $x['hidden'] ) ) ),
+			'warm_timeout_seconds' => self::WARM_TIMEOUT_SECONDS,
+			'warm_queue_pending'   => isset( $queue['pending'] ) && is_array( $queue['pending'] ) ? count( $queue['pending'] ) : 0,
+			'flags'                => $flags,
+			'actions'              => $actions,
 		);
 		update_option( self::OPT_STATE, $state, false );
 		return array_merge( array( 'ok' => true ), $state );
