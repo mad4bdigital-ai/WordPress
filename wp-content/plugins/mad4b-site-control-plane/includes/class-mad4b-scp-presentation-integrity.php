@@ -1345,7 +1345,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
                     if ($css === null || stripos($css, 'mix-blend-mode') === false) {
                         continue;
                     }
-                    if (preg_match('/elementor-(?:cta__bg-overlay|widget-call-to-action)[^{}]*\{[^}]*mix-blend-mode\s*:\s*(?!normal)([a-z-]+)/i', $css, $bm)) {
+                    if (preg_match('/elementor-(?:cta__bg-overlay|widget-call-to-action)[^{}]*\{[^}]*mix-blend-mode\s*:\s*(?!normal\b)([a-z-]+)/i', $css, $bm)) {
                         $pid = 0;
                         if (preg_match('/post-(\d+)\.css$/', $cf, $pm)) {
                             $pid = (int) $pm[1];
