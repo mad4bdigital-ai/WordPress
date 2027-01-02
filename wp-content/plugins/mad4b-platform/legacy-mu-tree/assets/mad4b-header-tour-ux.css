@@ -90,7 +90,7 @@
 
 /* The original full Elementor TOC stays intact and accessible on desktop. */
 @media (max-width: 767px) {
-  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget {
+  body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget {
     /* Physical gap below the previous mobile content block; scoped to TOC only. */
     margin-block-start: 12px;
     width: 100%;
@@ -104,14 +104,14 @@
     --marker-color: var(--mad4b-client-accent);
   }
   /* Progressive fallback if Elementor generated TOC links are not ready. */
-  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget .elementor-toc__body {
+  body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget .elementor-toc__body {
     max-height: min(58dvh, 440px);
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
   }
-  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
-  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
+  body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
+  body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
     display: none !important;
   }
 
@@ -257,7 +257,7 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 @media (max-width: 767px) {
   /* Elementor generated CSS adds ~58px margin above the About heading.
      Keep the 12px TOC top gap, then a compact 16px separation below TOC. */
-  body.single-tours-and-activities .elementor-24784 .m4-tour-section-heading > .elementor-widget-container {
+  body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-section-heading > .elementor-widget-container {
     margin-block-start: 16px;
   }
 }
@@ -268,7 +268,7 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
  * occupies the image's space. Scoped to the original related-destinations
  * Elementor template, not booking Rates or Extras. */
 @media (max-width: 767px) {
-  body.single-tours-and-activities .elementor-48366 .m4-tour-related-dest-grid {
+  body.single-tours-and-activities .m4-tpl-tour-related-dests .m4-tour-related-dest-grid {
     min-height: min(calc(100vw - 11px), 349px) !important;
   }
 
@@ -295,19 +295,19 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 
 /* Native TOC wins above tour cards while expanded without outranking site navigation. */
 @media (max-width:767px) {
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:60!important;
  }
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:80!important;
  }
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:81!important;
  }
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) > .elementor-widget-container {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) > .elementor-widget-container {
    overflow:visible!important;
  }
  body.single-tours-and-activities .mad4b-tour-toc__drawer[open] {
@@ -315,11 +315,11 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
    z-index:90!important;
  }
  /* On mobile only, the above-form price duplicates the tour hero price. */
- body.single-tours-and-activities .elementor-24784 .m4-tour-sidebar-wrap {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-sidebar-wrap {
    display:none!important;
  }
  /* The original price strip had the 25px top corners; carry them onto Fluent Forms. */
- body.single-tours-and-activities .elementor-24784 .m4-tour-inquiry-form .fluentform-widget-wrapper {
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-inquiry-form .fluentform-widget-wrapper {
    border-radius:25px!important;
  }
 }
@@ -328,9 +328,9 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 /* Keep the sticky TOC trigger above the booking form even when closed.
    Its stacking parent isolates descendants, so the parent must participate. */
 @media (max-width:767px) {
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer) {position:relative;z-index:60!important;}
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer) {position:relative;z-index:80!important;}
- body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer) {position:relative;z-index:81!important;}
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer) {position:relative;z-index:60!important;}
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer) {position:relative;z-index:80!important;}
+ body.single-tours-and-activities .m4-tpl-tour-content .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer) {position:relative;z-index:81!important;}
  body.single-tours-and-activities .mad4b-tour-toc__drawer {position:relative;z-index:90!important;}
 }
 

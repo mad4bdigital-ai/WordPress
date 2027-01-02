@@ -254,13 +254,13 @@
   padding-bottom: 54px !important;
 }
 .elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-rate-unit-original-style,
-.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-1043139,
-.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-04e9606 {
+.elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-unit-card-frame,
+.elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-unit-card-body {
   height: auto !important;
   max-height: none !important;
   overflow: visible !important;
 }
-.elementor-element:has(> .mad4b-property-units-disclosure) .elementor-70099 .elementor-element-0c669ff {
+.elementor-element:has(> .mad4b-property-units-disclosure) .mad4b-unit-card-media {
   min-height: 150px !important;
   height: 100% !important;
 }

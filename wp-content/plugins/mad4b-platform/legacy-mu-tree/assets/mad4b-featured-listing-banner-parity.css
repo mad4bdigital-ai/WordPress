@@ -74,13 +74,13 @@
 }
 
 /* Native JetEngine term-card text hierarchy, the same in each WPML locale. */
-.m4-home-attractions-grid .elementor-45938 .elementor-element-46370df3 {
+.m4-home-attractions-grid .m4-tpl-attraction-card .m4-attr-card-surface {
   justify-content:center!important;
   align-items:center!important;
   gap:12px!important;
   text-align:center;
 }
-.m4-home-locations-grid .elementor-45929 .m4-dest-zone-card-bg {
+.m4-home-locations-grid .m4-tpl-dest-zone-card .m4-dest-zone-card-bg {
   display:flex!important;
   flex-direction:column!important;
   align-items:center!important;
@@ -95,24 +95,24 @@
   margin-inline:auto!important;
   text-align:center;
 }
-.m4-home-attractions-grid .elementor-45938 .elementor-widget-heading,
-.m4-home-attractions-grid .elementor-45938 .elementor-widget-jet-listing-dynamic-field,
-.m4-home-locations-grid .elementor-45929 .m4-dest-zone-card-bg > .elementor-widget {
+.m4-home-attractions-grid .m4-tpl-attraction-card .elementor-widget-heading,
+.m4-home-attractions-grid .m4-tpl-attraction-card .elementor-widget-jet-listing-dynamic-field,
+.m4-home-locations-grid .m4-tpl-dest-zone-card .m4-dest-zone-card-bg > .elementor-widget {
   margin:0!important;
   width:92%;
   flex:0 0 auto;
   text-align:center!important;
 }
-.m4-home-attractions-grid .elementor-45938 .elementor-widget-heading .elementor-heading-title,
-.m4-home-locations-grid .elementor-45929 .elementor-widget-heading .elementor-heading-title {
+.m4-home-attractions-grid .m4-tpl-attraction-card .elementor-widget-heading .elementor-heading-title,
+.m4-home-locations-grid .m4-tpl-dest-zone-card .elementor-widget-heading .elementor-heading-title {
   font-size:clamp(18px,1.5vw,24px)!important;
   font-weight:600!important;
   line-height:1.22!important;
   overflow-wrap:break-word;
   text-wrap:balance;
 }
-.m4-home-attractions-grid .elementor-45938 .elementor-widget-jet-listing-dynamic-field,
-.m4-home-locations-grid .elementor-45929 .elementor-widget-jet-listing-dynamic-field {
+.m4-home-attractions-grid .m4-tpl-attraction-card .elementor-widget-jet-listing-dynamic-field,
+.m4-home-locations-grid .m4-tpl-dest-zone-card .elementor-widget-jet-listing-dynamic-field {
   font-size:12px!important;
   line-height:1.4!important;
   opacity:.9;
@@ -158,7 +158,7 @@
   font-size:clamp(22px,2.1vw,30px)!important;
 }
 @media(max-width:767px) {
- .m4-home-locations-grid .elementor-45929 .m4-dest-zone-card-bg {
+ .m4-home-locations-grid .m4-tpl-dest-zone-card .m4-dest-zone-card-bg {
   width:min(300px,100%)!important;
  }
  .m4-home-locations-grid .elementor-widget-call-to-action .elementor-cta__title {
@@ -169,8 +169,8 @@
 
 /* Critical: old Elementor templates absolutely positioned the title and count.
    Static flow is required for a stable reading order across all languages. */
-.m4-home-attractions-grid .elementor-45938 .m4-dest-attr-heading,
-.m4-home-locations-grid .elementor-45929 .m4-dest-zone-heading {
+.m4-home-attractions-grid .m4-tpl-attraction-card .m4-dest-attr-heading,
+.m4-home-locations-grid .m4-tpl-dest-zone-card .m4-dest-zone-heading {
  position:static!important;
  inset:auto!important;
  transform:none!important;
@@ -180,8 +180,8 @@
  flex:0 0 auto!important;
  text-align:center!important;
 }
-.m4-home-attractions-grid .elementor-45938 .m4-dest-attr-heading,
-.m4-home-locations-grid .elementor-45929 .m4-dest-zone-heading {
+.m4-home-attractions-grid .m4-tpl-attraction-card .m4-dest-attr-heading,
+.m4-home-locations-grid .m4-tpl-dest-zone-card .m4-dest-zone-heading {
  order:1!important;
 }
 /* HOME LOCATIONS LANDSCAPE PRESENTATION — 2026-11-02 */
@@ -205,11 +205,11 @@ body .m4-home-locations-grid .jet-listing-grid__item {
  height:auto!important;
  min-height:0!important;
 }
-body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 {
+body .m4-home-locations-grid .jet-listing-grid__item .m4-tpl-dest-zone-card {
  height:auto!important;
  min-height:0!important;
 }
-body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 .m4-dest-zone-card-bg {
+body .m4-home-locations-grid .jet-listing-grid__item .m4-tpl-dest-zone-card .m4-dest-zone-card-bg {
  box-sizing:border-box!important;
  width:100%!important;
  max-width:100%!important;
@@ -220,7 +220,7 @@ body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 .m4-dest-z
  overflow:hidden!important;
  margin:0!important;
 }
-body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 .m4-dest-zone-card-bg:before {
+body .m4-home-locations-grid .jet-listing-grid__item .m4-tpl-dest-zone-card .m4-dest-zone-card-bg:before {
  border-radius:inherit;
 }
 body .m4-home-locations-grid .jet-listing-grid__item .elementor-widget-call-to-action {
@@ -246,7 +246,7 @@ body .m4-home-locations-grid .jet-listing-grid__item .elementor-cta__content {
 }
 @media(max-width:767px){
  body .m4-home-locations-grid .jet-listing-grid__items {max-width:100%!important;}
- body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 .m4-dest-zone-card-bg {
+ body .m4-home-locations-grid .jet-listing-grid__item .m4-tpl-dest-zone-card .m4-dest-zone-card-bg {
   aspect-ratio:1.55 / 1!important;
   border-radius:30px!important;
  }
@@ -260,7 +260,7 @@ body .m4-home-locations-grid .jet-listing-grid__item .elementor-cta__content {
 }
 /* Remove the shared listing's 48px top + 32px bottom item margins
    only in the home landscape layout, leaving other archives unchanged. */
-body .m4-home-locations-grid .jet-listing-grid__item .elementor-45929 .m4-dest-zone-card-inner {
+body .m4-home-locations-grid .jet-listing-grid__item .m4-tpl-dest-zone-card .m4-dest-zone-card-inner {
  margin:0!important;
  padding:0!important;
  height:auto!important;
