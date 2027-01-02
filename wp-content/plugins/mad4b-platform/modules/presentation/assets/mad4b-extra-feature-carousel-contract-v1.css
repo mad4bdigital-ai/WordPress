@@ -1,0 +1,89 @@
+/* Scoped presentation for the extra feature carousel contract; no !important rules. */
+.mad4b-extra-feature-cards-v1 {
+	display: flex;
+	align-items: stretch;
+	gap: 0;
+	max-width: 100%;
+	min-width: 0;
+}
+body.single-tours-and-activities #you_may_like {
+	padding-inline: 0;
+	margin-inline: -10px;
+	width: calc(100% + 20px);
+	max-width: none;
+}
+.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
+	flex: 0 0 22%;
+	width: 22%;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 24px;
+	z-index: auto;
+}
+.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection {
+	flex: 1 1 78%;
+	width: 78%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow: visible;
+	position: relative;
+	z-index: 2;
+}
+.mad4b-extra-feature-cards-v1 .jet-listing-grid,
+.mad4b-extra-feature-cards-v1 .jet-listing-grid__items {
+	min-width: 0;
+	max-width: 100%;
+}
+/* Template 53521 widget 33a80c96 margins/paddings are natively 0px; clean scoped rules without !important. */
+.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel > .elementor-widget-container {
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+	width: 100%;
+	max-width: 100%;
+}
+.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon {
+	z-index: 5;
+}
+.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow {
+	left: 10px;
+	right: auto;
+}
+.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow {
+	right: 10px;
+	left: auto;
+}
+@media (max-width: 1024px) {
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
+		flex-basis: 32%;
+		width: 32%;
+	}
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection {
+		flex-basis: 68%;
+		width: 68%;
+	}
+}
+@media (max-width: 767px) {
+	.mad4b-extra-feature-cards-v1 {
+		flex-direction: column;
+		gap: 0;
+	}
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
+		padding: 20px;
+		border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+		--border-radius: var(--company-brand-radius-card, var(--m4-extra-intro-radius, 16px));
+		overflow: hidden;
+	}
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection {
+		padding-top: 8px;
+	}
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow,
+	.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow {
+		top: 8px;
+	}
+}

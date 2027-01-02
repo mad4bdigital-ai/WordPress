@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Extra Feature Carousel Contract
  * Description: Defines the authored Feature Carousel independently of the Listing widget and protects tour/locale-sensitive Elementor rendering from stale element cache.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
@@ -270,23 +270,20 @@ final class MAD4B_Extra_Feature_Carousel_Contract_V1 {
                 if(!is_array($lf) || empty($lf['mad4b_city_card_radius_v1']))$brand_radius=$kit_r;
             }
         }
-        echo '<style id="mad4b-extra-feature-source-parity-v1">'
-          .'.mad4b-extra-feature-cards-v1{display:flex;align-items:stretch;gap:0;max-width:100%;min-width:0;}'
-          .'body.single-tours-and-activities #you_may_like{padding-inline:0;margin-inline:-10px;width:calc(100% + 20px);max-width:none;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex:0 0 '.self::DESKTOP_INTRO_PCT.'%;width:'.self::DESKTOP_INTRO_PCT.'%;min-width:0;box-sizing:border-box;padding:24px;z-index:auto;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 '.self::DESKTOP_CARDS_PCT.'%;width:'.self::DESKTOP_CARDS_PCT.'%;min-width:0;box-sizing:border-box;overflow:visible;position:relative;z-index:2;}'
-          .'.mad4b-extra-feature-cards-v1 .jet-listing-grid,.mad4b-extra-feature-cards-v1 .jet-listing-grid__items{min-width:0;max-width:100%;}'
-          // Template 53521 widget 33a80c96 margins/paddings are natively 0px;
-          // keep clean scoped layout rules without !important overrides. Runtime
-          // design projection uses the newer source geometry; override only
-          // the authored Feature widget, not other shared Tour cards.
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel > .elementor-widget-container{margin:0;padding:0;min-width:0;width:100%;max-width:100%;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon{z-index:5;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow{left:10px;right:auto;}'
-          .'.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{right:10px;left:auto;}'
-          .'@media(max-width:1024px){.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{flex-basis:32%;width:32%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex-basis:68%;width:68%;}}'
-          .'@media(max-width:767px){.mad4b-extra-feature-cards-v1{flex-direction:column;gap:0;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro,.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{flex:1 1 100%;width:100%;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{padding:20px;--m4-extra-intro-radius:'.$brand_radius.'px;border-radius:var(--company-brand-radius-card,var(--m4-extra-intro-radius,16px));--border-radius:var(--company-brand-radius-card,var(--m4-extra-intro-radius,16px));overflow:hidden;}.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-collection{padding-top:8px;}.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.prev-arrow,.mad4b-extra-feature-cards-v1 .mad4b-extra-cards-carousel .jet-listing-grid__slider-icon.next-arrow{top:8px;}}'
-          .'</style>';
+        $css_path = dirname(__DIR__) . '/assets/mad4b-extra-feature-carousel-contract-v1.css';
+        if (!is_file($css_path)) return;
+        wp_enqueue_style(
+            'mad4b-extra-feature-carousel-contract-v1',
+            plugins_url('assets/mad4b-extra-feature-carousel-contract-v1.css', dirname(__DIR__) . '/mad4b-extra-feature-carousel-contract-v1.php'),
+            [],
+            (string) filemtime($css_path)
+        );
+        if ($brand_radius !== 16) {
+            wp_add_inline_style(
+                'mad4b-extra-feature-carousel-contract-v1',
+                '.mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro{--m4-extra-intro-radius:' . (int) $brand_radius . 'px;}'
+            );
+        }
     }
 }
 add_filter('elementor/frontend/builder_content_data',
@@ -297,4 +294,4 @@ add_filter('pre_option_elementor_element_cache_ttl',
     ['MAD4B_Extra_Feature_Carousel_Contract_V1','cacheOption'],99,1);
 foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
     add_action($hook,['MAD4B_Extra_Feature_Carousel_Contract_V1','metaChanged'],95,4);
-add_action('wp_head',['MAD4B_Extra_Feature_Carousel_Contract_V1','css'],70);
+add_action('wp_enqueue_scripts',['MAD4B_Extra_Feature_Carousel_Contract_V1','css'],70);
