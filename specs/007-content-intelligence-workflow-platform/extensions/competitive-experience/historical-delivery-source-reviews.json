@@ -2547,6 +2547,23 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only runtime build release marker alignment to 0.4.259 on PR #1359."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "06742cfd524109fd3e13e33b1614b7649612e5e7",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only SCP 0.4.257 alignment on PR #1359 (tour-stay orchestrator v2, frontend-split CLI guard from PR #1358, and version parity); verified by test_mad4b_plugin_numeric_versions.py, schema-lifecycle-same-version-contract.py, and staging-certification-contract.py."
     }
   ]
 }
