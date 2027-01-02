@@ -1,3 +1,14 @@
+/* Visibility toggle moved from inline wp_head (high specificity, zero !important). */
+body .shared-extra-feature-carousel.elementor-element {
+	display: none;
+}
+body.shared-extras-mode-carousel .shared-extra-feature-carousel.elementor-element {
+	display: flex;
+}
+body.shared-extras-mode-carousel .shared-extra-standard-listing.elementor-element {
+	display: none;
+}
+
 /* Scoped presentation for the shared extra feature carousel; no !important rules. */
 .shared-extra-feature-carousel {
 	align-items: stretch;

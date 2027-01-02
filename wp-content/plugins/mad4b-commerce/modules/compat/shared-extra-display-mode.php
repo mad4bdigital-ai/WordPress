@@ -65,9 +65,6 @@ add_filter('body_class',static function($classes){
  $classes[]=$mode==='carousel'?'shared-extras-mode-carousel':'shared-extras-mode-listing';
  return $classes;
 });
-add_action('wp_head',static function(){
- echo '<style id="shared-extras-visibility">.shared-extra-feature-carousel{display:none!important}body.shared-extras-mode-carousel .shared-extra-feature-carousel{display:flex!important}body.shared-extras-mode-carousel .shared-extra-standard-listing{display:none!important}</style>';
-},50);
 add_shortcode('extra_options_field',static function($atts){
  $a=shortcode_atts(['field'=>'title'],$atts);
  $map=['title'=>'extra_options_feature_title','description'=>'extra_options_feature_description','link_label'=>'extra_options_feature_link_label'];
