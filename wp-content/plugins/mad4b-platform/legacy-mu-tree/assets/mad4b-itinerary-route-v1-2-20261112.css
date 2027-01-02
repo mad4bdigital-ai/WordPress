@@ -71,8 +71,8 @@ html[dir="rtl"] .mad4b-itinerary-route__step::after{
 }
 
 /* A conditional empty Elementor Shortcode must not create a second flex gap. */
-.elementor-element-94df8ea:not(:has(.mad4b-itinerary-route:not([hidden]))),
-.elementor-element-68e0a1c:not(:has(.mad4b-itinerary-route:not([hidden]))){
+.m4-itinerary-route-alt:not(:has(.mad4b-itinerary-route:not([hidden]))),
+.m4-itinerary-route-primary:not(:has(.mad4b-itinerary-route:not([hidden]))){
  display:none!important;
 }
 

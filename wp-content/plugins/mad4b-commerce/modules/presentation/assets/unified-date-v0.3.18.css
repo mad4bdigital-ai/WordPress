@@ -567,11 +567,11 @@ body .elementor-popup-modal.mad4b-ud-popup-host {
   body.home .mad4b-home-mobile-popup-first[data-mad4b-yt-id]{
     min-height:240px!important;
   }
-  body.home .mad4b-home-mobile-popup-first .elementor-element-d75607d{
+  body.home .mad4b-home-mobile-popup-first .m4-date-intent-row-main{
     display:none!important;
     margin-bottom:0!important;
   }
-  body.home .mad4b-home-mobile-popup-first .elementor-element-ec12a89{
+  body.home .mad4b-home-mobile-popup-first .m4-date-intent-row-alt{
     position:relative!important;
     inset:auto!important;
     transform:none!important;
