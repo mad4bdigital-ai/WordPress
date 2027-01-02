@@ -160,7 +160,7 @@ final class MAD4B_Auto_Family_Revision_V1 {
             if(in_array(($result['status']??''),['retry_lock','changed_during_audit','superseded_by_newer_editor'],true))
                 self::queue_retry((int)$id,1);
         }
-        if(self::$receipts)
+        if(self::$receipts && ((defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) || (defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/.mad4b-purge/.diag-enabled'))))
             @file_put_contents('/tmp/mad4b-auto-family-recert-20261124.jsonl',
                 wp_json_encode(self::$receipts).PHP_EOL, FILE_APPEND|LOCK_EX);
     }

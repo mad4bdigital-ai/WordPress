@@ -116,7 +116,7 @@ final class MAD4B_Term_CSS_Scoped_V2 {
         $out = self::canonical($buffer, $templates);
         if (($_SERVER['HTTP_X_MAD4B_TERM_CSS_PROOF'] ?? '') === 'strict-term-css-20261124'
             && in_array(wp_get_environment_type(), ['staging','production'], true)) {
-            @file_put_contents('/tmp/mad4b-term-css-v2-proof-20261124.jsonl',
+            if ((defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) || (defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/.mad4b-purge/.diag-enabled'))) @file_put_contents('/tmp/mad4b-term-css-v2-proof-20261124.jsonl',
                 wp_json_encode(['changed'=>self::$corrected,'rejected'=>self::$rejected,
                   'before'=>hash('sha256',$buffer),'after'=>hash('sha256',$out),
                   'len'=>strlen($buffer)]).PHP_EOL, FILE_APPEND|LOCK_EX);

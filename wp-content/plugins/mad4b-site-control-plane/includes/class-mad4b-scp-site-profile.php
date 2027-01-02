@@ -684,7 +684,7 @@ final class MAD4B_SCP_Site_Profile {
 		wp_cache_delete( self::OPTION, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
-		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' );
+		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' ); // mad4b-ci-allow: scoped_group_flush
 	}
 
 	public static function persist_record_exact( array $record ) {

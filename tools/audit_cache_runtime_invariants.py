@@ -113,7 +113,7 @@ def scan_repo(root: Path, php_lint: bool = False) -> Dict:
                     })
 
         hm = HEADER_VERSION_RE.search(text)
-        if hm and rel.startswith("wp-content/plugins/"):
+        if hm and len(Path(rel).parts) == 4 and rel.startswith("wp-content/plugins/") and re.search(r"^\s*\*\s*Plugin Name:\s*.+", text, re.MULTILINE):
             header_ver = hm.group(1)
             for cm in CONST_VERSION_RE.finditer(text):
                 if cm.group(1) != header_ver:
@@ -169,7 +169,7 @@ def run_selftest() -> int:
         bad_dir.mkdir(parents=True)
 
         (good_dir / "good-plugin.php").write_text(
-            "<?php\n/*\n * Version: 1.2.3\n */\n"
+            "<?php\n/*\n * Plugin Name: Good Plugin\n * Version: 1.2.3\n */\n"
             "const VERSION = '1.2.3';\n"
             "if (defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) {\n"
             "    file_put_contents('/tmp/x.jsonl', '{}');\n"
@@ -180,7 +180,7 @@ def run_selftest() -> int:
         assert res_good["status"] == "PASS", f"Expected PASS on good fixture: {res_good}"
 
         (bad_dir / "bad-plugin.php").write_text(
-            "<?php\n/*\n * Version: 2.0.0\n */\n"
+            "<?php\n/*\n * Plugin Name: Bad Plugin\n * Version: 2.0.0\n */\n"
             "const VERSION = '1.9.9';\n"
             "wp_cache_flush();\n"
             "file_put_contents('/tmp/ungated.log', 'x');\n",

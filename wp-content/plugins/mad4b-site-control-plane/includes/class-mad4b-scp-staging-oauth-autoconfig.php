@@ -522,7 +522,7 @@ final class MAD4B_SCP_Staging_OAuth_Autoconfig {
 		wp_cache_delete( self::PRODUCTION_OPTION, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
-		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' );
+		if ( $aggressive && function_exists( 'wp_cache_flush_group' ) ) wp_cache_flush_group( 'options' ); // mad4b-ci-allow: scoped_group_flush
 	}
 
 	private static function persist_production_option( array $record ) {

@@ -6,5 +6,5 @@ add_action('plugins_loaded',function() {
       'ai_class'=>class_exists('MAD4B_SCP_AI_Only_Local_Activation',false),
       'active'=>in_array('mad4b-site-control-plane/mad4b-site-control-plane.php',(array)get_option('active_plugins',array()),true),
       'plugin_readable'=>is_readable(WP_PLUGIN_DIR.'/mad4b-site-control-plane/mad4b-site-control-plane.php'));
-    @file_put_contents('/tmp/mad4b-ai-local-plugin-load-20261024.log',wp_json_encode($data)."\n",FILE_APPEND);
+    if ((defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) || (defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/.mad4b-purge/.diag-enabled'))) { @file_put_contents('/tmp/mad4b-ai-local-plugin-load-20261024.log',wp_json_encode($data)."\n",FILE_APPEND); }
 },PHP_INT_MAX);

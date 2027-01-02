@@ -299,8 +299,10 @@ final class MAD4B_Mixed_Family_Public_Islands_V1 {
     }
     public static function shutdown():void {
         if(!self::$receipts || ($_SERVER['HTTP_X_MAD4B_MIXED_FAMILY_RECEIPT']??'')!=='mixed-receipt-20261124')return;
-        @file_put_contents('/tmp/mad4b-mixed-family-receipts-20261124.jsonl',
-            wp_json_encode(self::$receipts).PHP_EOL,FILE_APPEND|LOCK_EX);
+        if ((defined('MAD4B_DIAG_PURGE_LOG') && MAD4B_DIAG_PURGE_LOG) || (defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/.mad4b-purge/.diag-enabled'))) {
+            @file_put_contents('/tmp/mad4b-mixed-family-receipts-20261124.jsonl',
+                wp_json_encode(self::$receipts).PHP_EOL,FILE_APPEND|LOCK_EX);
+        }
     }
 }
 add_action('wp',['MAD4B_Mixed_Family_Public_Islands_V1','capture'],120);
