@@ -45572,7 +45572,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "d3ec6a78fc80ac9b85b63874e8d4a9e0dcb8a324",
+      "source_blob_sha": "d71d1107eeed5d10ddfeb84ff4b770e44965be5c",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",

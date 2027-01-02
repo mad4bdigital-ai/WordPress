@@ -524,15 +524,6 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             b"\t\t\t|| '/mad4b-scp/v1' === $mad4b_scp_early_rest_path\n"
             b"\t\t\t|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-scp/v1/' )\n"
         )
-        cli_anchor = (
-            b"if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )\n"
-            b"    && ( ! defined( 'WP_CLI' ) || ! WP_CLI )\n"
-        )
-        cli_restored = (
-            b"if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )\n"
-            b"    && PHP_SAPI !== 'cli'\n"
-            b"    && ( ! defined( 'WP_CLI' ) || ! WP_CLI )\n"
-        )
         perf_edge = (
             b"if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php' ) ) { "
             b"require_once __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php'; }\n"
@@ -559,13 +550,11 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIs(records[0]['production_authorized'], False)
         for marker, label in (
             (early_rest, 'early /mad4b-scp/v1 REST guard'),
-            (cli_anchor, 'early zero-touch CLI anchor'),
             (perf_edge, 'perf-edge diagnostics require'),
             (orchestrator, 'tour-stay orchestrator require'),
         ):
             self.assertEqual(actual.count(marker), 1, f'PR #1359 {label} count invalid')
         actual = actual.replace(early_rest, b'', 1)
-        actual = actual.replace(cli_anchor, cli_restored, 1)
         actual = actual.replace(perf_edge, b'', 1)
         actual = actual.replace(orchestrator, b'', 1)
         return actual
