@@ -16,7 +16,8 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 	public const OPT_STATUS       = 'mad4b_scp_proactive_ops_status_v1';
 	public const OPT_QUEUE        = 'mad4b_scp_dry_run_repair_queue_v1';
 	public const OPT_CHANNEL      = 'mad4b_scp_proactive_alert_channel_v1';
-	public const OPT_SHELL_HEALTH = 'mad4b_scp_shell_mcp_health_snapshot_v1';
+	public const OPT_SHELL_HEALTH    = 'mad4b_scp_shell_mcp_health_snapshot_v1';
+	public const OPT_HOSTINGER_FLEET = 'mad4b_scp_hostinger_fleet_targets_v1';
 	public const MAX_QUEUE        = 100;
 
 	public static function register(): void {
@@ -117,6 +118,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 		$checks['ui_redirect_hygiene'] = self::check_ui_and_redirect_hygiene( $site, $domain, $alerts );
 		$checks['wp_cron_staleness']   = self::check_wp_cron_staleness( $site, $domain, $alerts );
 		$checks['shell_mcp_health']    = self::check_shell_mcp_health( $site, $domain, $alerts );
+		$checks['hostinger_fleet']     = self::check_hostinger_fleet_probes( $alerts );
 
 		$ingest_result = null;
 		if ( class_exists( 'MAD4B_CP_Notifications' ) ) {
@@ -256,5 +258,31 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 		$cfg['last_sent'] = $last;
 		update_option( self::OPT_CHANNEL, $cfg, false );
 		return array( 'sent' => $sent );
+	}
+
+	private static function check_hostinger_fleet_probes( array &$alerts ): array {
+		$targets = get_option( self::OPT_HOSTINGER_FLEET, array() );
+		if ( ! is_array( $targets ) || empty( $targets ) ) return array( 'ok' => true, 'state' => 'no_targets_configured', 'results' => array() );
+		$results = array(); $all_ok = true;
+		foreach ( $targets as $t ) {
+			$host = trim( (string) ( $t['host'] ?? '' ) );
+			$id   = sanitize_key( (string) ( $t['id'] ?? $host ) );
+			if ( $host === '' ) continue;
+			$t0 = microtime( true );
+			$res = wp_remote_get( 'https://' . $host . '/', array( 'timeout' => 6, 'redirection' => 3, 'sslverify' => true, 'user-agent' => 'MAD4B-SCP-Fleet-Probe/1.0' ) );
+			$ms = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+			$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+			$ok = ( $code >= 200 && $code < 400 );
+			$llms_res = $ok ? wp_remote_head( 'https://' . $host . '/llms.txt', array( 'timeout' => 4, 'redirection' => 2, 'sslverify' => true ) ) : null;
+			$llms_code = ( $llms_res && ! is_wp_error( $llms_res ) ) ? (int) wp_remote_retrieve_response_code( $llms_res ) : 0;
+			$results[] = array( 'id' => $id, 'host' => $host, 'http_code' => $code, 'latency_ms' => $ms, 'llms_txt_code' => $llms_code, 'ok' => $ok, 'error' => is_wp_error( $res ) ? $res->get_error_message() : null );
+			if ( ! $ok ) {
+				$all_ok = false;
+				$alerts[] = self::make_alert( $id, $host, 'hostinger_site_unreachable', 'critical', 'Hostinger site unreachable: ' . $host . ' (HTTP ' . $code . ')', array( $host . ' HTTP ' . $code . ' (' . $ms . 'ms)' ), 'Verify Hostinger origin availability, TLS certificate, and LiteSpeed/CDN status.' );
+			} elseif ( $ms > 4000 ) {
+				$alerts[] = self::make_alert( $id, $host, 'hostinger_site_slow', 'medium', 'Hostinger site slow response: ' . $host . ' (' . $ms . 'ms)', array( $host . ' ' . $ms . 'ms' ), 'Inspect Hostinger caching/LiteSpeed hit ratio and origin load.' );
+			}
+		}
+		return array( 'ok' => $all_ok, 'checked_count' => count( $results ), 'results' => $results );
 	}
 }
