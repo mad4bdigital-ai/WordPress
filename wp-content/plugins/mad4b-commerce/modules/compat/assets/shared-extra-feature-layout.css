@@ -1,0 +1,41 @@
+/* Scoped presentation for the shared extra feature carousel; no !important rules. */
+.shared-extra-feature-carousel {
+	align-items: stretch;
+	min-width: 0;
+}
+.shared-extra-feature-carousel .jet-listing-grid,
+.shared-extra-feature-carousel .jet-listing-grid__items,
+.shared-extra-feature-carousel .jet-listing-grid__item {
+	min-width: 0;
+}
+.shared-extra-feature-carousel .jet-listing-grid__item > .elementor {
+	width: 100%;
+}
+.shared-extra-feature-carousel .jet-listing-grid__item .elementor-widget-wrap {
+	min-width: 0;
+}
+.shared-extra-feature-carousel .jet-listing-grid__item a,
+.shared-extra-feature-carousel .jet-listing-grid__item button {
+	min-height: 2.75rem;
+}
+.shared-extra-feature-carousel .jet-listing-grid__item img {
+	max-width: 100%;
+	object-fit: cover;
+}
+.shared-extra-feature-carousel .jet-swiper-button-prev,
+.shared-extra-feature-carousel .jet-swiper-button-next {
+	touch-action: manipulation;
+}
+@media (max-width: 767px) {
+	.shared-extra-feature-carousel {
+		flex-direction: column;
+		width: 100%;
+		gap: 1.25rem;
+	}
+	.shared-extra-feature-carousel .jet-listing-grid {
+		width: 100%;
+	}
+	.shared-extra-feature-carousel .jet-listing-grid__item {
+		max-width: 100%;
+	}
+}
