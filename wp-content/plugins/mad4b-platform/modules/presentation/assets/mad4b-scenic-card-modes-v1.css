@@ -3,14 +3,14 @@
  */
 
 /* --- Shape: circle_center --- */
-html[data-scenic-shape="circle_center"] body .elementor-element-da46eb4 {
+html[data-scenic-shape="circle_center"] body .mad4b-role-city-scenic-card {
   border-radius: 50%;
   overflow: hidden;
   position: relative;
 }
-html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .jet-listing-grid__item .elementor-element-95d1c9c,
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c,
-html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c {
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container,
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container,
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-label-container {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -25,9 +25,9 @@ html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing
   width: 100%;
   height: 100%;
 }
-html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .jet-listing-grid__item .elementor-element-95d1c9c .elementor-element-3b68b75,
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container .mad4b-role-scenic-city-link,
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-link,
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count {
   order: 1;
   width: auto;
   max-width: 90%;
@@ -39,16 +39,16 @@ html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .element
   align-self: center;
   z-index: 2;
 }
-html[data-scenic-shape="circle_center"] body.home .elementor-element-b25dbff .elementor-element-3b68b75 .jet-listing-dynamic-link__link,
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75 .jet-listing-dynamic-link__link,
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 .jet-listing-dynamic-field__content {
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-city-link .jet-listing-dynamic-link__link,
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-link .jet-listing-dynamic-link__link,
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count .jet-listing-dynamic-field__content {
   text-align: center;
   justify-content: center;
   line-height: 1.25;
   white-space: normal;
 }
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
-html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row {
   order: 2;
   display: flex;
   flex-wrap: wrap;
@@ -62,7 +62,7 @@ html[data-scenic-shape="circle_center"] body.home .mad4b-role-top-cities-listing
   margin: 4px auto 0;
   z-index: 2;
 }
-html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row .jet-listing-dynamic-field__content {
+html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row .jet-listing-dynamic-field__content {
   display: inline-flex;
   padding: 3px 9px;
   border-radius: 999px;
@@ -72,14 +72,14 @@ html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c .mad4b-r
   text-shadow: none;
 }
 @media (max-width: 767px) {
-  html[data-scenic-shape="circle_center"] body .elementor-element-95d1c9c {
+  html[data-scenic-shape="circle_center"] body .mad4b-role-scenic-label-container {
     padding: 14px;
     gap: 4px;
   }
 }
 
 /* --- Shape: rounded_bottom --- */
-html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c {
+html[data-scenic-shape="rounded_bottom"] body .mad4b-role-scenic-label-container {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -89,20 +89,20 @@ html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c {
   padding: 20px 14px 24px;
   gap: 6px;
 }
-html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
-html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+html[data-scenic-shape="rounded_bottom"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-link,
+html[data-scenic-shape="rounded_bottom"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count {
   width: 100%;
   text-align: center;
   position: static;
   margin: 0;
 }
-html[data-scenic-shape="rounded_bottom"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
-html[data-scenic-shape="rounded_bottom"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+html[data-scenic-shape="rounded_bottom"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="rounded_bottom"] body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row {
   justify-content: center;
 }
 
 /* --- Shape: rounded_center --- */
-html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c {
+html[data-scenic-shape="rounded_center"] body .mad4b-role-scenic-label-container {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -112,27 +112,27 @@ html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c {
   padding: 20px;
   gap: 6px;
 }
-html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .elementor-element-3b68b75,
-html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+html[data-scenic-shape="rounded_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-link,
+html[data-scenic-shape="rounded_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count {
   width: 100%;
   text-align: center;
   position: static;
   margin: 0;
 }
-html[data-scenic-shape="rounded_center"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
-html[data-scenic-shape="rounded_center"] body.home .mad4b-role-top-cities-listing .elementor-element-95d1c9c .mad4b-role-scenic-counts-row {
+html[data-scenic-shape="rounded_center"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-shape="rounded_center"] body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row {
   justify-content: center;
 }
 
 /* --- Layout: below_title_center --- */
-html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+html[data-scenic-layout="below_title_center"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-heading {
   order: 1;
   position: static;
   margin: 0;
 }
-html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
-html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+html[data-scenic-layout="below_title_center"] body .mad4b-role-country-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_center"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-link,
+html[data-scenic-layout="below_title_center"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-count {
   order: 2;
   position: static;
   justify-content: center;
@@ -140,18 +140,18 @@ html[data-scenic-layout="below_title_center"] body .elementor-element-72ce2a0 .e
 }
 
 /* --- Layout: below_title_bottom --- */
-html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 {
+html[data-scenic-layout="below_title_bottom"] body .mad4b-role-country-label-container {
   justify-content: flex-end;
   padding-bottom: 24px;
 }
-html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+html[data-scenic-layout="below_title_bottom"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-heading {
   order: 1;
   position: static;
   margin: 0;
 }
-html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
-html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+html[data-scenic-layout="below_title_bottom"] body .mad4b-role-country-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_bottom"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-link,
+html[data-scenic-layout="below_title_bottom"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-count {
   order: 2;
   position: static;
   justify-content: center;
@@ -159,20 +159,20 @@ html[data-scenic-layout="below_title_bottom"] body .elementor-element-72ce2a0 .e
 }
 
 /* --- Layout: below_title_start --- */
-html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 {
+html[data-scenic-layout="below_title_start"] body .mad4b-role-country-label-container {
   align-items: flex-start;
   text-align: start;
   padding: 20px;
 }
-html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-b73df90 {
+html[data-scenic-layout="below_title_start"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-heading {
   order: 1;
   position: static;
   margin: 0;
   text-align: start;
 }
-html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
-html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+html[data-scenic-layout="below_title_start"] body .mad4b-role-country-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="below_title_start"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-link,
+html[data-scenic-layout="below_title_start"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-count {
   order: 2;
   position: static;
   justify-content: flex-start;
@@ -180,13 +180,13 @@ html[data-scenic-layout="below_title_start"] body .elementor-element-72ce2a0 .el
 }
 
 /* --- Layout: top_corner_badge --- */
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0,
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c {
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-country-label-container,
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-scenic-label-container {
   position: relative;
 }
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb {
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-country-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-link,
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-count {
   position: absolute;
   top: 14px;
   inset-inline-end: 14px;
@@ -194,8 +194,8 @@ html[data-scenic-layout="top_corner_badge"] body .elementor-element-72ce2a0 .ele
   z-index: 3;
   justify-content: flex-end;
 }
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="top_corner_badge"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count {
   position: absolute;
   top: 18px;
   left: 50%;
@@ -205,10 +205,10 @@ html[data-scenic-layout="top_corner_badge"] body .elementor-element-95d1c9c .ele
 }
 
 /* --- Layout: hidden --- */
-html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .elementor-element-f46a2eb,
-html[data-scenic-layout="hidden"] body .elementor-element-72ce2a0 .elementor-element-a9a6afb,
-html[data-scenic-layout="hidden"] body .elementor-element-95d1c9c .mad4b-role-scenic-counts-row,
-html[data-scenic-layout="hidden"] body .elementor-element-95d1c9c .elementor-element-a9242c9 {
+html[data-scenic-layout="hidden"] body .mad4b-role-country-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="hidden"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-link,
+html[data-scenic-layout="hidden"] body .mad4b-role-country-label-container .mad4b-role-country-scenic-count,
+html[data-scenic-layout="hidden"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-counts-row,
+html[data-scenic-layout="hidden"] body .mad4b-role-scenic-label-container .mad4b-role-scenic-city-count {
   display: none;
 }
