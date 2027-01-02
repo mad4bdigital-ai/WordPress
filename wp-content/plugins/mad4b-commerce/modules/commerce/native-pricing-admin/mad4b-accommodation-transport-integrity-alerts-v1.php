@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Accommodation & Transport Integrity Alerts
  * Description: Read-only Control Plane readiness checks for Nile Cruise taxonomy qualification, Tour Rate accommodation assignment status, Transportation capacity fields, and WPML stage parity.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
@@ -17,6 +17,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         'integrity_tour_rate_accommodation_not_ready',
         'integrity_transport_capacity_missing',
         'integrity_tour_rate_stages_parity_mismatch',
+        'integrity_tour_rate_stay_stages_meta_parity_mismatch',
         'integrity_tour_category_mixed_stage_mismatch',
         'integrity_tour_package_missing_stage_service_modes',
         'integrity_occupancy_priority_policy_missing',
@@ -194,9 +195,8 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                     ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
                 INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
-                INNER JOIN {$wpdb->terms} t_pt ON t_pt.term_id = tt.term_id
                 WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-                  AND tt.taxonomy = 'property-types' AND t_pt.slug IN ('nile-cruise', 'nile-cruises')
+                  AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
             ");
             $out = [];
             foreach ($cruise_ids as $cid) {
@@ -408,16 +408,15 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
             'tour_rates_missing_package_levels' => 0,
         ];
 
-        // 1. EN published Nile Cruises (resolved by property-types slug)
+        // 1. EN published Nile Cruises (property-types term_id = 2150)
         $cruise_ids = $wpdb->get_col("
             SELECT DISTINCT p.ID FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->prefix}icl_translations t
                 ON t.element_id = p.ID AND t.element_type = 'post_properties' AND t.language_code = 'en'
             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
-                INNER JOIN {$wpdb->terms} t_pt ON t_pt.term_id = tt.term_id
             WHERE p.post_type = 'properties' AND p.post_status = 'publish'
-              AND tt.taxonomy = 'property-types' AND t_pt.slug IN ('nile-cruise', 'nile-cruises')
+              AND tt.taxonomy = 'property-types' AND tt.term_id = 2150
             ORDER BY p.ID ASC
         ");
         $summary['cruise_total_en'] = count($cruise_ids);
@@ -539,6 +538,47 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
                 sprintf('Translated Tour Rates with has_multiple_accommodation_stages parity drift: %d', count($mismatch_ids)),
                 count($mismatch_ids),
                 $mismatch_ids
+            );
+        }
+
+        // 4b. Translated tour-rates _booking_experience_stay_stages_v1 presence & payload parity vs EN source
+        $stages_meta_rows = $wpdb->get_results("
+            SELECT tr_p.ID AS tr_id, en_p.ID AS en_id,
+                   COALESCE(en_s.meta_value, '') AS en_stages,
+                   COALESCE(tr_s.meta_value, '') AS tr_stages
+            FROM {$wpdb->posts} en_p
+            INNER JOIN {$wpdb->prefix}icl_translations en_t
+                ON en_t.element_id = en_p.ID AND en_t.element_type = 'post_tour-rates' AND en_t.language_code = 'en'
+            INNER JOIN {$wpdb->prefix}icl_translations tr_t
+                ON tr_t.trid = en_t.trid AND tr_t.element_type = 'post_tour-rates' AND tr_t.language_code != 'en'
+            INNER JOIN {$wpdb->posts} tr_p
+                ON tr_p.ID = tr_t.element_id AND tr_p.post_status = 'publish'
+            LEFT JOIN {$wpdb->postmeta} en_flag
+                ON en_flag.post_id = en_p.ID AND en_flag.meta_key = 'has_multiple_accommodation_stages'
+            LEFT JOIN {$wpdb->postmeta} tr_flag
+                ON tr_flag.post_id = tr_p.ID AND tr_flag.meta_key = 'has_multiple_accommodation_stages'
+            LEFT JOIN {$wpdb->postmeta} en_s
+                ON en_s.post_id = en_p.ID AND en_s.meta_key = '_booking_experience_stay_stages_v1'
+            LEFT JOIN {$wpdb->postmeta} tr_s
+                ON tr_s.post_id = tr_p.ID AND tr_s.meta_key = '_booking_experience_stay_stages_v1'
+            WHERE en_p.post_type = 'tour-rates' AND en_p.post_status = 'publish'
+              AND (COALESCE(en_flag.meta_value, '') = '1' OR COALESCE(tr_flag.meta_value, '') = '1' OR COALESCE(en_s.meta_value, '') != '')
+            ORDER BY tr_p.ID ASC
+        ", ARRAY_A);
+        $stages_meta_mismatch = [];
+        foreach ((array)$stages_meta_rows as $sr) {
+            if ((string)$sr['tr_stages'] === '' || (string)$sr['en_stages'] !== (string)$sr['tr_stages']) {
+                $stages_meta_mismatch[] = (int)$sr['tr_id'];
+            }
+        }
+        $summary['tour_rate_stay_stages_meta_parity_mismatches'] = count($stages_meta_mismatch);
+        if ($stages_meta_mismatch) {
+            $issues[] = self::make_issue(
+                'integrity_tour_rate_stay_stages_meta_parity_mismatch',
+                'high',
+                sprintf('Translated Tour Rates missing or mismatched _booking_experience_stay_stages_v1 vs EN: %d', count($stages_meta_mismatch)),
+                count($stages_meta_mismatch),
+                $stages_meta_mismatch
             );
         }
 
