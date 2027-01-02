@@ -23,7 +23,7 @@
     {
       "path": "composition.php",
       "bytes": 10688,
-      "sha256": "07f8d9288d4b9766f4e55fe3a52ea03c8520c7250b00cc89701a6f28010ad9c5",
+      "sha256": "48b7bbdeffe464c4cfaff49553a2fe472e6c6e03f4a77a05c81cf3f96321449d",
       "git_blob_sha": "c93d95147c4b400f0d93ed29e799b709e642c288"
     },
     {
@@ -166,8 +166,8 @@
     },
     {
       "path": "includes/CompanyPolicyLibraryRest.php",
-      "bytes": 10248,
-      "sha256": "6f346d7e034aebb9a8925032806cb7c1c0872ce1bd3404d48feebc1a1c778c01",
+      "bytes": 10584,
+      "sha256": "210dba0e52de4236dbc0cb3f0aed07fb326d7a80e87aa9ab696e39698a49b284",
       "git_blob_sha": "106399e8c2a70e9fcdb7e9c281d4e21272dfcad6"
     },
     {
