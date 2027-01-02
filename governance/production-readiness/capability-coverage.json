@@ -45974,6 +45974,47 @@
       "coverage_reuse_rationale": "Exact-blob CI-only review for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php on PR #1359; no new authority or Production authorization.",
       "review_rationale": "Exact-blob CI-only review of 54547a3787be2add122583c7b2bd82c8734316a5 for wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unit-media-parity-audit.php on PR #1359; production_authorized=false.",
       "execution_note": "Verified on PR #1359 via source-delta, integration, and capability-parity contracts."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-profiles.php",
+      "source_blob_sha": "894ae1a0c6aa4d702875c021f76c47ec014be9d7",
+      "prior_source_blob_sha": "e65ba3014b80db38b52574e00283ddc2c69123d0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped Governance, Platform and Security controls remain binding; separating site_uuid federation equality from local approved() read-only lookups introduces no new write surface, deployment authority or Production certification.",
+      "review_rationale": "Exact-source CI-only review of 646746692fe047285ffffea8bde65f85efa94aaf vs e65ba3014b80db38b52574e00283ddc2c69123d0: removes the local site_uuid hash_equals gate from MAD4B_SCP_Market_Profiles::approved($id) and returns the stored site_uuid field while preserving contract, status, profile_id, revision, approved_revision, approved_at, language and is_targetable checks.",
+      "execution_note": "Verified locally via php -l (no syntax errors) and PYTHONPATH=tests python3 -m unittest tests/test_tour_highlights_source_delta.py; wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php requires a disposable administrator WordPress runtime."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f732da29700f10afa5605f5d96cd5e738f755c37",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer (CI-only, not owner attestation or Production authorization)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Exact-blob CI-only successor review (HEAD-0.4.262) for mad4b-site-control-plane.php on PR #1359; no new authority or Production authorization.",
+      "review_rationale": "CI-only successor review (HEAD-0.4.262) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php on PR #1359 (0.4.262); production_authorized=false.",
+      "execution_note": "Verified by integration-pr415-pr416-pr420-pr421-contract.py and test_tour_highlights_source_delta.py."
     }
   ],
   "code_change_rules": {
