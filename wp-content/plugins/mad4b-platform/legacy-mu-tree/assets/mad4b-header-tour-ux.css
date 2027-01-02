@@ -34,13 +34,13 @@
 
 /* Actual header navigation is Elementor Mega Menu (ID 6072b3f),
  * not Astra. The menu, dropdown, and mobile button remain native. */
-.elementor-location-header .elementor-element-6072b3f {
+.elementor-location-header .m4-hdr-mega-menu {
   --n-menu-title-color-normal: var(--e-global-color-text);
   --n-menu-title-color-hover: var(--e-global-color-accent);
   --n-menu-title-color-active: var(--e-global-color-secondary);
   --n-menu-toggle-icon-color: var(--e-global-color-primary);
 }
-.elementor-location-header .elementor-element-6072b3f
+.elementor-location-header .m4-hdr-mega-menu
   .e-n-menu-title > .e-n-menu-title-container {
   position: relative;
   color: var(--e-global-color-text);
@@ -50,7 +50,7 @@
   transition: color 160ms ease;
 }
 @media (min-width: 1025px) and (hover: hover) {
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title > .e-n-menu-title-container::after {
     content: "";
     position: absolute;
@@ -64,22 +64,22 @@
     transform-origin: center;
     transition: transform 180ms ease;
   }
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title:hover > .e-n-menu-title-container,
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title > .e-n-menu-title-container:focus-visible {
     color: var(--e-global-color-accent);
   }
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title:hover > .e-n-menu-title-container::after,
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title > .e-n-menu-title-container:focus-visible::after,
-  .elementor-location-header .elementor-element-6072b3f
+  .elementor-location-header .m4-hdr-mega-menu
     .e-n-menu-title > .e-n-menu-title-container[aria-current="page"]::after {
     transform: scaleX(1);
   }
 }
-.elementor-location-header .elementor-element-6072b3f
+.elementor-location-header .m4-hdr-mega-menu
   .e-n-menu-title > .e-n-menu-title-container:focus-visible {
   outline: 2px solid var(--e-global-color-accent);
   outline-offset: 3px;
@@ -90,7 +90,7 @@
 
 /* The original full Elementor TOC stays intact and accessible on desktop. */
 @media (max-width: 767px) {
-  body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b {
+  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget {
     /* Physical gap below the previous mobile content block; scoped to TOC only. */
     margin-block-start: 12px;
     width: 100%;
@@ -104,14 +104,14 @@
     --marker-color: var(--mad4b-client-accent);
   }
   /* Progressive fallback if Elementor generated TOC links are not ready. */
-  body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b .elementor-toc__body {
+  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget .elementor-toc__body {
     max-height: min(58dvh, 440px);
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
   }
-  body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
-  body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
+  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__header,
+  body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget.mad4b-toc-ready > .elementor-widget-container > .elementor-toc__body {
     display: none !important;
   }
 
@@ -242,7 +242,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .elementor-location-header .elementor-element-6072b3f .e-n-menu-title-container::after,
+  .elementor-location-header .m4-hdr-mega-menu .e-n-menu-title-container::after,
   .mad4b-tour-toc__chevron,
   .header-context-toggle {
     transition: none !important;
@@ -257,7 +257,7 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 @media (max-width: 767px) {
   /* Elementor generated CSS adds ~58px margin above the About heading.
      Keep the 12px TOC top gap, then a compact 16px separation below TOC. */
-  body.single-tours-and-activities .elementor-24784 .elementor-element-c16d4db > .elementor-widget-container {
+  body.single-tours-and-activities .elementor-24784 .m4-tour-section-heading > .elementor-widget-container {
     margin-block-start: 16px;
   }
 }
@@ -268,13 +268,13 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
  * occupies the image's space. Scoped to the original related-destinations
  * Elementor template, not booking Rates or Extras. */
 @media (max-width: 767px) {
-  body.single-tours-and-activities .elementor-48366 .elementor-element-47f5ac8 {
+  body.single-tours-and-activities .elementor-48366 .m4-tour-related-dest-grid {
     min-height: min(calc(100vw - 11px), 349px) !important;
   }
 
   /* Native Jet Dropbar sharing stays clickable at the tour title. Its former
    * fixed 90px position painted over the sticky Tour Contents and images. */
-  body.single-tours-and-activities .elementor-element-3c17f4e.jet-dropbar-position-bottom-right {
+  body.single-tours-and-activities .m4-tour-hero-dropbar.jet-dropbar-position-bottom-right {
     position: relative !important;
     top: auto !important;
     right: auto !important;
@@ -288,26 +288,26 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 /* The active mobile Mega Menu must paint an opaque canvas. Otherwise its
  * destination cards can visually overlap the tour headline behind the panel. */
 @media (max-width: 767px) {
-  body.single-tours-and-activities .elementor-location-header .elementor-element-6072b3f .e-n-menu-content.e-active {
+  body.single-tours-and-activities .elementor-location-header .m4-hdr-mega-menu .e-n-menu-content.e-active {
     background-color: var(--e-global-color-primary, #102d40) !important;
   }
 }
 
 /* Native TOC wins above tour cards while expanded without outranking site navigation. */
 @media (max-width:767px) {
- body.single-tours-and-activities .elementor-24784 .elementor-element-fd7e73a:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:60!important;
  }
- body.single-tours-and-activities .elementor-24784 .elementor-element-f846cdc:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:80!important;
  }
- body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b:has(.mad4b-tour-toc__drawer[open]) {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) {
    position:relative;
    z-index:81!important;
  }
- body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b:has(.mad4b-tour-toc__drawer[open]) > .elementor-widget-container {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer[open]) > .elementor-widget-container {
    overflow:visible!important;
  }
  body.single-tours-and-activities .mad4b-tour-toc__drawer[open] {
@@ -315,11 +315,11 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
    z-index:90!important;
  }
  /* On mobile only, the above-form price duplicates the tour hero price. */
- body.single-tours-and-activities .elementor-24784 .elementor-element-bf8a70e {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-sidebar-wrap {
    display:none!important;
  }
  /* The original price strip had the 25px top corners; carry them onto Fluent Forms. */
- body.single-tours-and-activities .elementor-24784 .elementor-element-ebdaa9c .fluentform-widget-wrapper {
+ body.single-tours-and-activities .elementor-24784 .m4-tour-inquiry-form .fluentform-widget-wrapper {
    border-radius:25px!important;
  }
 }
@@ -328,9 +328,9 @@ body.single-tours-and-activities .elementor-widget-heading h2.elementor-heading-
 /* Keep the sticky TOC trigger above the booking form even when closed.
    Its stacking parent isolates descendants, so the parent must participate. */
 @media (max-width:767px) {
- body.single-tours-and-activities .elementor-24784 .elementor-element-fd7e73a:has(.mad4b-tour-toc__drawer) {position:relative;z-index:60!important;}
- body.single-tours-and-activities .elementor-24784 .elementor-element-f846cdc:has(.mad4b-tour-toc__drawer) {position:relative;z-index:80!important;}
- body.single-tours-and-activities .elementor-24784 .elementor-element-b29a19b:has(.mad4b-tour-toc__drawer) {position:relative;z-index:81!important;}
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-outer:has(.mad4b-tour-toc__drawer) {position:relative;z-index:60!important;}
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-inner:has(.mad4b-tour-toc__drawer) {position:relative;z-index:80!important;}
+ body.single-tours-and-activities .elementor-24784 .m4-tour-toc-widget:has(.mad4b-tour-toc__drawer) {position:relative;z-index:81!important;}
  body.single-tours-and-activities .mad4b-tour-toc__drawer {position:relative;z-index:90!important;}
 }
 
