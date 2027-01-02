@@ -299,8 +299,11 @@ final class MAD4B_Page_Dependency_Cache {
         $type=$postId?get_post_type($postId):'';
         $object=$type?get_post_type_object($type):null;
         if(!$tax||!$object||empty($object->public))return;
-        $all=array_values(array_unique(array_filter(array_map('absint',
-            array_merge((array)$ttids,(array)$oldTtids)))));
+        $newSet=array_values(array_unique(array_filter(array_map('absint',(array)$ttids))));
+        $oldSet=array_values(array_unique(array_filter(array_map('absint',(array)$oldTtids))));
+        sort($newSet);sort($oldSet);
+        if($newSet===$oldSet)return;
+        $all=array_values(array_unique(array_merge($newSet,$oldSet)));
         if(!$all)return;
         global $wpdb;
         $deps=['post:'.$postId,'query_pt:'.$type,'query_taxonomy:'.$tax];
@@ -683,7 +686,7 @@ final class MAD4B_Page_Dependency_Cache {
         $url=rtrim((string)get_option('home'),'/').$path;
         return MAD4B_Cache_Lifecycle_V1::safe_url($url)?$url:null;
     }
-    private static function purge_origin(array $paths, array $deps): array {
+    private static function purge_origin(array $paths, array $deps, string $cause = 'unspecified'): array {
         foreach ($deps as $dep) {
             $url = null;
             if (preg_match('/^term:([a-z0-9_-]+):([0-9]+)$/D', $dep, $m)) {
@@ -711,6 +714,24 @@ final class MAD4B_Page_Dependency_Cache {
             return $result;
         }
         if($provider==='unavailable'){$result['status']='unavailable';return $result;}
+        if(defined('WP_CONTENT_DIR')){
+            $bt=[];
+            foreach(array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,8),1) as $frame){
+                $fn=($frame['class']??'').($frame['type']??'').($frame['function']??'');
+                $loc=isset($frame['file'])?basename($frame['file']).':'.($frame['line']??0):'';
+                $bt[]=trim($fn.($loc!==''?'@'.$loc:''));
+            }
+            $logLine=(function_exists('wp_json_encode')?wp_json_encode([
+                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'cause'=>sanitize_key($cause),
+                'paths_count'=>count($paths),'sample_paths'=>array_slice($paths,0,3),
+                'sample_deps'=>array_slice($deps,0,5),'bt'=>$bt,
+            ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode([
+                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'cause'=>$cause,
+                'paths_count'=>count($paths),'sample_paths'=>array_slice($paths,0,3),
+                'sample_deps'=>array_slice($deps,0,5),'bt'=>$bt,
+            ]))."\n";
+            if((defined('MAD4B_DIAG_PURGE_LOG')&&MAD4B_DIAG_PURGE_LOG)||is_file(WP_CONTENT_DIR.'/.mad4b-purge/.diag-enabled')){@file_put_contents(WP_CONTENT_DIR.'/.mad4b-purge/origin-callers.log',$logLine,FILE_APPEND|LOCK_EX);}
+        }
         foreach (array_chunk($paths, 80) as $batch) {
             $socket = @stream_socket_client('unix://'.WP_CONTENT_DIR.'/.mad4b-purge/origin.sock', $errno, $error, 2);
             if (!$socket) { $result['status']='unavailable'; break; }
@@ -817,7 +838,7 @@ final class MAD4B_Page_Dependency_Cache {
             'coverage_unknown'=>$unknown,
             'fallback'=>!$hits||$unknown,
             'fastcgi_coordinator'=>'path_generation',
-            'origin_purge'=>self::purge_origin(array_column(array_filter($changed,static fn($n)=>$n['kind']==='page'),'path'),$deps),
+            'origin_purge'=>self::purge_origin(array_column(array_filter($changed,static fn($n)=>$n['kind']==='page'),'path'),$deps,sanitize_key($cause)),
         ];
         $existing=(array)get_option(self::RECEIPTS,[]);
         $existing[]=$receipt;
@@ -968,7 +989,7 @@ final class MAD4B_Page_Dependency_Cache {
         $graph=self::invalidate($deps,'pre_public_remove');
         // Direct path-generation is required even with incomplete graph
         // coverage or while the graph engine is still initializing.
-        $origin=self::purge_origin([$path],[]);
+        $origin=self::purge_origin([$path],[],'pre_public_remove');
         do_action('mad4b/page_dependency/pre_remove_receipt',[
             'contract'=>'mad4b.page-dependency.pre-remove.v1',
             'post_id'=>$postId,'path'=>$path,

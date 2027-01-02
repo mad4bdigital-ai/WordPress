@@ -418,6 +418,22 @@ final class MAD4B_Cache_Control_V1 {
                 return ['status'=>'invalid_path','paths'=>0];
         }
         $socket=WP_CONTENT_DIR.'/.mad4b-purge/origin.sock';
+        if (defined('WP_CONTENT_DIR')) {
+            $bt=[];
+            foreach (array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,8),1) as $frame) {
+                $fn=($frame['class']??'').($frame['type']??'').($frame['function']??'');
+                $loc=isset($frame['file'])?basename($frame['file']).':'.($frame['line']??0):'';
+                $bt[]=trim($fn.($loc!==''?'@'.$loc:''));
+            }
+            $logLine=(function_exists('wp_json_encode')?wp_json_encode([
+                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'source'=>'mad4b-cache-control-v1::socket_purge',
+                'paths_count'=>count($paths),'sample_paths'=>array_slice(array_values($paths),0,3),'bt'=>$bt,
+            ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode([
+                'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'source'=>'mad4b-cache-control-v1::socket_purge',
+                'paths_count'=>count($paths),'sample_paths'=>array_slice(array_values($paths),0,3),'bt'=>$bt,
+            ]))."\n";
+            if((defined('MAD4B_DIAG_PURGE_LOG')&&MAD4B_DIAG_PURGE_LOG)||is_file(WP_CONTENT_DIR.'/.mad4b-purge/.diag-enabled')){@file_put_contents(WP_CONTENT_DIR.'/.mad4b-purge/origin-callers.log',$logLine,FILE_APPEND|LOCK_EX);}
+        }
         if (!file_exists($socket)||is_link($socket))
             return ['status'=>'socket_unavailable','paths'=>0];
         $errno=0;$err='';
@@ -673,6 +689,22 @@ final class MAD4B_Cache_Control_V1 {
         $path = self::path_from_url($url);
         if ($path !== null && self::is_safe_public_path($path)) {
             self::$compat_purge_paths[$path] = true;
+            if (defined('WP_CONTENT_DIR')) {
+                $bt = [];
+                foreach (array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 10), 1) as $frame) {
+                    $fn = ($frame['class'] ?? '') . ($frame['type'] ?? '') . ($frame['function'] ?? '');
+                    $loc = isset($frame['file']) ? basename($frame['file']) . ':' . ($frame['line'] ?? 0) : '';
+                    $bt[] = trim($fn . ($loc !== '' ? '@' . $loc : ''));
+                }
+                $logLine = (function_exists('wp_json_encode') ? wp_json_encode([
+                    'ts' => gmdate('c'), 'sapi' => PHP_SAPI, 'source' => 'enqueue_compat_purge_url',
+                    'path' => $path, 'uri' => substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 120), 'bt' => $bt,
+                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : json_encode([
+                    'ts' => gmdate('c'), 'sapi' => PHP_SAPI, 'source' => 'enqueue_compat_purge_url',
+                    'path' => $path, 'bt' => $bt,
+                ])) . "\n";
+                if((defined('MAD4B_DIAG_PURGE_LOG')&&MAD4B_DIAG_PURGE_LOG)||is_file(WP_CONTENT_DIR.'/.mad4b-purge/.diag-enabled')){@file_put_contents(WP_CONTENT_DIR . '/.mad4b-purge/origin-callers.log', $logLine, FILE_APPEND | LOCK_EX);}
+            }
         }
     }
 

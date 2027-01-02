@@ -511,12 +511,14 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
     }
     public static function flush_invalidation_signal(): void {
         if (!self::$pending_change_events)return;
+        $global_reasons=array_values(array_intersect(array_keys(self::$pending_change_events),['pricing_policy_option','pricing_taxonomy']));
+        if (!$global_reasons) { self::$pending_change_events=[]; return; }
         $path=WP_CONTENT_DIR.'/.mad4b-pricing-policy-change.signal';
         if (is_link($path)||(file_exists($path)&&!is_file($path)))return;
         $event=['contract'=>'mad4b.pricing-cache-policy-change.v1',
             'event_id'=>wp_generate_uuid4(),
             'scope'=>'published_public_price_surfaces',
-            'reason_classes'=>array_keys(self::$pending_change_events),
+            'reason_classes'=>$global_reasons,
             'created_utc'=>gmdate('c')];
         // No pricing data, customer identity or page content leaves WordPress.
         $encoded=wp_json_encode($event,JSON_UNESCAPED_SLASHES);

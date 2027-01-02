@@ -34,9 +34,8 @@ final class MAD4B_Catalog_Operations_Control_V1 {
     }
 
     private static function invalidate_caches(): void {
-        if (function_exists('wp_cache_flush')) { wp_cache_flush(); }
         if (function_exists('do_action')) {
-            do_action('litespeed_purge_all');
+            do_action('mad4b/public_html/safe_purge_all', 'catalog_ops');
             do_action('mad4b/catalog_ops/caches_invalidated');
         }
     }

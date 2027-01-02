@@ -24,9 +24,37 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('save_post',[__CLASS__,'post'],40);
   add_action('before_delete_post',[__CLASS__,'removed'],40);
   add_action('transition_post_status',static function($new,$old,$p){if($new!==$old&&($new==='publish'||$old==='publish')){self::$membership_change=true;if($old==='publish'&&$new!=='publish')self::removed($p->ID);else self::post($p->ID,true);}},40,3);
-  foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){
-   if(self::metadata_changes_public_html($key))self::post($id);
-   self::observe_presentation_document_change($id,$key);
+  foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key) use ($hook){
+   if(self::metadata_changes_public_html($key)){
+    $is_fe_get = (PHP_SAPI !== 'cli')
+     && (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) === 'GET')
+     && !(function_exists('is_admin') && is_admin())
+     && !(defined('DOING_CRON') && DOING_CRON)
+     && !(defined('REST_REQUEST') && REST_REQUEST)
+     && !(defined('DOING_AJAX') && DOING_AJAX);
+    if($is_fe_get){
+     if(defined('WP_CONTENT_DIR')){
+      $bt=[];
+      foreach(array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,9),1) as $frame){
+       $fn=($frame['class']??'').($frame['type']??'').($frame['function']??'');
+       $loc=isset($frame['file'])?basename($frame['file']).':'.($frame['line']??0):'';
+       $bt[]=trim($fn.($loc!==''?'@'.$loc:''));
+      }
+      $logLine=(function_exists('wp_json_encode')?wp_json_encode([
+       'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'source'=>'runtime_frontend_get_meta_skipped',
+       'hook'=>$hook,'post_id'=>(int)$id,'meta_key'=>(string)$key,
+       'uri'=>substr((string)($_SERVER['REQUEST_URI']??''),0,120),'bt'=>$bt,
+      ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode([
+       'ts'=>gmdate('c'),'source'=>'runtime_frontend_get_meta_skipped',
+       'hook'=>$hook,'post_id'=>(int)$id,'meta_key'=>(string)$key,
+      ]))."\n";
+      if((defined('MAD4B_DIAG_PURGE_LOG')&&MAD4B_DIAG_PURGE_LOG)||is_file(WP_CONTENT_DIR.'/.mad4b-purge/.diag-enabled')){@file_put_contents(WP_CONTENT_DIR.'/.mad4b-purge/origin-callers.log',$logLine,FILE_APPEND|LOCK_EX);}
+     }
+    }else{
+     self::post($id);
+    }
+   }
+   self::observe_presentation_document_change($id,$key,$hook);
   },40,3);
   add_action('set_object_terms',[__CLASS__,'post_terms_changed'],40,6);
   foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,[__CLASS__,'observe_previous_related_tour'],10,3);
@@ -37,7 +65,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('shutdown',[__CLASS__,'flush_presentation_dependencies'],16);
   // Native metadata writes and verified reconciliation receipts share the graph lifecycle.
   add_action('mad4b/reconciliation/presentation_changed',static function($ids){
-   foreach((array)$ids as $id){self::post($id);self::observe_presentation_document_change($id,'_elementor_data');}
+   foreach((array)$ids as $id){self::post($id);self::observe_presentation_document_change($id,'_elementor_data','mad4b/reconciliation/presentation_changed');}
   },10,1);
   add_action('shutdown',[__CLASS__,'flush_presentation_documents'],17);
 
@@ -74,7 +102,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    foreach(self::presentation_option_dependencies($option,$pages) as $dep)self::$presentation_dependencies[$dep]=true;
   }catch(Throwable $e){return;}
  }
- public static function observe_presentation_document_change($id,$key):void {
+ public static function observe_presentation_document_change($id,$key,string $hook='unspecified'):void {
   if(!in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','litespeed_no_cache','litespeed_no_image_lazy','litespeed_no_vpi'],true))return;
   $id=absint($id);
   if(!$id||wp_is_post_revision($id)||get_post_status($id)!=='publish')return;
@@ -86,6 +114,22 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }else{
    $object=get_post_type_object($type);
    if($object&&!empty($object->public))self::$presentation_documents['post:'.$id]=true;
+  }
+  if(defined('WP_CONTENT_DIR')){
+   $bt=[];
+   foreach(array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,9),1) as $frame){
+    $fn=($frame['class']??'').($frame['type']??'').($frame['function']??'');
+    $loc=isset($frame['file'])?basename($frame['file']).':'.($frame['line']??0):'';
+    $bt[]=trim($fn.($loc!==''?'@'.$loc:''));
+   }
+   $line=(function_exists('wp_json_encode')?wp_json_encode([
+    'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'hook'=>$hook,'post_id'=>$id,
+    'post_type'=>$type,'meta_key'=>$key,'bt'=>$bt,
+   ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode([
+    'ts'=>gmdate('c'),'sapi'=>PHP_SAPI,'hook'=>$hook,'post_id'=>$id,
+    'post_type'=>$type,'meta_key'=>$key,'bt'=>$bt,
+   ]))."\n";
+   if((defined('MAD4B_DIAG_PURGE_LOG')&&MAD4B_DIAG_PURGE_LOG)||is_file(WP_CONTENT_DIR.'/.mad4b-purge/.diag-enabled')){@file_put_contents(WP_CONTENT_DIR.'/.mad4b-purge/presentation-changes.log',$line,FILE_APPEND|LOCK_EX);}
   }
  }
  public static function flush_presentation_documents():void {
@@ -133,6 +177,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * No generic wildcard can suppress public content invalidation.
   */
  public static function metadata_changes_public_html($key): bool {
+  if($key==='_elementor_page_assets')return false;
   if(!is_string($key)||$key==='')return true;
   $non_rendering=[
    '_edit_lock','_edit_last','_wp_old_slug',
@@ -276,6 +321,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // WordPress. An identical set is not a public-content mutation. Append
   // mode does not supply a complete old snapshot, so retain conservative invalidation.
   if(!$append && is_array($tt_ids) && is_array($old_tt_ids) && $newIds===$oldIds)return;
+  if($append && is_array($tt_ids) && (!$newIds || (is_array($old_tt_ids) && !array_diff($newIds,$oldIds))))return;
   if($append || $newIds!==$oldIds)self::$taxonomy_change=true;
   self::post($id);
  }
