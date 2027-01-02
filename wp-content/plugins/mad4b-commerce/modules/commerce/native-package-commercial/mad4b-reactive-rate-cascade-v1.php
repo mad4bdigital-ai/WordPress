@@ -55,7 +55,9 @@ if (!class_exists('MAD4B_Reactive_Rate_Cascade_V1', false)) {
             add_action('mad4b/scp/rate-workflow-awareness', static function (array $alerts_payload): void {
                 self::record_bitflows_event('mad4b/scp/rate-workflow-awareness', $alerts_payload);
             }, 90);
-            add_shortcode('mad4b_flow_stages_widget', [self::class, 'render_flow_stages_widget']);
+            if (function_exists('add_shortcode')) {
+                add_shortcode('mad4b_flow_stages_widget', [self::class, 'render_flow_stages_widget']);
+            }
         }
 
         public static function config(): array {

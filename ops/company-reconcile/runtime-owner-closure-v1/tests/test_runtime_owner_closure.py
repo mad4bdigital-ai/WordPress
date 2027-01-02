@@ -385,7 +385,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             with self.subTest(mode=mode):
                 result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,capture_output=True,text=True,timeout=20)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-                self.assertIn('PASS 15 assertions' if mode=='existing' else 'PASS 14 assertions',result.stdout)
+                self.assertIn('PASS 16 assertions' if mode=='existing' else 'PASS 15 assertions',result.stdout)
                 self.assertIn('missing transport evidence never proves commercial coverage',result.stdout)
                 self.assertIn('old transport owner retained without fatal or zero-cost inference' if mode=='existing' else 'native original transport coverage available',result.stdout)
 
