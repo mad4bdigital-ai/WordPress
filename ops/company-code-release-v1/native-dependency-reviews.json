@@ -6338,5 +6338,12 @@
     "tests": [
       "tests/native-dependency-review-pr1358-hermetic.php"
     ]
+  },
+  "e5eb17d75bb13d9d16ded350b814fc5fc2bf8e3538728df947bc5cdeba9b2a8b": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') while preserving optional_transport_modes (0.1.113) and package_profile_weighted (0.1.114) in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
   }
 }
