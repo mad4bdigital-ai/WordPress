@@ -85,7 +85,11 @@ if (!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1', false)) {
             }
             if (is_array($settings)) {
                 $cls = trim((string) ($settings['_css_classes'] ?? '') . ' ' . (string) ($settings['css_classes'] ?? ''));
-                if ($cls !== '' && (str_contains($cls, 'tour-place-') || str_contains($cls, 'tour-journey-'))) {
+                if ($cls !== '' && (str_contains($cls, 'tour-place-') || str_contains($cls, 'tour-journey-') || str_contains($cls, 'booking-component-'))) {
+                    return true;
+                }
+                $listing_id = absint($settings['lisitng_id'] ?? 0);
+                if ($listing_id > 0 && (string) get_post_meta($listing_id, '_mad4b_secondary_lazy_mode', true) === 'off') {
                     return true;
                 }
             }
@@ -200,21 +204,36 @@ if (!class_exists('MAD4B_Below_Fold_Lazy_Grids_V1', false)) {
         img.classList.remove(ready);
         img.classList.add(pending);
     }
-    for (const grid of document.querySelectorAll('.jet-listing-grid--lazy-load,.jet-listing-grid--lazy-load-completed')) {
+    const grids = document.querySelectorAll('.jet-listing-grid--lazy-load,.jet-listing-grid--lazy-load-completed');
+    if (!grids.length) return;
+    const obs = new MutationObserver(records => {
+        for (const r of records) {
+            if (r.type === 'attributes' && r.target.tagName === 'IMG') track(r.target);
+            for (const n of r.addedNodes) {
+                if (n.nodeType !== 1) continue;
+                if (n.tagName === 'IMG') track(n);
+                else n.querySelectorAll('img').forEach(track);
+            }
+        }
+    });
+    const attach = grid => {
+        if (grid.dataset.mad4bRevealInit) return;
+        grid.dataset.mad4bRevealInit = '1';
         const finish = e => { if (e.target.tagName === 'IMG') settle(e.target); };
         grid.addEventListener('load',finish,true);
         grid.addEventListener('error',finish,true);
         grid.querySelectorAll('img').forEach(track);
-        new MutationObserver(records => {
-            for (const r of records) {
-                if (r.type === 'attributes' && r.target.tagName === 'IMG') track(r.target);
-                for (const n of r.addedNodes) {
-                    if (n.nodeType !== 1) continue;
-                    if (n.tagName === 'IMG') track(n);
-                    else n.querySelectorAll('img').forEach(track);
-                }
+        obs.observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['src','srcset']});
+    };
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(entries => {
+            for (const e of entries) {
+                if (e.isIntersecting) { attach(e.target); io.unobserve(e.target); }
             }
-        }).observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['src','srcset']});
+        }, {rootMargin:'500px 0px'});
+        for (const g of grids) io.observe(g);
+    } else {
+        for (const g of grids) attach(g);
     }
 })();
 </script>
