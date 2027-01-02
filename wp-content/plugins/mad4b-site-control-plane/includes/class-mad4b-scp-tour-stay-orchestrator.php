@@ -169,11 +169,17 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			'tour_id'    => $tour_id,
 			'tour_title' => html_entity_decode( get_the_title( $tour_id ), ENT_QUOTES, 'UTF-8' ),
 		);
-		if ( method_exists( 'MAD4B_Itinerary_Overnight_Source_V1', 'stageCandidates' ) ) {
-			$payload['stage_candidates'] = MAD4B_Itinerary_Overnight_Source_V1::stageCandidates( $tour_id );
-		}
-		if ( method_exists( 'MAD4B_Itinerary_Overnight_Source_V1', 'geometryDigest' ) ) {
-			$payload['geometry_digest'] = MAD4B_Itinerary_Overnight_Source_V1::geometryDigest( $tour_id );
+		$canonical = method_exists( 'MAD4B_Itinerary_Overnight_Source_V1', 'canonical' )
+			? MAD4B_Itinerary_Overnight_Source_V1::canonical( $tour_id )
+			: $tour_id;
+		$payload['canonical_tour_id'] = $canonical;
+		if ( method_exists( 'MAD4B_Itinerary_Overnight_Source_V1', 'reconcile' ) ) {
+			$rec = MAD4B_Itinerary_Overnight_Source_V1::reconcile( $canonical, 'read' );
+			if ( is_wp_error( $rec ) ) {
+				return $rec;
+			}
+			$payload['reconcile'] = $rec;
+			$payload['geometry_digest'] = $rec['projection']['geometry_digest'] ?? ( $rec['geometry_digest'] ?? null );
 		}
 		return $payload;
 	}
