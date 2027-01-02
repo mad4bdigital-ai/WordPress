@@ -77,7 +77,7 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False, dfsb
         raise ValueError('GENERATED_DFSB_IDENTITY_COLLIDES_WITH_SOURCE')
     identity_files = {}
     generated=slug+"/MAD4B-BUILD-PROVENANCE.json"
-    if candidate and slug=="mad4b-site-control-plane" and generated in expected:
+    if slug=="mad4b-site-control-plane" and generated in expected:
         raise ValueError("GENERATED_PROVENANCE_COLLIDES_WITH_SOURCE")
     actual={};provenance=None;members=set()
     with zipfile.ZipFile(archive) as z:
@@ -93,7 +93,7 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False, dfsb
             if name in identity_names:
                 identity_files[name] = json.loads(data)
                 continue
-            if candidate and slug=="mad4b-site-control-plane" and name==generated:
+            if slug=="mad4b-site-control-plane" and name==generated:
                 provenance=json.loads(data)
                 continue
             # Repository is SHA-1 Git; hash original blob framing, not a
@@ -116,7 +116,7 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False, dfsb
                         'files': {name[len(slug)+1:]: hashlib.sha256(z.read(name)).hexdigest() for name in actual}}
             if identity_files.get(slug+'/installed-content-manifest.json') != manifest:
                 raise ValueError('DFSB_CONTENT_MANIFEST_MISMATCH')
-        if candidate and slug=="mad4b-site-control-plane":
+        if slug=="mad4b-site-control-plane":
             if not isinstance(provenance,dict) or provenance.get("source_commit_sha")!=head:
                 raise ValueError("PACKAGE_PROVENANCE_SOURCE_MISMATCH")
             rows=provenance.get("package_files")
@@ -129,6 +129,15 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False, dfsb
                 declared[row["path"]]=row
             if set(declared)!={k[len(slug)+1:] for k in actual}:
                 raise ValueError("PACKAGE_PROVENANCE_INVENTORY_MISMATCH")
+            if (provenance.get("contract") != "mad4b.build-provenance.v1"
+                    or provenance.get("manifest_file_count") != len(actual)
+                    or list(declared) != sorted(declared)):
+                raise ValueError("PACKAGE_PROVENANCE_RUNTIME_INCOMPATIBLE")
+            canonical = hashlib.sha256()
+            for path, row in declared.items():
+                canonical.update(f"{path}\0{row.get('bytes')}\0{row.get('sha256')}\n".encode())
+            if canonical.hexdigest() != provenance.get("package_manifest_digest"):
+                raise ValueError("PACKAGE_PROVENANCE_DIGEST_MISMATCH")
             for name in actual:
                 data=z.read(name);row=declared[name[len(slug)+1:]]
                 if row.get("bytes")!=len(data) or row.get("sha256")!=hashlib.sha256(data).hexdigest():

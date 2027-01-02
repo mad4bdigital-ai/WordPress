@@ -95,3 +95,41 @@ class DfsbPackageParity(unittest.TestCase):
         self.package(self.dfsb_rows()[0])
         with self.assertRaisesRegex(ValueError,'DFSB_BUILD_IDENTITY_MISMATCH'):
             verify_exact_git_package(self.root,self.archive,self.slug,self.head,dfsb_identity=True)
+
+
+class ControlPlanePackageParity(unittest.TestCase):
+    git = ExactPackageParity.git
+    package = ExactPackageParity.package
+    verify = ExactPackageParity.verify
+
+    def setUp(self):
+        ExactPackageParity.setUp(self)
+        self.slug = 'mad4b-site-control-plane'
+        self.src = self.src.parent / self.slug
+        self.rows = [(self.slug+'.php', b'<?php\n * Version: 0.4.250\n'),
+                     ('MAD4B-RUNTIME-BUILD.txt', b'release=0.4.250\n'),
+                     ('includes/a/b.php', b'<?php'), ('includes/a-unit.php', b'<?php')]
+        for name, data in self.rows:
+            path = self.src / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        self.git('add', '.')
+        self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+                 'commit','-qm','control plane')
+        self.head = self.git('rev-parse','HEAD').decode().strip()
+        self.package(self.rows)
+
+    def test_runtime_manifest_required_and_streamable(self):
+        from build_control_plane_provenance import append_package_provenance, FILENAME
+        with self.assertRaisesRegex(ValueError, 'PROVENANCE_SOURCE'):
+            self.verify(False)
+        append_package_provenance(self.archive, self.head)
+        for candidate in (True, False):
+            self.assertTrue(self.verify(candidate)['generated_provenance_verified'])
+        with zipfile.ZipFile(self.archive) as z:
+            manifest = json.loads(z.read(self.slug+'/'+FILENAME))
+        for key, value in [('manifest_file_count', 0), ('package_manifest_digest', '0'*64),
+                           ('package_files', list(reversed(manifest['package_files'])))]:
+            self.package(self.rows + [(FILENAME, json.dumps({**manifest, key:value}))])
+            with self.assertRaisesRegex(ValueError, 'PROVENANCE'):
+                self.verify(False)

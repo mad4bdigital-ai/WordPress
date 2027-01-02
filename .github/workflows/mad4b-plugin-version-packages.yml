@@ -72,6 +72,9 @@ jobs:
                               continue
                           data=subprocess.check_output(['git','show',f"{manifest['head']}:{path}"])
                           z.writestr(path[len('wp-content/plugins/'):],data)
+              if slug == 'mad4b-site-control-plane':
+                  from tools.build_control_plane_provenance import append_package_provenance
+                  append_package_provenance(archive, manifest['head'])
               plugin['archive']=archive.name
               plugin['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
           pathlib.Path('dist/plugin-package-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')

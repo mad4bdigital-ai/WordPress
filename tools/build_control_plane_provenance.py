@@ -67,6 +67,9 @@ def build(plugin_dir: Path, source_sha: str, *, legacy_recovery: bool = False) -
     # Canonical identity hashes the exact packaged bytes, excluding this
     # self-referential evidence file. No timestamps or environment branches.
     # Match the WordPress observer\'s byte-level contract exactly.
+    # The MU loader streams rows in order. Path objects compare components,
+    # so "tests/a/file" can incorrectly precede "tests/a-unit.php".
+    files.sort(key=lambda row: row["path"].encode("utf-8"))
     manifest = b"".join(sorted(
         f"{row['path']}\0{row['bytes']}\0{row['sha256']}\n".encode("utf-8")
         for row in files
@@ -86,9 +89,30 @@ def build(plugin_dir: Path, source_sha: str, *, legacy_recovery: bool = False) -
         "build_fingerprint": fingerprint,
         "package_manifest_digest": package_manifest_digest,
         "file_count": len(files),
+        "manifest_file_count": len(files),
         "authorizing": False,
         "production_authorized": False,
     }
+
+
+def append_package_provenance(archive: Path, source_sha: str) -> None:
+    """Seal a newly built SCP ZIP from its archived bytes, never the checkout."""
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive, "a") as z:
+        root = Path(tmp) / PLUGIN
+        for entry in z.infolist():
+            parts = entry.filename.split("/")
+            if (len(parts) < 2 or parts[0] != PLUGIN or "\\" in entry.filename
+                    or any(p in ("", ".", "..") for p in parts)
+                    or stat.S_ISLNK(entry.external_attr >> 16)
+                    or entry.filename == PLUGIN + "/" + FILENAME):
+                raise ValueError("INVALID_CONTROL_PLANE_PACKAGE_ENTRY")
+            target = root.joinpath(*parts[1:])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as out:
+                out.write(z.read(entry))
+        data = build(root, source_sha)
+        z.writestr(PLUGIN + "/" + FILENAME, json.dumps(data, sort_keys=True, indent=2) + "\n",
+                   compress_type=zipfile.ZIP_DEFLATED)
 
 
 def restore_missing(plugin_dir: Path, archive: Path, source_sha: str,
