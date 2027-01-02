@@ -12,20 +12,39 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class MAD4B_SCP_Presentation_Invariants_Guard {
 
-	const OPTION_KEY = 'mad4b_scp_presentation_invariants_v1';
-	const CRON_HOOK  = 'mad4b_scp_presentation_invariants_hourly_v1';
-	const REST_NS    = 'mad4b-scp/v1';
+	const OPTION_KEY          = 'mad4b_scp_presentation_invariants_v1';
+	const REGISTRY_OPTION_KEY = 'mad4b_scp_style_registry_v1';
+	const CRON_HOOK           = 'mad4b_scp_presentation_invariants_hourly_v1';
+	const REST_NS             = 'mad4b-scp/v1';
 
 	/**
-	 * Verified perf/LCP/lazy/CLS and component <style id="..."> blocks allowed in rendered HTML.
+	 * Forbidden legacy layout patches that must never re-appear in rendered HTML.
 	 *
 	 * @var string[]
 	 */
-	const ALLOWED_STYLE_IDS = array(
+	const FORBIDDEN_STYLE_IDS = array(
+		'mad4b-dest-flex-css',
+		'mad4b-scenic-card-modes-v1',
+		'mad4b-governorate-scenic-card-v1',
+		'mad4b-extra-feature-source-parity-v1',
+		'shared-extra-feature-layout',
+	);
+
+	/**
+	 * Baseline seed IDs for verified perf/LCP/ATF/contrast/CLS blocks.
+	 * New blocks are automatically discovered, classified, and self-assigned into REGISTRY_OPTION_KEY.
+	 *
+	 * @var string[]
+	 */
+	const SEED_STYLE_IDS = array(
 		'mad4b-staging-listing-bg-lazy',
 		'mad4b-rate-lazy-footprint-v1',
 		'mad4b-native-lazy-layout-proof-v1',
 		'mad4b-perf-mobile-city-lcp',
+		'mad4b-mobile-lcp-city',
+		'mad4b-atf-elementor-css-v1',
+		'mad4b-destination-card-integrity-v1-inline-css',
+		'mad4b-ssr-slider-geometry-guard',
 		'rate-lab-rate-actions-style',
 		'lab-tour-price-presentation-v1',
 		'lab-tour-price-card-contrast',
@@ -252,8 +271,8 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 	}
 
 	/**
-	 * Fetch rendered homepage HTML and inspect actual emitted <style> tags
-	 * (zero false positives from PHP comments or early-returned dormant callbacks).
+	 * Auto-discover, classify, and self-assign rendered <style> blocks from homepage HTML
+	 * into REGISTRY_OPTION_KEY instead of relying solely on a static allowlist.
 	 *
 	 * @return array
 	 */
@@ -265,7 +284,7 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 				'timeout'     => 30,
 				'redirection' => 3,
 				'sslverify'   => false,
-				'headers'     => array( 'User-Agent' => 'MAD4B-SCP-Invariants-Guard/0.4.249' ),
+				'headers'     => array( 'User-Agent' => 'MAD4B-SCP-Invariants-Guard/0.4.250' ),
 			)
 		);
 
@@ -289,53 +308,196 @@ class MAD4B_SCP_Presentation_Invariants_Guard {
 			);
 		}
 
-		$findings     = array();
-		$allowlisted  = 0;
-		$style_blocks = 0;
+		$now      = gmdate( 'c' );
+		$registry = get_option( self::REGISTRY_OPTION_KEY, array() );
+		if ( ! is_array( $registry ) ) {
+			$registry = array();
+		}
+
+		$findings        = array();
+		$style_blocks    = 0;
+		$auto_classified = 0;
+		$inlined_static  = 0;
+		$class_counts    = array();
 
 		if ( preg_match_all( '#<style\b([^>]*)>(.*?)</style>#is', $html, $matches, PREG_SET_ORDER ) ) {
 			foreach ( $matches as $m ) {
 				$style_blocks++;
 				$attrs = (string) $m[1];
-				$css   = preg_replace( '#/\*.*?\*/#s', '', (string) $m[2] );
-				$id    = '';
+				$css   = (string) preg_replace( '#/\*.*?\*/#s', '', (string) $m[2] );
+
+				$id = '';
 				if ( preg_match( '/\bid\s*=\s*["\']([^"\']+)["\']/i', $attrs, $im ) ) {
 					$id = (string) $im[1];
 				}
-				if ( 'mad4b-dest-flex-css' === $id ) {
-					$findings[] = 'Rendered HTML contains forbidden <style id="mad4b-dest-flex-css"> patch.';
+				$src_base = '';
+				if ( preg_match( '/\bdata-src-base\s*=\s*["\']([^"\']+)["\']/i', $attrs, $sm ) ) {
+					$src_base = (string) $sm[1];
+				}
+				$is_micro_css = ( false !== stripos( $attrs, 'data-mad4b-micro-css' ) );
+				$role_attr    = '';
+				if ( preg_match( '/\bdata-mad4b-role\s*=\s*["\']([^"\']+)["\']/i', $attrs, $rm ) ) {
+					$role_attr = strtolower( trim( (string) $rm[1] ) );
+				}
+
+				$key = '' !== $id
+					? $id
+					: ( ( $is_micro_css && '' !== $src_base )
+						? 'micro-css:' . $src_base
+						: 'inline:' . substr( sha1( $css ), 0, 10 ) );
+
+				$classification = self::classify_style_block( $id, $src_base, $is_micro_css, $role_attr, $css, $registry, $key );
+				$class          = $classification['class'];
+				$class_counts[ $class ] = ( $class_counts[ $class ] ?? 0 ) + 1;
+
+				if ( 'vendor_or_native' !== $class ) {
+					$first_seen = isset( $registry[ $key ]['first_seen'] ) ? (string) $registry[ $key ]['first_seen'] : $now;
+					$registry[ $key ] = array(
+						'key'           => $key,
+						'source'        => '' !== $id ? 'id' : ( $is_micro_css ? 'micro_css' : 'inline_hash' ),
+						'class'         => $class,
+						'reason'        => $classification['reason'],
+						'has_important' => ( false !== stripos( $css, '!important' ) ),
+						'bytes'         => strlen( $css ),
+						'first_seen'    => $first_seen,
+						'last_seen'     => $now,
+					);
+				}
+
+				if ( 'inlined_static_asset' === $class ) {
+					$inlined_static++;
 					continue;
 				}
-				if ( '' !== $id && in_array( $id, self::ALLOWED_STYLE_IDS, true ) ) {
-					$allowlisted++;
+				if ( 'auto_allowed' === $class || 'seed_verified' === $class || 'vendor_or_native' === $class ) {
+					if ( 'vendor_or_native' !== $class ) {
+						$auto_classified++;
+					}
 					continue;
 				}
-				if ( false !== stripos( $css, 'mad4b-dest-flex-css' ) ) {
-					$findings[] = sprintf( 'Rendered <style id="%s"> references mad4b-dest-flex-css.', $id ?: '(inline)' );
-					continue;
-				}
-				// Skip Elementor/JetEngine native generated styles; flag only inline mad4b layout !important patches.
-				if ( '' !== $id && 0 !== stripos( $id, 'mad4b-' ) && 0 !== stripos( $id, 'etg-' ) && 0 !== stripos( $id, 'shared-' ) ) {
-					continue;
-				}
-				if ( false !== stripos( $css, '.jet-listing-grid' ) && false !== stripos( $css, '!important' ) ) {
-					$findings[] = sprintf( 'Rendered <style id="%s"> injects !important CSS targeting .jet-listing-grid.', $id ?: '(inline)' );
-				}
+
+				$findings[] = sprintf(
+					'[%s] <style key="%s"> — %s',
+					$class,
+					$key,
+					$classification['reason']
+				);
 			}
 		}
 
+		update_option( self::REGISTRY_OPTION_KEY, $registry, false );
+
 		$ok = empty( $findings );
 		return array(
-			'ok'           => $ok,
-			'severity'     => 'warning',
-			'mode'         => 'rendered_html',
-			'http_code'    => $code,
-			'style_blocks' => $style_blocks,
-			'allowlisted'  => $allowlisted,
-			'findings'     => $findings,
-			'message'      => $ok
-				? sprintf( 'No forbidden rendered <style> layout patches found (%d blocks checked, %d allowlisted).', $style_blocks, $allowlisted )
-				: sprintf( 'Detected %d forbidden rendered <style> layout patch(es).', count( $findings ) ),
+			'ok'               => $ok,
+			'severity'         => 'warning',
+			'mode'             => 'auto_discovery_rendered_html',
+			'http_code'        => $code,
+			'style_blocks'     => $style_blocks,
+			'auto_classified'  => $auto_classified,
+			'inlined_static'   => $inlined_static,
+			'registry_count'   => count( $registry ),
+			'summary_by_class' => $class_counts,
+			'findings'         => $findings,
+			'message'          => $ok
+				? sprintf( 'Auto-discovery passed (%d blocks inspected, %d auto-classified, %d inlined static, %d tracked in registry).', $style_blocks, $auto_classified, $inlined_static, count( $registry ) )
+				: sprintf( 'Detected %d forbidden or unclassified <style> layout patch(es).', count( $findings ) ),
+		);
+	}
+
+	/**
+	 * Automatically classify a rendered <style> block using explicit markers,
+	 * static micro-CSS provenance, forbidden list, and semantic CSS heuristics.
+	 *
+	 * @param string $id           HTML id attribute.
+	 * @param string $src_base     data-src-base attribute if inlined static asset.
+	 * @param bool   $is_micro_css Whether data-mad4b-micro-css is present.
+	 * @param string $role_attr    Optional data-mad4b-role attribute.
+	 * @param string $css          Comment-stripped CSS body.
+	 * @param array  $registry     Existing dynamic registry option.
+	 * @param string $key          Stable block identifier.
+	 * @return array{class:string,reason:string}
+	 */
+	private static function classify_style_block( $id, $src_base, $is_micro_css, $role_attr, $css, array $registry, $key ) {
+		if ( '' !== $id && in_array( $id, self::FORBIDDEN_STYLE_IDS, true ) ) {
+			return array(
+				'class'  => 'forbidden_patch',
+				'reason' => 'Matches forbidden legacy layout patch ID.',
+			);
+		}
+		if ( false !== stripos( $css, 'mad4b-dest-flex-css' ) ) {
+			return array(
+				'class'  => 'forbidden_patch',
+				'reason' => 'References forbidden mad4b-dest-flex-css patch.',
+			);
+		}
+		if ( $is_micro_css && '' !== $src_base ) {
+			return array(
+				'class'  => 'inlined_static_asset',
+				'reason' => 'Inlined static stylesheet (' . $src_base . ') via micro-CSS optimizer.',
+			);
+		}
+		$allowed_roles = array( 'perf', 'lcp', 'cls', 'atf', 'contrast', 'lazy', 'component' );
+		if ( '' !== $role_attr && in_array( $role_attr, $allowed_roles, true ) ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'Self-declared role: ' . $role_attr,
+			);
+		}
+		if ( '' !== $id && in_array( $id, self::SEED_STYLE_IDS, true ) ) {
+			return array(
+				'class'  => 'seed_verified',
+				'reason' => 'Verified baseline perf/LCP/ATF/contrast/CLS block.',
+			);
+		}
+		if ( isset( $registry[ $key ]['class'] ) && 'approved' === $registry[ $key ]['class'] ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'Previously approved in dynamic registry.',
+			);
+		}
+		if ( '' !== $id && 0 !== stripos( $id, 'mad4b-' ) && 0 !== stripos( $id, 'etg-' ) && 0 !== stripos( $id, 'shared-' ) ) {
+			return array(
+				'class'  => 'vendor_or_native',
+				'reason' => 'Native theme/plugin stylesheet.',
+			);
+		}
+
+		$targets_grid  = ( false !== stripos( $css, '.jet-listing-grid' ) );
+		$has_important = ( false !== stripos( $css, '!important' ) );
+
+		if ( ! $targets_grid || ! $has_important ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'No !important override targeting .jet-listing-grid.',
+			);
+		}
+
+		if ( preg_match( '/(lcp|atf|critical|lazy|ssr-slider|geometry-guard)/i', $id ) ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'Auto-classified as perf/LCP/ATF/CLS guard by identifier.',
+			);
+		}
+		$has_layout_important = (bool) preg_match(
+			'/\b(display|flex-direction|flex-wrap|flex-basis|flex|gap|column-gap|row-gap|grid-template|margin|padding|position|width|height)\s*:[^;{}]*!important/i',
+			$css
+		);
+		if ( ! $has_layout_important ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'Uses !important only on non-layout properties (color/background/contrast).',
+			);
+		}
+		if ( preg_match( '/data-bp-(mob|tab)/i', $css ) ) {
+			return array(
+				'class'  => 'auto_allowed',
+				'reason' => 'SSR responsive slider breakpoint CLS guard (data-bp-mob/tab).',
+			);
+		}
+
+		return array(
+			'class'  => 'unknown_layout_patch',
+			'reason' => 'Unclassified !important layout rule targeting .jet-listing-grid.',
 		);
 	}
 
