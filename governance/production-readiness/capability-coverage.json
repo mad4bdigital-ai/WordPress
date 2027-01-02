@@ -45004,7 +45004,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "eba6fd3fc616b1f0a5e9b2ab851cc8fd6669ef8f",
+      "source_blob_sha": "c6fc41d044fd69bde5957d37871942e601dca421",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -45019,7 +45019,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls remain binding; CI-only source review records no new authority, deployment permission, or Production certification.",
-      "review_rationale": "Exact-source CI-only review of eba6fd3fc616b1f0a5e9b2ab851cc8fd6669ef8f (PR #1358 head 6f0a60d2e3 vs base e13c2d4211) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
+      "review_rationale": "Exact-source CI-only review of c6fc41d044fd69bde5957d37871942e601dca421 (PR #1358 head 6f0a60d2e3 vs base e13c2d4211) for wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php; production_authorized=false.",
       "execution_note": "Verified on PR #1358 CI and Staging (15/15 presentation-audit counters at 0, brand portability 0 new findings).",
       "prior_source_blob_sha": "34627b45312cd4c7b3d7eecb1b491584997aaab8"
     },

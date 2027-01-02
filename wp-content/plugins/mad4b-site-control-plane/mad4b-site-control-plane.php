@@ -217,6 +217,7 @@ if ( MAD4B_SCP_Public_Document_Kernel::try_boot() ) {
 // Keeps only verified public runtime classes (market/currency, tour highlights, firecrawl proof)
 // and skips heavy MCP/admin/audit/trace/alerts modules on anonymous GET/HEAD frontend requests.
 if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )
+    && PHP_SAPI !== 'cli'
     && ( ! defined( 'WP_CLI' ) || ! WP_CLI )
     && ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX )
     && ( ! defined( 'DOING_CRON' ) || ! DOING_CRON )
