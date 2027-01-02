@@ -85,6 +85,7 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 			array( 'id' => 'fx_rates_freshness', 'scope' => 'data', 'tier' => '1_safe_self_heal', 'covers' => array( 'currency-data' ), 'callback' => array( __CLASS__, 'check_fx_rates_freshness' ) ),
 			array( 'id' => 'redis_flush_telemetry', 'scope' => 'infra', 'tier' => '0_dry_run', 'covers' => array( 'redis-telemetry' ), 'callback' => array( __CLASS__, 'check_redis_flush_telemetry' ) ),
 			array( 'id' => 'mu_guards_integrity', 'scope' => 'hygiene', 'tier' => '0_dry_run', 'covers' => array( 'mu-plugins', 'form6-css' ), 'callback' => array( __CLASS__, 'check_mu_guards_integrity' ) ),
+			array( 'id' => 'central_psi_reachability', 'scope' => 'performance', 'tier' => '0_dry_run', 'covers' => array( 'mad4b-cache-lifecycle', 'psi-reachability' ), 'callback' => array( __CLASS__, 'check_central_psi_reachability' ) ),
 		);
 		$filtered = apply_filters( 'mad4b_scp_proactive_checks', $defaults );
 		return is_array( $filtered ) ? array_values( array_filter( $filtered, static fn( $c ): bool => is_array( $c ) && ! empty( $c['id'] ) && is_callable( $c['callback'] ?? null ) ) ) : $defaults;
@@ -452,6 +453,30 @@ final class MAD4B_SCP_Proactive_Ops_Loop {
 		if ( ! empty( $missing ) ) $alerts[] = self::make_alert( $site, $domain, 'mu_guards_missing', 'high', 'Required MU-plugin guard files missing/empty', $missing, 'Restore missing MU-plugin files from Git baseline.', '2_cas_approval' );
 		if ( ! $red_ok ) $alerts[] = self::make_alert( $site, $domain, 'continent_redirect_http_error', 'high', 'Continent redirect probe returned HTTP ' . $http, array( '/destinations/africa/ -> ' . $http ), 'Inspect 009-mad4b-continent-slug-redirects.php.', '0_dry_run' );
 		return array( 'ok' => empty( $missing ) && $red_ok, 'checked' => count( $req ), 'missing' => $missing, 'redirect_probe_http' => $http );
+	}
+
+	private static function check_central_psi_reachability( string $site, string $domain, array &$alerts ): array {
+		$url = home_url( '/' );
+		$t0  = microtime( true );
+		$res = wp_remote_get( $url, array(
+			'timeout' => 10, 'redirection' => 0, 'sslverify' => false,
+			'user-agent' => 'Mozilla/5.0 Chrome/119.0.0.0 Chrome-Lighthouse',
+		) );
+		$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+		$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+		$cc   = is_wp_error( $res ) ? '' : (string) wp_remote_retrieve_header( $res, 'cache-control' );
+		$gen  = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_header( $res, 'x-mad4b-gen-ms' );
+		$loc  = is_wp_error( $res ) ? '' : (string) wp_remote_retrieve_header( $res, 'location' );
+		$priv = ( stripos( $cc, 'no-store' ) !== false || stripos( $cc, 'private' ) !== false );
+		$ok   = ( $code === 200 && ! $priv && $ms <= 3000 );
+		if ( $code === 0 || $code >= 400 || $ms > 8000 ) {
+			$alerts[] = self::make_alert( $site, $domain, 'central_psi_unreachable_or_timeout', 'critical', 'Frontpage unreachable or slow for PSI/Lighthouse (HTTP ' . $code . ', ' . $ms . 'ms)', array( 'url=' . $url, 'gen_ms=' . $gen, 'cc=' . $cc ), 'Restore public HTML caching on / and reduce cold SSR latency below 3s.', '0_dry_run' );
+		} elseif ( $code >= 300 && $code < 400 ) {
+			$alerts[] = self::make_alert( $site, $domain, 'central_psi_unexpected_redirect', 'high', 'Frontpage redirected Lighthouse UA (HTTP ' . $code . ' -> ' . $loc . ')', array( 'location=' . $loc, 'ms=' . $ms ), 'Exclude PSI/Lighthouse UAs in MAD4B_SCP_Market_Preferences::initial_locale_redirect.', '0_dry_run' );
+		} elseif ( $priv || $ms > 3000 ) {
+			$alerts[] = self::make_alert( $site, $domain, 'central_psi_cache_or_ttfb_regression', 'high', 'Frontpage cache/TTFB regression (' . $ms . 'ms, gen=' . $gen . 'ms, cc=' . $cc . ')', array( 'cache_control=' . $cc, 'x_mad4b_gen_ms=' . $gen ), 'Fix private-context/no-store eligibility so public / caches like /de/.', '0_dry_run' );
+		}
+		return array( 'ok' => $ok, 'http_code' => $code, 'latency_ms' => $ms, 'gen_ms' => $gen, 'cache_control' => $cc, 'location' => $loc, 'private_no_store' => $priv );
 	}
 
 	private static function run_tier1_safe_self_heals( array $alerts, string $now ): array {

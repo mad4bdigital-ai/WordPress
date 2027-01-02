@@ -1133,6 +1133,8 @@ require_once __DIR__ . '/includes/class-mad4b-scp-proactive-ops-loop.php';
 MAD4B_SCP_Proactive_Ops_Loop::register();
 require_once __DIR__ . '/includes/class-mad4b-scp-plugin-providers.php';
 MAD4B_SCP_Plugin_Providers::register();
+require_once __DIR__ . '/includes/class-mad4b-scp-perf-orchestrator.php';
+MAD4B_SCP_Perf_Orchestrator::register();
 
 // Report the denial reason and rating provenance only to the protected preview.
 add_filter('mad4b_stay_preview_diagnostics',static function(array $report,int $rate):array{
