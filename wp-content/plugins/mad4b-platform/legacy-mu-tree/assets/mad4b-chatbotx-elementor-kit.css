@@ -25,7 +25,7 @@ body .ahc-iframe-container {
  border:1px solid var(--e-global-color-accent,#B48A46);
  border-radius:var(--e-global-border-radius,16px);
  box-shadow:0 10px 32px rgb(16 45 64 / 22%);
- background:var(--e-global-color-80789f7,#F9F7F5);
+ background:var(--m4-surface-warm,#F9F7F5);
 }
 @media(max-width:767px) {
  body {

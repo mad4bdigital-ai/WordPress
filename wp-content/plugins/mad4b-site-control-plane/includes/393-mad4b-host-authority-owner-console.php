@@ -7,7 +7,19 @@
 defined('ABSPATH') || exit;
 // A separately authenticated signed Original313 receipt is display evidence;
 // it does not change the original owner approval or Anchor execution gates.
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-host-authority-owner-ui/signed-final-certificate.php';
+// Preflight the complete tenant extension before loading any of its files.
+$mad4b_support_root = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+$mad4b_support_files = ['mad4b-host-authority-owner-ui/signed-final-certificate.php'];
+foreach ($mad4b_support_files as $support) {
+    if (!is_readable($mad4b_support_root . '/' . $support)) {
+        $GLOBALS['mad4b_native_module_missing'][] = $support;
+        return;
+    }
+}
+foreach ($mad4b_support_files as $support) {
+    require_once $mad4b_support_root . '/' . $support;
+}
+unset($mad4b_support_root, $mad4b_support_files, $support);
 
 /**
  * Display-only on GET; POSTs are made exclusively by the real owner's

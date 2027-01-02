@@ -317,6 +317,12 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             "wp-content/plugins/mad4b-commerce/modules/presentation/stay-planner.php",
             "wp-content/plugins/mad4b-commerce/modules/presentation/unit-preference.php",
         }
+        expected_additive.update({
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-extras-policy-profiles-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-engine-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-composite-product-configurator-widget-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-stage-timeline-widget-v1.php',
+        })
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
         self.assertEqual(len(seen),len(historical_seen)+len(expected_additive))
@@ -379,7 +385,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             with self.subTest(mode=mode):
                 result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,capture_output=True,text=True,timeout=20)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-                self.assertIn('PASS 15 assertions' if mode=='existing' else 'PASS 14 assertions',result.stdout)
+                self.assertIn('PASS 16 assertions' if mode=='existing' else 'PASS 15 assertions',result.stdout)
                 self.assertIn('missing transport evidence never proves commercial coverage',result.stdout)
                 self.assertIn('old transport owner retained without fatal or zero-cost inference' if mode=='existing' else 'native original transport coverage available',result.stdout)
 

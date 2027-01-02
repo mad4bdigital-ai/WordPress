@@ -86,6 +86,7 @@
    const body=document.createElement('div');body.className='mad4b-property-units-body';
    existing.forEach(node=>body.append(node));
    details.append(summary,body);host.prepend(details);
+   host.addEventListener('click',ev=>{if(ev.target.closest?.('.jet-listing-grid__slider-icon,.swiper-button-next,.swiper-button-prev'))ev.stopPropagation();});
    details.addEventListener('toggle',()=>{
     if(!details.open)return;
     requestAnimationFrame(()=>{

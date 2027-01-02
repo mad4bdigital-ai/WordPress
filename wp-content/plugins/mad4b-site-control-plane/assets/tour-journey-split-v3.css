@@ -4,7 +4,7 @@
 .tour-journey-discovery.jd-modes-v3 {
   --jd-split-ink:var(--e-global-color-primary,var(--tour-hl-ink,#163a46));
   --jd-split-muted:#567278;
-  --jd-split-border:var(--e-global-color-62e8100,#d9e5e0);
+  --jd-split-border:var(--m4-surface-cold,#d9e5e0);
   --jd-split-accent:var(--e-global-color-secondary,#26776e);
 }
 .jd-split-v3 .jd-split-v3__panel[hidden]{display:none!important;}
@@ -290,7 +290,7 @@
 .tour-journey-discovery.jd-modes-v3:not(.tour-journey--split) .jd-split-v3__panel{
   display:flex;flex-direction:column;gap:11px;min-width:0;
   border:1px solid var(--jd-split-border);
-  background:var(--e-global-color-3a5c55e,#fbfbfb);
+  background:var(--m4-surface-soft,#fbfbfb);
   padding:15px 16px;margin:0 0 14px!important;border-radius:12px;
 }
 .tour-journey-discovery.jd-modes-v3:not(.tour-journey--split) .tour-journey-places-header{
@@ -321,7 +321,7 @@
    then one shared destination context navigator, not replicated listings. */
 .tour-journey-discovery.jd-modes-v3.tour-journey--story .jd-split-v3__panel{
   border-inline-start:3px solid var(--jd-split-accent);
-  background:var(--e-global-color-3a5c55e,#fbfbfb);
+  background:var(--m4-surface-soft,#fbfbfb);
 }
 .tour-journey-discovery.jd-modes-v3.tour-journey--story .jd-split-v3__heading{
   font-size:clamp(15px,1.4vw,20px)!important;
@@ -343,7 +343,7 @@
 .tour-journey-discovery.jd-modes-v3 .jd-modes-v3__story-action{
   display:inline-flex;align-items:center;min-height:34px;max-width:100%;
   border:1px solid var(--jd-split-border)!important;
-  border-radius:8px!important;background:var(--e-global-color-3a5c55e,#fbfbfb)!important;
+  border-radius:8px!important;background:var(--m4-surface-soft,#fbfbfb)!important;
   color:var(--jd-split-ink)!important;padding:7px 11px!important;
   font-family:inherit!important;font-size:11px!important;
   font-weight:700!important;line-height:1.35!important;
@@ -416,7 +416,7 @@
   padding:4px 7px!important;
   border:1px solid var(--jd-split-border)!important;
   border-radius:6px!important;
-  background-color:var(--e-global-color-3a5c55e,#fbfbfb)!important;
+  background-color:var(--m4-surface-soft,#fbfbfb)!important;
   color:var(--e-global-color-secondary,#204c50)!important;
   box-shadow:none!important;
   font-family:inherit!important;
@@ -430,7 +430,7 @@
   white-space:normal!important;
 }
 .tour-journey-discovery.jd-modes-v3 .jd-split-v3__path .jd-split-v3__crumb--current{
-  background-color:var(--e-global-color-80789f7,#f9f7f5)!important;
+  background-color:var(--m4-surface-warm,#f9f7f5)!important;
   font-weight:750!important;
 }
 .tour-journey-discovery.jd-modes-v3 .jd-split-v3__path button.jd-modes-v3__crumb-button{

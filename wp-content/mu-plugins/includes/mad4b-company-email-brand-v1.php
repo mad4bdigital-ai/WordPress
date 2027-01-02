@@ -5,6 +5,7 @@
  * No second branding store, no company switching and no global Woo option mutation.
  */
 defined('ABSPATH') || exit;
+if (class_exists('MAD4B_Company_Email_Brand_V1', false)) { return; }
 
 final class MAD4B_Company_Email_Brand_V1 {
     private const DEFAULT = [

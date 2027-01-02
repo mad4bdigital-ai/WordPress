@@ -415,7 +415,12 @@ final class Wayfa_Dynamic_Page_Options {
     }
     public static function register_elementor_tags($manager): void {
         if(!self::scope()||!class_exists('Elementor\Core\DynamicTags\Tag'))return;
-        require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/portable-modules/wayfa-elementor-dynamic-tags.php';
+        $support = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/portable-modules/wayfa-elementor-dynamic-tags.php';
+        if (!is_readable($support)) {
+            $GLOBALS['mad4b_native_module_missing'][] = 'portable-modules/wayfa-elementor-dynamic-tags.php';
+            return;
+        }
+        require_once $support;
         if(!class_exists('Wayfa_Elementor_Option_Text_Tag'))return;
         $manager->register_group('wayfa-options',['title'=>'Wayfa Dynamic Options']);
         $manager->register(new Wayfa_Elementor_Option_Text_Tag());

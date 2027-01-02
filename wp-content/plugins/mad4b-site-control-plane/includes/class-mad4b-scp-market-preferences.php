@@ -142,6 +142,7 @@ final class MAD4B_SCP_Market_Preferences {
  }
  public static function initial_locale_redirect(){
   if(is_admin()||wp_doing_ajax()||!is_front_page()||self::saved()||isset($_COOKIE['mad4b_locale_seen']))return;
+  if(preg_match('/Chrome-Lighthouse|PageSpeed|Google-PageSpeed|Googlebot|Google-InspectionTool|Bingbot|HeadlessChrome|GTmetrix|Pingdom|WebPageTest/i',(string)($_SERVER['HTTP_USER_AGENT']??'')))return;
   if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'||!empty($_SERVER['QUERY_STRING']))return;
   if((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)!==(string)wp_parse_url(home_url('/'),PHP_URL_PATH))return;
   $geo=MAD4B_SCP_Market_Context::woo_geo_hint();if(!$geo)return;

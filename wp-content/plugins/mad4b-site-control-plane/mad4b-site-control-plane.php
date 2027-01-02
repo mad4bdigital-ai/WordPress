@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.250
+ * Version: 0.4.251
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -13,17 +13,6 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-/* MAD4B_TENANT_NATIVE_OWNERSHIP_BRIDGE */
-foreach (['mad4b-commerce', 'mad4b-platform'] as $mad4b_owner_slug) {
-    $mad4b_owner_dir = dirname(__DIR__) . '/' . $mad4b_owner_slug;
-    foreach (['class-mad4b-native-migrated-mu-loader.php', 'class-mad4b-explicit-shim-registry.php'] as $mad4b_inc) {
-        $mad4b_inc_path = $mad4b_owner_dir . '/includes/' . $mad4b_inc;
-        if (is_file($mad4b_inc_path) && is_readable($mad4b_inc_path)) {
-            require_once $mad4b_inc_path;
-        }
-    }
-}
-unset($mad4b_owner_slug, $mad4b_owner_dir, $mad4b_inc, $mad4b_inc_path);
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
@@ -39,7 +28,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.250' );
+define( 'MAD4B_SCP_VERSION', '0.4.251' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -209,6 +198,9 @@ if ( '' !== $mad4b_scp_early_zero_touch_reason ) {
 }
 unset( $mad4b_scp_early_zero_touch_reason );
 
+// Each active plugin loads only its own registry. Keep foreign REST and passive CLI untouched.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-native-migrated-mu-loader.php';
+
 // Shared read-only viewport planner is required by public CSS consumers
 // even when the lightweight public document kernel owns the request.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-browser-context-coverage.php';
@@ -219,6 +211,64 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-browser-context-coverage.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-public-document-kernel.php';
 if ( MAD4B_SCP_Public_Document_Kernel::try_boot() ) {
     return;
+}
+
+// MAD4B R14: Anonymous frontend Bootstrap Split (kill-switch: mad4b_perf_scp_frontend_split_v1).
+// Keeps only verified public runtime classes (market/currency, tour highlights, firecrawl proof)
+// and skips heavy MCP/admin/audit/trace/alerts modules on anonymous GET/HEAD frontend requests.
+if ( ! defined( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON' )
+    && PHP_SAPI !== 'cli'
+    && ( ! defined( 'WP_CLI' ) || ! WP_CLI )
+    && ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX )
+    && ( ! defined( 'DOING_CRON' ) || ! DOING_CRON )
+    && ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST )
+    && ( ! defined( 'XMLRPC_REQUEST' ) || ! XMLRPC_REQUEST )
+    && ( ! function_exists( 'is_admin' ) || ! is_admin() )
+    && empty( $_SERVER['HTTP_AUTHORIZATION'] )
+    && empty( $_SERVER['HTTP_PHP_AUTH_USER'] )
+    && empty( $_GET['elementor-preview'] )
+    && empty( $_GET['preview'] )
+    && empty( $_GET['mad4b_scp_trace'] )
+    && in_array( strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ), array( 'GET', 'HEAD' ), true )
+    && ! preg_match( '#^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:wp-admin|wp-login\.php|wp-cron\.php|xmlrpc\.php|wp-json|oauth|\.well-known)(?:/|\?|$)#i', (string) ( $_SERVER['REQUEST_URI'] ?? '/' ) )
+    && ( ! function_exists( 'get_option' ) || (bool) get_option( 'mad4b_perf_scp_frontend_split_v1', true ) )
+) {
+    $mad4b_scp_is_logged_in = false;
+    foreach ( array_keys( (array) ( $_COOKIE ?? array() ) ) as $mad4b_scp_ck ) {
+        if ( preg_match( '/^wordpress_(?:logged_in_|sec_)/iD', (string) $mad4b_scp_ck ) ) {
+            $mad4b_scp_is_logged_in = true;
+            break;
+        }
+    }
+    if ( ! $mad4b_scp_is_logged_in ) {
+        define( 'MAD4B_SCP_EARLY_ZERO_TOUCH_REASON', 'anonymous_frontend_split_v1' );
+        foreach ( array(
+            'includes/class-mad4b-scp-site-profile.php',
+            'includes/class-mad4b-scp-market-profiles.php',
+            'includes/class-mad4b-scp-switcher-sources.php',
+            'includes/class-mad4b-scp-market-context.php',
+            'includes/class-mad4b-scp-market-preferences.php',
+            'includes/class-mad4b-scp-tour-highlights-presentation-v1.php',
+            'includes/class-mad4b-scp-firecrawl-enrollment-client.php',
+        ) as $mad4b_scp_rel ) {
+            $mad4b_scp_abs = MAD4B_SCP_DIR . $mad4b_scp_rel;
+            if ( is_file( $mad4b_scp_abs ) ) {
+                require_once $mad4b_scp_abs;
+            }
+        }
+        if ( class_exists( 'MAD4B_Tour_Highlights_Presentation_V1' ) && method_exists( 'MAD4B_Tour_Highlights_Presentation_V1', 'register' ) ) {
+            MAD4B_Tour_Highlights_Presentation_V1::register();
+        }
+        if ( class_exists( 'MAD4B_SCP_Firecrawl_Enrollment_Client' ) && method_exists( 'MAD4B_SCP_Firecrawl_Enrollment_Client', 'boot' ) ) {
+            MAD4B_SCP_Firecrawl_Enrollment_Client::boot();
+        }
+        if ( ! headers_sent() ) {
+            header( 'X-MAD4B-SCP-Boot: frontend-split-v1', true );
+        }
+        unset( $mad4b_scp_is_logged_in, $mad4b_scp_ck, $mad4b_scp_rel, $mad4b_scp_abs );
+        return;
+    }
+    unset( $mad4b_scp_is_logged_in, $mad4b_scp_ck );
 }
 
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-admin-route-registry.php';
@@ -1051,7 +1101,6 @@ if ( ! $mad4b_passive_admin_read ) {
 MAD4B_SCP_MCP_Runtime_Recovery::boot();
 MAD4B_SCP_MCP_Registration_Bridge::boot_early();
 MAD4B_SCP_MCP_Provider_Isolation::boot_early();
-MAD4B_SCP_Context_Admin_UI::boot();
 register_activation_hook( __FILE__, array( 'MAD4B_SCP_Plugin', 'activate' ) );
 add_action( 'init', array( 'MAD4B_SCP_Plugin', 'boot' ), -1000000 );
 if ( ! defined( 'MAD4B_SCP_BOOT_HOOKS_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_HOOKS_READY_AT', microtime( true ) );
@@ -1071,6 +1120,15 @@ MAD4B_SCP_Unit_Media_Parity_Audit::register();
 
 require_once __DIR__ . '/includes/class-mad4b-scp-admin-bar-page-context.php';
 MAD4B_SCP_Admin_Bar_Page_Context::register();
+
+require_once __DIR__ . '/includes/class-mad4b-scp-presentation-invariants-guard.php';
+MAD4B_SCP_Presentation_Invariants_Guard::register();
+require_once __DIR__ . '/includes/class-mad4b-scp-proactive-ops-loop.php';
+MAD4B_SCP_Proactive_Ops_Loop::register();
+require_once __DIR__ . '/includes/class-mad4b-scp-plugin-providers.php';
+MAD4B_SCP_Plugin_Providers::register();
+require_once __DIR__ . '/includes/class-mad4b-scp-perf-orchestrator.php';
+MAD4B_SCP_Perf_Orchestrator::register();
 
 // Report the denial reason and rating provenance only to the protected preview.
 add_filter('mad4b_stay_preview_diagnostics',static function(array $report,int $rate):array{

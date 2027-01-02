@@ -12,7 +12,7 @@
  body.post-type-archive-tours-and-activities .site-content {
   padding-bottom:calc(var(--mad4b-mobile-dock-clearance));
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock {
   position:fixed!important;
   /* One fixed dock. The safe inset belongs inside the dock, not below it. */
   inset:auto 0 0 0!important; /* no gap from the viewport */
@@ -25,15 +25,15 @@
   transform:none!important;
   z-index:90!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-widget-container,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-shortcode,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-34607 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .elementor-widget-container,
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .elementor-shortcode,
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-tpl-archive-dock {
   margin:0!important;
   padding:0!important;
   min-height:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5194c112,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5f71a5d5 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-outer,
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-inner {
   position:relative!important;
   top:auto!important;
   right:auto!important;
@@ -45,25 +45,25 @@
   margin:0!important;
   transform:none!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5194c112 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-outer {
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5f71a5d5 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-inner {
   padding:0 0 env(safe-area-inset-bottom,0px)!important;
   gap:0!important;
   border-radius:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-f271149 {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-archive-dock-row {
   margin:0!important;
   padding:0!important;
   gap:6px!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c .elementor-widget-container {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-widget,
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-widget .elementor-widget-container {
   margin:0!important;
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c .elementor-button {
+ body.post-type-archive-tours-and-activities .m4-mobile-scroll-dock .m4-mobile-dock-widget .elementor-button {
   min-height:32px!important;
   padding:6px 10px!important;
   line-height:1.2!important;
@@ -85,7 +85,7 @@
   z-index:990!important;
   pointer-events:none;
  }
- body.post-type-archive-tours-and-activities > .mad4b-mobile-dock-host > .elementor-element-650c69 {
+ body.post-type-archive-tours-and-activities > .mad4b-mobile-dock-host > .m4-mobile-scroll-dock {
   position:relative!important;
   inset:auto!important;
   display:block!important;
@@ -123,7 +123,7 @@
  }
  /* Full-screen mobile navigation has priority over floating page actions. */
  body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .mad4b-mobile-dock-host,
- body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .elementor-element-650c69,
+ body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .m4-mobile-scroll-dock,
  body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) #ast-scroll-top,
  body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .ahc-btn {
   visibility:hidden!important;
