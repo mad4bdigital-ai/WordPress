@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.256
+ * Version: 0.4.261
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -28,7 +28,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.256' );
+define( 'MAD4B_SCP_VERSION', '0.4.261' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -38,6 +38,9 @@ MAD4B_SCP_Runtime_Phase_Diagnostics::boot();
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-tour-highlights-v1.php';
 // Additive, bounded ID->Title/Name enricher for MAD4B REST/MCP responses.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-entity-label-enricher-v1.php';
+// Lightweight P0/P1/P2 Ops Matrix Toolkit (REST routes + WP-CLI only).
+// Loaded before early zero-touch returns so REST/wp-load.php/CLI expose all 5 ops routes.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-ops-matrix-toolkit.php';
 define( 'MAD4B_SCP_BOOT_RUNTIME_FILE_SHA256', is_readable( __FILE__ ) ? hash_file( 'sha256', __FILE__ ) : '' );
 $mad4b_scp_boot_provenance_path = MAD4B_SCP_DIR . 'MAD4B-BUILD-PROVENANCE.json';
 define( 'MAD4B_SCP_BOOT_PROVENANCE_SHA256', is_readable( $mad4b_scp_boot_provenance_path ) ? hash_file( 'sha256', $mad4b_scp_boot_provenance_path ) : '' );
@@ -143,6 +146,8 @@ if ( ! ( defined( 'MAD4B_SCP_FORCE_FULL_BOOT' ) && true === constant( 'MAD4B_SCP
 	if ( '' !== $mad4b_scp_early_rest_path ) {
 		$mad4b_scp_early_owned = 0 === strpos( $mad4b_scp_early_rest_path, '/mcp/mad4b-' )
 			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b/' )
+			|| '/mad4b-scp/v1' === $mad4b_scp_early_rest_path
+			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-scp/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-frontend-impact/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-localization/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )
@@ -917,6 +922,7 @@ if ( ! defined( 'MAD4B_SCP_BOOT_MODULES_READY_AT' ) ) define( 'MAD4B_SCP_BOOT_MO
  */
 MAD4B_SCP_Context_Admin_UI::boot();
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-parity-audit.php'; }
+if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-perf-edge-diagnostics.php'; }
 if ( file_exists( __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php' ) ) { require_once __DIR__ . '/includes/class-mad4b-scp-site-optimization-planner.php'; }
 MAD4B_SCP_Browser_Acceptance_Admin_UI::boot();
 MAD4B_SCP_Site_Profile_Admin::boot();
