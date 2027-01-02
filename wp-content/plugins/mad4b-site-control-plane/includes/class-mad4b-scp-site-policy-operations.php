@@ -112,6 +112,8 @@ final class MAD4B_SCP_Site_Policy_Operations
         'perf-js-force-defer' => 'mad4b_perf_js_force_defer_v1',
         'perf-header-lazy-classes' => 'mad4b_perf_header_lazy_classes_v1',
         'perf-dedupe-heavy-selects' => 'mad4b_perf_dedupe_heavy_selects_v1',
+        'perf-cold-render-memo' => 'mad4b_perf_cold_render_memo_v1',
+        'perf-style-containment' => 'mad4b_perf_style_containment_v1',
         'perf-a11y-contrast-guard' => 'mad4b_a11y_contrast_guard_v1',
         'perf-a11y-guard' => 'mad4b_a11y_guard_v1',
         'perf-css-coalesce' => 'mad4b_perf_css_coalesce_v1',

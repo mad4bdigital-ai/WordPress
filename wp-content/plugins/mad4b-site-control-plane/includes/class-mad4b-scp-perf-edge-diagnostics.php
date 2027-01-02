@@ -87,6 +87,44 @@ if ( ! class_exists( 'MAD4B_SCP_Perf_Edge_Diagnostics', false ) ) {
 					'permission_callback' => array( __CLASS__, 'can_access' ),
 				)
 			);
+			register_rest_route(
+				self::NS,
+				'/perf-edge/runtime-telemetry',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'rest_runtime_telemetry' ),
+					'permission_callback' => array( __CLASS__, 'can_access' ),
+				)
+			);
+		}
+
+		public static function rest_runtime_telemetry(): \WP_REST_Response {
+			$load = function_exists( 'sys_getloadavg' ) ? sys_getloadavg() : array();
+			$crons = function_exists( '_get_cron_array' ) ? _get_cron_array() : array();
+			$hook_counts = array();
+			foreach ( (array) $crons as $hooks ) {
+				foreach ( (array) $hooks as $h => $arr ) {
+					$hook_counts[ $h ] = ( $hook_counts[ $h ] ?? 0 ) + count( (array) $arr );
+				}
+			}
+			arsort( $hook_counts );
+			$slowlog = '/tmp/mad4b-staging-php-fpm-slow.log';
+			return new \WP_REST_Response(
+				array(
+					'ok'                       => true,
+					'load_avg'                 => is_array( $load ) ? $load : array(),
+					'php_memory_mb'            => round( memory_get_usage( true ) / 1048576, 2 ),
+					'php_peak_mb'              => round( memory_get_peak_usage( true ) / 1048576, 2 ),
+					'ext_object_cache'         => wp_using_ext_object_cache(),
+					'slowlog_bytes'            => is_file( $slowlog ) ? (int) filesize( $slowlog ) : 0,
+					'wp_cron_hook_count'       => count( $hook_counts ),
+					'wp_cron_top_hooks'        => array_slice( $hook_counts, 0, 10, true ),
+					'cold_render_memo_policy'  => get_option( 'mad4b_perf_cold_render_memo_v1', null ),
+					'style_containment_policy' => get_option( 'mad4b_perf_style_containment_v1', null ),
+					'cold_memo_loaded'         => class_exists( 'MAD4B_Cold_Render_Memo_V1' ),
+				),
+				200
+			);
 		}
 
 		/** @return array<string, mixed> */
