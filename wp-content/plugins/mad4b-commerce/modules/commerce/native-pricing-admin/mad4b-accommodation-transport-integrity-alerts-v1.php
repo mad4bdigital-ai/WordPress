@@ -707,14 +707,16 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
 
         // P5: EN published tour-rates missing package_levels taxonomy
         $tr_no_pkg_ids = array_map('intval', $wpdb->get_col("
-            SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+            SELECT p.ID FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->prefix}icl_translations t
                 ON t.element_id = p.ID AND t.element_type = 'post_tour-rates' AND t.language_code = 'en'
-            LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
-            LEFT JOIN {$wpdb->term_taxonomy} tt
-                ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'package_levels'
             WHERE p.post_type = 'tour-rates' AND p.post_status = 'publish'
-              AND tt.term_taxonomy_id IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM {$wpdb->term_relationships} tr
+                  INNER JOIN {$wpdb->term_taxonomy} tt
+                      ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'package_levels'
+                  WHERE tr.object_id = p.ID
+              )
             ORDER BY p.ID ASC
         "));
         $summary['tour_rates_missing_package_levels'] = count($tr_no_pkg_ids);
