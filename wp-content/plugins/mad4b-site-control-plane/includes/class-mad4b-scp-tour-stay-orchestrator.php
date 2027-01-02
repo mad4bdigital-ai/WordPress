@@ -347,7 +347,7 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 				ON t.element_id = p.ID AND t.element_type = 'post_transportations' AND t.language_code = 'en'
 			WHERE p.post_type = 'transportations' AND p.post_status = 'publish'
 				AND (
-					NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr1 INNER JOIN {$wpdb->term_taxonomy} tt1 ON tt1.term_taxonomy_id = tr1.term_taxonomy_id AND tt1.taxonomy = 'vehicle_types' WHERE tr1.object_id = p.ID )
+					NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr1 INNER JOIN {$wpdb->term_taxonomy} tt1 ON tt1.term_taxonomy_id = tr1.term_taxonomy_id AND tt1.taxonomy = 'transportation-types' WHERE tr1.object_id = p.ID )
 					OR NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr2 INNER JOIN {$wpdb->term_taxonomy} tt2 ON tt2.term_taxonomy_id = tr2.term_taxonomy_id AND tt2.taxonomy = 'package_levels' WHERE tr2.object_id = p.ID )
 					OR NOT EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} tr3 INNER JOIN {$wpdb->term_taxonomy} tt3 ON tt3.term_taxonomy_id = tr3.term_taxonomy_id AND tt3.taxonomy = 'destinations' WHERE tr3.object_id = p.ID )
 				)
@@ -403,8 +403,9 @@ final class MAD4B_SCP_Tour_Stay_Orchestrator {
 			} elseif ( ! empty( $prev['blockers'] ) ) {
 				$flat = array();
 				array_walk_recursive( $prev['blockers'], static function ( $v ) use ( &$flat ) { if ( is_string( $v ) && $v !== '' ) { $flat[ $v ] = $v; } } );
+				unset( $flat['less_than_two_stages'], $flat['no_overnight_items'] );
 				if ( ! empty( $flat ) ) {
-					$enqueue( 'tours-and-activities', $tid, 'tour_stay_missing_transport_or_stage', trim( $title . ' sleeper train Egypt Cairo Luxor Aswan schedule class' ), array( 'blockers' => array_values( $flat ) ) );
+					$enqueue( 'tours-and-activities', $tid, 'tour_stay_missing_transport_or_stage', trim( $title . ' itinerary overnight hotels transport schedule' ), array( 'blockers' => array_values( $flat ) ) );
 				}
 			}
 		}
