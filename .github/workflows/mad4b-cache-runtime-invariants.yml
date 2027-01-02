@@ -1,0 +1,36 @@
+name: MAD4B Cache & Runtime Invariants Guard
+
+on:
+  push:
+    branches:
+      - master
+      - "feat/**"
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cache-runtime-invariants:
+    name: Behavioral Cache & Runtime Invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+      - name: Run generalized invariants gate self-test
+        run: python3 tools/audit_cache_runtime_invariants.py --selftest
+      - name: Audit all plugins and MU-plugins for cache/runtime invariants
+        run: python3 tools/audit_cache_runtime_invariants.py --root . --report-only
+      - name: Verify native extra display loader hermetic hook parity
+        run: |
+          for c in commerce router existing partial_helper partial_shortcode presentation disabled conflict late; do
+            php tests/mad4b-native-extra-display-loader-hermetic.php "$c"
+          done
