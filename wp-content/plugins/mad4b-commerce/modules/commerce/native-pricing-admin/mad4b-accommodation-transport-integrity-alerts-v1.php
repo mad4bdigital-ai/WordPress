@@ -189,7 +189,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
     public static function full_issue_ids(string $code): array {
         global $wpdb;
         if ($code === 'integrity_cruise_package_level_missing') {
-            $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', (int) get_option('mad4b_nile_cruises_term_id', 0));
+            $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', 0);
             if ($cruise_term_id <= 0 && function_exists('get_term_by')) {
                 $cruise_term = get_term_by('slug', 'nile-cruises', 'property-types');
                 if ($cruise_term && !is_wp_error($cruise_term)) {
@@ -420,7 +420,7 @@ final class MAD4B_Accommodation_Transport_Integrity_Alerts_V1 {
         ];
 
         // 1. EN published Nile Cruises (resolved dynamically by semantic slug/option)
-        $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', (int) get_option('mad4b_nile_cruises_term_id', 0));
+        $cruise_term_id = (int) apply_filters('mad4b_integrity_alerts_cruise_term_id', 0);
         if ($cruise_term_id <= 0 && function_exists('get_term_by')) {
             $cruise_term = get_term_by('slug', 'nile-cruises', 'property-types');
             if ($cruise_term && !is_wp_error($cruise_term)) {
