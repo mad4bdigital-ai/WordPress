@@ -6331,5 +6331,12 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/pr1353-remaining-ndc-hermetic.php"
     ]
+  },
+  "28332bdaa59bd07395203f630fe9f004199d65176678d31dc8c75a7eb9aee0e5": {
+    "reason": "PR #1359: /ops/hotel-alternatives permission_callback tightened to current_user_can('manage_options') in mad4b-package-ops-control-v1.php; covered by hermetic PR review fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-dependency-review-pr1358-hermetic.php"
+    ]
   }
 }
