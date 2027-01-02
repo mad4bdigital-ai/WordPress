@@ -273,6 +273,117 @@ class MAD4B_SCP_Dynamic_Integrity_Engine_V1 {
             }
         }
 
+        // Master-Merge Awareness 1 (0dd9db5ade): Brand portability check for Elementor hash tokens inside shared mad4b-* CSS
+        $counts['brand_portability_hash_tokens'] = 0;
+        $hash_hits = [];
+        $owned_css = array_merge(
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/assets/*.css') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/modules/*/assets/*.css') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/legacy-mu-tree/assets/*.css') ?: []
+        );
+        foreach (array_slice($owned_css, 0, 120) as $ocss) {
+            $css_txt = $bounded_reader($ocss, 262144);
+            if ($css_txt === null) {
+                continue;
+            }
+            if (preg_match('/(?:--e-global-(?:color|typography)-[a-f0-9]{7}\b|\.elementor-element-[a-f0-9]{7}\b)/i', $css_txt, $hm)) {
+                $hash_hits[] = [
+                    'file' => str_replace(WP_CONTENT_DIR . '/', '', $ocss),
+                    'token' => $hm[0],
+                ];
+            }
+        }
+        $counts['brand_portability_hash_tokens'] = count($hash_hits);
+        if ($hash_hits) {
+            $issues[] = $issue_factory(
+                'site',
+                0,
+                'pres_brand_portability_hash_token_drift',
+                'medium',
+                count($hash_hits) . ' shared mad4b-* CSS file(s) contain site-specific Elementor hash tokens (portability risk).',
+                [
+                    'affected_count' => count($hash_hits),
+                    'samples' => array_slice($hash_hits, 0, 15),
+                    'remediation_job' => 'brand_portability_token_cleanup',
+                ]
+            );
+        }
+
+        // Master-Merge Awareness 2 (1b53ef4e39 / b667b366a6): Empty @media block check in ATF/critical CSS
+        $counts['atf_empty_media_blocks'] = 0;
+        $atf_hits = [];
+        foreach ($owned_css as $ocss) {
+            $bn = strtolower(basename($ocss));
+            if (strpos($bn, 'atf') === false && strpos($bn, 'critical') === false) {
+                continue;
+            }
+            $css_txt = $bounded_reader($ocss, 262144);
+            if ($css_txt !== null && preg_match('/@media[^{]+\{\s*\}/i', $css_txt)) {
+                $atf_hits[] = str_replace(WP_CONTENT_DIR . '/', '', $ocss);
+            }
+        }
+        $counts['atf_empty_media_blocks'] = count($atf_hits);
+        if ($atf_hits) {
+            $issues[] = $issue_factory(
+                'site',
+                0,
+                'pres_atf_empty_media_block',
+                'medium',
+                count($atf_hits) . ' ATF/critical CSS file(s) contain empty @media blocks.',
+                [
+                    'files' => array_slice($atf_hits, 0, 10),
+                    'remediation_job' => 'atf_media_query_audit',
+                ]
+            );
+        }
+
+        // Master-Merge Awareness 3 (531b8daada): page_for_posts target integrity check
+        $counts['page_for_posts_target_drift'] = 0;
+        $pfp_id = (int) get_option('page_for_posts', 0);
+        if ($pfp_id > 0 && function_exists('get_post_status') && get_post_status($pfp_id) !== 'publish') {
+            $counts['page_for_posts_target_drift'] = 1;
+            $issues[] = $issue_factory(
+                'page',
+                $pfp_id,
+                'pres_page_for_posts_target_drift',
+                'medium',
+                'Configured page_for_posts (' . $pfp_id . ') is not published.',
+                [
+                    'post_id' => $pfp_id,
+                    'status' => (string) get_post_status($pfp_id),
+                    'remediation_job' => 'cache_lifecycle_page_for_posts_audit',
+                ]
+            );
+        }
+
+        // Master-Merge Awareness 4 (6d6a568efe / 6a10c76c37): Canonical a11y contrast guard presence check
+        $counts['a11y_contrast_guard_missing'] = 0;
+        $a11y_found = false;
+        foreach (array_merge(
+            glob(WP_CONTENT_DIR . '/mu-plugins/*a11y*contrast*.php') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/**/*a11y*contrast*.php') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/modules/*/*a11y*.php') ?: [],
+            glob(WP_CONTENT_DIR . '/plugins/mad4b-*/legacy-mu-tree/*/*a11y*.php') ?: []
+        ) as $af) {
+            if (is_readable($af)) {
+                $a11y_found = true;
+                break;
+            }
+        }
+        if (!$a11y_found) {
+            $counts['a11y_contrast_guard_missing'] = 1;
+            $issues[] = $issue_factory(
+                'site',
+                0,
+                'pres_a11y_contrast_guard_missing',
+                'low',
+                'No canonical a11y contrast guard file found under mu-plugins or owned mad4b-* directories.',
+                [
+                    'remediation_job' => 'a11y_guard_presence_audit',
+                ]
+            );
+        }
+
         // Wave B2: filemtime-cached pure-PHP TOKEN_PARSE syntax guard for owned mad4b-* plugins
         if (defined('TOKEN_PARSE')) {
             $cache = get_option(self::SYNTAX_CACHE_OPTION, []);
